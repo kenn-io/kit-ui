@@ -114,30 +114,15 @@ export {
   type RangeSelection,
   type RelativeSelection,
 } from "./components/date-range.js";
-export { default as DayLane } from "./components/DayLane.svelte";
 export {
-  buildDayLaneSegments,
-  DAY_LANE_DEFAULTS,
-  hourTicks,
-  layoutDayLane,
-  layoutDayLanes,
-  minuteToY,
-  placeColumns,
-  placeDayLaneItems,
-  placeTicks,
-  type DayLaneEntry,
-  type DayLaneItem,
-  type DayLaneItemContext,
-  type DayLaneLane,
-  type DayLaneLanesLayout,
-  type DayLaneLayout,
-  type DayLaneLayoutOptions,
-  type DayLaneOverflow,
-  type DayLanePlacedItem,
-  type DayLanePlacedTick,
-  type DayLaneSegment,
-  type DayLaneTick,
-} from "./components/day-lane.js";
+  completeDatePhrase,
+  datePhraseRange,
+  daysInRange,
+  formatDateRangeLabel,
+  parseDatePhrase,
+  type DatePhraseOptions,
+  type DatePhraseResult,
+} from "./components/date-phrase.js";
 export { default as RadioGroup } from "./components/RadioGroup.svelte";
 export type { RadioGroupOption } from "./components/radio-group.js";
 export { default as RefreshControl } from "./components/RefreshControl.svelte";
