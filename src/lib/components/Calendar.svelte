@@ -27,7 +27,9 @@
     month?: string;
     /** Inclusive range to highlight (e.g. the current selection). */
     selected?: DateRange | null;
-    /** Called with the picked date (YYYY-MM-DD) on click, Enter, or Space. */
+    /** Separate days to show selected, each on its own (no band). */
+    selectedDates?: readonly string[] | null;
+    /** Called with the clicked date (YYYY-MM-DD). */
     onpick?: (date: string) => void;
     /** Dates after this are disabled (still focusable, never picked);
      * paging into fully-later months is blocked. */
@@ -60,6 +62,7 @@
   let {
     month = $bindable(todayStr()),
     selected = null,
+    selectedDates = null,
     onpick = undefined,
     maxDate = null,
     previousMonthLabel = "Previous month",
@@ -214,78 +217,7 @@
     };
   });
 
-  // The busiest day among the rendered cells sets the default scale.
-  const activityMax = $derived.by(() => {
-    let max = 0;
-    for (const { date } of days) max = Math.max(max, countOf(date) ?? 0);
-    return max;
-  });
-
-  // A non-finite count (NaN from a failed conversion, Infinity) is no data,
-  // so it can't blank the other days' shades or reach a label.
-  function countOf(date: string): number | undefined {
-    const count = activity?.[date];
-    return count !== undefined && Number.isFinite(count) ? count : undefined;
-  }
-
-  function activityStepOf(date: string, count: number): number {
-    if (activityScale == null) return activityStep(count, activityMax);
-    const step = Math.round(activityScale(count, date));
-    return Number.isFinite(step) ? Math.min(4, Math.max(0, step)) : 0;
-  }
-
-  function dayLabel(
-    date: string,
-    index: number,
-    count: number | undefined,
-    matched: boolean,
-  ): string {
-    let label = strip ? formatDayLabel(date, locale) : formatDayCellLabel(date, locale);
-    // The strip shows the weekday, so its label names it too.
-    if (strip) label = `${weekdays[index % 7]}, ${label}`;
-    if (count != null) label += `, ${activityLabel(count)}`;
-    return matched ? `${label}, ${matchLabel}` : label;
-  }
-
-  // The strip scrolls inside itself, so a selected day late in the month
-  // can start out of view. After the month, selection or layout changes,
-  // scroll the track (never the page or focus) to show the focused day, else
-  // the first selected day.
-  let track = $state<HTMLElement | null>(null);
-  function reveal(cell: HTMLElement) {
-    if (track == null) return;
-    const box = track.getBoundingClientRect();
-    const rect = cell.getBoundingClientRect();
-    if (rect.left - 6 < box.left) track.scrollLeft -= box.left - rect.left + 6;
-    else if (rect.right + 6 > box.right) track.scrollLeft += rect.right - box.right + 6;
-  }
-
-  // Highlight only dates within maxDate so a range spanning past maxDate
-  // ends its band and end pill on maxDate rather than across disabled days.
-  const clampedSelected = $derived.by((): DateRange | null => {
-    if (selected == null) return null;
-    if (maxDate == null || selected.to <= maxDate) return selected;
-    if (selected.from > maxDate) return null;
-    return { from: selected.from, to: maxDate };
-  });
-
-  $effect(() => {
-    void [monthPrefix, clampedSelected?.from, clampedSelected?.to];
-    if (track == null) return;
-    // A focused day keeps its place, such as day 28 after it ends a range.
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && track.contains(active)) {
-      reveal(active);
-      return;
-    }
-    const cell = track.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (cell == null) {
-      // Nothing selected in this month: start it at day 1.
-      track.scrollLeft = 0;
-      return;
-    }
-    reveal(cell);
-  });
+  const pickedDates = $derived(new Set(selectedDates));
 
   function inRange(date: string): boolean {
     return clampedSelected != null && date >= clampedSelected.from && date <= clampedSelected.to;
@@ -429,49 +361,26 @@
       {/each}
     </div>
 
-    <div class="kit-calendar__grid" role="grid" aria-label={nav.headerLabel} bind:this={gridEl}>
-      {#each weeks as week, w (week[0])}
-        <div class="kit-calendar__week" role="row">
-          {#each week as date, d (date)}
-            {@const i = w * 7 + d}
-            {@const selectedDay = inRange(date)}
-            {@const disabledDay = isDisabled(date)}
-            {@const matched = matches?.(date) === true}
-            {@const count = countOf(date)}
-            {@const step = count == null ? 0 : activityStepOf(date, count)}
-            <!-- A button keeps native click, Enter, and Space; the gridcell
-                 role puts it in the grid. Disabled days use aria-disabled
-                 so the keys can still move focus onto and past them. -->
-            <button
-              class="kit-calendar__day kit-control-states"
-              class:outside={!date.startsWith(monthPrefix)}
-              class:today={date === today}
-              class:selected={selectedDay}
-              class:range-start={selectedDay && date === clampedSelected?.from}
-              class:range-end={selectedDay && date === clampedSelected?.to}
-              class:fill-above={selectedDay && i >= 7 && inRange(cells[i - 7]!)}
-              type="button"
-              role="gridcell"
-              data-date={date}
-              data-activity={step > 0 ? step : undefined}
-              tabindex={date === tabStop ? 0 : -1}
-              aria-label={dayLabel(date, i, count, matched)}
-              aria-selected={selectedDay}
-              aria-current={date === today ? "date" : undefined}
-              aria-disabled={disabledDay ? "true" : undefined}
-              onclick={() => {
-                if (!disabledDay) onpick?.(date);
-              }}
-              onfocus={() => (focusedDate = date)}
-              onkeydown={(event) => moveFocus(event, date)}
-            >
-              {Number.parseInt(date.slice(8), 10)}{#if matched}<span
-                  class="kit-calendar__match"
-                  aria-hidden="true"
-                ></span>{/if}
-            </button>
-          {/each}
-        </div>
+    <div class="kit-calendar__grid">
+      {#each cells as date, i (date)}
+        {@const picked = pickedDates.has(date)}
+        {@const selectedDay = picked || inRange(date)}
+        <button
+          class="kit-calendar__day kit-control-states"
+          class:outside={!date.startsWith(monthPrefix)}
+          class:today={date === today}
+          class:selected={selectedDay}
+          class:range-start={picked || (selectedDay && date === selected?.from)}
+          class:range-end={picked || (selectedDay && date === selected?.to)}
+          class:fill-above={selectedDay && i >= 7 && inRange(cells[i - 7]!)}
+          type="button"
+          disabled={maxDate != null && date > maxDate}
+          aria-label={formatDayLabel(date, locale)}
+          aria-pressed={selectedDay}
+          onclick={() => onpick?.(date)}
+        >
+          {Number.parseInt(date.slice(8), 10)}
+        </button>
       {/each}
     </div>
   {:else}
