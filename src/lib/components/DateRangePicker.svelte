@@ -376,8 +376,9 @@
     // adopt this draft as its own.
     customPending = customFrom !== "" && customTo === "";
     pendingFor = customPending ? selectionKey(selection) : null;
-    calMonth = clampDate(calAnchor, maxDate);
-    customMonth = clampDate(customTo || customFrom || defaultDate, maxDate);
+    calMonth = calAnchor;
+    // A set with no usable bounds still opens on its first day's month.
+    customMonth = customTo || customFrom || customDates?.[0] || todayStr();
   }
 
   let panelEl = $state<HTMLDivElement>();
