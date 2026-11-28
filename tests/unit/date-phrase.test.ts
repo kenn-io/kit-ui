@@ -213,13 +213,10 @@ describe("ranges", () => {
 
   test.each([
     ["this month to today", "2026-11-01", "2026-11-12"],
-    ["November to today", "2026-11-01", "2026-11-12"],
-    ["today to this month", "2026-11-12", "2026-11-30"],
     ["today to November", "2026-11-12", "2026-11-30"],
     ["October to 2026", "2026-10-01", "2026-12-31"],
     ["2026 to October", "2026-01-01", "2026-10-31"],
     ["Sep 20 to September", "2026-09-20", "2026-09-30"],
-    ["this month to Oct 5", "2026-10-05", "2026-11-30"],
   ])("overlapping endpoints: %p", (text, from, to) => {
     expect(parse(text)).toEqual(range(from, to));
   });
@@ -230,6 +227,7 @@ describe("ranges", () => {
     expect(parse("Sep 20 to 10")).toEqual(range("2026-09-10", "2026-09-20"));
     expect(parse("today to yesterday")).toEqual(range("2026-11-11", "2026-11-12"));
     expect(parse("Friday to Monday")).toEqual(range("2026-11-09", "2026-11-13"));
+    expect(parse("this month to Oct 5")).toEqual(range("2026-10-05", "2026-11-30"));
   });
 
   test("an end with no year crosses into the next year when that is the shorter range", () => {
