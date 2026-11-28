@@ -41,6 +41,59 @@ async function composingKey(page: Page, key: string) {
 }
 
 for (const picker of ["date-picker", "date-range-picker"] as const) {
+  test(`${picker}: delayed preview keeps calendar keyboard focus`, async ({ page }) => {
+    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+    await gotoPage(page, picker);
+    if (picker === "date-picker") {
+      await page.getByRole("button", { name: "Typed date" }).click();
+    } else {
+      await page
+        .getByTestId("typed-range-picker")
+        .locator(".kit-date-range-picker__trigger")
+        .click();
+      await page.getByRole("radio", { name: "Custom", exact: true }).click();
+    }
+    await page.clock.pauseAt(now);
+    await field(page).fill("Jun 10 2026");
+    const calendar = page.locator(".kit-calendar");
+    await calendar.locator('.kit-calendar__day[data-date="2026-06-15"]').focus();
+    await page.clock.runFor(150);
+    const focused = calendar.locator(".kit-calendar__day:focus");
+    await expect(focused).toHaveAttribute("data-date", "2026-06-10");
+    await page.keyboard.press("ArrowRight");
+    await expect(calendar.locator(".kit-calendar__day:focus")).toHaveAttribute(
+      "data-date",
+      "2026-06-11",
+    );
+  });
+}
+
+test("a preset preview keeps focus when it replaces the calendar tab", async ({ page }) => {
+  await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+  await gotoPage(page, "date-range-picker");
+  await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await page.getByRole("radio", { name: "Custom", exact: true }).click();
+  await page.clock.pauseAt(now);
+  await field(page).fill("last 30 days");
+  await page.locator('.kit-calendar__day[data-date="2026-06-15"]').focus();
+  await page.clock.runFor(150);
+  await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+  await expect(field(page)).toBeFocused();
+});
+
+test("clearing a bounded empty picker restores the maxDate month", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2025, 3, 15, 12));
+  await gotoPage(page, "date-picker");
+  await page.getByRole("button", { name: "Last day" }).click();
+  await field(page).fill("March 10 2025");
+  const calendar = page.locator(".kit-calendar");
+  await expect(calendar.locator(".kit-calendar__month")).toHaveText("March 2025");
+  await page.clock.setFixedTime(now);
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(calendar.locator(".kit-calendar__month")).toHaveText("April 2025");
+});
+
+for (const picker of ["date-picker", "date-range-picker"] as const) {
   test(`${picker}: a new preview restores days after month and year browsing`, async ({ page }) => {
     await gotoPage(page, picker);
     if (picker === "date-picker") {
@@ -266,10 +319,10 @@ test.describe("DateRangePicker", () => {
     await field(page).pressSequentially("last 3 Fridays");
     await field(page).press("Enter");
     await expect(summary(page)).toHaveText(
-      "No dates match that. Try “last 30 days” or “Sep 10 to Oct 20”.",
+      "No dates match that. Choose a range from the calendar.",
     );
     await expect(liveRegion(page)).toHaveText(
-      "No dates match that. Try “last 30 days” or “Sep 10 to Oct 20”.",
+      "No dates match that. Choose a range from the calendar.",
     );
     await expect(field(page)).toHaveAttribute("aria-invalid", "true");
     await expect(panel(page)).toBeVisible();
@@ -603,7 +656,7 @@ test.describe("DatePicker", () => {
     await open(page);
     await field(page).pressSequentially("next week");
     await field(page).press("Enter");
-    await expect(summary(page)).toHaveText("No date matches that. Try “tomorrow” or “Sep 10”.");
+    await expect(summary(page)).toHaveText("No date matches that. Choose one from the calendar.");
     await expect(dialog(page)).toBeVisible();
     await expect(readout(page)).toHaveText("null");
   });

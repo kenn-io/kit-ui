@@ -35,24 +35,24 @@ understands. `textEntry={false}` leaves the field out.
 
 ## Props
 
-| Prop                   | Type                     | Default                                               | Purpose                                                           |
-| ---------------------- | ------------------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `value`                | `string \| null`         | —                                                     | The chosen date (`YYYY-MM-DD`).                                   |
-| `onchange`             | `(date: string) => void` | —                                                     | Called with the picked date.                                      |
-| `placeholder`          | `string`                 | `"Choose a date"`                                     | Trigger text while no date is chosen.                             |
-| `ariaLabel`            | `string`                 | `"Date"`                                              | Trigger accessible name; the chosen date is appended.             |
-| `maxDate`              | `string \| null`         | `null`                                                | Disables later days (`YYYY-MM-DD`).                               |
-| `disabled`             | `boolean`                | `false`                                               | Disables the trigger.                                             |
-| `align`                | `"left" \| "right"`      | `"left"`                                              | Popover edge alignment.                                           |
-| `block`                | `boolean`                | `false`                                               | Stretches the trigger to its container.                           |
-| `dialogLabel`          | `string`                 | `"Select date"`                                       | Popover accessible name.                                          |
-| `locale`               | `string`                 | browser                                               | BCP 47 tag for the trigger label, calendar and typed month names. |
-| `textEntry`            | `boolean`                | `true`                                                | Show the text field for typing a date.                            |
-| `textEntryPlaceholder` | `string`                 | `"Type a date"`                                       | Text field placeholder.                                           |
-| `textEntryLabel`       | `string`                 | `"Type a date"`                                       | Text field accessible name.                                       |
-| `textEntryClearLabel`  | `string`                 | `"Clear"`                                             | Text field clear button label.                                    |
-| `textEntryHint`        | `string`                 | `"Type or select a date."`                            | Line under the field while nothing parses.                        |
-| `noMatchLabel`         | `string`                 | `"No date matches that. Try “tomorrow” or “Sep 10”."` | Shown on Enter when the text isn't a date.                        |
+| Prop                   | Type                     | Default                                                 | Purpose                                                           |
+| ---------------------- | ------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------- |
+| `value`                | `string \| null`         | —                                                       | The chosen date (`YYYY-MM-DD`).                                   |
+| `onchange`             | `(date: string) => void` | —                                                       | Called with the picked date.                                      |
+| `placeholder`          | `string`                 | `"Choose a date"`                                       | Trigger text while no date is chosen.                             |
+| `ariaLabel`            | `string`                 | `"Date"`                                                | Trigger accessible name; the chosen date is appended.             |
+| `maxDate`              | `string \| null`         | `null`                                                  | Disables later days (`YYYY-MM-DD`).                               |
+| `disabled`             | `boolean`                | `false`                                                 | Disables the trigger.                                             |
+| `align`                | `"left" \| "right"`      | `"left"`                                                | Popover edge alignment.                                           |
+| `block`                | `boolean`                | `false`                                                 | Stretches the trigger to its container.                           |
+| `dialogLabel`          | `string`                 | `"Select date"`                                         | Popover accessible name.                                          |
+| `locale`               | `string`                 | browser                                                 | BCP 47 tag for the trigger label, calendar and typed month names. |
+| `textEntry`            | `boolean`                | `true`                                                  | Show the text field for typing a date.                            |
+| `textEntryPlaceholder` | `string`                 | `"Type a date"`                                         | Text field placeholder.                                           |
+| `textEntryLabel`       | `string`                 | `"Type a date"`                                         | Text field accessible name.                                       |
+| `textEntryClearLabel`  | `string`                 | `"Clear"`                                               | Text field clear button label.                                    |
+| `textEntryHint`        | `string`                 | `"Type or select a date."`                              | Line under the field while nothing parses.                        |
+| `noMatchLabel`         | `string`                 | `"No date matches that. Choose one from the calendar."` | Shown on Enter when the text isn't a date.                        |
 
 It also forwards Calendar's navigation labels (`previousMonthLabel`,
 `nextMonthLabel`, and the rest of `CalendarNavLabels`).

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import {
   completeDatePhrase,
   DATE_PHRASE_MAX_LENGTH,

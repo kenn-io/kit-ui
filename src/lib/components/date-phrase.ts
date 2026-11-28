@@ -182,11 +182,6 @@ interface LocaleWords {
   weekdays: Map<string, number>;
   /** Order of day and month in the locale's numeric dates. */
   dayFirst: boolean;
-  /** Display names offered for completion, locale first then English. */
-  monthNames: string[];
-  weekdayNames: string[];
-  /** The locale's long weekday names, Sunday first, for set labels. */
-  weekdayLong: string[];
 }
 
 const ENGLISH_MONTHS = [
@@ -255,9 +250,6 @@ function localeWords(locale: string | undefined): LocaleWords {
 function buildLocaleWords(locale: string | undefined): LocaleWords {
   const months = new Map<string, number>();
   const weekdays = new Map<string, number>();
-  const monthNames: string[] = [];
-  const weekdayNames: string[] = [];
-  const weekdayLong: string[] = [];
   const add = <T>(map: Map<string, T>, name: string, value: T) => {
     const k = nameKey(name);
     // Only words: a locale whose "month name" is a number ("9月") adds nothing.
@@ -279,7 +271,6 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
         const date = new Date(2024, m, 1);
         const name = standalone.format(date);
         add(months, name, m);
-        if (style === "long" && WORD.test(nameKey(name))) monthNames.push(name);
         const part = inDate.formatToParts(date).find((p) => p.type === "month")?.value;
         if (part) add(months, part, m);
       }
@@ -288,8 +279,6 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
         // 2024-01-07 is a Sunday.
         const name = weekday.format(new Date(2024, 0, 7 + w));
         add(weekdays, name, w);
-        if (style === "long" && WORD.test(nameKey(name))) weekdayNames.push(name);
-        if (style === "long" && loc === locale) weekdayLong.push(name);
       }
     }
   }
@@ -313,9 +302,6 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
     months,
     weekdays,
     dayFirst: order[0] === "day",
-    monthNames: [...new Set([...monthNames, ...ENGLISH_MONTHS])],
-    weekdayNames: [...new Set([...weekdayNames, ...ENGLISH_WEEKDAYS])],
-    weekdayLong,
   };
 }
 

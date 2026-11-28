@@ -61,7 +61,7 @@
     textEntryLabel = "Type a date",
     textEntryClearLabel = "Clear",
     textEntryHint = "Type or select a date.",
-    noMatchLabel = "No date matches that. Try “tomorrow” or “Sep 10”.",
+    noMatchLabel = "No date matches that. Choose one from the calendar.",
     ...calendarLabels
   }: Props = $props();
 
@@ -113,16 +113,28 @@
     clearTimeout(previewTimer);
     if (phrase.trim() === "") {
       // Emptied: back to the chosen date's month.
-      if (preview) month = value ?? todayStr();
+      if (preview) {
+        const initial = value ?? todayStr();
+        month = maxDate != null && initial > maxDate ? maxDate : initial;
+      }
       preview = null;
       return;
     }
     const next = typed;
     if (!next) return;
-    previewTimer = setTimeout(() => {
+    previewTimer = setTimeout(async () => {
+      const restoreFocus = panelEl
+        ?.querySelector(".kit-calendar")
+        ?.contains(document.activeElement);
       preview = next;
       previewRevision++;
       month = next;
+      await tick();
+      // A keyed remount resets the chooser. Restore focus only if the old
+      // calendar held it and no other element has taken it in the meantime.
+      if (restoreFocus && open && document.activeElement === document.body) {
+        calendar?.focus({ preventScroll: true });
+      }
     }, 100);
   }
 

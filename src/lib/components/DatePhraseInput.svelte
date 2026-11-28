@@ -12,8 +12,7 @@
 <script lang="ts">
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import XIcon from "@lucide/svelte/icons/x";
-  import { tick } from "svelte";
-  import { completeDatePhrase, DATE_PHRASE_MAX_LENGTH } from "./date-phrase.js";
+  import { isComposingKey } from "../utils/ime.js";
   import TextInput from "./TextInput.svelte";
 
   interface Props {
@@ -112,7 +111,7 @@
   function handleKeydown(event: KeyboardEvent): void {
     // Keys that confirm an IME composition (Japanese, Chinese, Korean) belong
     // to the input method, not to us.
-    if (event.isComposing || event.keyCode === 229) return;
+    if (isComposingKey(event)) return;
     if (event.key === "Enter") {
       event.preventDefault();
       onsubmit?.();

@@ -126,7 +126,7 @@
     textEntryLabel = "Type dates",
     textEntryClearLabel = "Clear",
     textEntryHint = "Type or select dates.",
-    noMatchLabel = "No dates match that. Try “last 30 days” or “Sep 10 to Oct 20”.",
+    noMatchLabel = "No dates match that. Choose a range from the calendar.",
     dayCountLabel = (count: number) => (count === 1 ? "1 day" : `${count} days`),
     dateSets = false,
     weekendsLabel = "Weekends",
@@ -176,6 +176,7 @@
   let noMatch = $state(false);
   let previewRevision = $state(0);
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let phraseInput = $state<HTMLInputElement>();
 
   const typed = $derived.by((): TypedPick | null => {
     const result = parseDatePhrase(phrase, {
@@ -228,18 +229,26 @@
     clearTimeout(previewTimer);
     if (phrase.trim() === "") {
       // Emptied: back to the draft, and to the month that shows it.
-      if (typedPreview) customMonth = customTo || customFrom || todayStr();
+      if (typedPreview) customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
       typedPreview = null;
       return;
     }
     const next = typed;
     if (!next) return;
-    previewTimer = setTimeout(() => {
+    previewTimer = setTimeout(async () => {
+      const restoreFocus = panelEl
+        ?.querySelector(".kit-calendar")
+        ?.contains(document.activeElement);
       typedPreview = next;
       previewRevision++;
       // A preset match previews as its pill; anything else on the calendar.
       tab = next.preset ? "relative" : "custom";
       customMonth = next.from;
+      await tick();
+      if (restoreFocus && open && document.activeElement === document.body) {
+        if (next.preset) phraseInput?.focus({ preventScroll: true });
+        else calendar?.focus({ preventScroll: true });
+      }
     }, 100);
   }
 
@@ -579,6 +588,7 @@
       {#if textEntry}
         <DatePhraseInput
           bind:value={phrase}
+          bind:inputEl={phraseInput}
           class="kit-date-range-picker__phrase"
           placeholder={textEntryPlaceholder}
           ariaLabel={textEntryLabel}

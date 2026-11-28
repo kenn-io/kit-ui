@@ -145,15 +145,13 @@ parseDatePhrase(text: string, options?: {
   weekdaysLabel?: string;
 }): DatePhraseResult;
 
-completeDatePhrase(text: string, options?: { locale?: string; sets?: boolean }): string;
-datePhraseRange(result: DatePhraseResult): DateRange | null; // a date is a one-day range; a set spans first to last
-DATE_SET_MAX_DAYS; // 366: a bigger set is no match
-DATE_PHRASE_MAX_LENGTH; // 200: longer text is no match / no suggestion
+datePhraseRange(result: DatePhraseResult): DateRange | null; // a date is a one-day range
 ```
 
 Dates are local-timezone `YYYY-MM-DD` strings, like the rest of
 `date-range.ts`. Case, extra spaces, commas, ordinals ("10th") and
-abbreviations ("Sept.", "thurs") don't matter.
+abbreviations ("Sept.", "thurs") don't matter. Text longer than 200
+characters is no match.
 
 | You type                                               | You get                                                     |
 | ------------------------------------------------------ | ----------------------------------------------------------- |
