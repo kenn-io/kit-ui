@@ -73,7 +73,9 @@ export declare const DATE_SET_MAX_DAYS = 366;
  * A missing year is the current year (the other end's year inside a range;
  * last year for "since <month>" that would otherwise start after today).
  * When only the end names a year, the start takes it ("Jan to Mar 2025").
- * Two-digit years slide around today. A range typed backwards is swapped.
+ * Two-digit years slide around today. A range runs from the start of the first
+ * phrase to the end of the second (on Nov 12, "this month to today" is
+ * Nov 1–12); only ends typed out of order are swapped.
  * Years before 1000 or more than 100 past today's are no match.
  * A single date outside maxDate/earliestDate is no match; a range is
  * clamped to them, and is no match when nothing is left.

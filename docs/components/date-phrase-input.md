@@ -151,8 +151,10 @@ characters is no match.
   it first ("Dec 20 - Jan 5 2027"). An end with no year that falls
   before the start reads as the next year when that gives the shorter range
   ("Dec 20 to Jan 5"), and otherwise as a range typed backwards, which is
-  swapped ("Oct 20 to Sep 10"). "since October" typed in February means last
-  October.
+  swapped ("Oct 20 to Sep 10"). A range runs from the start of the first phrase
+  to the end of the second (on Nov 12, "this month to today" is Nov 1–12); only
+  ends typed out of order are swapped. "since October" typed in February means
+  last October.
 - Two-digit years slide around today: up to 20 years ahead, otherwise the
   past century (in 2026, "46" is 2046 and "47" is 1947). They work bare in
   numeric dates ("10/9/26"); after a month name they need an apostrophe

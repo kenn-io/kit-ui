@@ -597,8 +597,9 @@ function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
   }
   if (day === null && !parseSpan(rightText, ctx, hint)) return null;
   // Typed backwards ("Oct 20 to Sep 10") swaps the ends.
-  const from = left.from < right.from ? left.from : right.from;
-  const to = left.to > right.to ? left.to : right.to;
+  const forward = left.from <= right.to;
+  const from = forward ? left.from : right.from;
+  const to = forward ? right.to : left.to;
   return { from, to, single: false, explicitYear: true };
 }
 
@@ -824,7 +825,9 @@ function bound(date: string | null | undefined): string | null {
  * A missing year is the current year (the other end's year inside a range;
  * last year for "since <month>" that would otherwise start after today).
  * When only the end names a year, the start takes it ("Jan to Mar 2025").
- * Two-digit years slide around today. A range typed backwards is swapped.
+ * Two-digit years slide around today. A range runs from the start of the first
+ * phrase to the end of the second (on Nov 12, "this month to today" is
+ * Nov 1–12); only ends typed out of order are swapped.
  * Years before 1000 or more than 100 past today's are no match.
  * A single date outside maxDate/earliestDate is no match; a range is
  * clamped to them, and is no match when nothing is left.
