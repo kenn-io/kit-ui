@@ -228,6 +228,15 @@ describe("ranges", () => {
     expect(parse("since Sep 10")).toEqual(range("2026-09-10", "2026-11-12"));
     expect(parse("since last week")).toEqual(range("2026-11-02", "2026-11-12"));
     expect(parse("since 2025")).toEqual(range("2025-01-01", "2026-11-12"));
+    expect(parse("since Friday", { today: "2026-06-15", weekStart: "sunday" })).toEqual(
+      range("2026-06-12", "2026-06-15"),
+    );
+    expect(parse("since Monday", { today: "2026-06-15" })).toEqual(
+      range("2026-06-15", "2026-06-15"),
+    );
+    expect(parse("since Friday", { today: "2026-06-15", maxDate: "2026-06-14" })).toEqual(
+      range("2026-06-12", "2026-06-14"),
+    );
   });
 
   test("since a month that hasn't started yet this year means last year's", () => {

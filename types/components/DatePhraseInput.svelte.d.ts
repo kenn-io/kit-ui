@@ -14,9 +14,6 @@ interface Props {
     summary?: string;
     /** Shown under the field while `summary` is empty; never announced. */
     hint?: string;
-    /** Appended to a non-empty `summary`, in the same visible and announced
-     * line, e.g. how to apply the result. */
-    instruction?: string;
     /** The summary is a no-match message: styles it and marks the field
      * aria-invalid. */
     invalid?: boolean;

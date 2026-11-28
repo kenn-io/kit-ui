@@ -613,7 +613,10 @@ function parseExpr(text: string, ctx: Ctx): Span | null {
   if (since) {
     let start = parseSpan(since[1]!, ctx);
     if (start && !start.explicitYear && start.from > ctx.today) {
-      start = parseSpan(since[1]!, ctx, ctx.year - 1);
+      // A bare weekday ignores the year hint: it means last week's.
+      start = ctx.words.weekdays.has(since[1]!)
+        ? single(addDays(start.from, -7))
+        : parseSpan(since[1]!, ctx, ctx.year - 1);
     }
     return start ? { from: start.from, to: ctx.today, single: false, explicitYear: true } : null;
   }
@@ -626,19 +629,15 @@ function parseExpr(text: string, ctx: Ctx): Span | null {
     body = body.slice(8);
     seps.unshift(" and ");
   }
+  // Last, an unspaced hyphen: "Sep 10-20", "Sep 10-Oct 20". Only with a word
+  // in the text, so an invalid numeric date ("2026-13-01") never splits into
+  // a year and a different date.
+  if (/\p{L}/u.test(body)) seps.push("-");
   for (const sep of seps) {
     for (const [l, r] of splits(body, sep)) {
       const joined = joinPair(l, r, ctx);
       if (joined) return joined;
     }
-  }
-  // An unspaced hyphen: "Sep 10-20", "Sep 10-Oct 20". Only with a word in
-  // the text, so an invalid numeric date ("2026-13-01") never splits into
-  // a year and a different date.
-  if (!/\p{L}/u.test(body)) return null;
-  for (const [l, r] of splits(body, "-")) {
-    const joined = joinPair(l, r, ctx);
-    if (joined) return joined;
   }
   return null;
 }
@@ -873,7 +872,7 @@ function parseOrdinary(
   const to = hi && span.to > hi ? hi : span.to;
   if (from > to) return NONE;
   // A window the bounds cut short no longer ends today with its full length.
-  if (span.rolling && from === span.from && to === span.to) {
+  if (span.rolling && to === span.to) {
     return { kind: "range", from, to, rollingDays: daysInRange(from, to) };
   }
   return { kind: "range", from, to };

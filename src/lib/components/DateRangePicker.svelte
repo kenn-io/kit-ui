@@ -216,7 +216,10 @@
   const phraseSummary = $derived.by(() => {
     if (noMatch) return noMatchLabel;
     const shown = typed ?? typedPreview;
-    return shown ? describe(shown) : "";
+    if (!shown) return "";
+    const label = describe(shown);
+    // Only the current parse is what Enter applies.
+    return typed && applyLabel ? `${label} ${applyLabel}` : label;
   });
 
   function resetPhrase(): void {
@@ -592,7 +595,6 @@
           ariaLabel={textEntryLabel}
           clearLabel={textEntryClearLabel}
           summary={phraseSummary}
-          instruction={typed ? applyLabel : ""}
           hint={textEntryHint}
           invalid={noMatch}
           {locale}

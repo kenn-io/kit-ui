@@ -27,9 +27,6 @@
     summary?: string;
     /** Shown under the field while `summary` is empty; never announced. */
     hint?: string;
-    /** Appended to a non-empty `summary`, in the same visible and announced
-     * line, e.g. how to apply the result. */
-    instruction?: string;
     /** The summary is a no-match message: styles it and marks the field
      * aria-invalid. */
     invalid?: boolean;
@@ -59,7 +56,6 @@
     clearLabel = "Clear",
     summary = "",
     hint = "",
-    instruction = "",
     invalid = false,
     locale = undefined,
     sets = false,
@@ -72,7 +68,6 @@
   }: Props = $props();
 
   const summaryId = $props.id();
-  const announced = $derived(summary && instruction ? `${summary} ${instruction}` : summary);
 
   // Ghost text shows only where it reads as the end of the typed word: the
   // field is focused, the caret sits at the end, and the text isn't
@@ -195,7 +190,7 @@
     class:kit-date-phrase-input__summary--invalid={invalid}
   >
     <!-- Keep the live child mounted, with the idle hint outside it. -->
-    <span aria-live="polite">{announced}</span>
+    <span aria-live="polite">{summary}</span>
     {#if !summary}
       {hint}
     {/if}

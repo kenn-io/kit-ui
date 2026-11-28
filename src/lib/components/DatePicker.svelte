@@ -98,7 +98,10 @@
   const summary = $derived.by(() => {
     if (noMatch) return noMatchLabel;
     const shown = typed ?? preview;
-    return shown ? formatDayLabel(shown, locale) : "";
+    if (!shown) return "";
+    const label = formatDayLabel(shown, locale);
+    // Only the current parse is what Enter applies.
+    return typed && applyLabel ? `${label} ${applyLabel}` : label;
   });
 
   function resetPhrase(): void {
@@ -225,7 +228,6 @@
           ariaLabel={textEntryLabel}
           clearLabel={textEntryClearLabel}
           {summary}
-          instruction={typed ? applyLabel : ""}
           hint={textEntryHint}
           invalid={noMatch}
           {locale}
