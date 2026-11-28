@@ -36,29 +36,15 @@ understands. `textEntry={false}` leaves the field out. This field is the one
 `input` in the panel: the Custom tab's From/To stay readouts, and there are
 no native date inputs.
 
-**Typed windows and presets**: a rolling window ending today ("last 30
-days", "past 2 weeks", "today") whose length in days equals an offered
-preset's `days` commits that preset through the same path as clicking its
-pill: `onSelect` gets `{ mode: "relative", days }`, the pill lights, and the
-trigger shows the preset's `longLabel`. While it previews, the Relative tab
-lights that pill and the summary leads with the `longLabel`. Any other
-length, a window the bounds cut short, or a picker with `presets={[]}`
-commits a `custom` range. Months and years count their real days, so "last
-3 months" (about 92 days) doesn't match a 90-day preset.
-
-**Sets** (`dateSets`, off by default): typed text can also pick separate
-days, such as "last 3 Fridays" or "weekends since October". The Custom tab
-marks each day on its own, the summary reads "Fridays · Oct 30 – Nov 13,
-2026 · 3 days", and Enter commits a `custom` selection with two extra
-fields: `dates`, the days in order, and `label`, their name. `from` and `to`
-are the first and last day, so `resolveRange()` and code that reads only
-`from`/`to` see the span the set covers. An app that turns on `dateSets`
-should check `selection.mode === "custom" && selection.dates` and filter by
-those days; passing that selection back in shows the set again (trigger
-"Fridays · 3 days"). Clicking a day starts a normal two-click pick. Without
-`dateSets` nothing emits `dates`, so existing apps see no change. A
-`selection` that carries `dates` is still shown as a set even when
-`dateSets` is off.
+**Typed windows and presets**: a rolling window of days or weeks ending
+today ("last 30 days", "past 2 weeks", "today") whose length in days equals
+an offered preset's `days` commits that preset through the same path as
+clicking its pill: `onSelect` gets `{ mode: "relative", days }`. While it
+previews, the Relative tab shows that pill and the summary leads with the
+preset's `longLabel`. Any other length, a window `maxDate` cuts short, or a
+picker with `presets={[]}` commits a `custom` range. Month and year phrases
+("last 3 months", "this month") always commit a `custom` range, even when
+their day count equals a preset's.
 
 The mode tabs (Relative / Calendar / Custom) are a normal SegmentedControl.
 The chosen mode's options (7d … All, or Day / Week / Month) are a lower tier

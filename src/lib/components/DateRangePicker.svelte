@@ -175,7 +175,7 @@
   let typedPreview = $state<TypedPick | null>(null);
   let noMatch = $state(false);
   let previewRevision = $state(0);
-  let previewOrigin: { tab: RangeMode; selection: string } | null = null;
+  let previewOrigin: RangeMode | null = null;
 
   const typed = $derived.by((): TypedPick | null => {
     const result = parseDatePhrase(phrase, {
@@ -224,7 +224,7 @@
   }
 
   function cancelPhrase(): void {
-    if (previewOrigin) tab = previewOrigin.tab;
+    if (previewOrigin) tab = previewOrigin;
     resetPhrase();
   }
 
@@ -238,7 +238,7 @@
     }
     const next = typed;
     if (!next) return;
-    previewOrigin ??= { tab, selection: selectionKey(selection) };
+    previewOrigin ??= tab;
     typedPreview = next;
     previewRevision++;
     // A preset match previews as its pill; anything else on the calendar.

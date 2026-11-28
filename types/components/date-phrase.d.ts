@@ -36,10 +36,11 @@ export type DatePhraseResult = {
     kind: "range";
     from: string;
     to: string;
-    /** Set when the text was a rolling window ending today ("last 30
-     * days", "past 2 weeks"): its length in days, today included, so a
-     * picker can match it to a relative preset. Absent for anything
-     * else, including a window cut short by the bounds. */
+    /** Set when the text was a rolling window of days or weeks ending
+     * today ("last 30 days", "past 2 weeks"): its length in days, today
+     * included, so a picker can match it to a relative preset. Absent for
+     * anything else, including month and year windows ("last 3 months")
+     * and a window cut short by the bounds. */
     rollingDays?: number;
 } | {
     kind: "dates";

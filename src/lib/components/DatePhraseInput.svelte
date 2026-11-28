@@ -214,7 +214,6 @@
   }
 
   .kit-date-phrase-input__field {
-    position: relative;
     font-size: var(--font-size-sm);
   }
 

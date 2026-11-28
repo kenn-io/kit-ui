@@ -167,54 +167,11 @@ characters is no match.
   English names always work too. Names are always Gregorian, whatever the
   locale's default calendar. Relative words (`today`, `last`, `since`,
   `ago`, `to`, ...) are English only for now.
-- A single date outside `earliestDate`/`maxDate` is no match. A range is
-  clamped to them, and is no match when nothing is left.
-- Not supported, and always no match rather than a wrong range: times of day ("tomorrow at 5pm"); non-Gregorian calendars and era years
-  (Buddhist-era "2569", Persian or Islamic month names); and CJK numeric month
-  forms ("9月10日").
-
-## Sets of separate days (`sets: true`)
-
-With `sets`, phrases that pick separate days return `{ kind: "dates" }`:
-the days ascending and unique, and a `label` for a summary. `kind: "dates"`
-only ever comes back with `sets` on; without it these phrases stay no match.
-Sets are read only after the ordinary grammar finds nothing, so turning
-`sets` on never changes what a phrase that already parses means ("mars 2026"
-in French stays March).
-
-| You type                                                       | You get                                  |
-| -------------------------------------------------------------- | ---------------------------------------- |
-| `last 3 Fridays`, `past 2 weekends`, `last 5 weekdays`         | The N most recent, on or before today    |
-| `next 2 Mondays`, `next 1 weekends`                            | The N nearest after today                |
-| `this weekend`, `next weekend`, `last weekend`                 | That week's Saturday and Sunday          |
-| `Fridays in October`, `weekends in Feb 2028`                   | Those days in that month or year         |
-| `weekends since October`, `weekdays since Monday`              | Those days from then through today       |
-| `Sundays last month`, `weekdays this year`                     | Those days in that calendar period       |
-| `Mondays from Sep 1 to Sep 30`, `Mondays between Sep 1 and 14` | Those days in any range the parser reads |
-| `every Friday in October`, `all weekdays since Monday`         | `every`/`all` also take the singular     |
-
-- A plural weekday is an English name or abbreviation plus "s" ("Fridays",
-  "fris"), in any locale. In other languages, type the English plural or
-  `every`/`all` with the locale's singular name ("every Freitag in
-  October"); a locale name never takes the "s".
-- "Weekends" are Saturday and Sunday, "weekdays" Monday to Friday, whatever
-  `weekStart` is. `next N weekends` counts whole weekends from the first
-  Saturday after today, while `last N weekends` takes the most recent
-  weekend days on or before today, so on a Saturday it starts with that
-  Saturday alone. On a Sunday, "this weekend" is the one that started the
-  day before.
-- `last Friday` is the Friday of the previous week (a single date), while
-  `last 1 Fridays` is the most recent Friday on or before today, which is
-  today on a Friday.
-- Bare `weekends`, `weekdays` or `Fridays` with no window stay no match.
-- The label is the weekday's singular name in the locale, with an English
-  plural "s" ("Fridays" in English, "Freitag" in German), or
-  `weekendsLabel`/`weekdaysLabel`.
-- Days outside `earliestDate`/`maxDate` drop out; no days left is no
-  match. N and the set are capped at 366 days.
-
-`completeDatePhrase()` returns the rest of the word being typed, or `""`:
-nothing after a space or digits, or once the word is complete. It suggests by
-context: units after a number ("last 3 w" → "eeks"), "ago" after a unit,
-periods and weekdays after `last`/`this`/`next`, and otherwise keywords,
-then month names, then weekday names.
+- A single date after `maxDate` is no match. A range is clamped to it, and
+  is no match when nothing is left. No prop sets a lower bound:
+  DateRangePicker's `earliestDate` only anchors the All preset.
+- Not supported, and always no match rather than a wrong range: sets of
+  separate days ("last 3 Fridays", "weekends since October"); times of day
+  ("tomorrow at 5pm"); non-Gregorian calendars and era years (Buddhist-era
+  "2569", Persian or Islamic month names); and CJK numeric month forms
+  ("9月10日").
