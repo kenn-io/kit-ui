@@ -936,3 +936,35 @@ test("SelectDropdown, MenuContent, and VirtualList render draggable horizontal o
   await verifySelfHorizontalDrag('.kit-menu__content[aria-label="Task actions"]');
   await page.keyboard.press("Escape");
 });
+
+test("shows thumbs on hover when the attachment starts under a pointer already inside the host", async ({
+  page,
+}) => {
+  await gotoPage(page, "scroll-box");
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "late-host";
+    host.style.cssText =
+      "position:fixed;left:100px;top:100px;width:300px;height:200px;z-index:1000;overflow:hidden;background:var(--bg-surface)";
+    const viewport = document.createElement("div");
+    viewport.id = "late-viewport";
+    viewport.style.cssText = "height:100%;overflow-y:auto";
+    const content = document.createElement("div");
+    content.style.height = "800px";
+    viewport.append(content);
+    host.append(viewport);
+    document.body.append(host);
+  });
+
+  // The pointer enters the host before overlayScrollbars attaches, as when
+  // an app re-runs the attachment on a frame the pointer is already over.
+  await page.mouse.move(250, 200);
+  await page.evaluate(async () => {
+    const { overlayScrollbars } = await import("/src/lib/utils/overlay-scrollbars.ts");
+    const host = document.querySelector<HTMLElement>("#late-host")!;
+    overlayScrollbars({ axis: "y", host })(document.querySelector<HTMLElement>("#late-viewport")!);
+  });
+  await page.mouse.move(260, 210);
+
+  await expect(page.locator('#late-host .kit-scrollbar--y[data-visible="true"]')).toBeVisible();
+});

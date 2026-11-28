@@ -655,8 +655,10 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       scheduleHide();
     }
 
-    function onPointerEnter(event: PointerEvent): void {
-      if (event.pointerType === "touch") return;
+    // Also bound to pointermove: when the attachment starts while the pointer
+    // is already inside hoverTarget, no pointerenter arrives until it leaves.
+    function onPointerInside(event: PointerEvent): void {
+      if (event.pointerType === "touch" || hovered) return;
       hovered = true;
       update();
     }
@@ -923,7 +925,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     });
 
     viewport.addEventListener("scroll", onScroll, { passive: true });
-    hoverTarget.addEventListener("pointerenter", onPointerEnter);
+    hoverTarget.addEventListener("pointerenter", onPointerInside);
+    hoverTarget.addEventListener("pointermove", onPointerInside);
     hoverTarget.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("resize", schedule);
 
@@ -933,7 +936,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       cancelAnimationFrame(frame);
       clearTimeout(hideTimer);
       viewport.removeEventListener("scroll", onScroll);
-      hoverTarget.removeEventListener("pointerenter", onPointerEnter);
+      hoverTarget.removeEventListener("pointerenter", onPointerInside);
+      hoverTarget.removeEventListener("pointermove", onPointerInside);
       hoverTarget.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("resize", schedule);
       resizeObserver?.disconnect();
