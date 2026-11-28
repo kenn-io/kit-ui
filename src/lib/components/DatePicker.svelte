@@ -79,19 +79,16 @@
 
   // Typed entry. `phrase` is the text; `typed` is the date it parses to
   // right now, and `preview` is what the calendar shows as the pending
-  // pick. The preview follows the text after a short pause and holds while
+  // pick. The preview follows valid text and holds while
   // a phrase is incomplete, so the grid doesn't flicker on every keystroke.
   // Nothing commits until Enter.
   let phrase = $state("");
   let preview = $state<string | null>(null);
   let noMatch = $state(false);
   let previewRevision = $state(0);
-  let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const typed = $derived.by(() => {
-    const result = parseDatePhrase(phrase, { locale, maxDate });
-    return result.kind === "date" ? result.date : null;
-  });
+  const parsed = $derived(parseDatePhrase(phrase, { locale, maxDate }));
+  const typed = $derived(parsed.kind === "date" ? parsed.date : null);
 
   // Describes what the calendar shows: the current parse, or the preview
   // held while the text is incomplete, so the line and the grid agree.
@@ -102,7 +99,6 @@
   });
 
   function resetPhrase(): void {
-    clearTimeout(previewTimer);
     phrase = "";
     preview = null;
     noMatch = false;
@@ -110,7 +106,6 @@
 
   function handlePhraseInput(): void {
     noMatch = false;
-    clearTimeout(previewTimer);
     if (phrase.trim() === "") {
       // Emptied: back to the chosen date's month.
       if (preview) {
@@ -120,22 +115,11 @@
       preview = null;
       return;
     }
-    const next = typed;
-    if (!next) return;
-    previewTimer = setTimeout(async () => {
-      const restoreFocus = panelEl
-        ?.querySelector(".kit-calendar")
-        ?.contains(document.activeElement);
-      preview = next;
-      previewRevision++;
-      month = next;
-      await tick();
-      // A keyed remount resets the chooser. Restore focus only if the old
-      // calendar held it and no other element has taken it in the meantime.
-      if (restoreFocus && open && document.activeElement === document.body) {
-        calendar?.focus({ preventScroll: true });
-      }
-    }, 100);
+    if (parsed.kind === "range") preview = null;
+    if (!typed) return;
+    preview = typed;
+    previewRevision++;
+    month = typed;
   }
 
   function submitPhrase(): void {

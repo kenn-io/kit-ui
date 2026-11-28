@@ -515,7 +515,7 @@ function parseCore(text: string, ctx: Ctx, yearHint?: number): Span | null {
     const u = n === 3 ? unit(c) : unit(b);
     if (amount !== null && u && (n === 3 || a === "past")) {
       const start = shift(ctx.today, u, -amount);
-      return start ? { ...range(addDays(start, 1), ctx.today), rolling: true } : null;
+      return start ? { ...range(addDays(start, 1), ctx.today), rolling: /day|week/.test(u) } : null;
     }
   }
   // Rolling windows starting today: "next 10 days".

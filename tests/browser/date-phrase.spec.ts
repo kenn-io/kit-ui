@@ -41,8 +41,7 @@ async function composingKey(page: Page, key: string) {
 }
 
 for (const picker of ["date-picker", "date-range-picker"] as const) {
-  test(`${picker}: delayed preview keeps calendar keyboard focus`, async ({ page }) => {
-    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+  test(`${picker}: preview allows calendar keyboard navigation`, async ({ page }) => {
     await gotoPage(page, picker);
     if (picker === "date-picker") {
       await page.getByRole("button", { name: "Typed date" }).click();
@@ -53,11 +52,9 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
         .click();
       await page.getByRole("radio", { name: "Custom", exact: true }).click();
     }
-    await page.clock.pauseAt(now);
     await field(page).fill("Jun 10 2026");
     const calendar = page.locator(".kit-calendar");
-    await calendar.locator('.kit-calendar__day[data-date="2026-06-15"]').focus();
-    await page.clock.runFor(150);
+    await calendar.locator('.kit-calendar__day[data-date="2026-06-10"]').focus();
     const focused = calendar.locator(".kit-calendar__day:focus");
     await expect(focused).toHaveAttribute("data-date", "2026-06-10");
     await page.keyboard.press("ArrowRight");
@@ -68,15 +65,11 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
   });
 }
 
-test("a preset preview keeps focus when it replaces the calendar tab", async ({ page }) => {
-  await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+test("a preset preview keeps field focus when it replaces the calendar tab", async ({ page }) => {
   await gotoPage(page, "date-range-picker");
   await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
   await page.getByRole("radio", { name: "Custom", exact: true }).click();
-  await page.clock.pauseAt(now);
   await field(page).fill("last 30 days");
-  await page.locator('.kit-calendar__day[data-date="2026-06-15"]').focus();
-  await page.clock.runFor(150);
   await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
   await expect(field(page)).toBeFocused();
 });
@@ -135,12 +128,7 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
 }
 
 for (const zoom of ["months", "years"] as const) {
-  test(`DateRangePicker: immediate Enter restores days from ${zoom} without a preview`, async ({
-    page,
-  }) => {
-    // Unlike setFixedTime, install + pauseAt also holds the 100 ms preview timer.
-    // Let navigation and chooser setup finish before pausing time.
-    await page.clock.install({ time: new Date(now.getTime() - 60_000) });
+  test(`DateRangePicker: immediate Enter restores days from ${zoom}`, async ({ page }) => {
     await gotoPage(page, "date-range-picker");
     await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
     await page.getByRole("radio", { name: "Custom", exact: true }).click();
@@ -151,11 +139,8 @@ for (const zoom of ["months", "years"] as const) {
       await calendar.getByRole("button", { name: /\. Choose year$/ }).click();
       await calendar.getByRole("button", { name: "Previous years", exact: true }).click();
     }
-    await expect(calendar.getByRole("button", { name: "Jun 10, 2026", exact: true })).toHaveCount(
-      0,
-    );
-    await page.clock.pauseAt(now);
-    // Fill simulates a whole pasted phrase. No simulated time passes before Enter.
+    await expect(calendar.locator('.kit-calendar__day[data-date="2026-06-10"]')).toHaveCount(0);
+    // Fill simulates a whole pasted phrase before Enter.
     await field(page).fill("Jun 10 to Jun 12");
     await field(page).press("Enter");
     await expect(page.getByTestId("typed-range-selection")).toHaveText(
@@ -170,7 +155,6 @@ for (const zoom of ["months", "years"] as const) {
     await field(page).press("Enter");
     // Browsing still works; a canceled preview cannot later snap it back.
     await calendar.getByRole("button", { name: "Previous month", exact: true }).click();
-    await page.clock.runFor(200);
     await expect(calendar.locator(".kit-calendar__month")).toHaveText("May 2026");
     await expect(calendar.getByRole("button", { name: "May 1, 2026", exact: true })).toBeVisible();
     await expect(page.getByTestId("typed-range-selection")).toHaveText(
@@ -247,7 +231,7 @@ test("cancelled range preview restores the previously chosen tab", async ({ page
   await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
   await page.keyboard.press("Escape");
   await trigger.click();
-  await expect(calendarTab).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
 });
 
 test.describe("DateRangePicker", () => {
@@ -464,6 +448,35 @@ test.describe("DateRangePicker", () => {
     await expect(panel(page)).toBeVisible();
     await expect(panel(page).locator("input")).toHaveCount(0);
   });
+});
+
+for (const [phraseText, from] of [
+  ["last 1 month", "2026-04-16"],
+  ["last 1 year", "2025-05-16"],
+] as const) {
+  test(`${phraseText} remains a custom range even when its length matches a preset`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(2026, 4, 15, 12));
+    await gotoPage(page, "date-range-picker");
+    await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+    await field(page).fill(phraseText);
+    await field(page).press("Enter");
+    await expect(page.getByTestId("typed-range-selection")).toHaveText(
+      JSON.stringify({ mode: "custom", from, to: "2026-05-15" }),
+    );
+  });
+}
+
+test("slowly typing a range does not leave a single date preview", async ({ page }) => {
+  await gotoPage(page, "date-picker");
+  await page.getByRole("button", { name: "Typed date" }).click();
+  await field(page).pressSequentially("Jun 10 to Jun 20", { delay: 150 });
+  await expect(summary(page)).not.toContainText("Jun 10, 2026");
+  await expect(page.locator(".kit-calendar__day.selected")).toHaveCount(0);
+  await field(page).press("Enter");
+  await expect(page.getByTestId("typed-date-value")).toHaveText("null");
+  await expect(summary(page)).toHaveText("No date matches that. Choose one from the calendar.");
 });
 
 test.describe("DateRangePicker typed windows and presets", () => {

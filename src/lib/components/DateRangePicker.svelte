@@ -165,7 +165,7 @@
 
   // Typed entry. `phrase` is the text and `typed` the range it parses to
   // right now (a single date is a one-day range). `typedPreview` is what the
-  // Custom tab shows as its draft: it follows the text after a short pause
+  // Custom tab shows as its draft: it follows valid text
   // and holds while a phrase is incomplete, so the grid doesn't flicker on
   // every keystroke. Nothing commits until Enter.
   let phrase = $state("");
@@ -175,10 +175,7 @@
   let typedPreview = $state<TypedPick | null>(null);
   let noMatch = $state(false);
   let previewRevision = $state(0);
-  let previewTimer: ReturnType<typeof setTimeout> | undefined;
   let previewOrigin: { tab: RangeMode; selection: string } | null = null;
-  let resumePreviewOrigin: { tab: RangeMode; selection: string } | null = null;
-  let phraseInput = $state<HTMLInputElement>();
 
   const typed = $derived.by((): TypedPick | null => {
     const result = parseDatePhrase(phrase, {
@@ -220,7 +217,6 @@
   });
 
   function resetPhrase(): void {
-    clearTimeout(previewTimer);
     phrase = "";
     typedPreview = null;
     noMatch = false;
@@ -234,7 +230,6 @@
 
   function handlePhraseInput(): void {
     noMatch = false;
-    clearTimeout(previewTimer);
     if (phrase.trim() === "") {
       // Emptied: back to the draft, and to the month that shows it.
       if (typedPreview) customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
@@ -243,22 +238,12 @@
     }
     const next = typed;
     if (!next) return;
-    previewTimer = setTimeout(async () => {
-      const restoreFocus = panelEl
-        ?.querySelector(".kit-calendar")
-        ?.contains(document.activeElement);
-      previewOrigin ??= { tab, selection: selectionKey(selection) };
-      typedPreview = next;
-      previewRevision++;
-      // A preset match previews as its pill; anything else on the calendar.
-      tab = next.preset ? "relative" : "custom";
-      customMonth = next.from;
-      await tick();
-      if (restoreFocus && open && document.activeElement === document.body) {
-        if (next.preset) phraseInput?.focus({ preventScroll: true });
-        else calendar?.focus({ preventScroll: true });
-      }
-    }, 100);
+    previewOrigin ??= { tab, selection: selectionKey(selection) };
+    typedPreview = next;
+    previewRevision++;
+    // A preset match previews as its pill; anything else on the calendar.
+    tab = next.preset ? "relative" : "custom";
+    customMonth = next.from;
   }
 
   function submitPhrase(): void {
@@ -272,7 +257,7 @@
       // Clear the text too, so a second Enter doesn't emit again.
       resetPhrase();
       tab = "custom";
-      // Enter can beat the preview timer while the month/year chooser is open.
+      // Reset the month/year chooser before showing the committed range.
       previewRevision++;
       customMonth = from;
       commitCustom(from, to, dates, label);
@@ -434,15 +419,12 @@
     if (open) {
       resetPhrase();
       seed();
-      if (resumePreviewOrigin?.selection === selectionKey(selection)) tab = resumePreviewOrigin.tab;
-      resumePreviewOrigin = null;
       await tick();
       positionPanel();
       // Opening on a tab with a calendar puts focus on its day grid. The
       // Relative tab has no grid, so focus stays on the trigger.
       calendar?.focus({ preventScroll: true });
     } else {
-      resumePreviewOrigin = previewOrigin;
       cancelPhrase();
     }
   }
@@ -535,7 +517,6 @@
         owners: () => [containerEl],
         dismiss: () => {
           open = false;
-          resumePreviewOrigin = previewOrigin;
           cancelPhrase();
         },
         escapeFocus: () => triggerEl,
@@ -603,7 +584,6 @@
       {#if textEntry}
         <DatePhraseInput
           bind:value={phrase}
-          bind:inputEl={phraseInput}
           class="kit-date-range-picker__phrase"
           placeholder={textEntryPlaceholder}
           ariaLabel={textEntryLabel}

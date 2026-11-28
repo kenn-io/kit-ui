@@ -271,9 +271,9 @@ describe("ranges", () => {
     expect(parse("last 30 days")).toEqual(rolling("2026-10-14", "2026-11-12", 30));
     expect(parse("past 7 days")).toEqual(rolling("2026-11-06", "2026-11-12", 7));
     expect(parse("last 2 weeks")).toEqual(rolling("2026-10-30", "2026-11-12", 14));
-    expect(parse("last 3 months")).toEqual(rolling("2026-08-13", "2026-11-12", 92));
+    expect(parse("last 3 months")).toEqual(range("2026-08-13", "2026-11-12"));
     expect(parse("past week")).toEqual(rolling("2026-11-06", "2026-11-12", 7));
-    expect(parse("last 1 year")).toEqual(rolling("2025-11-13", "2026-11-12", 365));
+    expect(parse("last 1 year")).toEqual(range("2025-11-13", "2026-11-12"));
     // Not rolling windows ending today: no rollingDays.
     expect(parse("next 10 days")).toEqual(range("2026-11-12", "2026-11-21"));
     expect(parse("this week")).toEqual(range("2026-11-09", "2026-11-15"));
