@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 // The own-Calendar example in the DatePhraseInput docs is the gallery's
-// OwnCalendarDateField.svelte, which svelte-check and a browser test cover.
+// OwnCalendarDateField.svelte, which svelte-check covers.
 // Keep the two identical so the documented code is the code that runs.
 test("the documented own-Calendar example is the demo file", () => {
   const root = new URL("../..", import.meta.url).pathname;

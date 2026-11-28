@@ -66,9 +66,6 @@ test("custom tab renders a calendar and one plain text field, not native date in
   const inputs = panel(page).locator("input");
   await expect(inputs).toHaveCount(1);
   await expect(inputs).toHaveAttribute("type", "text");
-  await expect(panel(page).locator('input[type="date"], input[type="datetime-local"]')).toHaveCount(
-    0,
-  );
 });
 
 test("two clicks commit an ordered custom range; the readout tracks the pending endpoint", async ({

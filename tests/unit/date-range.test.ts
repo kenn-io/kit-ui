@@ -8,9 +8,9 @@ import {
   formatShortDate,
   formatWeekOfLabel,
   monthLabels,
+  monthGridDates,
   periodBounds,
   resolveRange,
-  monthGridDates,
   shiftMonths,
   weekdayLabels,
 } from "../../src/lib/components/date-range.js";

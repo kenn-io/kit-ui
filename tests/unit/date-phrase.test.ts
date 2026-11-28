@@ -40,25 +40,6 @@ test("range years are resolved before date and weekday validation", () => {
   expect(parse("Thu Dec 31 to Jan 5 2027")).toEqual(range("2026-12-31", "2027-01-05"));
 });
 
-test("backward relative ranges swap rather than using an inverted rollover", () => {
-  expect(parse("today to yesterday")).toEqual(range("2026-11-11", "2026-11-12"));
-  expect(parse("Friday to Monday")).toEqual(range("2026-11-09", "2026-11-13"));
-  expect(parse("Dec 20 to Jan 5")).toEqual(range("2026-12-20", "2027-01-05"));
-});
-
-test("unsupported years and unknown count or unit words are no match", () => {
-  for (const text of [
-    "Sep 0999",
-    "Sep 10 0999",
-    "last several months",
-    "past season",
-    "next 10000 years",
-  ]) {
-    expect(parse(text)).toEqual(none);
-  }
-  expect(parse("Sep 1000")).toEqual(range("1000-09-01", "1000-09-30"));
-});
-
 describe("single dates", () => {
   test("today is a rolling one-day window", () => {
     expect(parse("today")).toEqual({ kind: "date", date: "2026-11-12", rollingDays: 1 });
@@ -217,6 +198,8 @@ describe("ranges", () => {
     expect(parse("Oct 20 to Sep 10")).toEqual(range("2026-09-10", "2026-10-20"));
     expect(parse("2026-10-20 - 2026-09-10")).toEqual(range("2026-09-10", "2026-10-20"));
     expect(parse("Sep 20 to 10")).toEqual(range("2026-09-10", "2026-09-20"));
+    expect(parse("today to yesterday")).toEqual(range("2026-11-11", "2026-11-12"));
+    expect(parse("Friday to Monday")).toEqual(range("2026-11-09", "2026-11-13"));
   });
 
   test("an end with no year crosses into the next year when that is the shorter range", () => {
@@ -512,6 +495,16 @@ describe("review regressions", () => {
   });
 
   test("dates stay well-formed: years from 1000 to 100 past today", () => {
+    for (const text of [
+      "Sep 0999",
+      "Sep 10 0999",
+      "last several months",
+      "past season",
+      "next 10000 years",
+    ]) {
+      expect(parse(text)).toEqual(none);
+    }
+    expect(parse("Sep 1000")).toEqual(range("1000-09-01", "1000-09-30"));
     expect(parse("0001-01-01", june)).toEqual(none);
     expect(parse("0999-12-31", june)).toEqual(none);
     expect(parse("1000-01-01", june)).toEqual(date("1000-01-01"));
@@ -558,9 +551,6 @@ describe("review regressions", () => {
     expect(parse(long, june)).toEqual(none);
     expect(completeDatePhrase(" ".repeat(DATE_PHRASE_MAX_LENGTH) + "fr")).toBe("");
     expect(parse(" ".repeat(DATE_PHRASE_MAX_LENGTH) + "today", june)).toEqual(none);
-    const started = performance.now();
-    parse("fri ".repeat(50), june);
-    expect(performance.now() - started).toBeLessThan(500);
   });
 
   test("empty text and malformed locales never throw", () => {

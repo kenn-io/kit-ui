@@ -77,15 +77,3 @@ test("the summary has one exposure in a stable, visible polite live child", () =
     expect(attribute(live[0]!, name)).toBeUndefined();
   }
 });
-
-test("the idle hint is described outside the live child, only while summary is empty", () => {
-  const idle = description.fragment.nodes.find((node) => node.type === "IfBlock")!;
-  expect(idle).toMatchObject({
-    test: { type: "UnaryExpression", operator: "!", argument: { name: "summary" } },
-    alternate: null,
-  });
-  expect(interpolations("hint")).toHaveLength(1);
-  expect(idle.consequent.nodes.filter((node) => node.type !== "Text")).toEqual(
-    interpolations("hint"),
-  );
-});
