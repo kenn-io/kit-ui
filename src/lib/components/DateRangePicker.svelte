@@ -227,6 +227,7 @@
   }
 
   function cancelPhrase(): void {
+    if (typedPreview) customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
     if (previewOrigin) tab = previewOrigin;
     resetPhrase();
   }
@@ -235,7 +236,6 @@
     noMatch = false;
     if (phrase.trim() === "") {
       // Emptied: back to the draft, and to the month that shows it.
-      if (typedPreview) customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
       cancelPhrase();
       return;
     }
@@ -607,7 +607,10 @@
           block
           options={tabs}
           value={tab}
-          onchange={(v) => (tab = v as RangeMode)}
+          onchange={(v) => {
+            tab = v as RangeMode;
+            previewOrigin = null;
+          }}
         />
       </div>
 

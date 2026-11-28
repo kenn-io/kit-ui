@@ -239,6 +239,14 @@ test("cancelling a preview preserves a pending custom click", async ({ page }) =
   await expect(field(page)).toBeFocused();
   await phrase(page).getByRole("button", { name: "Clear" }).click();
   await expect(page.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
+  await field(page).fill("May 3 to May 5");
+  await field(page).press("Escape");
+  await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await expect(page.locator(".kit-date-range-picker__endpoint-value")).toHaveText([
+    "2026-06-10",
+    "…",
+  ]);
+  await expect(page.locator(".kit-calendar__month")).toHaveText("June 2026");
   await page.locator('.kit-calendar__day[data-date="2026-06-12"]').click();
   await expect(page.getByTestId("typed-range-selection")).toHaveText(
     '{"mode":"custom","from":"2026-06-10","to":"2026-06-12"}',
@@ -282,6 +290,10 @@ test.describe("DateRangePicker", () => {
     await expect(liveRegion(page)).toHaveText("");
     await expect(field(page)).toHaveAttribute("maxlength", "200");
     await expect(phrase(page).getByRole("button", { name: "Clear" })).toHaveCount(0);
+    await field(page).fill("May 3 to May 5");
+    await page.getByRole("radio", { name: "Calendar", exact: true }).click();
+    await phrase(page).getByRole("button", { name: "Clear" }).click();
+    await expect(page.getByRole("radio", { name: "Calendar", exact: true })).toBeChecked();
   });
 
   test("typing previews the range without committing; Enter commits it", async ({ page }) => {
