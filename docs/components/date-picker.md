@@ -53,6 +53,7 @@ understands. `textEntry={false}` leaves the field out.
 | `textEntryClearLabel`  | `string`                 | `"Clear"`                                               | Text field clear button label.                                    |
 | `textEntryHint`        | `string`                 | `"Type or select a date."`                              | Line under the field while nothing parses.                        |
 | `noMatchLabel`         | `string`                 | `"No date matches that. Choose one from the calendar."` | Shown on Enter when the text isn't a date.                        |
+| `applyLabel`           | `string`                 | `"Press Enter to apply"`                                | After the summary while Enter would apply the typed date.         |
 
 It also forwards Calendar's navigation labels (`previousMonthLabel`,
 `nextMonthLabel`, and the rest of `CalendarNavLabels`).

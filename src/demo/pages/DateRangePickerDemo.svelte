@@ -197,6 +197,7 @@
       selection={frSelection}
       onSelect={(sel) => (frSelection = sel)}
       presets={frPresets}
+      applyLabel="Appuyez sur Entrée pour appliquer"
       locale="en-US"
     />
     <output data-testid="fr-presets-selection">{JSON.stringify(frSelection)}</output>

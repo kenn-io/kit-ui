@@ -33,6 +33,8 @@ interface Props extends CalendarNavLabels {
     textEntryHint?: string;
     /** Shown when Enter is pressed on text that isn't a date. */
     noMatchLabel?: string;
+    /** Shown after the summary while Enter would apply the typed text. */
+    applyLabel?: string;
 }
 declare const DatePicker: import("svelte").Component<Props, {}, "">;
 type DatePicker = ReturnType<typeof DatePicker>;

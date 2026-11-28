@@ -54,6 +54,8 @@ interface Props extends CalendarNavLabels {
     textEntryHint?: string;
     /** Shown when Enter is pressed on text that isn't a date or range. */
     noMatchLabel?: string;
+    /** Shown after the summary while Enter would apply the typed text. */
+    applyLabel?: string;
     /** Day count after a typed range's dates in the summary line. */
     dayCountLabel?: (count: number) => string;
     /** Let typed text pick a set of separate days ("last 3 Fridays",

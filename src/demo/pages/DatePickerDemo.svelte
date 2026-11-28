@@ -42,6 +42,7 @@
       onchange={(date) => (bounded = date)}
       maxDate={todayStr()}
       ariaLabel="Last day"
+      applyLabel="Appuyez sur Entrée pour appliquer"
       block
     />
   </div>

@@ -88,22 +88,20 @@ names the date. The gallery's DatePhraseInput page runs this exact file
 
 ## Props
 
-| Prop          | Type                      | Default                             | Notes                                                                                |
-| ------------- | ------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------ |
-| `value`       | `string` (bindable)       | `""`                                | The typed text                                                                       |
-| `placeholder` | `string`                  | `"What dates are you looking for?"` |                                                                                      |
-| `ariaLabel`   | `string`                  | `"Type dates"`                      | Accessible name of the field                                                         |
-| `clearLabel`  | `string`                  | `"Clear"`                           | Clear button label                                                                   |
-| `summary`     | `string`                  | `""`                                | What the text resolves to; announced when it changes                                 |
-| `hint`        | `string`                  | `""`                                | Shown while `summary` is empty; never announced                                      |
-| `invalid`     | `boolean`                 | `false`                             | `summary` is a no-match message: `aria-invalid`, red                                 |
-| `locale`      | `string`                  | browser                             | Month and weekday names offered as completions                                       |
-| `sets`        | `boolean`                 | `false`                             | Also complete set words ("Fridays", "weekends", "every"), for owners that parse sets |
-| `autofocus`   | `boolean`                 | `false`                             | Focus the field when it mounts                                                       |
-| `oninput`     | `(value: string) => void` | —                                   | Every edit, including a taken completion and clear                                   |
-| `onsubmit`    | `() => void`              | —                                   | Enter                                                                                |
-| `onclear`     | `() => void`              | —                                   | After the clear button empties the field                                             |
-| `inputEl`     | `HTMLInputElement`        | —                                   | The underlying input (bindable), for focus management                                |
+| Prop          | Type                      | Default                             | Notes                                                  |
+| ------------- | ------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| `value`       | `string` (bindable)       | `""`                                | The typed text                                         |
+| `placeholder` | `string`                  | `"What dates are you looking for?"` |                                                        |
+| `ariaLabel`   | `string`                  | `"Type dates"`                      | Accessible name of the field                           |
+| `clearLabel`  | `string`                  | `"Clear"`                           | Clear button label                                     |
+| `summary`     | `string`                  | `""`                                | What the text resolves to; announced when it changes   |
+| `hint`        | `string`                  | `""`                                | Shown while `summary` is empty; never announced        |
+| `instruction` | `string`                  | `""`                                | Appended to a non-empty `summary`, shown and announced |
+| `invalid`     | `boolean`                 | `false`                             | `summary` is a no-match message: `aria-invalid`, red   |
+| `oninput`     | `(value: string) => void` | —                                   | Every edit, including clear                            |
+| `onsubmit`    | `() => void`              | —                                   | Enter                                                  |
+| `onclear`     | `() => void`              | —                                   | After the clear button empties the field               |
+| `inputEl`     | `HTMLInputElement`        | —                                   | The underlying input (bindable), for focus management  |
 
 ## Parsing (`date-phrase.ts`)
 

@@ -43,6 +43,8 @@
     textEntryHint?: string;
     /** Shown when Enter is pressed on text that isn't a date. */
     noMatchLabel?: string;
+    /** Shown after the summary while Enter would apply the typed text. */
+    applyLabel?: string;
   }
 
   let {
@@ -62,6 +64,7 @@
     textEntryClearLabel = "Clear",
     textEntryHint = "Type or select a date.",
     noMatchLabel = "No date matches that. Choose one from the calendar.",
+    applyLabel = "Press Enter to apply",
     ...calendarLabels
   }: Props = $props();
 
@@ -224,6 +227,7 @@
           ariaLabel={textEntryLabel}
           clearLabel={textEntryClearLabel}
           {summary}
+          instruction={typed ? applyLabel : ""}
           hint={textEntryHint}
           invalid={noMatch}
           {locale}

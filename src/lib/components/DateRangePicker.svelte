@@ -83,6 +83,8 @@
     textEntryHint?: string;
     /** Shown when Enter is pressed on text that isn't a date or range. */
     noMatchLabel?: string;
+    /** Shown after the summary while Enter would apply the typed text. */
+    applyLabel?: string;
     /** Day count after a typed range's dates in the summary line. */
     dayCountLabel?: (count: number) => string;
     /** Let typed text pick a set of separate days ("last 3 Fridays",
@@ -127,6 +129,7 @@
     textEntryClearLabel = "Clear",
     textEntryHint = "Type or select dates.",
     noMatchLabel = "No dates match that. Choose a range from the calendar.",
+    applyLabel = "Press Enter to apply",
     dayCountLabel = (count: number) => (count === 1 ? "1 day" : `${count} days`),
     dateSets = false,
     weekendsLabel = "Weekends",
@@ -589,6 +592,7 @@
           ariaLabel={textEntryLabel}
           clearLabel={textEntryClearLabel}
           summary={phraseSummary}
+          instruction={typed ? applyLabel : ""}
           hint={textEntryHint}
           invalid={noMatch}
           {locale}
