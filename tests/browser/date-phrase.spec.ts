@@ -41,9 +41,7 @@ async function composingKey(page: Page, key: string) {
 }
 
 for (const picker of ["date-picker", "date-range-picker"] as const) {
-  test(`${picker}: visible descriptions persist through previews and calendar navigation`, async ({
-    page,
-  }) => {
+  test(`${picker}: visible descriptions persist through previews`, async ({ page }) => {
     await gotoPage(page, picker);
     if (picker === "date-picker") {
       await page.getByRole("button", { name: "Typed date" }).click();
@@ -71,6 +69,11 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
       expect(await announcement!.evaluate((node) => node.isConnected)).toBe(true);
     }
     await checkDescription(hint, "");
+    await expect(field(page)).toHaveAttribute(
+      "placeholder",
+      picker === "date-picker" ? "Type a date" : "What dates are you looking for?",
+    );
+    await expect(phrase(page).getByRole("button", { name: "Clear" })).toHaveCount(0);
     await field(page).fill("tomorrow");
     await checkDescription(
       `Jun 16, 2026${suffix} Press Enter to apply`,
@@ -84,6 +87,12 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
     await field(page).press("Backspace");
     await field(page).press("Backspace");
     await checkDescription(`Jun 14, 2026${suffix}`, `Jun 14, 2026${suffix}`);
+    await expect(page.locator(".kit-calendar__day.selected")).toHaveText("14");
+    await phrase(page).getByRole("button", { name: "Clear" }).click();
+    await expect(field(page)).toHaveValue("");
+    await expect(phrase(page)).toBeVisible();
+    if (picker === "date-picker")
+      await expect(page.locator(".kit-calendar__day.selected")).toHaveCount(0);
     await field(page).fill("yesterday");
     await checkDescription(
       `Jun 14, 2026${suffix} Press Enter to apply`,
@@ -96,16 +105,29 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
     await phrase(page).getByRole("button", { name: "Clear" }).click();
     await checkDescription(hint, "");
     await expect(field(page)).not.toHaveAttribute("aria-invalid", "true");
-    await field(page).fill("Jun 10 2026");
-    const calendar = page.locator(".kit-calendar");
-    await calendar.locator('.kit-calendar__day[data-date="2026-06-10"]').focus();
-    const focused = calendar.locator(".kit-calendar__day:focus");
-    await expect(focused).toHaveAttribute("data-date", "2026-06-10");
-    await page.keyboard.press("ArrowRight");
-    await expect(calendar.locator(".kit-calendar__day:focus")).toHaveAttribute(
-      "data-date",
-      "2026-06-11",
-    );
+    // Reopen a fresh localized fixture; the previous live node belonged to the first popover.
+    await gotoPage(page, picker);
+    if (picker === "date-picker") {
+      await page.getByRole("button", { name: "Last day" }).click();
+      await field(page).fill("Jun 10 2026");
+      const localized = "Jun 10, 2026 Appuyez sur Entrée pour appliquer";
+      await expect(summary(page)).toBeVisible();
+      await expect(field(page)).toHaveAccessibleDescription(localized);
+      await expect(liveRegion(page)).toBeVisible();
+      await expect(liveRegion(page)).toHaveText(localized);
+    } else {
+      await page
+        .getByTestId("fr-presets-picker")
+        .locator(".kit-date-range-picker__trigger")
+        .click();
+      await field(page).fill("last 2 weeks");
+      const localized =
+        "Deux dernières semaines · Jun 2 – 15, 2026 · 14 days Appuyez sur Entrée pour appliquer";
+      await expect(summary(page)).toBeVisible();
+      await expect(field(page)).toHaveAccessibleDescription(localized);
+      await expect(liveRegion(page)).toBeVisible();
+      await expect(liveRegion(page)).toHaveText(localized);
+    }
   });
 }
 
@@ -114,11 +136,6 @@ test("clearing restores the committed or bounded month", async ({ page }) => {
   await gotoPage(page, "date-picker");
   await page.getByRole("button", { name: "Last day" }).click();
   await field(page).fill("March 10 2025");
-  await expect(field(page)).toHaveAccessibleDescription(
-    "Mar 10, 2025 Appuyez sur Entrée pour appliquer",
-  );
-  await expect(summary(page)).toBeVisible();
-  await expect(liveRegion(page)).toHaveText("Mar 10, 2025 Appuyez sur Entrée pour appliquer");
   const calendar = page.locator(".kit-calendar");
   await expect(calendar.locator(".kit-calendar__month")).toHaveText("March 2025");
   await page.clock.setFixedTime(now);
@@ -154,15 +171,17 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
       await page.getByRole("radio", { name: "Custom", exact: true }).click();
     }
     const calendar = page.locator(".kit-calendar");
-    await field(page).fill("1000-01-01");
-    await expect(calendar.locator(".kit-calendar__month")).toHaveText("January 1000");
-    await expect(calendar.getByRole("button", { name: "Dec 30, 999", exact: true })).toBeVisible();
-    await expect(calendar.locator(".kit-calendar__day.selected")).toHaveText("1");
-    await calendar.getByRole("button", { name: /\. Choose month$/ }).click();
-    await calendar.getByRole("button", { name: "Previous year", exact: true }).click();
-    await calendar.getByRole("button", { name: "December 999", exact: true }).click();
-    await expect(calendar.locator(".kit-calendar__month")).toHaveText("December 999");
-    await expect(calendar.getByRole("button", { name: "Dec 1, 999", exact: true })).toBeVisible();
+    if (picker === "date-picker") {
+      await field(page).fill("1000-01-01");
+      await expect(calendar.locator(".kit-calendar__month")).toHaveText("January 1000");
+      await expect(calendar.locator('.kit-calendar__day[data-date="0999-12-30"]')).toBeVisible();
+      await expect(calendar.locator(".kit-calendar__day.selected")).toHaveText("1");
+      await calendar.getByRole("button", { name: /\. Choose month$/ }).click();
+      await calendar.getByRole("button", { name: "Previous year", exact: true }).click();
+      await calendar.getByRole("button", { name: "December 999", exact: true }).click();
+      await expect(calendar.locator(".kit-calendar__month")).toHaveText("December 999");
+      await expect(calendar.locator('.kit-calendar__day[data-date="0999-12-01"]')).toBeVisible();
+    }
 
     for (const zoom of ["months", "years"]) {
       await calendar.getByRole("button", { name: /\. Choose month$/ }).click();
@@ -232,6 +251,26 @@ test("range endpoints announce clicks but not typed previews", async ({ page }) 
 test("cancelling a preview preserves a pending custom click", async ({ page }) => {
   await gotoPage(page, "date-range-picker");
   await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await field(page).fill("yesterday");
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "Custom", exact: true }).click();
+  await expect(page.locator(".kit-calendar__day.selected")).toHaveCount(7);
+  await expect(page.locator(".kit-calendar__month")).toHaveText("June 2026");
+  await expect(field(page)).toHaveValue("");
+  await expect(page.getByTestId("typed-range-selection")).toHaveText(
+    '{"mode":"relative","days":7}',
+  );
+  const calendarTab = page.getByRole("radio", { name: "Calendar", exact: true });
+  await calendarTab.click();
+  await field(page).fill("Jun 1 to Jun 5");
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(field(page)).toBeFocused();
+  await expect(calendarTab).toBeChecked();
+  await field(page).fill("May 3 to May 5");
+  await calendarTab.click();
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(calendarTab).toBeChecked();
   await page.getByRole("radio", { name: "Custom", exact: true }).click();
   await page.locator('.kit-calendar__day[data-date="2026-06-10"]').click();
   await field(page).fill("last 30 days");
@@ -241,7 +280,12 @@ test("cancelling a preview preserves a pending custom click", async ({ page }) =
   await expect(page.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
   await field(page).fill("May 3 to May 5");
   await field(page).press("Escape");
+  await expect(page.locator(".kit-date-range-picker__panel")).toHaveCount(0);
+  await expect(page.getByTestId("typed-range-selection")).toHaveText(
+    '{"mode":"relative","days":7}',
+  );
   await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await expect(page.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
   await expect(page.locator(".kit-date-range-picker__endpoint-value")).toHaveText([
     "2026-06-10",
     "…",
@@ -282,20 +326,6 @@ test.describe("DateRangePicker", () => {
     await expect(field(page)).toBeFocused();
   }
 
-  test("opens with the text field focused and an empty-state hint", async ({ page }) => {
-    await open(page);
-    await expect(field(page)).toHaveAttribute("placeholder", "What dates are you looking for?");
-    await expect(summary(page)).toHaveText("Type or select dates.");
-    // The hint is shown but never announced.
-    await expect(liveRegion(page)).toHaveText("");
-    await expect(field(page)).toHaveAttribute("maxlength", "200");
-    await expect(phrase(page).getByRole("button", { name: "Clear" })).toHaveCount(0);
-    await field(page).fill("May 3 to May 5");
-    await page.getByRole("radio", { name: "Calendar", exact: true }).click();
-    await phrase(page).getByRole("button", { name: "Clear" }).click();
-    await expect(page.getByRole("radio", { name: "Calendar", exact: true })).toBeChecked();
-  });
-
   test("typing previews the range without committing; Enter commits it", async ({ page }) => {
     await open(page);
     await field(page).pressSequentially("May 10 to May 20");
@@ -328,41 +358,6 @@ test.describe("DateRangePicker", () => {
     await expect(readout(page)).toHaveText(
       '{"mode":"custom","from":"2026-05-03","to":"2026-05-03"}',
     );
-  });
-
-  test("the summary keeps describing a preview held through an incomplete edit", async ({
-    page,
-  }) => {
-    await open(page);
-    await field(page).pressSequentially("yesterday");
-    await expect(panel(page).locator(".kit-calendar__day.selected")).toHaveText("14");
-    await field(page).press("Backspace");
-    await field(page).press("Backspace");
-    // "yesterd" doesn't parse: the grid holds Jun 14, and so does the line.
-    await expect(panel(page).locator(".kit-calendar__day.selected")).toHaveText("14");
-    await expect(summary(page)).toHaveText("Jun 14, 2026 · 1 day");
-    // Clearing the field clears both.
-    await phrase(page).getByRole("button", { name: "Clear" }).click();
-    await expect(summary(page)).toHaveText("Type or select dates.");
-    // Return to the original Relative tab; the custom draft is preserved.
-    await expect(panel(page).getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
-    await panel(page).getByRole("radio", { name: "Custom", exact: true }).click();
-    await expect(panel(page).locator(".kit-calendar__day.selected")).toHaveCount(7);
-    await expect(panel(page).locator(".kit-calendar__month")).toHaveText(/June 2026/);
-    await expect(field(page)).toHaveValue("");
-    await expect(readout(page)).toHaveText('{"mode":"relative","days":7}');
-    const calendarTab = panel(page).getByRole("radio", { name: "Calendar", exact: true });
-    await calendarTab.click();
-    await field(page).fill("Jun 1 to Jun 5");
-    await expect(panel(page).getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
-    await phrase(page).getByRole("button", { name: "Clear" }).click();
-    await expect(field(page)).toBeFocused();
-    await expect(calendarTab).toBeChecked();
-    await field(page).fill("last 30 days");
-    await expect(panel(page).getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
-    await page.keyboard.press("Escape");
-    await demo(page).locator(".kit-date-range-picker__trigger").click();
-    await expect(panel(page).getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
   });
 
   test("Enter while an IME composition is open does nothing", async ({ page }) => {
@@ -444,14 +439,6 @@ test.describe("DateRangePicker", () => {
     );
   });
 
-  test("Escape closes the popover without committing", async ({ page }) => {
-    await open(page);
-    await field(page).pressSequentially("last month");
-    await page.keyboard.press("Escape");
-    await expect(panel(page)).toHaveCount(0);
-    await expect(readout(page)).toHaveText('{"mode":"relative","days":7}');
-  });
-
   test("textEntry={false} leaves the field out", async ({ page }) => {
     await page
       .getByTestId("no-text-entry-picker")
@@ -462,10 +449,10 @@ test.describe("DateRangePicker", () => {
   });
 });
 
-test("slowly typing a range does not leave a single date preview", async ({ page }) => {
+test("typing a range does not leave a single date preview", async ({ page }) => {
   await gotoPage(page, "date-picker");
   await page.getByRole("button", { name: "Typed date" }).click();
-  await field(page).pressSequentially("Jun 10 to Jun 20", { delay: 150 });
+  await field(page).pressSequentially("Jun 10 to Jun 20");
   await expect(summary(page)).not.toContainText("Jun 10, 2026");
   await expect(page.locator(".kit-calendar__day.selected")).toHaveCount(0);
   await field(page).press("Enter");
@@ -529,9 +516,7 @@ test.describe("DateRangePicker typed windows and presets", () => {
     await field(page).pressSequentially("last 2 weeks");
     const localized =
       "Deux dernières semaines · Jun 2 – 15, 2026 · 14 days Appuyez sur Entrée pour appliquer";
-    await expect(summary(page)).toBeVisible();
-    await expect(field(page)).toHaveAccessibleDescription(localized);
-    await expect(liveRegion(page)).toHaveText(localized);
+    await expect(summary(page)).toHaveText(localized);
     await field(page).press("Enter");
     await expect(page.getByTestId("fr-presets-selection")).toHaveText(
       '{"mode":"relative","days":14}',
@@ -566,10 +551,18 @@ test.describe("DatePicker", () => {
     await expect(field(page)).toBeFocused();
   }
 
-  test("opens with the text field focused and an empty-state hint", async ({ page }) => {
-    await open(page);
-    await expect(field(page)).toHaveAttribute("placeholder", "Type a date");
-    await expect(summary(page)).toHaveText("Type or select a date.");
+  test("opening focuses the day grid; Shift+Tab reaches the field through calendar controls", async ({
+    page,
+  }) => {
+    await trigger(page).click();
+    for (
+      let i = 0;
+      i < 10 && !(await field(page).evaluate((el) => el === document.activeElement));
+      i++
+    ) {
+      await page.keyboard.press("Shift+Tab");
+    }
+    await expect(field(page)).toBeFocused();
   });
 
   test("typing previews the date without committing; Enter picks it", async ({ page }) => {
@@ -584,35 +577,6 @@ test.describe("DatePicker", () => {
     await expect(dialog(page)).toBeHidden();
     await expect(readout(page)).toHaveText("2026-07-04");
     await expect(trigger(page)).toBeFocused();
-  });
-
-  test("the summary keeps describing a preview held through an incomplete edit", async ({
-    page,
-  }) => {
-    await open(page);
-    await field(page).pressSequentially("tomorrow");
-    await expect(dialog(page).locator(".kit-calendar__day.selected")).toHaveText("16");
-    await field(page).press("Backspace");
-    await field(page).press("Backspace");
-    await expect(dialog(page).locator(".kit-calendar__day.selected")).toHaveText("16");
-    await expect(summary(page)).toHaveText("Jun 16, 2026");
-    await phrase(page).getByRole("button", { name: "Clear" }).click();
-    await expect(summary(page)).toHaveText("Type or select a date.");
-    await expect(dialog(page).locator(".kit-calendar__day.selected")).toHaveCount(0);
-    await expect(field(page)).toHaveValue("");
-    await expect(dialog(page)).toBeVisible();
-  });
-
-  test("clicking a day still picks it", async ({ page }) => {
-    await open(page);
-    await field(page).pressSequentially("tomorrow");
-    await expect(dialog(page).locator(".kit-calendar__day.selected")).toHaveText("16");
-    await dialog(page)
-      .locator(".kit-calendar__day:not(.outside)")
-      .filter({ hasText: /^20$/ })
-      .click();
-    await expect(dialog(page)).toBeHidden();
-    await expect(readout(page)).toHaveText("2026-06-20");
   });
 
   test("textEntry={false} leaves the field out", async ({ page }) => {

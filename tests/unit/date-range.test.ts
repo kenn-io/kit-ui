@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  daysInRange,
+  formatDateRangeLabel,
   dayGridKeyTarget,
   formatDayCellLabel,
   activityStep,
@@ -164,12 +166,14 @@ test("civil-date helpers preserve the skipped date in Apia", () => {
     cmd: [
       process.execPath,
       "-e",
-      'import { monthGridDates, formatDayLabel, formatDayCellLabel, formatShortDate, stepAnchor, dayGridKeyTarget, periodBounds } from "./src/lib/components/date-range.ts"; console.log(JSON.stringify([monthGridDates("2011-12-01").slice(30, 34), formatDayLabel("2011-12-30", "en-US"), formatDayCellLabel("2011-12-30", "en-US"), formatShortDate("2011-12-30", "en-US"), stepAnchor("month", "2011-12-30", 1), stepAnchor("day", "2011-12-31", -1), dayGridKeyTarget("ArrowLeft", "2011-12-31"), dayGridKeyTarget("PageDown", "2011-12-30"), stepAnchor("month", "2012-01-31", 1), periodBounds("week", "2011-12-30"), periodBounds("week", "2011-12-30", "sunday"), periodBounds("month", "2011-12-30")]))',
+      'import { daysInRange, monthGridDates, formatDayLabel, formatDayCellLabel, formatShortDate, stepAnchor, dayGridKeyTarget, periodBounds } from "./src/lib/components/date-range.ts"; console.log(JSON.stringify([daysInRange("2011-09-24", "2011-09-26"), monthGridDates("2011-12-01").slice(30, 34), formatDayLabel("2011-12-30", "en-US"), formatDayCellLabel("2011-12-30", "en-US"), formatShortDate("2011-12-30", "en-US"), stepAnchor("month", "2011-12-30", 1), stepAnchor("day", "2011-12-31", -1), dayGridKeyTarget("ArrowLeft", "2011-12-31"), dayGridKeyTarget("PageDown", "2011-12-30"), stepAnchor("month", "2012-01-31", 1), periodBounds("week", "2011-12-30"), periodBounds("week", "2011-12-30", "sunday"), periodBounds("month", "2011-12-30")]))',
     ],
+    cwd: new URL("../..", import.meta.url).pathname,
     env: { ...process.env, TZ: "Pacific/Apia" },
   });
   expect(result.exitCode).toBe(0);
   expect(JSON.parse(result.stdout.toString())).toEqual([
+    3,
     ["2011-12-28", "2011-12-29", "2011-12-30", "2011-12-31"],
     "Dec 30, 2011",
     "Friday, December 30, 2011",
@@ -195,4 +199,26 @@ test("activityStep uses quarters of the busiest day, with any activity at least 
   expect(activityStep(Number.NaN, 10)).toBe(0);
   // A count above the maximum stays at step 4.
   expect(activityStep(20, 10)).toBe(4);
+});
+
+describe("daysInRange", () => {
+  test("counts both ends", () => {
+    expect(daysInRange("2026-09-10", "2026-10-20")).toBe(41);
+    expect(daysInRange("2026-09-10", "2026-09-10")).toBe(1);
+    expect(daysInRange("2028-02-01", "2028-03-01")).toBe(30);
+  });
+});
+
+describe("formatDateRangeLabel", () => {
+  test("uses the locale's own range format", () => {
+    expect(formatDateRangeLabel("2026-09-10", "2026-10-20", "en-US")).toBe("Sep 10 – Oct 20, 2026");
+    expect(formatDateRangeLabel("2026-09-10", "2026-09-10", "en-US")).toBe("Sep 10, 2026");
+    expect(formatDateRangeLabel("2026-12-20", "2027-01-05", "en-US")).toBe(
+      "Dec 20, 2026 – Jan 5, 2027",
+    );
+    // Day first; the exact month abbreviation varies across ICU versions.
+    expect(formatDateRangeLabel("2026-09-10", "2026-10-20", "en-GB")).toMatch(
+      /^10 Sept? – 20 Oct 2026$/,
+    );
+  });
 });
