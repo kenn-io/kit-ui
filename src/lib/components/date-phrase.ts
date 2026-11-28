@@ -104,6 +104,7 @@ interface Span {
   to: string;
   single: boolean;
   explicitYear: boolean;
+  relative?: boolean;
   /** A rolling window ending today ("last 30 days", "today"). */
   rolling?: boolean;
 }
@@ -390,8 +391,8 @@ function single(date: string | null, explicitYear = false): Span | null {
   return date ? { from: date, to: date, single: true, explicitYear } : null;
 }
 
-function range(from: string, to: string): Span {
-  return { from, to, single: false, explicitYear: true };
+function range(from: string, to: string, written = false): Span {
+  return { from, to, single: false, explicitYear: true, relative: !written };
 }
 
 function weekdayIn(weekOf: string, weekday: number, ctx: Ctx): string {
@@ -462,7 +463,7 @@ function parseCore(text: string, ctx: Ctx, yearHint?: number): Span | null {
 
   // A bare year: the whole year.
   if (n === 1 && /^\d{4}$/.test(a!)) {
-    return range(`${a}-01-01`, `${a}-12-31`);
+    return range(`${a}-01-01`, `${a}-12-31`, true);
   }
 
   // Month names: "September", "Sep 2026", "Sep 10", "10 Sep", "Sep 10 2026".
@@ -545,7 +546,7 @@ function splits(text: string, sep: string): [string, string][] {
 function joinPair(leftText: string, rightText: string, ctx: Ctx): Span | null {
   if (rightText === "") return null;
   const right = parseSpan(rightText, ctx);
-  let hint = right?.explicitYear ? Number(right.from.slice(0, 4)) : undefined;
+  let hint = right?.explicitYear && !right.relative ? Number(right.from.slice(0, 4)) : undefined;
   if (hint !== undefined && right) {
     // Resolve the shared year and any December-to-January rollover before
     // checking a weekday prefix against that year's date.

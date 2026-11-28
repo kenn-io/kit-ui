@@ -230,6 +230,17 @@ describe("ranges", () => {
     expect(parse("this month to Oct 5")).toEqual(range("2026-10-05", "2026-11-30"));
   });
 
+  test.each([
+    ["Dec 5 to this month", "2026-11-01", "2026-12-05"],
+    ["Dec 5 to today", "2026-11-12", "2026-12-05"],
+    ["Dec 5 to Nov 2026", "2025-12-05", "2026-11-30"],
+    ["Dec 5 to next year", "2026-12-05", "2027-12-31"],
+    ["Jan 5 to last year", "2025-01-01", "2026-01-05"],
+    ["last year to Oct 5", "2025-01-01", "2025-10-05"],
+  ])("year inheritance for %p", (text, from, to) => {
+    expect(parse(text)).toEqual(range(from, to));
+  });
+
   test("an end with no year crosses into the next year when that is the shorter range", () => {
     expect(parse("Dec 20 to Jan 5")).toEqual(range("2026-12-20", "2027-01-05"));
     expect(parse("Dec 20 2025 to Jan 5")).toEqual(range("2025-12-20", "2026-01-05"));
