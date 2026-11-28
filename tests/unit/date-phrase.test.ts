@@ -6,8 +6,8 @@ import {
   datePhraseRange,
   parseDatePhrase,
   type DatePhraseOptions,
-} from "../src/lib/components/date-phrase.js";
-import { daysInRange, formatDateRangeLabel } from "../src/lib/components/date-range.js";
+} from "../../src/lib/components/date-phrase.js";
+import { daysInRange, formatDateRangeLabel } from "../../src/lib/components/date-range.js";
 
 // "Today" is injected: Thursday 2026-11-12. Nothing here reads the clock.
 const base: DatePhraseOptions = { today: "2026-11-12", locale: "en-US" };
@@ -929,4 +929,22 @@ describe("sets review regressions", () => {
     }
     expect(checked).toBeGreaterThan(1000);
   });
+});
+
+test("civil phrases survive a skipped local day in Apia", () => {
+  const result = Bun.spawnSync({
+    cmd: [
+      process.execPath,
+      "-e",
+      'import { parseDatePhrase } from "./src/lib/components/date-phrase.ts"; import { presetRange } from "./src/lib/components/date-range.ts"; import { setSystemTime } from "bun:test"; setSystemTime(new Date(2011, 11, 31, 12)); console.log(JSON.stringify([parseDatePhrase("2011-12-30", {today:"2011-12-31"}),parseDatePhrase("last 2 days", {today:"2011-12-31"}),parseDatePhrase("Friday Dec 30 2011", {today:"2011-12-31"}),presetRange(2)]))',
+    ],
+    env: { ...process.env, TZ: "Pacific/Apia" },
+  });
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout.toString())).toEqual([
+    { kind: "date", date: "2011-12-30" },
+    { kind: "range", from: "2011-12-30", to: "2011-12-31", rollingDays: 2 },
+    { kind: "date", date: "2011-12-30" },
+    { from: "2011-12-30", to: "2011-12-31" },
+  ]);
 });

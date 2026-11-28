@@ -22,10 +22,12 @@
  */
 
 import {
+  addDays,
   capped,
   daysInRange,
-  localDateStr,
+  parseDate,
   periodBounds,
+  shiftMonths,
   todayStr,
   type DateRange,
   type WeekStart,
@@ -112,48 +114,29 @@ interface Ctx {
   words: LocaleWords;
 }
 
-/* ---------- date arithmetic on YYYY-MM-DD strings (local time) ---------- */
+/* ---------- date arithmetic on civil YYYY-MM-DD strings ---------- */
 
 function parts(iso: string): [number, number, number] {
   return [Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))];
 }
 
-/** A valid calendar date as YYYY-MM-DD, or null (Feb 30, month 13, ...).
- * setFullYear avoids Date's 0–99 → 1900s mapping. */
+/** A valid calendar date as YYYY-MM-DD, or null (Feb 30, month 13, ...). */
 function makeDate(year: number, month: number, day: number): string | null {
   if (
     !Number.isInteger(year) ||
     year < 1000 ||
     year > 9999 ||
+    !Number.isInteger(month) ||
     month < 0 ||
     month > 11 ||
+    !Number.isInteger(day) ||
     day < 1 ||
     day > 31
   )
     return null;
-  const d = new Date(2000, 0, 1);
-  d.setFullYear(year, month, day);
-  if (d.getFullYear() !== year || d.getMonth() !== month || d.getDate() !== day) return null;
-  return localDateStr(d);
-}
-
-function addDays(iso: string, n: number): string {
-  const [y, m, d] = parts(iso);
-  const date = new Date(2000, 0, 1);
-  date.setFullYear(y, m, d + n);
-  return localDateStr(date);
-}
-
-/** Shift by whole months, clamping the day (Mar 31 − 1 month → Feb 28). */
-function addMonths(iso: string, n: number): string | null {
-  const [y, m, d] = parts(iso);
-  const total = y * 12 + m + n;
-  const year = Math.floor(total / 12);
-  if (!Number.isSafeInteger(total) || year < 1000 || year > 9999) return null;
-  const month = total - year * 12;
-  const last = new Date(2000, 0, 1);
-  last.setFullYear(year, month + 1, 0);
-  return makeDate(year, month, Math.min(d, last.getDate()));
+  const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const parsed = parseDate(iso);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
 function shift(iso: string, unit: Unit, n: number): string | null {
@@ -161,16 +144,17 @@ function shift(iso: string, unit: Unit, n: number): string | null {
   if (!Number.isSafeInteger(scaled) || Math.abs(scaled) > 366_000) return null;
   if (unit === "day") return addDays(iso, n);
   if (unit === "week") return addDays(iso, 7 * n);
-  if (unit === "month") return addMonths(iso, n);
-  return addMonths(iso, 12 * n);
+  const months = unit === "month" ? n : 12 * n;
+  const [year, month] = parts(iso);
+  const targetYear = Math.floor((year * 12 + month + months) / 12);
+  if (targetYear < 1000 || targetYear > 9999) return null;
+  return shiftMonths(iso, months);
 }
 
 function monthSpan(year: number, month: number, explicitYear: boolean): Span | null {
   const from = makeDate(year, month, 1);
   if (!from) return null;
-  const last = new Date(2000, 0, 1);
-  last.setFullYear(year, month + 1, 0);
-  return { from, to: localDateStr(last), single: false, explicitYear };
+  return { ...periodBounds("month", from), single: false, explicitYear };
 }
 
 /* ---------- locale word tables ---------- */
@@ -444,10 +428,7 @@ function parseSpan(text: string, ctx: Ctx, yearHint?: number, checkWeekday = tru
     const rest = parseCore(text.slice(space + 1), ctx, yearHint);
     if (!rest?.single) return null;
     if (!checkWeekday) return rest;
-    const [y, m, d] = parts(rest.from);
-    const date = new Date(2000, 0, 1);
-    date.setFullYear(y, m, d);
-    return date.getDay() === weekdays.get(head) ? rest : null;
+    return parseDate(rest.from).getUTCDay() === weekdays.get(head) ? rest : null;
   }
   return null;
 }

@@ -117,7 +117,6 @@ export {
   type RelativeSelection,
 } from "./components/date-range.js";
 export {
-  datePhraseRange,
   parseDatePhrase,
   type DatePhraseOptions,
   type DatePhraseResult,

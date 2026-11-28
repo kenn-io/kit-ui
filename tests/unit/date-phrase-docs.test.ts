@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // OwnCalendarDateField.svelte, which svelte-check and a browser test cover.
 // Keep the two identical so the documented code is the code that runs.
 test("the documented own-Calendar example is the demo file", () => {
-  const root = new URL("..", import.meta.url).pathname;
+  const root = new URL("../..", import.meta.url).pathname;
   const doc = readFileSync(`${root}docs/components/date-phrase-input.md`, "utf8");
   const section = doc.slice(doc.indexOf("## Using the field with your own Calendar"));
   const block = /```svelte\n([\s\S]*?)```/.exec(section)?.[1];

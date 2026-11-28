@@ -179,6 +179,77 @@ for (const zoom of ["months", "years"] as const) {
   });
 }
 
+test("range endpoints announce clicks but not typed previews", async ({ page }) => {
+  await gotoPage(page, "date-range-picker");
+  await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await page.getByRole("radio", { name: "Custom", exact: true }).click();
+  const endpoints = page.locator(".kit-date-range-picker__endpoints");
+  await expect(endpoints).toHaveAttribute("aria-live", "polite");
+  await field(page).fill("Jun 1 to Jun 5");
+  await expect(endpoints).toHaveAttribute("aria-live", "off");
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(endpoints).toHaveAttribute("aria-live", "polite");
+  await field(page).fill("Jun 1 to Jun 5");
+  await expect(endpoints).toHaveAttribute("aria-live", "off");
+  await field(page).press("Enter");
+  await expect(endpoints).toHaveAttribute("aria-live", "polite");
+});
+
+test("cancelling a preview preserves a pending custom click", async ({ page }) => {
+  await gotoPage(page, "date-range-picker");
+  await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+  await page.getByRole("radio", { name: "Custom", exact: true }).click();
+  await page.locator('.kit-calendar__day[data-date="2026-06-10"]').click();
+  await field(page).fill("last 30 days");
+  await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
+  await page.locator('.kit-calendar__day[data-date="2026-06-12"]').click();
+  await expect(page.getByTestId("typed-range-selection")).toHaveText(
+    '{"mode":"custom","from":"2026-06-10","to":"2026-06-12"}',
+  );
+});
+
+test.describe("civil dates across timezone changes", () => {
+  test.use({ timezoneId: "Pacific/Apia" });
+  test("typed skipped day and rolling preset agree with civil dates", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2011-12-30T22:00:00Z"));
+    await gotoPage(page, "date-picker");
+    await page.getByRole("button", { name: "Typed date" }).click();
+    await field(page).fill("2011-12-30");
+    await expect(page.locator('.kit-calendar__day[data-date="2011-12-30"]')).toHaveClass(
+      /selected/,
+    );
+    await field(page).press("Enter");
+    await expect(page.getByTestId("typed-date-value")).toHaveText("2011-12-30");
+    await gotoPage(page, "date-range-picker");
+    await page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger").click();
+    await field(page).fill("last 30 days");
+    await field(page).press("Enter");
+    await expect(page.getByTestId("typed-range-selection")).toHaveText(
+      '{"mode":"relative","days":30}',
+    );
+    await expect(page.getByTestId("typed-range-bounds")).toHaveText("2011-12-02 → 2011-12-31");
+  });
+});
+
+test("cancelled range preview restores the previously chosen tab", async ({ page }) => {
+  await gotoPage(page, "date-range-picker");
+  const trigger = page.getByTestId("typed-range-picker").locator(".kit-date-range-picker__trigger");
+  await trigger.click();
+  const calendarTab = page.getByRole("radio", { name: "Calendar", exact: true });
+  await calendarTab.click();
+  await field(page).fill("Jun 1 to Jun 5");
+  await expect(page.getByRole("radio", { name: "Custom", exact: true })).toBeChecked();
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(calendarTab).toBeChecked();
+  await field(page).fill("last 30 days");
+  await expect(page.getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await expect(calendarTab).toBeChecked();
+});
+
 test.describe("DateRangePicker", () => {
   test.beforeEach(async ({ page }) => {
     await gotoPage(page, "date-range-picker");
@@ -244,7 +315,9 @@ test.describe("DateRangePicker", () => {
     // Clearing the field clears both.
     await phrase(page).getByRole("button", { name: "Clear" }).click();
     await expect(summary(page)).toHaveText("Type or select dates.");
-    // Back to the draft: the demo's "last 7 days", Jun 9 – 15.
+    // Return to the original Relative tab; the custom draft is preserved.
+    await expect(panel(page).getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+    await panel(page).getByRole("radio", { name: "Custom", exact: true }).click();
     await expect(panel(page).locator(".kit-calendar__day.selected")).toHaveCount(7);
   });
 
@@ -309,7 +382,9 @@ test.describe("DateRangePicker", () => {
     await expect(field(page)).toBeFocused();
     await expect(summary(page)).toHaveText("Type or select dates.");
     await expect(readout(page)).toHaveText('{"mode":"relative","days":7}');
-    // The calendar returns to the draft's month.
+    // The original Relative tab is restored, with the custom draft intact.
+    await expect(panel(page).getByRole("radio", { name: "Relative", exact: true })).toBeChecked();
+    await panel(page).getByRole("radio", { name: "Custom", exact: true }).click();
     await expect(panel(page).locator(".kit-calendar__month")).toHaveText(/June 2026/);
   });
 

@@ -17,33 +17,13 @@ text. Escape is left alone, so a surrounding popover still closes on it. A
 clear button appears while the field has text, and the field takes at most
 200 characters (`DATE_PHRASE_MAX_LENGTH`).
 
-Under the field sits `summary` (what the text resolves to, or a no-match
-message), or `hint` while `summary` is empty. Screen readers hear `summary`
-through a polite live region when it changes, never the hint on each
-keystroke. `invalid` marks the field `aria-invalid` and colors the line.
-
-DatePicker and DateRangePicker focus the field when their popover opens,
-except on touch-first devices (`MEDIA.touch`), where focus would raise the
-on-screen keyboard over the calendar.
-
-```svelte
-<script lang="ts">
-  import { Calendar, DatePhraseInput, datePhraseRange, parseDatePhrase } from "@kenn-io/kit-ui";
-
-  let text = $state("");
-  let month = $state("2026-09-01");
-  const range = $derived(datePhraseRange(parseDatePhrase(text)));
-</script>
-
-<DatePhraseInput
-  bind:value={text}
-  summary={range ? `${range.from} → ${range.to}` : ""}
-  hint="Type or select dates."
-  oninput={() => range && (month = range.from)}
-  onsubmit={() => range && apply(range)}
-/>
-<Calendar bind:month selected={range} />
-```
+Under the field sits one line: `summary` (what the text resolves to, or a
+no-match message), or `hint` while `summary` is empty. Screen readers hear
+`summary` through a polite live region when it changes, never the hint on
+each keystroke. `invalid` marks the field `aria-invalid` and colors the line.
+In the pickers this summary is what announces typing: while typed text
+previews a range, DateRangePicker's From/To readout shows it without
+announcing, and the readout announces only endpoints set by clicks.
 
 ## Using the field with your own Calendar
 
@@ -67,7 +47,7 @@ names the date. The gallery's DatePhraseInput page runs this exact file
 
   // One typed date above a bare Calendar. This file is the example in
   // docs/components/date-phrase-input.md ("Using the field with your own
-  // Calendar"); checks/date-phrase-docs.test.ts keeps the two identical.
+  // Calendar"); tests/unit/date-phrase-docs.test.ts keeps the two identical.
   let picked = $state<string | null>(null);
   let open = $state(false);
   let text = $state("");
@@ -144,8 +124,6 @@ parseDatePhrase(text: string, options?: {
   weekendsLabel?: string;  // set labels; default "Weekends" / "Weekdays"
   weekdaysLabel?: string;
 }): DatePhraseResult;
-
-datePhraseRange(result: DatePhraseResult): DateRange | null; // a date is a one-day range
 ```
 
 Dates are local-timezone `YYYY-MM-DD` strings, like the rest of

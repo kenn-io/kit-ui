@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { parse, type AST } from "svelte/compiler";
 
 const source = readFileSync(
-  new URL("../src/lib/components/DatePhraseInput.svelte", import.meta.url),
+  new URL("../../src/lib/components/DatePhraseInput.svelte", import.meta.url),
   "utf8",
 );
 const template = parse(source, { modern: true }).fragment;

@@ -90,7 +90,7 @@ export const DEFAULT_RANGE_PRESETS: RangePreset[] = [
 ];
 
 /** Parse and format civil dates without local timezone transitions. */
-function parseDate(date: string): Date {
+export function parseDate(date: string): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
@@ -108,9 +108,7 @@ export function localDateStr(d: Date): string {
 
 /** Local date string for `n` days before today. */
 export function daysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return localDateStr(d);
+  return addDays(todayStr(), -n);
 }
 
 /** Today as a local YYYY-MM-DD string. */
@@ -232,7 +230,7 @@ export function dayGridKeyTarget(
   }
 }
 
-function addDays(anchor: string, days: number): string {
+export function addDays(anchor: string, days: number): string {
   const d = parseDate(anchor);
   d.setUTCDate(d.getUTCDate() + days);
   return dateStr(d);

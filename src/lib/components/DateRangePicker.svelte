@@ -176,6 +176,8 @@
   let noMatch = $state(false);
   let previewRevision = $state(0);
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let previewOrigin: { tab: RangeMode; selection: string } | null = null;
+  let resumePreviewOrigin: { tab: RangeMode; selection: string } | null = null;
   let phraseInput = $state<HTMLInputElement>();
 
   const typed = $derived.by((): TypedPick | null => {
@@ -222,6 +224,12 @@
     phrase = "";
     typedPreview = null;
     noMatch = false;
+    previewOrigin = null;
+  }
+
+  function cancelPhrase(): void {
+    if (previewOrigin) tab = previewOrigin.tab;
+    resetPhrase();
   }
 
   function handlePhraseInput(): void {
@@ -230,7 +238,7 @@
     if (phrase.trim() === "") {
       // Emptied: back to the draft, and to the month that shows it.
       if (typedPreview) customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
-      typedPreview = null;
+      cancelPhrase();
       return;
     }
     const next = typed;
@@ -239,6 +247,7 @@
       const restoreFocus = panelEl
         ?.querySelector(".kit-calendar")
         ?.contains(document.activeElement);
+      previewOrigin ??= { tab, selection: selectionKey(selection) };
       typedPreview = next;
       previewRevision++;
       // A preset match previews as its pill; anything else on the calendar.
@@ -422,14 +431,19 @@
 
   async function toggleOpen(): Promise<void> {
     open = !open;
-    resetPhrase();
     if (open) {
+      resetPhrase();
       seed();
+      if (resumePreviewOrigin?.selection === selectionKey(selection)) tab = resumePreviewOrigin.tab;
+      resumePreviewOrigin = null;
       await tick();
       positionPanel();
       // Opening on a tab with a calendar puts focus on its day grid. The
       // Relative tab has no grid, so focus stays on the trigger.
       calendar?.focus({ preventScroll: true });
+    } else {
+      resumePreviewOrigin = previewOrigin;
+      cancelPhrase();
     }
   }
 
@@ -521,7 +535,8 @@
         owners: () => [containerEl],
         dismiss: () => {
           open = false;
-          resetPhrase();
+          resumePreviewOrigin = previewOrigin;
+          cancelPhrase();
         },
         escapeFocus: () => triggerEl,
       }),
@@ -654,7 +669,7 @@
         <div
           class="kit-date-range-picker__endpoints"
           class:compact={compactPanel}
-          aria-live="polite"
+          aria-live={typedPreview ? "off" : "polite"}
         >
           <span class="kit-date-range-picker__endpoint" class:active={!customPending}>
             <span class="kit-date-range-picker__endpoint-label">{fromLabel}</span>

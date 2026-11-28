@@ -10,7 +10,7 @@
 
   // One typed date above a bare Calendar. This file is the example in
   // docs/components/date-phrase-input.md ("Using the field with your own
-  // Calendar"); checks/date-phrase-docs.test.ts keeps the two identical.
+  // Calendar"); tests/unit/date-phrase-docs.test.ts keeps the two identical.
   let picked = $state<string | null>(null);
   let open = $state(false);
   let text = $state("");
