@@ -111,10 +111,8 @@
     noMatch = false;
     if (phrase.trim() === "") {
       // Emptied: back to the chosen date's month.
-      if (preview) {
-        const initial = value ?? todayStr();
-        month = maxDate != null && initial > maxDate ? maxDate : initial;
-      }
+      const initial = value ?? todayStr();
+      month = maxDate != null && initial > maxDate ? maxDate : initial;
       preview = null;
       return;
     }

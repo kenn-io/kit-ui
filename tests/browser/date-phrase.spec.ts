@@ -109,7 +109,7 @@ for (const picker of ["date-picker", "date-range-picker"] as const) {
   });
 }
 
-test("clearing a bounded empty picker restores the maxDate month", async ({ page }) => {
+test("clearing restores the committed or bounded month", async ({ page }) => {
   await page.clock.setFixedTime(new Date(2025, 3, 15, 12));
   await gotoPage(page, "date-picker");
   await page.getByRole("button", { name: "Last day" }).click();
@@ -124,6 +124,21 @@ test("clearing a bounded empty picker restores the maxDate month", async ({ page
   await page.clock.setFixedTime(now);
   await phrase(page).getByRole("button", { name: "Clear" }).click();
   await expect(calendar.locator(".kit-calendar__month")).toHaveText("April 2025");
+
+  await page.keyboard.press("Escape");
+  const trigger = page.getByRole("button", { name: "Typed date" });
+  await trigger.click();
+  await field(page).fill("Jun 10 2026");
+  await field(page).press("Enter");
+  await expect(page.getByTestId("typed-date-value")).toHaveText("2026-06-10");
+  await trigger.click();
+  await field(page).fill("Jan 10 2026");
+  await expect(calendar.locator(".kit-calendar__month")).toHaveText("January 2026");
+  await field(page).fill("Jan 1 to Jan 3");
+  await phrase(page).getByRole("button", { name: "Clear" }).click();
+  await expect(field(page)).toHaveValue("");
+  await expect(page.getByTestId("typed-date-value")).toHaveText("2026-06-10");
+  await expect(calendar.locator(".kit-calendar__month")).toHaveText("June 2026");
 });
 
 for (const picker of ["date-picker", "date-range-picker"] as const) {
