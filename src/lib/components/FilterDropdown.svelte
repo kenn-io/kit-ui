@@ -528,10 +528,38 @@
   }
 
   .kit-filter-dropdown__btn {
+    --kit-filter-dropdown-py: 3px;
+    --kit-filter-dropdown-px: 10px;
+    --kit-filter-dropdown-min-height: var(--kit-control-height, 24px);
+    --kit-filter-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-filter-dropdown-half: calc(
+      max(
+          var(--kit-filter-dropdown-min-height),
+          1lh + 2 * (var(--kit-filter-dropdown-py) + var(--border-width, 1px))
+        ) /
+        2
+    );
+    --kit-filter-dropdown-ratio: tan(
+      atan2(
+        min(var(--kit-filter-dropdown-radius), var(--kit-filter-dropdown-half)),
+        var(--kit-filter-dropdown-half)
+      )
+    );
+    --kit-filter-dropdown-curve: calc(
+      var(--kit-filter-dropdown-half) * var(--kit-filter-dropdown-ratio) *
+        var(--kit-filter-dropdown-ratio) * (1 - pi / 4)
+    );
+    /* Leading icon is 12px (funnel/sort) or 14px (more); 12px sets the
+     * concentric floor so the icon never sits closer to the side edge than
+     * to the top and bottom. */
+    --kit-filter-dropdown-icon-floor: calc(
+      var(--kit-filter-dropdown-half) - 6px - var(--border-width, 1px) -
+        var(--kit-filter-dropdown-px)
+    );
     display: flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 10px;
+    padding: var(--kit-filter-dropdown-py) var(--kit-filter-dropdown-px);
     font-family: inherit;
     font-size: var(--kit-control-font-size, var(--font-size-xs));
     font-weight: var(--font-weight-medium, 500);
@@ -539,14 +567,39 @@
     background: var(--bg-raised, var(--bg-inset));
     border: var(--border-width) solid var(--border-muted);
     box-shadow: var(--shadow-raised, none);
-    border-radius: var(--kit-control-radius, var(--radius-sm));
+    border-radius: var(--kit-filter-dropdown-radius);
     cursor: pointer;
     transition:
       border-color var(--transition-fast) var(--transition-ease, ease),
       color var(--transition-fast) var(--transition-ease, ease),
       box-shadow var(--transition-fast) var(--transition-ease, ease);
     position: relative;
-    min-height: var(--kit-control-height, 24px);
+    min-height: var(--kit-filter-dropdown-min-height);
+  }
+
+  .kit-filter-dropdown__btn > :global(svg:first-child) {
+    margin-inline-start: min(
+      0px,
+      max(var(--kit-filter-dropdown-icon-floor), calc(-1 * var(--kit-filter-dropdown-curve)))
+    );
+  }
+
+  .kit-filter-dropdown__trigger-label:last-child,
+  .kit-filter-dropdown__trigger-detail:last-child {
+    margin-inline-end: var(--kit-filter-dropdown-curve);
+  }
+
+  .kit-filter-dropdown__badge:last-child {
+    margin-inline-end: min(
+      0px,
+      max(
+        calc(
+          var(--kit-filter-dropdown-half) - 7px - var(--border-width, 1px) -
+            var(--kit-filter-dropdown-px)
+        ),
+        calc(-1 * var(--kit-filter-dropdown-curve))
+      )
+    );
   }
 
   .kit-filter-dropdown__btn:where([aria-expanded="true"], :active:not(:disabled)) {
