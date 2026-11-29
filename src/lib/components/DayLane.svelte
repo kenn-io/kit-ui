@@ -164,8 +164,10 @@
   };
   const dateOnlyKey = (i: DayLaneItem) => `item:${i.id}`;
 
+  type AxisCard = { entry: DayLaneEntry; laneIndex: number; key: string };
+
   /** Every card on the axis, in reading order: top, then lane, then column. */
-  const axisCards = $derived(
+  const axisCards: AxisCard[] = $derived(
     layout.lanes
       .flatMap((lane, laneIndex) =>
         lane.entries.map((entry) => ({ entry, laneIndex, key: keyOf(entry, lane.key) })),
@@ -272,10 +274,47 @@
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
+  /**
+   * The card beside a card, for Left and Right across lanes: the nearest one
+   * that shares some of its time, else the card nearest in time in the next
+   * lane over that has any. Undefined when `key` is not an axis card; null at
+   * the edge.
+   */
+  function sideways(key: string, step: 1 | -1): string | null | undefined {
+    const from = axisCards.find((c) => c.key === key);
+    if (!from) return undefined;
+    const x = (c: AxisCard) => c.laneIndex + c.entry.column / c.entry.columns;
+    const beside = axisCards
+      .filter(
+        (c) =>
+          (x(c) - x(from)) * step > 0 &&
+          c.entry.top < from.entry.top + from.entry.height &&
+          from.entry.top < c.entry.top + c.entry.height,
+      )
+      .sort((a, b) => (x(a) - x(b)) * step)[0];
+    if (beside) return beside.key;
+    for (let lane = from.laneIndex + step; lane >= 0 && lane < layout.lanes.length; lane += step) {
+      const distance = (c: AxisCard) => Math.abs(c.entry.top - from.entry.top);
+      const nearest = axisCards
+        .filter((c) => c.laneIndex === lane)
+        .sort((a, b) => distance(a) - distance(b))[0];
+      if (nearest) return nearest.key;
+    }
+    return null;
+  }
+
   function onkeydown(event: KeyboardEvent) {
     const el = (event.target as HTMLElement).closest<HTMLElement>("[data-day-lane-key]");
     const key = el?.dataset["dayLaneKey"];
     if (!key) return;
+    if (lanes && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      const target = sideways(key, event.key === "ArrowRight" ? 1 : -1);
+      if (target !== undefined) {
+        event.preventDefault();
+        if (target) focusKey(target);
+        return;
+      }
+    }
     const index = order.indexOf(key);
     let next: number;
     switch (event.key) {
@@ -325,11 +364,37 @@
     hadTimedItems = hasTimedItems;
   });
 
+  /** The scroller's visible span beside the frozen gutter, in viewport pixels. */
+  function viewEdges(element: HTMLElement): { left: number; right: number } {
+    const frame = element.getBoundingClientRect();
+    const start = frame.left + element.clientLeft;
+    const padding = parseFloat(getComputedStyle(element).scrollPaddingLeft);
+    return { left: start + padding, right: start + element.clientWidth };
+  }
+
+  /** Lanes in view by index: "whole", or "part" when the edge cuts one off. */
+  function lanesInView(element: HTMLElement): Map<number, "whole" | "part"> {
+    const { left, right } = viewEdges(element);
+    const inView = new Map<number, "whole" | "part">();
+    element.querySelectorAll(".kit-day-lane__lane").forEach((lane, index) => {
+      const box = lane.getBoundingClientRect();
+      if (box.left >= left - 1 && box.right <= right + 1) inView.set(index, "whole");
+      else if (box.right > left && box.left < right) inView.set(index, "part");
+    });
+    return inView;
+  }
+
   // Bring the first timed item into view once per day, as soon as there is one.
   $effect(() => {
-    const first = axisCards[0];
-    if (!scrollToFirst || !scroller || !first || scrolledFor) return;
+    if (!scrollToFirst || !scroller || !axisCards[0] || scrolledFor) return;
     scrolledFor = true;
+    // By person, prefer the first card in the lanes already in view, so the
+    // lanes stay where the app put them; go sideways only when they are empty.
+    const inView = lanes ? lanesInView(scroller) : new Map();
+    const first =
+      axisCards.find((c) => inView.get(c.laneIndex) === "whole") ??
+      axisCards.find((c) => inView.has(c.laneIndex)) ??
+      axisCards[0];
     const el = scroller.querySelector<HTMLElement>(
       `[data-day-lane-key="${CSS.escape(first.key)}"]`,
     );
@@ -345,11 +410,8 @@
         ? 0
         : offset;
     if (lanes) {
-      const frame = scroller.getBoundingClientRect();
+      const { left, right } = viewEdges(scroller);
       const card = el.getBoundingClientRect();
-      const left =
-        frame.left + scroller.clientLeft + parseFloat(getComputedStyle(scroller).scrollPaddingLeft);
-      const right = frame.left + scroller.clientLeft + scroller.clientWidth;
       if (card.left < left) scroller.scrollLeft += card.left - left;
       else if (card.right > right) scroller.scrollLeft += card.right - right;
     }
@@ -573,6 +635,8 @@
     --kit-day-lane-gutter: 56px;
     --kit-day-lane-accent: var(--border-default);
     position: relative;
+    /* Keeps the pinned headers and gutter's z-index inside, under the app's overlays. */
+    isolation: isolate;
     height: 100%;
     overflow: auto;
     background: var(--bg-primary);

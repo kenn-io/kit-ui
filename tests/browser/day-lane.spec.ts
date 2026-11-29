@@ -635,7 +635,7 @@ test("focus scrolls a card clear of the frozen gutter", async ({ page }) => {
     (el, delta) => (el.scrollLeft += delta),
     nextBox.x - (frame.x + gutter - nextBox.width / 2),
   );
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
   await expect(next).toBeFocused();
   expect((await next.boundingBox())!.x).toBeGreaterThanOrEqual(frame.x + gutter);
 
@@ -711,7 +711,7 @@ test("arrow focus reveals covered fold and refold below lane headers", async ({ 
   );
 });
 
-test("initial horizontal reveal shows the first card and preserves vertical placement and page scroll", async ({
+test("initial horizontal reveal finds a card when the lanes in view are empty, keeping vertical placement and page scroll", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 640, height: 800 });
@@ -763,4 +763,99 @@ test("initial horizontal reveal shows the first card and preserves vertical plac
     .toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await placement()).toBe(baseline);
+});
+
+test("the first card scrolled to is one in the lanes in view, not an earlier one offscreen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 640, height: 800 });
+  await mountDayLane(page, {
+    items: [
+      { id: "early", lane: "7", startMinute: 60 },
+      { id: "late", lane: "0", startMinute: 720 },
+    ],
+    lanes: Array.from({ length: 8 }, (_, i) => ({ key: String(i), label: `Person ${i}` })),
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const scroller = page.locator(".kit-day-lane");
+  const late = page.getByRole("group", { name: "Person 0" }).getByRole("button");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0);
+  const [frame, heads, box] = await Promise.all([
+    scroller.boundingBox(),
+    page.locator(".kit-day-lane__lane-heads").boundingBox(),
+    late.boundingBox(),
+  ]);
+  expect(box!.y).toBeGreaterThanOrEqual(heads!.y + heads!.height);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(frame!.y + frame!.height);
+});
+
+test("Left and Right move to the card beside, else the next lane with a card", async ({ page }) => {
+  await mountDayLane(page, {
+    items: [
+      { id: "a1", lane: "a", startMinute: 540, endMinute: 600 },
+      { id: "b1", lane: "b", startMinute: 545, endMinute: 600 },
+      { id: "a2", lane: "a", startMinute: 550, endMinute: 600 },
+      { id: "a3", lane: "a", startMinute: 660, endMinute: 700 },
+      { id: "c1", lane: "c", startMinute: 900, endMinute: 960 },
+    ],
+    lanes: [
+      { key: "a", label: "A" },
+      { key: "b", label: "B" },
+      { key: "empty", label: "Empty" },
+      { key: "c", label: "C" },
+    ],
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const card = (lane: string, time: RegExp) =>
+    page.getByRole("group", { name: lane }).getByRole("button", { name: time });
+  const a1 = card("A", /9:00/);
+  const a2 = card("A", /9:10/);
+  const a3 = card("A", /11:00/);
+  const b1 = card("B", /9:05/);
+  const c1 = card("C", /3:00/);
+  const press = async (key: string, expected: typeof a1) => {
+    await page.keyboard.press(key);
+    await expect(expected).toBeFocused();
+  };
+  await a1.focus();
+  // The nearest card beside it at the same time, here the next column of its own lane.
+  await press("ArrowRight", a2);
+  await press("ArrowRight", b1);
+  // Nothing beside at that time: the next lane with a card, skipping an empty one.
+  await press("ArrowRight", c1);
+  // The last lane is an edge, not a step to the next card in time.
+  await press("ArrowRight", c1);
+  await press("ArrowLeft", b1);
+  await press("ArrowLeft", a2);
+  await press("ArrowLeft", a1);
+  await press("ArrowLeft", a1);
+  // From a card with nothing beside it, the next lane's card nearest in time.
+  await a3.focus();
+  await press("ArrowRight", b1);
+});
+
+test("the app's overlays paint above the pinned lane headers and gutter", async ({ page }) => {
+  await mountDayLane(page, {
+    items: [{ id: "first", lane: "a", startMinute: 540 }],
+    lanes: [{ key: "a", label: "A" }],
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const covered = await page.locator(".kit-day-lane").evaluate((el) => {
+    // A menu or popover the app opens over the lane without moving it to <body>.
+    const overlay = document.createElement("div");
+    Object.assign(overlay.style, { position: "fixed", inset: "0", zIndex: "1" });
+    el.parentElement!.after(overlay);
+    const point = (selector: string) => {
+      const r = el.querySelector(selector)!.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    };
+    return [point(".kit-day-lane__lane-heads"), point(".kit-day-lane__gutter")].map(
+      (hit) => hit === overlay,
+    );
+  });
+  expect(covered).toEqual([true, true]);
 });

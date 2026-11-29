@@ -59,7 +59,10 @@ a `startMinute`, are not drawn.
 
 | Prop               | Type                                                                      | Default      | Notes                                                                              |
 | ------------------ | ------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------- |
-| `items`            | `DayLaneItem[]`                                                           | —            | `{ id, dateOnly?, startMinute?, endMinute?, selected?, dimmed?, tone? }`           |
+| `items`            | `DayLaneItem[]`                                                           | —            | `{ id, dateOnly?, startMinute?, endMinute?, lane?, selected?, dimmed?, tone? }`    |
+| `lanes`            | `DayLaneLane[]`                                                           | —            | `{ key, label }` per lane, in display order; see By person                         |
+| `laneHeader`       | `Snippet<[DayLaneLane, number]>`                                          | label, count | Lane header content from the lane and its timed item count                         |
+| `laneMinWidth`     | `number`                                                                  | `190`        | Narrowest lane in pixels before the view scrolls sideways                          |
 | `item`             | `Snippet<[DayLaneItemContext]>`                                           | —            | Card content; gets `item`, `height`, `compact`, `point`, `dateOnly`, `columns`     |
 | `dayMinutes`       | `number`                                                                  | `1440`       | Length of the day                                                                  |
 | `ticks`            | `DayLaneTick[]`                                                           | one per hour | Hour labels at their minutes                                                       |
@@ -85,22 +88,29 @@ a point card's top edge.
 
 ## By person: several lanes
 
-Use unique item IDs and lane keys. Date-only items share one global strip above all lanes.
+Use unique item IDs and lane keys. Date-only items share one global strip
+above all lanes.
 
 Pass `lanes` (`{ key, label }[]`) and give each item `lane`: one key, or
 several when the item belongs to several people. The lanes share one axis,
-so 9 AM lines up across them. A quiet stretch folds only when no timed
-item touches it, including items without a displayed lane. Each lane applies
-`maxColumns` on its own (the Docbank design uses 2). Lanes keep `laneMinWidth` (190px) and the view scrolls
-sideways when they do not fit; the lane headers stay pinned while the
-hours scroll, and the hour labels stay in a frozen gutter while the lanes
-scroll sideways under it. Keyboard focus scrolls a card clear of both. `laneHeader` renders a header from the lane and its timed
-item count, for an avatar or a link; without it the header shows the label
-and count. Timed items whose lanes are all missing are not drawn, and
-`lanes={[]}` draws no timed cards at all (date-only items still show);
-`layoutDayLanes` lists those items in `unassigned`. A card
-that sits in several lanes keeps one id, so `onselect` and `selected` work
-the same as in a single lane.
+so 9 AM lines up across them. A quiet stretch folds only when no timed item
+touches it, including items whose lanes are not shown; to fold the hours of
+people you hide, leave their items out of `items` too. Each lane applies
+`maxColumns` on its own.
+
+Lanes keep `laneMinWidth` (190px) and the view scrolls sideways when they do
+not fit. The lane headers stay pinned while the hours scroll, and the hour
+labels stay in a frozen gutter while the lanes scroll sideways under it.
+Keyboard focus scrolls a card clear of both. Opening a day scrolls down to
+the first card in the lanes already in view, and sideways only when those
+lanes have no cards.
+
+`laneHeader` renders a header from the lane and its timed item count, for an
+avatar or a link; without it the header shows the label and count. Timed
+items whose lanes are all missing are not drawn, and `lanes={[]}` draws no
+timed cards at all (date-only items still show); `layoutDayLanes` lists those
+items in `unassigned`. A card that sits in several lanes keeps one id, so
+`onselect` and `selected` work the same as in a single lane.
 
 ```svelte
 <DayLane {items} lanes={people} maxColumns={2} onselect={select}>
@@ -139,7 +149,9 @@ the same as in a single lane.
 The lane is a `group` with one tab stop: the selected card, else the first card
 or fold. Arrow keys move through cards and fold buttons in time order (the
 date-only strip first, then the axis by top and column), Home and End jump to
-the ends, and Enter and Space activate. Escape is left to the app, which owns
+the ends, and Enter and Space activate. With `lanes`, Left and Right move
+sideways instead: to the nearest card beside the focused one at the same
+time, else to the card nearest in time in the next lane that has one. Escape is left to the app, which owns
 the selection. Each card is a `button` with `aria-pressed`, and its accessible
 name ends with the time or time range, so the snippet can mark its own visible
 time `aria-hidden`.
