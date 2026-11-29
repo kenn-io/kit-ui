@@ -57,26 +57,31 @@ setting `disabled` (which dims the spinner along with the button).
 
 ## Rounded ends
 
-A round end takes horizontal room away from a label and pushes an icon
-off-center. Button corrects each end by how round it is, as a weight of
-`(r / half-height)²`. That weight is 0 for square corners, about 0.5 for
-Pebble's `--radius-sm`, and 1 for a pill such as an `AdaptiveActionGrid`
-with `itemRadius="pill"`.
+A round end removes horizontal room from a label: a corner of radius `r` on a
+control of half-height `H` loses `r² (1 − π/4) / H` of width on average (`0px`
+for square corners, `~0.25px` on a default `md` button, `~1.4px` on Pebble
+`md`, and `~3px` on a 28px pill such as an `AdaptiveActionGrid` with
+`itemRadius="pill"`).
 
-- A label at an end gets back the curve's average lost width,
-  `r² (1 − π/4) / half-height` (about 3px on a 28px pill).
-- An icon (a direct `<svg>` child) at an end moves in until its gap to the
-  edge matches its gap above and below, which centers it in the round end.
-  The math assumes a 14px icon. Set `--kit-button-icon-size` for other sizes.
+- A label touching an end gets that curve loss back as a margin (`+Δ`).
+- An edge icon (a direct `<svg>` child) pulls toward the round end by the same
+  amount (`−Δ`), clamped so its side gap never gets smaller than its top and
+  bottom gap. Pulling by `−Δ` instead of all the way to the full concentric
+  circle keeps compact 14px stroke icons optically centered with the label rather
+  than crowding the curve, and preserves the button's total width on
+  icon + label buttons. Set `--kit-button-icon-size` if an icon differs from
+  14px and hits the concentric floor (such as on `size="lg"`).
 
-Square-cornered themes look the same as before. The icon-to-label `gap` is
-unchanged.
+Square-cornered and low-radius themes are virtually unchanged. `FilterDropdown`,
+`SelectDropdown`, `SegmentedControl`, and `MenuTrigger` apply the same curve
+compensation when given a pill or large `--kit-control-radius`.
 
-| Property                    | Default                                   | Notes                                     |
-| --------------------------- | ----------------------------------------- | ----------------------------------------- |
-| `--kit-button-radius-start` | `--kit-control-radius`, else theme radius | Radius of the inline-start corners        |
-| `--kit-button-radius-end`   | `--kit-button-radius-start`               | Radius of the inline-end corners          |
-| `--kit-button-icon-size`    | `14px`                                    | Edge icon size the centering math assumes |
+| Property                    | Default                                   | Notes                                        |
+| --------------------------- | ----------------------------------------- | -------------------------------------------- |
+| `--kit-button-radius`       | `--kit-control-radius`, else theme radius | Shared radius for both ends                  |
+| `--kit-button-radius-start` | `--kit-button-radius`                     | Radius of the inline-start corners           |
+| `--kit-button-radius-end`   | `--kit-button-radius`                     | Radius of the inline-end corners             |
+| `--kit-button-icon-size`    | `14px`                                    | Edge icon size used for the concentric floor |
 
 A split button sets the radius of its flat side to 0, so that side keeps
 plain padding:

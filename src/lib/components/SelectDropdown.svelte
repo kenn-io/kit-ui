@@ -302,17 +302,36 @@
   }
 
   .kit-select-dropdown__trigger {
+    --kit-select-dropdown-px: 8px;
+    --kit-select-dropdown-height: var(--kit-control-height, 26px);
+    --kit-select-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-select-dropdown-half: calc(var(--kit-select-dropdown-height) / 2);
+    --kit-select-dropdown-ratio: tan(
+      atan2(
+        min(var(--kit-select-dropdown-radius), var(--kit-select-dropdown-half)),
+        var(--kit-select-dropdown-half)
+      )
+    );
+    --kit-select-dropdown-curve: calc(
+      var(--kit-select-dropdown-half) * var(--kit-select-dropdown-ratio) *
+        var(--kit-select-dropdown-ratio) * (1 - pi / 4)
+    );
+    /* Chevron is 12px; keep its trailing edge no closer than top/bottom. */
+    --kit-select-dropdown-icon-floor: calc(
+      var(--kit-select-dropdown-half) - 6px - var(--border-width, 1px) -
+        var(--kit-select-dropdown-px)
+    );
     box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 6px;
     width: 100%;
-    height: var(--kit-control-height, 26px);
-    padding: 0 8px;
+    height: var(--kit-select-dropdown-height);
+    padding: 0 var(--kit-select-dropdown-px);
     background: var(--bg-raised, var(--bg-inset));
     border: var(--border-width) solid var(--border-muted);
     box-shadow: var(--shadow-raised, none);
-    border-radius: var(--kit-control-radius, var(--radius-sm));
+    border-radius: var(--kit-select-dropdown-radius);
     color: var(--text-secondary);
     cursor: pointer;
     font-family: inherit;
@@ -352,6 +371,7 @@
     min-width: 0;
     display: grid;
     grid-template-columns: minmax(0, auto);
+    margin-inline-start: var(--kit-select-dropdown-curve);
   }
 
   .kit-select-dropdown__value,
@@ -375,6 +395,10 @@
   :global(.kit-select-dropdown__chevron) {
     flex-shrink: 0;
     opacity: 0.55;
+    margin-inline-end: min(
+      0px,
+      max(var(--kit-select-dropdown-icon-floor), calc(-1 * var(--kit-select-dropdown-curve)))
+    );
   }
 
   .kit-select-dropdown__list {

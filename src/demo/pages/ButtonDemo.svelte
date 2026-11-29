@@ -272,7 +272,7 @@
 
 <DemoSection
   title="Rounded ends"
-  description="A round end takes horizontal room away from text and pushes an icon off-center. Each end is corrected by how round it is: a label there gets back the room the curve takes, and an icon moves in until it sits centered in the curve. Square corners keep plain padding. Split buttons set --kit-button-radius-end (or -start) to 0 on their flat side."
+  description="A round end removes horizontal room from text (r²(1 − π/4)/half-height, ~3px on a 28px pill). Labels touching a curved end get that room back, and edge icons pull toward the curve by the same amount (clamped at their top/bottom gap) so icon + label pills stay optically balanced. Square corners keep plain padding. Split buttons set --kit-button-radius-start or --kit-button-radius-end to 0 on their flat side."
   code={`<div style="--kit-control-radius: 999px">
   <Button label="Approve" tone="success" surface="soft">
     <CheckIcon size="14" aria-hidden="true" />

@@ -17,10 +17,6 @@ dark or white text by WCAG contrast ratio. Extracted from Forge's
 <!-- white text -->
 ```
 
-The inline padding adds back the room each round end takes from the text,
-`half-height × (1 − π/4)`, so the space looks as wide as the base padding
-(8px for `md`, 6px for `sm`).
-
 ## Props
 
 | Prop             | Type           | Default | Notes                                                                                        |

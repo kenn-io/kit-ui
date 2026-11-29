@@ -1,10 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
-// Round ends take horizontal room from text and push edge icons
-// off-center. A label at a round end gets back the curve's average lost
-// width, half-height × (1 − π/4) for a full pill; an icon there sits as far
-// from the edge as from the top and bottom. Square ends keep plain padding.
+// Round ends remove horizontal room from text: r²(1 − π/4) / half-height
+// (half-height × (1 − π/4) for a full pill). Labels touching a curved end get
+// that room back; edge icons pull in by the same amount, clamped at their
+// concentric floor so they never sit closer to the side edge than to the top
+// and bottom. Square ends keep plain padding.
 
 const LOST = 1 - Math.PI / 4;
 
@@ -24,9 +25,11 @@ async function geometry(el: Locator): Promise<Geometry> {
   return el.evaluate((node) => {
     const box = node.getBoundingClientRect();
     const style = getComputedStyle(node);
-    const label = node.querySelector(".kit-button__label, .kit-chip__label")!;
+    const label = node.querySelector(
+      ".kit-button__label, .kit-filter-dropdown__trigger-label, .kit-select-dropdown__value-box",
+    )!;
     const labelBox = label.getBoundingClientRect();
-    const icon = node.querySelector(":scope > svg, :scope > .kit-chip__trailing svg");
+    const icon = node.querySelector(":scope > svg");
     const iconBox = icon?.getBoundingClientRect();
     return {
       height: box.height,
@@ -68,32 +71,130 @@ test("pill button labels get back the room the round ends take", async ({ page }
   }
 });
 
-test("pill button edge icons sit centered in the round end", async ({ page }) => {
+test("pill button edge icons shift symmetrically and respect their concentric floor", async ({
+  page,
+}) => {
   await gotoPage(page, "button");
-  for (const cls of ["rounded-ends__leading", "rounded-ends__lg"]) {
-    const g = await geometry(rowButton(page, "pill", cls));
-    expect(Math.abs(g.iconStart! - g.iconTop!), cls).toBeLessThanOrEqual(0.75);
-  }
+
+  // md pill (28px, px=14): curve is ~3px, well above the concentric floor (7px).
+  const leading = await geometry(rowButton(page, "pill", "rounded-ends__leading"));
+  const mdCurve = (leading.height / 2) * LOST;
+  expect(leading.iconStart!).toBeCloseTo(leading.borderStart + leading.paddingStart - mdCurve, 0);
+  expect(leading.iconStart!).toBeGreaterThanOrEqual(leading.iconTop! - 0.5);
+
   const trailing = await geometry(rowButton(page, "pill", "rounded-ends__trailing"));
-  expect(Math.abs(trailing.iconEnd! - trailing.iconTop!)).toBeLessThanOrEqual(0.75);
+  expect(trailing.iconEnd!).toBeCloseTo(trailing.borderStart + trailing.paddingEnd - mdCurve, 0);
+  expect(trailing.iconEnd!).toBeGreaterThanOrEqual(trailing.iconTop! - 0.5);
+
+  // lg pill (36px, px=12): curve (~3.86px) would push past concentric (11px),
+  // so it clamps to match the icon's top/bottom gap.
+  const lg = await geometry(rowButton(page, "pill", "rounded-ends__lg"));
+  expect(Math.abs(lg.iconStart! - lg.iconTop!)).toBeLessThanOrEqual(0.75);
 });
 
-test("a flat end set through --kit-button-radius-end keeps plain padding", async ({ page }) => {
+test("split buttons flatten only the end whose radius is set to 0", async ({ page }) => {
   await gotoPage(page, "button");
-  const button = rowButton(page, "pill", "rounded-ends__label-only");
-  await button.evaluate((node) =>
+  const endFlat = rowButton(page, "pill", "rounded-ends__label-only");
+  await endFlat.evaluate((node) =>
     (node as HTMLElement).style.setProperty("--kit-button-radius-end", "0px"),
   );
-  const g = await geometry(button);
-  expect(g.labelEnd).toBeCloseTo(g.borderStart + g.paddingEnd, 1);
-  expect(g.labelStart).toBeGreaterThan(g.borderStart + g.paddingStart + 1);
+  const gEnd = await geometry(endFlat);
+  expect(gEnd.labelEnd).toBeCloseTo(gEnd.borderStart + gEnd.paddingEnd, 1);
+  expect(gEnd.labelStart).toBeGreaterThan(gEnd.borderStart + gEnd.paddingStart + 1);
+
+  const startFlat = rowButton(page, "pill", "rounded-ends__label-only");
+  await startFlat.evaluate((node) => {
+    const el = node as HTMLElement;
+    el.style.removeProperty("--kit-button-radius-end");
+    el.style.setProperty("--kit-button-radius-start", "0px");
+  });
+  const gStart = await geometry(startFlat);
+  expect(gStart.labelStart).toBeCloseTo(gStart.borderStart + gStart.paddingStart, 1);
+  expect(gStart.labelEnd).toBeGreaterThan(gStart.borderStart + gStart.paddingEnd + 1);
 });
 
-test("chip labels get back the room the round ends take", async ({ page }) => {
-  await gotoPage(page, "chip");
-  const chip = page.getByTestId("chip-trailing");
-  const g = await geometry(chip);
-  // The label starts the chip; the trailing chevron ends it.
-  expect(g.labelStart).toBeCloseTo(g.paddingStart + (g.height / 2) * LOST, 0);
-  expect(g.iconEnd!).toBeCloseTo(g.paddingEnd, 1);
+test("trailing text content does not add an end margin onto the label", async ({ page }) => {
+  await gotoPage(page, "button");
+  const nextBtn = page
+    .locator(".demo-section", {
+      has: page.locator(".demo-section__title", { hasText: "Icon and trailing content" }),
+    })
+    .locator(".kit-button")
+    .first();
+  await nextBtn.evaluate((node) =>
+    (node as HTMLElement).style.setProperty("--kit-control-radius", "999px"),
+  );
+  const marginEnd = await nextBtn
+    .locator(".kit-button__label")
+    .evaluate((el) => parseFloat(getComputedStyle(el).marginRight));
+  expect(marginEnd).toBeCloseTo(0, 1);
+});
+
+test("pill action grid balances FilterDropdown, Button, and outer SegmentedControl ends", async ({
+  page,
+}) => {
+  await gotoPage(page, "adaptive-action-grid");
+  await page.getByTitle("Item corner radius").click();
+  await page.getByRole("option", { name: "Pill" }).click();
+
+  const pane = page.locator(".sizing-pane").first();
+
+  // FilterDropdown: leading icon shifts toward curve, trailing label gets +curve.
+  const filter = await geometry(pane.locator(".kit-filter-dropdown__btn").first());
+  const filterCurve = (filter.height / 2) * LOST;
+  expect(filter.labelEnd).toBeCloseTo(filter.borderStart + filter.paddingEnd + filterCurve, 0);
+  expect(filter.iconStart!).toBeGreaterThanOrEqual(filter.iconTop! - 0.75);
+  expect(filter.iconStart!).toBeLessThan(filter.borderStart + filter.paddingStart - 1);
+
+  // SegmentedControl (borderless): outer ends get +curve, flat inner edges stay at 10px.
+  const segPaddings = await pane.locator(".kit-segmented__btn").evaluateAll((els) =>
+    els.map((el) => {
+      const s = getComputedStyle(el);
+      return {
+        height: el.getBoundingClientRect().height,
+        left: parseFloat(s.paddingLeft),
+        right: parseFloat(s.paddingRight),
+      };
+    }),
+  );
+  const segCurve = (segPaddings[0]!.height / 2) * LOST;
+  expect(segPaddings[0]!.left).toBeCloseTo(10 + segCurve, 0);
+  expect(segPaddings[0]!.right).toBeCloseTo(10, 1);
+  expect(segPaddings[1]!.left).toBeCloseTo(10, 1);
+  expect(segPaddings[1]!.right).toBeCloseTo(10, 1);
+  expect(segPaddings[2]!.left).toBeCloseTo(10, 1);
+  expect(segPaddings[2]!.right).toBeCloseTo(10 + segCurve, 0);
+});
+
+test("pill SelectDropdown adds curve space to the value and clamps the chevron", async ({
+  page,
+}) => {
+  await gotoPage(page, "select-dropdown");
+  const trigger = page.locator(".kit-select-dropdown__trigger").first();
+  await trigger.evaluate((node) =>
+    (node as HTMLElement).style.setProperty("--kit-control-radius", "999px"),
+  );
+  const g = await geometry(trigger);
+  const curve = (g.height / 2) * LOST;
+  expect(g.labelStart).toBeCloseTo(g.borderStart + g.paddingStart + curve, 0);
+  expect(Math.abs(g.iconEnd! - g.iconTop!)).toBeLessThanOrEqual(0.75);
+});
+
+test("pill MenuTrigger adds curve space to text triggers", async ({ page }) => {
+  await gotoPage(page, "menu");
+  const trigger = page.locator(".kit-menu__trigger").first();
+  await trigger.evaluate((node) =>
+    (node as HTMLElement).style.setProperty("--kit-control-radius", "999px"),
+  );
+  const metrics = await trigger.evaluate((node) => {
+    const s = getComputedStyle(node);
+    return {
+      height: node.getBoundingClientRect().height,
+      paddingLeft: parseFloat(s.paddingLeft),
+      paddingRight: parseFloat(s.paddingRight),
+    };
+  });
+  const curve = (metrics.height / 2) * LOST;
+  expect(metrics.paddingLeft).toBeCloseTo(8 + curve, 0);
+  expect(metrics.paddingRight).toBeCloseTo(8 + curve, 0);
 });

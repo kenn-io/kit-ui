@@ -126,10 +126,19 @@
 <style>
   .kit-segmented {
     --kit-segmented-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-segmented-height: var(--kit-control-height, 24px);
+    --kit-segmented-half: calc(var(--kit-segmented-height) / 2);
+    --kit-segmented-ratio: tan(
+      atan2(min(var(--kit-segmented-radius), var(--kit-segmented-half)), var(--kit-segmented-half))
+    );
+    --kit-segmented-curve: calc(
+      var(--kit-segmented-half) * var(--kit-segmented-ratio) * var(--kit-segmented-ratio) *
+        (1 - pi / 4)
+    );
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    min-height: var(--kit-control-height, 24px);
+    min-height: var(--kit-segmented-height);
     gap: 1px;
     background: var(--bg-inset);
     border-radius: var(--kit-segmented-radius);
@@ -158,7 +167,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    padding: 3px 10px;
+    padding: 3px calc(10px + var(--kit-segmented-curve));
     border: 0;
     background: transparent;
     font-family: inherit;
@@ -254,10 +263,12 @@
 
   .kit-segmented--borderless .kit-segmented__btn:first-child {
     border-radius: var(--kit-segmented-radius) 0 0 var(--kit-segmented-radius);
+    padding-inline-start: calc(10px + var(--kit-segmented-curve));
   }
 
   .kit-segmented--borderless .kit-segmented__btn:last-child {
     border-radius: 0 var(--kit-segmented-radius) var(--kit-segmented-radius) 0;
+    padding-inline-end: calc(10px + var(--kit-segmented-curve));
   }
 
   /* A lone segment matches first- and last-child; last-child's radius

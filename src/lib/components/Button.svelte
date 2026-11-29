@@ -59,6 +59,8 @@
       `kit-button--${surface}`,
       `kit-button--${size}`,
       busy && "kit-button--busy",
+      children && "kit-button--has-leading",
+      trailing && "kit-button--has-trailing",
       className,
     ]
       .filter(Boolean)
@@ -133,18 +135,20 @@
     --kit-button-py: 5px;
     --kit-button-px: 14px;
     --kit-button-min-height: var(--kit-control-height, 28px);
-    --kit-button-radius-start: var(--kit-control-radius, var(--radius-sm));
-    --kit-button-radius-end: var(--kit-button-radius-start);
-    /* Assumed size of a leading or trailing icon, used to center it in a
-     * round end. Override it for icons of another size. */
+    --kit-button-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-button-radius-start: var(--kit-button-radius);
+    --kit-button-radius-end: var(--kit-button-radius);
+    /* Assumed size of a leading or trailing icon, used as the concentric floor
+     * so an edge icon never sits closer to the side edge than to the top and
+     * bottom. Override it for icons of another size. */
     --kit-button-icon-size: 14px;
-    /* Rounded ends. Half the rendered height is the radius of a fully round
-     * end. Each end's weight is (r / half)²: 0 for a square corner, 1 for a
-     * pill. A round end takes horizontal room away from text, on average
-     * r² (1 − π/4) / half, so a label at that end gets the room back as a
-     * margin. An icon at that end moves in until its gap to the edge
-     * matches its gap above and below, which centers it in the round end.
-     * tan(atan2(a, b)) divides two lengths into a plain number. */
+    /* Rounded-end optical balance. A corner of radius r on a control of
+     * half-height H removes r²(1 − π/4)/H of horizontal room on average
+     * (0 for square corners, ~3px on a 28px pill). A label touching that end
+     * gets that room back; an edge icon pulls in by the same amount, clamped
+     * to its concentric floor so small stroke icons stay balanced with the
+     * label instead of crowding the curve. tan(atan2(a, b)) divides two
+     * lengths into a plain number. */
     --kit-button-half: calc(
       max(
           var(--kit-button-min-height),
@@ -158,8 +162,15 @@
     --kit-button-ratio-end: tan(
       atan2(min(var(--kit-button-radius-end), var(--kit-button-half)), var(--kit-button-half))
     );
-    --kit-button-text-inset: calc(var(--kit-button-half) * (1 - pi / 4));
-    --kit-button-icon-inset: calc(
+    --kit-button-curve-start: calc(
+      var(--kit-button-half) * var(--kit-button-ratio-start) * var(--kit-button-ratio-start) *
+        (1 - pi / 4)
+    );
+    --kit-button-curve-end: calc(
+      var(--kit-button-half) * var(--kit-button-ratio-end) * var(--kit-button-ratio-end) *
+        (1 - pi / 4)
+    );
+    --kit-button-icon-floor: calc(
       var(--kit-button-half) - var(--kit-button-icon-size) / 2 - var(--border-width, 1px) -
         var(--kit-button-px)
     );
@@ -205,7 +216,7 @@
     --kit-button-min-height: 24px;
     --kit-button-py: 2px;
     --kit-button-px: 12px;
-    --kit-button-radius-start: var(--kit-control-radius, var(--radius-md));
+    --kit-button-radius: var(--kit-control-radius, var(--radius-md));
     font-size: var(--font-size-sm);
   }
 
@@ -231,33 +242,31 @@
   }
 
   /* Rounded-end insets (see .kit-button). The busy spinner is absolutely
-   * positioned, so it never counts as the item at the end. A short label
-   * follows the label it replaces, so it is at the start when that label
-   * is. */
+   * positioned, so it never counts as the item at the end. Explicit leading
+   * and trailing classes keep text-node trailing content (such as an arrow)
+   * from triggering the end inset on the label. */
   .kit-button > :global(svg:first-child) {
-    margin-inline-start: calc(
-      var(--kit-button-ratio-start) * var(--kit-button-ratio-start) * var(--kit-button-icon-inset)
+    margin-inline-start: min(
+      0px,
+      max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-start)))
     );
   }
 
   .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))) {
-    margin-inline-end: calc(
-      var(--kit-button-ratio-end) * var(--kit-button-ratio-end) * var(--kit-button-icon-inset)
+    margin-inline-end: min(
+      0px,
+      max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-end)))
     );
   }
 
-  .kit-button__label:first-child,
-  .kit-button__label:first-child + .kit-button__short-label {
-    margin-inline-start: calc(
-      var(--kit-button-ratio-start) * var(--kit-button-ratio-start) * var(--kit-button-text-inset)
-    );
+  .kit-button:not(.kit-button--has-leading) > .kit-button__label,
+  .kit-button:not(.kit-button--has-leading) > .kit-button__short-label {
+    margin-inline-start: var(--kit-button-curve-start);
   }
 
-  .kit-button__label:nth-last-child(1 of :not(.kit-button__busy, .kit-button__short-label)),
-  .kit-button__short-label:nth-last-child(1 of :not(.kit-button__busy)) {
-    margin-inline-end: calc(
-      var(--kit-button-ratio-end) * var(--kit-button-ratio-end) * var(--kit-button-text-inset)
-    );
+  .kit-button:not(.kit-button--has-trailing) > .kit-button__label,
+  .kit-button:not(.kit-button--has-trailing) > .kit-button__short-label {
+    margin-inline-end: var(--kit-button-curve-end);
   }
 
   .kit-button__label,

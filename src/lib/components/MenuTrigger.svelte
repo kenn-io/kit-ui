@@ -131,15 +131,37 @@
 
 <style>
   .kit-menu__trigger {
+    --kit-menu-trigger-py: 5px;
+    --kit-menu-trigger-px: 8px;
+    --kit-menu-trigger-min-height: var(--kit-control-height, 28px);
+    --kit-menu-trigger-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-menu-trigger-half: calc(
+      max(
+          var(--kit-menu-trigger-min-height),
+          1lh + 2 * (var(--kit-menu-trigger-py) + var(--border-width, 1px))
+        ) /
+        2
+    );
+    --kit-menu-trigger-ratio: tan(
+      atan2(
+        min(var(--kit-menu-trigger-radius), var(--kit-menu-trigger-half)),
+        var(--kit-menu-trigger-half)
+      )
+    );
+    --kit-menu-trigger-curve: calc(
+      var(--kit-menu-trigger-half) * var(--kit-menu-trigger-ratio) * var(--kit-menu-trigger-ratio) *
+        (1 - pi / 4)
+    );
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-3);
-    min-height: var(--kit-control-height, 28px);
-    padding: 5px 8px;
+    min-height: var(--kit-menu-trigger-min-height);
+    padding: var(--kit-menu-trigger-py)
+      calc(var(--kit-menu-trigger-px) + var(--kit-menu-trigger-curve));
     border: var(--border-width) solid var(--border-default);
-    border-radius: var(--kit-control-radius, var(--radius-sm));
+    border-radius: var(--kit-menu-trigger-radius);
     background: var(--bg-raised, var(--bg-inset));
     box-shadow: var(--shadow-raised, none);
     color: var(--text-secondary);
@@ -153,6 +175,14 @@
       box-shadow var(--transition-fast) var(--transition-ease, ease),
       transform var(--transition-fast) var(--transition-ease, ease),
       opacity var(--transition-fast) var(--transition-ease, ease);
+  }
+
+  .kit-menu__trigger > :global(svg:first-child) {
+    margin-inline-start: calc(-1 * var(--kit-menu-trigger-curve));
+  }
+
+  .kit-menu__trigger > :global(svg:last-child) {
+    margin-inline-end: calc(-1 * var(--kit-menu-trigger-curve));
   }
 
   .kit-menu__trigger:hover:not(:disabled),
