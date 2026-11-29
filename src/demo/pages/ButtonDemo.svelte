@@ -1,5 +1,6 @@
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import GitMergeIcon from "@lucide/svelte/icons/git-merge";
   import XIcon from "@lucide/svelte/icons/x";
   import {
@@ -270,6 +271,33 @@
 </DemoSection>
 
 <DemoSection
+  title="Rounded ends"
+  description="A round end takes horizontal room away from text and pushes an icon off-center. Each end is corrected by how round it is: a label there gets back the room the curve takes, and an icon moves in until it sits centered in the curve. Square corners keep plain padding. Split buttons set --kit-button-radius-end (or -start) to 0 on their flat side."
+  code={`<div style="--kit-control-radius: 999px">
+  <Button label="Approve" tone="success" surface="soft">
+    <CheckIcon size="14" aria-hidden="true" />
+  </Button>
+</div>`}
+>
+  <div class="rounded-ends" data-demo="button-rounded-ends">
+    {#each [["square", "0px"], ["theme", undefined], ["pill", "999px"]] as [name, radius] (name)}
+      <div class="rounded-ends__row" data-rounded-ends={name} style:--kit-control-radius={radius}>
+        <Button label="Approve" tone="success" surface="soft" class="rounded-ends__label-only" />
+        <Button label="Approve" tone="success" surface="soft" class="rounded-ends__leading">
+          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        </Button>
+        <Button label="Options" class="rounded-ends__trailing">
+          {#snippet trailing()}<ChevronDownIcon size="14" aria-hidden="true" />{/snippet}
+        </Button>
+        <Button label="Confirm" size="lg" class="rounded-ends__lg">
+          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        </Button>
+      </div>
+    {/each}
+  </div>
+</DemoSection>
+
+<DemoSection
   title="Icon and trailing content"
   description="Use the children snippet for leading content (icons) and the trailing snippet after the label."
   code={`<Button label="Next" tone="info" surface="solid">
@@ -282,6 +310,18 @@
 </DemoSection>
 
 <style>
+  .rounded-ends {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .rounded-ends__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
   .busy-demo {
     display: grid;
     gap: var(--space-4);

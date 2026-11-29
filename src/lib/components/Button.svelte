@@ -130,20 +130,56 @@
      * surfaces: a theme's raised fill at rest, so the button stands lighter
      * than the surface it sits on, and the inset well while pressed or open. */
     --kit-button-fill: var(--bg-raised, var(--bg-inset));
+    --kit-button-py: 5px;
+    --kit-button-px: 14px;
+    --kit-button-min-height: var(--kit-control-height, 28px);
+    --kit-button-radius-start: var(--kit-control-radius, var(--radius-sm));
+    --kit-button-radius-end: var(--kit-button-radius-start);
+    /* Assumed size of a leading or trailing icon, used to center it in a
+     * round end. Override it for icons of another size. */
+    --kit-button-icon-size: 14px;
+    /* Rounded ends. Half the rendered height is the radius of a fully round
+     * end. Each end's weight is (r / half)²: 0 for a square corner, 1 for a
+     * pill. A round end takes horizontal room away from text, on average
+     * r² (1 − π/4) / half, so a label at that end gets the room back as a
+     * margin. An icon at that end moves in until its gap to the edge
+     * matches its gap above and below, which centers it in the round end.
+     * tan(atan2(a, b)) divides two lengths into a plain number. */
+    --kit-button-half: calc(
+      max(
+          var(--kit-button-min-height),
+          1lh + 2 * (var(--kit-button-py) + var(--border-width, 1px))
+        ) /
+        2
+    );
+    --kit-button-ratio-start: tan(
+      atan2(min(var(--kit-button-radius-start), var(--kit-button-half)), var(--kit-button-half))
+    );
+    --kit-button-ratio-end: tan(
+      atan2(min(var(--kit-button-radius-end), var(--kit-button-half)), var(--kit-button-half))
+    );
+    --kit-button-text-inset: calc(var(--kit-button-half) * (1 - pi / 4));
+    --kit-button-icon-inset: calc(
+      var(--kit-button-half) - var(--kit-button-icon-size) / 2 - var(--border-width, 1px) -
+        var(--kit-button-px)
+    );
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: var(--kit-control-height, 28px);
+    min-height: var(--kit-button-min-height);
     font-family: inherit;
     font-size: var(--kit-control-font-size, var(--font-size-md));
     font-weight: var(--font-weight-medium, 500);
     /* A real line box protects ascenders and descenders when consumers clip
      * labels for responsive ellipsis. The reduced block padding keeps the
      * desktop control exactly 28px tall instead of growing it. */
-    padding: 5px 14px;
-    border-radius: var(--kit-control-radius, var(--radius-sm));
+    padding: var(--kit-button-py) var(--kit-button-px);
+    border-start-start-radius: var(--kit-button-radius-start);
+    border-end-start-radius: var(--kit-button-radius-start);
+    border-start-end-radius: var(--kit-button-radius-end);
+    border-end-end-radius: var(--kit-button-radius-end);
     cursor: pointer;
     /* Neutral-outline appearance as the base so every tone × surface combo
      * has a sane look — without this, a combo missing a rule below renders
@@ -166,15 +202,16 @@
   .kit-button--sm {
     /* The 24px floor contains the protected line box, a 14px icon, and both
      * borders. Touch type remains free to grow the auto block size above it. */
-    min-height: 24px;
-    padding: 2px 12px;
-    border-radius: var(--kit-control-radius, var(--radius-md));
+    --kit-button-min-height: 24px;
+    --kit-button-py: 2px;
+    --kit-button-px: 12px;
+    --kit-button-radius-start: var(--kit-control-radius, var(--radius-md));
     font-size: var(--font-size-sm);
   }
 
   .kit-button--lg {
-    min-height: 36px;
-    padding-inline: var(--space-5);
+    --kit-button-min-height: 36px;
+    --kit-button-px: var(--space-5);
   }
 
   /* A theme can soften the raised highlight on solid fills, where it would
@@ -191,6 +228,36 @@
 
   .kit-button :global(svg) {
     flex-shrink: 0;
+  }
+
+  /* Rounded-end insets (see .kit-button). The busy spinner is absolutely
+   * positioned, so it never counts as the item at the end. A short label
+   * follows the label it replaces, so it is at the start when that label
+   * is. */
+  .kit-button > :global(svg:first-child) {
+    margin-inline-start: calc(
+      var(--kit-button-ratio-start) * var(--kit-button-ratio-start) * var(--kit-button-icon-inset)
+    );
+  }
+
+  .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))) {
+    margin-inline-end: calc(
+      var(--kit-button-ratio-end) * var(--kit-button-ratio-end) * var(--kit-button-icon-inset)
+    );
+  }
+
+  .kit-button__label:first-child,
+  .kit-button__label:first-child + .kit-button__short-label {
+    margin-inline-start: calc(
+      var(--kit-button-ratio-start) * var(--kit-button-ratio-start) * var(--kit-button-text-inset)
+    );
+  }
+
+  .kit-button__label:nth-last-child(1 of :not(.kit-button__busy, .kit-button__short-label)),
+  .kit-button__short-label:nth-last-child(1 of :not(.kit-button__busy)) {
+    margin-inline-end: calc(
+      var(--kit-button-ratio-end) * var(--kit-button-ratio-end) * var(--kit-button-text-inset)
+    );
   }
 
   .kit-button__label,

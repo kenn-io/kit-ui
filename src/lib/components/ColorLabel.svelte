@@ -67,15 +67,20 @@
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: middle;
+    /* A round end takes horizontal room away from the text: on average
+     * half-height × (1 − π/4). The padding adds it back, so the space at
+     * each end reads as wide as the base padding. */
+    --kit-color-label-text-inset: calc((1lh + 2px) / 2 * (1 - pi / 4));
+    padding: 1px calc(var(--kit-color-label-px) + var(--kit-color-label-text-inset));
   }
 
   .kit-color-label--md {
-    padding: 1px 8px;
+    --kit-color-label-px: 8px;
     font-size: var(--font-size-xs);
   }
 
   .kit-color-label--sm {
-    padding: 1px 6px;
+    --kit-color-label-px: 6px;
     font-size: var(--font-size-2xs);
   }
 </style>

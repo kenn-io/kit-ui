@@ -55,6 +55,44 @@ Set `busy` while the button's action runs:
 Prefer `busy` over swapping the label text (which resizes the button) or
 setting `disabled` (which dims the spinner along with the button).
 
+## Rounded ends
+
+A round end takes horizontal room away from a label and pushes an icon
+off-center. Button corrects each end by how round it is, as a weight of
+`(r / half-height)²`. That weight is 0 for square corners, about 0.5 for
+Pebble's `--radius-sm`, and 1 for a pill such as an `AdaptiveActionGrid`
+with `itemRadius="pill"`.
+
+- A label at an end gets back the curve's average lost width,
+  `r² (1 − π/4) / half-height` (about 3px on a 28px pill).
+- An icon (a direct `<svg>` child) at an end moves in until its gap to the
+  edge matches its gap above and below, which centers it in the round end.
+  The math assumes a 14px icon. Set `--kit-button-icon-size` for other sizes.
+
+Square-cornered themes look the same as before. The icon-to-label `gap` is
+unchanged.
+
+| Property                    | Default                                   | Notes                                     |
+| --------------------------- | ----------------------------------------- | ----------------------------------------- |
+| `--kit-button-radius-start` | `--kit-control-radius`, else theme radius | Radius of the inline-start corners        |
+| `--kit-button-radius-end`   | `--kit-button-radius-start`               | Radius of the inline-end corners          |
+| `--kit-button-icon-size`    | `14px`                                    | Edge icon size the centering math assumes |
+
+A split button sets the radius of its flat side to 0, so that side keeps
+plain padding:
+
+```css
+.split-main {
+  --kit-button-radius-end: 0px;
+}
+.split-menu {
+  --kit-button-radius-start: 0px;
+}
+```
+
+Overriding `border-radius` directly still changes the shape, but the
+insets keep following the theme radius.
+
 ## Variant guide
 
 Every tone × surface combination is styled (the base falls back to the

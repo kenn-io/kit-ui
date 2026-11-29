@@ -116,9 +116,27 @@
   /* Pill radius on every size — a large fixed value clamps to half the
    * rendered height, so the shape stays consistent across sizes. Font sizes
    * are fixed tokens (not em-relative), one ladder step apart, so xs < sm <
-   * md is visible regardless of the surrounding text size. */
+   * md is visible regardless of the surrounding text size.
+   *
+   * A round end takes horizontal room away from the label: on average
+   * half-height × (1 − π/4). The label gets that room back as a margin at
+   * each end it touches, so its space reads as wide as the padding. A dot
+   * at the start already sits centered in the round end and needs none. */
+  .kit-chip {
+    --kit-chip-text-inset: calc(var(--kit-chip-height) / 2 * (1 - pi / 4));
+  }
+
+  .kit-chip__label:first-child {
+    margin-inline-start: var(--kit-chip-text-inset);
+  }
+
+  .kit-chip__label:last-child {
+    margin-inline-end: var(--kit-chip-text-inset);
+  }
+
   .kit-chip--xs {
-    min-height: 16px;
+    --kit-chip-height: 16px;
+    min-height: var(--kit-chip-height);
     padding: 1px 6px;
     border-radius: 999px;
     font-size: var(--font-size-2xs);
@@ -126,14 +144,16 @@
   }
 
   .kit-chip--sm {
-    min-height: 18px;
+    --kit-chip-height: 18px;
+    min-height: var(--kit-chip-height);
     padding: 0 6px;
     border-radius: 999px;
     font-size: var(--font-size-xs);
   }
 
   .kit-chip--md {
-    min-height: 22px;
+    --kit-chip-height: 22px;
+    min-height: var(--kit-chip-height);
     padding: 0 8px;
     border-radius: 999px;
     font-size: var(--font-size-sm);

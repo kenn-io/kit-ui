@@ -40,6 +40,14 @@ interactive elements are invalid HTML with broken keyboard behavior.
 </Chip>
 ```
 
+## Rounded ends
+
+Chips are pills, and a round end takes horizontal room away from the label.
+At each end it touches, the label gets back the average lost width,
+`half-height × (1 − π/4)` (about 2.4px on a `md` chip), so its space looks
+as wide as the padding. A leading `dot` already sits centered in the round
+end, and the `trailing` snippet keeps plain padding.
+
 ## Props
 
 | Prop                                                 | Type                                                                                                            | Default | Notes                                                                                                                           |
