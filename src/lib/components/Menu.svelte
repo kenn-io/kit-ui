@@ -66,8 +66,11 @@
     if (!list) return;
     const box = element.getBoundingClientRect();
     const view = list.getBoundingClientRect();
-    if (box.top < view.top) list.scrollTop -= view.top - box.top;
-    else if (box.bottom > view.bottom) list.scrollTop += box.bottom - view.bottom;
+    // Rects are zoomed pixels and scrollTop is unzoomed CSS pixels. Engines
+    // without currentCSSZoom (WebKit's Linux ports) report no zoom.
+    const zoom = list.currentCSSZoom ?? 1;
+    if (box.top < view.top) list.scrollTop -= (view.top - box.top) / zoom;
+    else if (box.bottom > view.bottom) list.scrollTop += (box.bottom - view.bottom) / zoom;
   }
 
   const context: MenuContext = {
