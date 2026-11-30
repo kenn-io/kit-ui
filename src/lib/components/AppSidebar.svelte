@@ -774,6 +774,10 @@
   }
 
   .kit-app-sidebar__scroll {
+    /* Contains absolutely positioned content such as .kit-sr-only labels.
+       Without it they take the sticky sidebar as their box, escape this
+       scroller, and make the page as tall as the whole navigation. */
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;

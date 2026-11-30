@@ -968,3 +968,44 @@ test("shows thumbs on hover when the attachment starts under a pointer already i
 
   await expect(page.locator('#late-host .kit-scrollbar--y[data-visible="true"]')).toBeVisible();
 });
+
+test("a host-mounted track that stops showing no longer stretches the page around it", async ({
+  page,
+}) => {
+  await gotoPage(page, "scroll-box");
+  await page.evaluate(async () => {
+    const { overlayScrollbars } = await import("/src/lib/utils/overlay-scrollbars.ts");
+    const outer = document.createElement("div");
+    outer.id = "stale-track-outer";
+    outer.style.cssText =
+      "position:fixed;top:16px;left:16px;width:320px;height:300px;overflow:auto;z-index:2000";
+    const host = document.createElement("div");
+    host.id = "stale-track-host";
+    host.style.cssText = "height:300px";
+    const viewport = document.createElement("div");
+    viewport.id = "stale-track-viewport";
+    viewport.style.cssText = "height:100%;overflow-y:auto";
+    const content = document.createElement("div");
+    content.style.height = "2000px";
+    viewport.append(content);
+    host.append(viewport);
+    outer.append(host);
+    document.body.append(outer);
+    overlayScrollbars({ axis: "y", host, visibility: "always" })(viewport);
+  });
+  const outer = page.locator("#stale-track-outer");
+  const track = outer.locator('[data-kit-scrollbar="y"]');
+  await expect
+    .poll(() => track.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(200);
+
+  // The window gets shorter and the content now fits, so the track hides.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>("#stale-track-outer")!.style.height = "150px";
+    document.querySelector<HTMLElement>("#stale-track-host")!.style.height = "150px";
+    const viewport = document.querySelector("#stale-track-viewport")!;
+    (viewport.firstElementChild as HTMLElement).style.height = "100px";
+  });
+  await expect(track).toHaveAttribute("data-visible", "false");
+  await expect.poll(() => outer.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+});

@@ -158,3 +158,56 @@ for (const zoom of [0.75, 1.3]) {
     await expect(page.locator("#zoomed-control")).toHaveAttribute("data-value", "model-40");
   });
 }
+
+// Keyboard focus scrolls only the menu's own list, which measures in zoomed
+// pixels but scrolls in unzoomed ones.
+test("a zoomed, overflowing Menu keeps the focused item in view from the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await mountZoomed(page, "Menu", 0.75, 40);
+  const list = menu(page, "Menu");
+  const inView = (item: ReturnType<typeof page.getByRole>) =>
+    Promise.all([item.boundingBox(), list.boundingBox()]).then(
+      ([box, view]) => box!.y >= view!.y - 1 && box!.y + box!.height <= view!.y + view!.height + 1,
+    );
+  const items = list.getByRole("menuitemradio");
+
+  await trigger(page, "Menu").focus();
+  await page.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+  expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  expect(await inView(items.last())).toBe(true);
+  await page.keyboard.press("Home");
+  await expect(items.first()).toBeFocused();
+  expect(await inView(items.first())).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await expect(items.last()).toBeFocused();
+  expect(await inView(items.last())).toBe(true);
+});
+
+test("a Menu scrolled sideways brings the focused item's start back into view", async ({
+  page,
+}) => {
+  await mountZoomed(page, "Menu", 1, 6);
+  const list = menu(page, "Menu");
+  await trigger(page, "Menu").focus();
+  await page.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+  // A label longer than the menu is wide makes the list scroll sideways.
+  await list.evaluate((element) => {
+    const label = element.querySelectorAll('[role="menuitemradio"]')[3]!;
+    label.append(" with a very long name that runs well past the edge of the menu");
+    element.scrollLeft = element.scrollWidth;
+  });
+  expect(await list.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowDown");
+  const focused = list.locator(":focus");
+  const [box, view] = await Promise.all([focused.boundingBox(), list.boundingBox()]);
+  expect(box!.x).toBeGreaterThanOrEqual(view!.x - 1);
+});

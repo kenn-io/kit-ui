@@ -56,8 +56,24 @@
       });
   }
 
+  // focus() would also scroll every scroller around the menu, such as the page
+  // behind a sticky header. Only the menu's own list scrolls to the item.
   function focusItem(item: MenuItemRegistration | undefined): void {
-    item?.element()?.focus();
+    const element = item?.element();
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    const list = contentElement;
+    if (!list) return;
+    const box = element.getBoundingClientRect();
+    const view = list.getBoundingClientRect();
+    // Rects are zoomed pixels and scrollTop is unzoomed CSS pixels. Engines
+    // without currentCSSZoom (WebKit's Linux ports) report no zoom.
+    const zoom = list.currentCSSZoom ?? 1;
+    if (box.top < view.top) list.scrollTop -= (view.top - box.top) / zoom;
+    else if (box.bottom > view.bottom) list.scrollTop += (box.bottom - view.bottom) / zoom;
+    // A long label can scroll the list sideways; bring the item's start back.
+    if (box.left < view.left) list.scrollLeft -= (view.left - box.left) / zoom;
+    else if (box.right > view.right) list.scrollLeft += (box.right - view.right) / zoom;
   }
 
   const context: MenuContext = {
@@ -83,7 +99,7 @@
     closeMenu(restoreFocus) {
       // Synchronous, so an item whose onselect moves focus elsewhere (a
       // dialog, a field) keeps it.
-      if (restoreFocus) context.focusReturnElement()?.focus();
+      if (restoreFocus) context.focusReturnElement()?.focus({ preventScroll: true });
       setOpen(false);
     },
     registerItem(item) {
