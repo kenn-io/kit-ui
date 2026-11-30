@@ -113,6 +113,8 @@
   let hadTimedItems = false;
   let savedScroll: number | undefined;
   let headsHeight = $state(0);
+  let heads = $state<HTMLDivElement>();
+  let gutter = $state<HTMLDivElement>();
   const effectiveHeadsHeight = $derived(lanes ? headsHeight : 0);
 
   // A fixed UTC date turns a minute into a clock time without reading any zone.
@@ -372,9 +374,12 @@
     return { left: start + padding, right: start + element.clientWidth };
   }
 
-  /** Lanes in view by index: "whole", or "part" when the edge cuts one off. */
+  /** Lanes in view beside the frozen gutter, by index: "whole", or "part"
+   * when an edge cuts one off. */
   function lanesInView(element: HTMLElement): Map<number, "whole" | "part"> {
-    const { left, right } = viewEdges(element);
+    const edges = viewEdges(element);
+    const left = gutter?.getBoundingClientRect().right ?? edges.left;
+    const right = edges.right;
     const inView = new Map<number, "whole" | "part">();
     element.querySelectorAll(".kit-day-lane__lane").forEach((lane, index) => {
       const box = lane.getBoundingClientRect();
@@ -494,7 +499,12 @@
   onfocusout={(event) => {
     if (!scroller?.contains(event.relatedTarget as Node | null)) activeKey = null;
   }}
-  {@attach overlayScrollbars({ axis: "both" })}
+  {@attach overlayScrollbars({
+    axis: "both",
+    // By person, the pinned headers and frozen gutter would cover the thumbs.
+    insetTop: () => (lanes ? (heads ?? null) : 0),
+    insetLeft: () => (lanes ? (gutter?.offsetWidth ?? 0) : 0),
+  })}
 >
   {#if layout.dateOnly.length}
     <div class="kit-day-lane__date-only">
@@ -526,7 +536,7 @@
   {/if}
 
   {#if lanes}
-    <div class="kit-day-lane__lane-heads" bind:clientHeight={headsHeight}>
+    <div class="kit-day-lane__lane-heads" bind:this={heads} bind:clientHeight={headsHeight}>
       <div class="kit-day-lane__corner" aria-hidden="true"></div>
       {#each lanes as lane, index (lane.key)}
         {@const count =
@@ -548,7 +558,7 @@
 
   <div class="kit-day-lane__axis" style:height="{layout.height}px">
     <!-- The gutter stays put while lanes scroll sideways, so the hours stay in view. -->
-    <div class="kit-day-lane__gutter">
+    <div class="kit-day-lane__gutter" bind:this={gutter}>
       <!-- A folded band already names its first hour, so its tick stays unlabelled. -->
       {#each placedTicks as tick}
         {#if !tick.atFold}

@@ -859,3 +859,56 @@ test("the app's overlays paint above the pinned lane headers and gutter", async 
   });
   expect(covered).toEqual([true, true]);
 });
+
+test("with every lane in view, the first card scrolled to is the earliest", async ({ page }) => {
+  await mountDayLane(page, {
+    items: [
+      { id: "morning", lane: "a", startMinute: 540 },
+      { id: "afternoon", lane: "b", startMinute: 900 },
+    ],
+    lanes: [
+      { key: "a", label: "A" },
+      { key: "b", label: "B" },
+    ],
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const scroller = page.locator(".kit-day-lane");
+  const morning = page.getByRole("group", { name: "A", exact: true }).getByRole("button");
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const [frame, heads, box] = await Promise.all([
+    scroller.boundingBox(),
+    page.locator(".kit-day-lane__lane-heads").boundingBox(),
+    morning.boundingBox(),
+  ]);
+  expect(box!.y).toBeGreaterThanOrEqual(heads!.y + heads!.height);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(frame!.y + frame!.height);
+});
+
+test("scrollbar thumbs stay clear of the hour labels and lane headers", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await mountDayLane(page, {
+    items: [{ id: "first", lane: "0", startMinute: 0 }],
+    lanes: Array.from({ length: 8 }, (_, i) => ({ key: String(i), label: `Person ${i}` })),
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const scroller = page.locator(".kit-day-lane");
+  // Scrolling shows the thumbs; both sit at their start, by the gutter and the headers.
+  await scroller.evaluate((el) => {
+    el.scrollLeft = 0;
+    el.scrollTop = 1;
+  });
+  for (const axis of ["x", "y"]) {
+    const thumb = page.locator(`[data-kit-scrollbar-thumb="${axis}"]`);
+    await expect(page.locator(`[data-kit-scrollbar="${axis}"]`)).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+    const hit = await thumb.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+    });
+    expect(hit, `${axis} thumb is on top`).toBe(true);
+  }
+});
