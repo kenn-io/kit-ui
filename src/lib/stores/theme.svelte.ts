@@ -113,12 +113,27 @@ function removeStored(key: string): void {
   }
 }
 
+/**
+ * The named theme an embedding host picked for the apps it shows, read from
+ * `globalThis.__KIT_UI_HOST_THEME__`. A host that shows several kit-ui apps
+ * side by side (a desktop shell with app tabs) defines it before the app's
+ * scripts run, such as from a preload, so the apps share one look without
+ * changing how each app looks on its own.
+ */
+export function getHostThemeName(): string | null {
+  const value: unknown = (globalThis as { __KIT_UI_HOST_THEME__?: unknown }).__KIT_UI_HOST_THEME__;
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
 function applyClasses(): void {
   if (!hasDOM()) return;
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("high-contrast", highContrast);
-  if (themeName) {
-    document.documentElement.setAttribute("data-kit-theme", themeName);
+  // The app's own choice wins; the host's theme fills in only when the app
+  // has none.
+  const name = themeName ?? getHostThemeName();
+  if (name) {
+    document.documentElement.setAttribute("data-kit-theme", name);
   } else {
     document.documentElement.removeAttribute("data-kit-theme");
   }

@@ -252,6 +252,7 @@ export {
 export {
   cleanupTheme,
   getHighContrast,
+  getHostThemeName,
   getThemeMode,
   getThemeName,
   initTheme,
