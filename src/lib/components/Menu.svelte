@@ -71,6 +71,9 @@
     const zoom = list.currentCSSZoom ?? 1;
     if (box.top < view.top) list.scrollTop -= (view.top - box.top) / zoom;
     else if (box.bottom > view.bottom) list.scrollTop += (box.bottom - view.bottom) / zoom;
+    // A long label can scroll the list sideways; bring the item's start back.
+    if (box.left < view.left) list.scrollLeft -= (view.left - box.left) / zoom;
+    else if (box.right > view.right) list.scrollLeft += (box.right - view.right) / zoom;
   }
 
   const context: MenuContext = {

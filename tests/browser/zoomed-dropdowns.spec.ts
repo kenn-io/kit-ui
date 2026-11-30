@@ -190,3 +190,24 @@ test("a zoomed, overflowing Menu keeps the focused item in view from the keyboar
   await expect(items.last()).toBeFocused();
   expect(await inView(items.last())).toBe(true);
 });
+
+test("a Menu scrolled sideways brings the focused item's start back into view", async ({
+  page,
+}) => {
+  await mountZoomed(page, "Menu", 1, 6);
+  const list = menu(page, "Menu");
+  await trigger(page, "Menu").focus();
+  await page.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+  // A label longer than the menu is wide makes the list scroll sideways.
+  await list.evaluate((element) => {
+    const label = element.querySelectorAll('[role="menuitemradio"]')[3]!;
+    label.append(" with a very long name that runs well past the edge of the menu");
+    element.scrollLeft = element.scrollWidth;
+  });
+  expect(await list.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  await page.keyboard.press("ArrowDown");
+  const focused = list.locator(":focus");
+  const [box, view] = await Promise.all([focused.boundingBox(), list.boundingBox()]);
+  expect(box!.x).toBeGreaterThanOrEqual(view!.x - 1);
+});
