@@ -165,6 +165,15 @@ test("a wrapped view label keeps space above and below its text", async ({ page 
   expect(bottom).toBeGreaterThanOrEqual(4);
 });
 
+test("a rail in a short window keeps its labels inside its own scroller", async ({ page }) => {
+  // Each rail link has a screen-reader label; in a window shorter than the
+  // navigation they must not stretch the sidebar, and with it the page.
+  await open(page, "home", 1100, 150);
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  expect(await scroller(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect(await sidebar(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+});
+
 test("each width band shows its own sidebar", async ({ page }) => {
   await open(page, "home", 1440);
   expect(await sidebarWidth(page)).toBe(240);

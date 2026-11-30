@@ -56,8 +56,18 @@
       });
   }
 
+  // focus() would also scroll every scroller around the menu, such as the page
+  // behind a sticky header. Only the menu's own list scrolls to the item.
   function focusItem(item: MenuItemRegistration | undefined): void {
-    item?.element()?.focus();
+    const element = item?.element();
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    const list = contentElement;
+    if (!list) return;
+    const box = element.getBoundingClientRect();
+    const view = list.getBoundingClientRect();
+    if (box.top < view.top) list.scrollTop -= view.top - box.top;
+    else if (box.bottom > view.bottom) list.scrollTop += box.bottom - view.bottom;
   }
 
   const context: MenuContext = {
@@ -83,7 +93,7 @@
     closeMenu(restoreFocus) {
       // Synchronous, so an item whose onselect moves focus elsewhere (a
       // dialog, a field) keeps it.
-      if (restoreFocus) context.focusReturnElement()?.focus();
+      if (restoreFocus) context.focusReturnElement()?.focus({ preventScroll: true });
       setOpen(false);
     },
     registerItem(item) {

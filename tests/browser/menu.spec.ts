@@ -307,3 +307,53 @@ test("a checked item is a menuitemcheckbox that toggles its state and stays open
   await expect(page.getByRole("menuitem", { name: "Move issue" })).toBeVisible();
   await expect(page.getByRole("menuitemcheckbox")).toHaveCount(0);
 });
+
+test("opening and closing a menu leaves the page's scroll where it was", async ({ page }) => {
+  await gotoPage(page, "menu");
+  const body = page.locator(".content__body");
+  const trigger = page.getByRole("button", { name: "Task actions" }).first();
+  // Room to scroll, and a scroll padding as a sticky header gives a page: the
+  // trigger is on screen but inside the padding, where focus() would scroll.
+  await body.evaluate((scroller) => {
+    const room = document.createElement("div");
+    room.style.height = "3000px";
+    scroller.append(room);
+    scroller.style.scrollPaddingTop = "320px";
+  });
+  await trigger.evaluate((element) => {
+    const scroller = element.closest<HTMLElement>(".content__body")!;
+    scroller.scrollTop +=
+      element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 60;
+  });
+  const before = await body.evaluate((scroller) => scroller.scrollTop);
+  expect(before).toBeGreaterThan(0);
+
+  // From the keyboard: Playwright's click scrolls the trigger into view
+  // itself, past the scroll padding, before the menu does anything.
+  await trigger.evaluate((element) => element.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Task actions" })).toBeVisible();
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  expect(await body.evaluate((scroller) => scroller.scrollTop)).toBe(before);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Task actions" })).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await body.evaluate((scroller) => scroller.scrollTop)).toBe(before);
+});
+
+test("arrow keys keep the focused item in view inside a long menu", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await gotoPage(page, "menu");
+  const trigger = page.getByRole("button", { name: "Run workflow" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu", { name: "Workflows" });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("End");
+  const last = menu.getByRole("menuitem").last();
+  await expect(last).toBeFocused();
+  const [item, list] = await Promise.all([last.boundingBox(), menu.boundingBox()]);
+  expect(item!.y + item!.height).toBeLessThanOrEqual(list!.y + list!.height + 1);
+  expect(item!.y).toBeGreaterThanOrEqual(list!.y - 1);
+});

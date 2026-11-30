@@ -432,6 +432,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         if (selfMode) {
           if (active && yTrack.track.parentElement !== viewport) viewport.append(yTrack.track);
           else if (!active && yTrack.track.parentElement === viewport) yTrack.track.remove();
+        } else if (!active) {
+          collapseHostTrack(yTrack.track, "height");
         }
         const visible = active && show;
         const nextAttr = visible ? "true" : "false";
@@ -448,6 +450,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         if (selfMode) {
           if (active && xTrack.track.parentElement !== viewport) viewport.append(xTrack.track);
           else if (!active && xTrack.track.parentElement === viewport) xTrack.track.remove();
+        } else if (!active) {
+          collapseHostTrack(xTrack.track, "width");
         }
         const visible = active && show;
         const nextAttr = visible ? "true" : "false";
@@ -467,6 +471,16 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       value: string,
     ): void {
       if (el.style[prop] !== value) el.style[prop] = value;
+    }
+
+    // A hidden host track stays mounted in the host. Left at its last size it
+    // still counts toward the host's scroll size, and through it the page's:
+    // after the window shrinks or the viewport stops scrolling, the page grows
+    // taller than the window and anything that scrolls into view moves it.
+    function collapseHostTrack(track: HTMLDivElement, length: "height" | "width"): void {
+      setStyleIfChanged(track, "top", "0px");
+      setStyleIfChanged(track, "left", "0px");
+      setStyleIfChanged(track, length, "0px");
     }
 
     function collapseSelfTrack(pair: { track: HTMLDivElement } | null): void {

@@ -31,7 +31,8 @@ export function dismissable({ owners, dismiss, escapeFocus }: DismissableOptions
   const removeLayer = escapeLayer(
     () => {
       dismiss();
-      escapeFocus?.()?.focus();
+      // The trigger is where the reader left it; scrolling to it would move the page.
+      escapeFocus?.()?.focus({ preventScroll: true });
     },
     owners().find((owner) => owner) ?? null,
   );
