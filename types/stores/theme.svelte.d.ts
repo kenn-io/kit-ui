@@ -22,6 +22,14 @@ export interface KitThemeInfo {
  * own themes outside this list.
  */
 export declare const KIT_THEMES: readonly KitThemeInfo[];
+/**
+ * The named theme an embedding host picked for the apps it shows, read from
+ * `globalThis.__KIT_UI_HOST_THEME__`. A host that shows several kit-ui apps
+ * side by side (a desktop shell with app tabs) defines it before the app's
+ * scripts run, such as from a preload, so the apps share one look without
+ * changing how each app looks on its own.
+ */
+export declare function getHostThemeName(): string | null;
 /** Restores the persisted preferences and applies the `dark` /
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */

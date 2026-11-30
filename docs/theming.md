@@ -728,3 +728,21 @@ The mode persists to `localStorage` under `"kit-ui-theme"` (override with
 explicitly. The getters are reactive (`$state`-backed), so they can drive
 templates directly. Storage-blocked contexts (private mode, sandboxed
 iframes) degrade gracefully — the choice holds for the session in memory.
+
+### Host theme
+
+A host that shows several kit-ui apps side by side, such as a desktop shell
+with one tab per app, can give them one look without changing how each app
+looks on its own. The host defines `globalThis.__KIT_UI_HOST_THEME__` before
+the app's scripts run, for example from an Electron preload:
+
+```ts
+contextBridge.exposeInMainWorld("__KIT_UI_HOST_THEME__", "quiet");
+```
+
+The theme store sets that name as `data-kit-theme` whenever the app has no
+named theme of its own, and keeps it through mode and high-contrast changes.
+A name the app sets with `setThemeName`, or one it restores from storage,
+wins. `getThemeName()` still reports only the app's own choice, and
+`getHostThemeName()` reads the host's. The app must import the theme's CSS
+(`themes.css` for the built-in pack) for the name to change anything.
