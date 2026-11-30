@@ -361,11 +361,11 @@ test("lanes keep their minimum width and scroll sideways", async ({ page }) => {
 test("lane headers line up with their lanes without a border-box reset", async ({ page }) => {
   const lanes = page.getByTestId("day-lane-lanes");
   await page.addStyleTag({ content: "*, *::before, *::after { box-sizing: content-box; }" });
-  const head = await lanes
-    .locator(".kit-day-lane__lane-head", { hasText: "Dev Rao" })
-    .boundingBox();
-  const column = await lanes.getByRole("group", { name: "Dev Rao" }).boundingBox();
+  // A sizing error adds up lane by lane, so the last lane shows it most.
+  const head = await lanes.locator(".kit-day-lane__lane-head").last().boundingBox();
+  const column = await lanes.locator(".kit-day-lane__lane").last().boundingBox();
   expect(Math.abs(head!.x - column!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(head!.x + head!.width - (column!.x + column!.width))).toBeLessThanOrEqual(1);
 });
 
 test("changing days closes folds even when returning to the original day", async ({ page }) => {
@@ -945,4 +945,25 @@ test("the vertical thumb stays clear of lane headers below the date-only strip",
       )
       .toBe(true);
   }
+});
+
+test("Right picks the nearest card by time, not by distance across a fold", async ({ page }) => {
+  await mountDayLane(page, {
+    items: [
+      { id: "a", lane: "a", startMinute: 540 },
+      { id: "early", lane: "b", startMinute: 60 },
+      { id: "late", lane: "b", startMinute: 660 },
+    ],
+    lanes: [
+      { key: "a", label: "A" },
+      { key: "b", label: "B" },
+    ],
+    foldQuietMinutes: 120,
+    label: "Item",
+  });
+  await page.getByRole("group", { name: "A", exact: true }).getByRole("button").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    page.getByRole("group", { name: "B", exact: true }).getByRole("button", { name: /11:00/ }),
+  ).toBeFocused();
 });

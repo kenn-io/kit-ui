@@ -286,6 +286,8 @@
     const from = axisCards.find((c) => c.key === key);
     if (!from) return undefined;
     const x = (c: AxisCard) => c.laneIndex + c.entry.column / c.entry.columns;
+    const startOf = ({ entry }: AxisCard) =>
+      entry.kind === "item" ? (entry.item.startMinute ?? 0) : entry.startMinute;
     const beside = axisCards
       .filter(
         (c) =>
@@ -296,7 +298,8 @@
       .sort((a, b) => (x(a) - x(b)) * step)[0];
     if (beside) return beside.key;
     for (let lane = from.laneIndex + step; lane >= 0 && lane < layout.lanes.length; lane += step) {
-      const distance = (c: AxisCard) => Math.abs(c.entry.top - from.entry.top);
+      // In minutes: a fold squeezes hours into a few pixels.
+      const distance = (c: AxisCard) => Math.abs(startOf(c) - startOf(from));
       const nearest = axisCards
         .filter((c) => c.laneIndex === lane)
         .sort((a, b) => distance(a) - distance(b))[0];
