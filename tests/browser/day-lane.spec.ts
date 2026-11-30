@@ -912,3 +912,37 @@ test("scrollbar thumbs stay clear of the hour labels and lane headers", async ({
     expect(hit, `${axis} thumb is on top`).toBe(true);
   }
 });
+
+test("the vertical thumb stays clear of lane headers below the date-only strip", async ({
+  page,
+}) => {
+  await mountDayLane(page, {
+    items: [
+      { id: "note", dateOnly: true, lane: "a" },
+      { id: "first", lane: "a", startMinute: 0 },
+    ],
+    lanes: [{ key: "a", label: "A" }],
+    foldQuietMinutes: 0,
+    label: "Item",
+  });
+  const scroller = page.locator(".kit-day-lane");
+  const strip = (await page.locator(".kit-day-lane__date-only").boundingBox())!.height;
+  // Before, while, and after the headers reach the top and pin there.
+  for (const top of [1, strip / 2, strip + 20]) {
+    await scroller.evaluate((el, top) => (el.scrollTop = top), top);
+    await expect(page.locator('[data-kit-scrollbar="y"]')).toHaveAttribute("data-visible", "true");
+    // The thumb moves on the scroll event, a frame after the scroll itself.
+    await expect
+      .poll(
+        () =>
+          page.locator('[data-kit-scrollbar-thumb="y"]').evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.top + 1, r.top + r.height / 2].every(
+              (y) => document.elementFromPoint(r.left + r.width / 2, y) === el,
+            );
+          }),
+        { message: `thumb is on top at scrollTop ${top}` },
+      )
+      .toBe(true);
+  }
+});

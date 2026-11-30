@@ -502,7 +502,12 @@
   {@attach overlayScrollbars({
     axis: "both",
     // By person, the pinned headers and frozen gutter would cover the thumbs.
-    insetTop: () => (lanes ? (heads ?? null) : 0),
+    // The headers pin only once the date-only strip scrolls away, so clear
+    // their bottom edge where it is now, not just their height.
+    insetTop: () =>
+      lanes && heads && scroller
+        ? Math.max(0, heads.offsetTop + heads.offsetHeight - scroller.scrollTop)
+        : 0,
     insetLeft: () => (lanes ? (gutter?.offsetWidth ?? 0) : 0),
   })}
 >
