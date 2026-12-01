@@ -7,9 +7,12 @@ interface Props {
     surface?: ButtonSurface;
     size?: ButtonSize;
     type?: "button" | "submit" | "reset";
+    /** Ignored while `busy` is set: a busy button stays focusable and keeps
+     * its resting colors, and becomes disabled when `busy` clears. */
     disabled?: boolean;
-    /** Shows a centered spinner over the faded label and ignores clicks,
-     * keeping the button's size, colors, and focus. */
+    /** Dims the label and icons under a centered spinner and ignores
+     * clicks, keeping the button's size, colors, and focus. Takes precedence
+     * over `disabled`. */
     busy?: boolean;
     /** Accessible name while busy; falls back to `ariaLabel`, then `label`. */
     busyLabel?: string | undefined;

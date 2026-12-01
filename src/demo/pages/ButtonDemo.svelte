@@ -88,9 +88,12 @@
 
 <DemoSection
   title="Busy state"
-  description="Set busy while a button's action runs. The spinner sits over the faded label at the button's center, so the button keeps its size and its neighbors stay put. A busy button keeps focus and full color but ignores clicks; busyLabel names it for assistive technology. Click a button to run a two-second task."
+  description="Set busy while a button's action runs. The label and icons dim in place and a spinner sits over them at the button's center, so the button keeps its size and its neighbors stay put. A busy button keeps focus and full color but ignores clicks, even when it is also disabled; busyLabel names it for assistive technology. Click a button to run a two-second task."
   code={`<Button label="Refresh" busy={refreshing} busyLabel="Refreshing" onclick={refresh} />
-<Button label="Save changes" tone="info" surface="solid" busy={saving} onclick={save} />`}
+<Button label="Save changes" tone="info" surface="solid" busy={saving} onclick={save} />
+<Button ariaLabel="Merge" tone="success" surface="soft" busy={merging} onclick={merge}>
+  <GitMergeIcon size="14" aria-hidden="true" />
+</Button>`}
 >
   <div class="busy-demo" data-demo="button-busy">
     <Toggle label="All busy" bind:checked={allBusy} />
@@ -123,6 +126,38 @@
         />
       {/each}
       <Button label="Cancel" class="busy-demo__neighbor" />
+    </div>
+    <div class="busy-demo__row" data-busy-shapes>
+      <Button
+        ariaLabel="Merge"
+        tone="success"
+        surface="soft"
+        busy={allBusy || runningKeys.includes("shape-icon")}
+        onclick={() => runTask("shape-icon")}
+      >
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+      </Button>
+      <Button
+        label="Merge branch"
+        tone="success"
+        surface="solid"
+        busy={allBusy || runningKeys.includes("shape-icon-text")}
+        onclick={() => runTask("shape-icon-text")}
+      >
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+      </Button>
+      <Button
+        label="Synchronize every repository"
+        busy={allBusy || runningKeys.includes("shape-long")}
+        onclick={() => runTask("shape-long")}
+      >
+        {#snippet trailing()}&rarr;{/snippet}
+      </Button>
+      <Button label="Cancel" class="busy-demo__neighbor" />
+    </div>
+    <div class="busy-demo__row" data-busy-disabled>
+      <Button label="Publish" tone="info" surface="solid" disabled busy={allBusy} />
+      <span class="busy-demo__note">Disabled; busy while All busy is on</span>
     </div>
     <p class="busy-demo__runs" data-testid="busy-runs">Tasks started: {busyRuns}</p>
   </div>
@@ -334,6 +369,7 @@
     gap: var(--space-3);
   }
 
+  .busy-demo__note,
   .busy-demo__runs {
     margin: 0;
     color: var(--text-muted);
