@@ -132,6 +132,15 @@ bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
   `src/demo/App.svelte`), and documented in `docs/components/`. Any source
   change under `src/lib/` or `checks/rules.mjs` needs `bun run generate:types`;
   a new `package.json` export needs a `types` condition listed first.
+- **Component types in `.ts`**: type-aware lint cannot read `.svelte`
+  files, so a type or value that other modules import from a component lives
+  in a sibling kebab-case module (`button.ts` beside `Button.svelte`). The
+  component imports it and re-exports it from `<script module>`, and
+  `index.ts` and other `.ts` files import it from the `.ts` module. Lint bans
+  `any` in TypeScript and Svelte, tests included; each test directory has its
+  own `tsconfig.json`. The browser tests' one maps dev-server URLs to source
+  files and resolves components to their `types/` declarations, so page code
+  type-checks against real props.
 - **Load-time work**: `package.json`'s `sideEffects` lists the CSS, the root
   `src/lib/index.ts`, and each module that does work when it loads (such as
   `src/lib/utils/focus-trap.ts`, which adds document listeners). Add any new

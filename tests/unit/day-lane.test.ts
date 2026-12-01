@@ -392,7 +392,7 @@ describe("lanes", () => {
       ],
     ] as const) {
       const layout = layoutDayLanes([withLane(point("thread", 10), membership)], keys, base);
-      expect(layout.lanes.map((lane) => lane.entries.length)).toEqual(counts);
+      expect(layout.lanes.map((lane) => lane.entries.length)).toEqual([...counts]);
     }
   });
 

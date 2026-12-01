@@ -76,7 +76,7 @@ for (const entry of [
         recentIds: entry.endsWith("Recent") ? [command.id] : [],
         fallbacks: entry === "root fallback" ? () => [command] : undefined,
         onrun: (selected) => {
-          host.dataset.sameCommand = String(selected === command);
+          host.dataset["sameCommand"] = String(selected === command);
         },
       });
     }, entry);
@@ -284,10 +284,10 @@ test("Enter on Clear search empties the query without running a command", async 
       open: true,
       commands: [{ id: "source", label: "Source" }],
       onrun: () => {
-        host.dataset.ran = "true";
+        host.dataset["ran"] = "true";
       },
     });
-    host.dataset.ran = "false";
+    host.dataset["ran"] = "false";
   });
   const input = page.getByRole("combobox", { name: "Command palette" });
   await input.fill("source");
@@ -415,7 +415,7 @@ test("fallbacks skip listed ids, follow every section, and skip disabled rows", 
         { id: "search", label: "Repeated in another section", section: "Second" },
       ],
       onrun: (command, query) => {
-        host.dataset.ran = `${command.id}:${query}`;
+        host.dataset["ran"] = `${command.id}:${query}`;
       },
     });
   });
@@ -481,7 +481,7 @@ for (const parentId of ["group", ""]) {
       const fixture = mountCommandPalette({
         open: true,
         commands: [parent],
-        onrun: (command) => (fixture.host.dataset.ran = command.id),
+        onrun: (command) => (fixture.host.dataset["ran"] = command.id),
       });
       return { ...fixture, parent };
     }, parentId);

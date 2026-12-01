@@ -195,7 +195,7 @@ test("a failed mermaid load clears pending state and retries on the next pass", 
         loadError = String(error);
       }
       const afterFailure = {
-        state: pre.dataset.mermaidRendered ?? null,
+        state: pre.dataset["mermaidRendered"] ?? null,
         source: pre.textContent,
       };
       const retried = await mod.renderMarkdownMermaidDiagrams(host);
@@ -322,7 +322,7 @@ test("skips mermaid.run when the runtime version differs from the pinned release
 
     return {
       message,
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       runCalls,
       source: node.textContent,
     };
@@ -355,7 +355,7 @@ test("loader-level failures leave diagrams retryable", async ({ page }) => {
     }
 
     const afterFailure = {
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       source: node.textContent,
     };
     const renderedCount = await renderMarkdownMermaidDiagrams(root, {
@@ -368,7 +368,7 @@ test("loader-level failures leave diagrams retryable", async ({ page }) => {
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             item.textContent = "";
             item.append(svg);
-            item.dataset.processed = "true";
+            item.dataset["processed"] = "true";
           }
         },
       }),
@@ -377,7 +377,7 @@ test("loader-level failures leave diagrams retryable", async ({ page }) => {
     return {
       afterFailure,
       loadCalls,
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       renderedCount,
       runCalls,
       viewer: node.classList.contains("kit-mermaid-viewer"),
@@ -424,14 +424,14 @@ test("retry budget uses same-node source changes after transient failures", asyn
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             item.textContent = "";
             item.append(svg);
-            item.dataset.processed = "true";
+            item.dataset["processed"] = "true";
           }
         },
       }),
     });
 
     return {
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       renderedCount,
       runCalls,
       stillMermaid: node.classList.contains("mermaid"),
@@ -470,7 +470,7 @@ test("run-level failures leave diagrams retryable", async ({ page }) => {
     }
 
     const afterFailure = {
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       source: node.textContent,
     };
     const renderedCount = await renderMarkdownMermaidDiagrams(root, {
@@ -483,7 +483,7 @@ test("run-level failures leave diagrams retryable", async ({ page }) => {
             const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
             item.textContent = "";
             item.append(svg);
-            item.dataset.processed = "true";
+            item.dataset["processed"] = "true";
           }
         },
       }),
@@ -491,7 +491,7 @@ test("run-level failures leave diagrams retryable", async ({ page }) => {
 
     return {
       afterFailure,
-      rendered: node.dataset.mermaidRendered ?? null,
+      rendered: node.dataset["mermaidRendered"] ?? null,
       renderedCount,
       runCalls,
       viewer: node.classList.contains("kit-mermaid-viewer"),
@@ -529,7 +529,7 @@ test("budget caps: excess diagrams and over-budget sources stay plain blocks", a
         for (const item of Array.from(nodes)) {
           item.textContent = "";
           item.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
-          item.dataset.processed = "true";
+          item.dataset["processed"] = "true";
         }
       },
     });
@@ -554,7 +554,7 @@ test("budget caps: excess diagrams and over-budget sources stay plain blocks", a
     runNodeCounts = [];
     const bytesRendered = await renderMarkdownMermaidDiagrams(byteRoot, { load: fakeLoad });
     const byteStates = Array.from(byteRoot.querySelectorAll("pre")).map(
-      (pre) => pre.dataset.mermaidRendered ?? null,
+      (pre) => pre.dataset["mermaidRendered"] ?? null,
     );
 
     return { countRendered, countSkipped, bytesRendered, byteStates, runNodeCounts };

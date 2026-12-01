@@ -82,7 +82,7 @@ for (const highContrast of [false, true]) {
     // A well inside the popover stays darker than the popover.
     await panel.evaluate((el) => {
       const well = document.createElement("span");
-      well.dataset.testWellProbe = "";
+      well.dataset["testWellProbe"] = "";
       well.style.background = "var(--bg-inset)";
       el.append(well);
     });
@@ -302,7 +302,7 @@ test("a dark tooltip's arrow matches its bubble", async ({ page }) => {
   const arrow = await bubble.evaluate((el) => {
     const before = getComputedStyle(el, "::before");
     // The arrow draws its two outer edges; the right one only above the bubble.
-    const edge = (el as HTMLElement).dataset.side === "top" ? "right" : "left";
+    const edge = (el as HTMLElement).dataset["side"] === "top" ? "right" : "left";
     return {
       fill: before.backgroundColor,
       edge: before.getPropertyValue(`border-${edge}-color`),
@@ -330,7 +330,7 @@ test("a hovered control in a dark modal is lighter than the modal", async ({ pag
   await expect(panel).toBeVisible();
   await panel.evaluate((el) => {
     const hover = document.createElement("span");
-    hover.dataset.testHoverProbe = "";
+    hover.dataset["testHoverProbe"] = "";
     hover.style.background = "var(--bg-surface-hover)";
     el.append(hover);
   });
@@ -489,7 +489,7 @@ for (const highContrast of [false, true]) {
           (el, [background, color]) => {
             el.querySelector("[data-test-ink-probe]")?.remove();
             const span = document.createElement("span");
-            span.dataset.testInkProbe = "";
+            span.dataset["testInkProbe"] = "";
             span.textContent = "ink";
             span.style.color = `var(${color})`;
             span.style.background = `var(${background})`;
@@ -529,7 +529,7 @@ async function luminanceOfColor(scope: Locator, color: string): Promise<number> 
   await scope.evaluate((el, value) => {
     el.querySelector("[data-test-color-probe]")?.remove();
     const probe = document.createElement("span");
-    probe.dataset.testColorProbe = "";
+    probe.dataset["testColorProbe"] = "";
     probe.style.color = value;
     el.append(probe);
   }, color);

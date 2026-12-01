@@ -581,7 +581,7 @@ test.describe("filled layout", () => {
     await expect(grid).toHaveClass(/kit-adaptive-action-grid--grid/);
     const laidOut = await rows(page);
     expect(laidOut).toHaveLength(1);
-    expect(rowSpan(laidOut[0])).toBeGreaterThanOrEqual((await gridWidth(page)) - 2);
+    expect(rowSpan(laidOut[0]!)).toBeGreaterThanOrEqual((await gridWidth(page)) - 2);
     await expectNoTruncation(page);
   });
 

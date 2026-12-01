@@ -31,7 +31,11 @@ async function touchPage(
   return { page, cdp, close: () => context.close() };
 }
 
-function touch(cdp: CDPSession, type: string, points: Point[]) {
+function touch(
+  cdp: CDPSession,
+  type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+  points: Point[],
+) {
   return cdp.send("Input.dispatchTouchEvent", {
     type,
     touchPoints: points.map((point, id) => ({ ...point, id })),

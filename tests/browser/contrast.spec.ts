@@ -27,8 +27,8 @@ async function applyMode(
   await setTheme(page, mode);
   const theme = "theme" in mode ? mode.theme : null;
   await page.evaluate((name) => {
-    if (name) document.documentElement.dataset.kitTheme = name;
-    else delete document.documentElement.dataset.kitTheme;
+    if (name) document.documentElement.dataset["kitTheme"] = name;
+    else delete document.documentElement.dataset["kitTheme"];
   }, theme);
 }
 
@@ -124,7 +124,7 @@ for (const mode of MODES) {
     for (const [k, v] of buttons.failures) all.set(k, v);
     for (const k of buttons.seen) seen.add(k);
 
-    if (process.env.CAPTURE_CONTRAST) {
+    if (process.env["CAPTURE_CONTRAST"]) {
       // Baseline regeneration: CAPTURE_CONTRAST=1 bunx playwright test contrast
       console.log(
         `CONTRAST-BASELINE ${mode.name} ${JSON.stringify(
@@ -190,7 +190,7 @@ for (const mode of MODES.filter((m) => !("theme" in m))) {
       await page.evaluate((background) => {
         document.querySelector("[data-test-muted-probe]")?.remove();
         const el = document.createElement("span");
-        el.dataset.testMutedProbe = "";
+        el.dataset["testMutedProbe"] = "";
         el.textContent = "muted";
         el.style.color = "var(--text-muted)";
         el.style.background = `var(${background})`;

@@ -11,7 +11,7 @@ import net from "node:net";
 // port is stashed in the environment because Playwright re-evaluates
 // this file in worker processes, which inherit env and must agree on it.
 // Pin KIT_UI_TEST_PORT to keep a server alive across runs instead.
-if (!process.env.KIT_UI_TEST_PORT) {
+if (!process.env["KIT_UI_TEST_PORT"]) {
   const probe = net.createServer();
   await new Promise<void>((resolve, reject) => {
     probe.once("error", reject);
@@ -19,32 +19,32 @@ if (!process.env.KIT_UI_TEST_PORT) {
   });
   const claimed = (probe.address() as net.AddressInfo).port;
   await new Promise<void>((resolve) => probe.close(() => resolve()));
-  process.env.KIT_UI_TEST_PORT = String(claimed);
+  process.env["KIT_UI_TEST_PORT"] = String(claimed);
 }
-const port = Number(process.env.KIT_UI_TEST_PORT);
+const port = Number(process.env["KIT_UI_TEST_PORT"]);
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  forbidOnly: !!process.env["CI"],
+  retries: process.env["CI"] ? 2 : 0,
   // CI keeps GitHub annotations and lists every test by name. It also
   // writes a JSON report, uploaded as an artifact, where a test that failed
   // and then passed on a retry is marked "flaky".
-  reporter: process.env.CI
+  reporter: process.env["CI"]
     ? [["list"], ["github"], ["json", { outputFile: "test-results/playwright/browser.json" }]]
     : "list",
   use: {
     baseURL,
     viewport: { width: 1280, height: 800 },
     // Keep the failing attempt, even when a later retry passes.
-    trace: process.env.CI ? "retain-on-failure" : "off",
+    trace: process.env["CI"] ? "retain-on-failure" : "off",
   },
   webServer: {
     command: `vp run dev --port ${port} --strictPort`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env["CI"],
     // A cold CI runner can spend over a minute pre-bundling dependencies
     // before Vite answers; a healthy start returns as soon as it is up.
     timeout: 180_000,

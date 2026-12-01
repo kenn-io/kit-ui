@@ -322,12 +322,12 @@ describe("hand-rolled components", () => {
     });
 
     test("flags a raw th with text, but not an empty one or a commented-out one", () => {
-      expect(
-        check(`<table>
+      const messages = check(`<table>
   <thead><tr><th></th><th scope="col">Name</th></tr></thead>
 </table>
-<!-- <TableHeaderCell label="Old" /> -->`).map((f) => f.message),
-      ).toEqual([expect.stringContaining("cannot sort")]);
+<!-- <TableHeaderCell label="Old" /> -->`).map((f) => f.message);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain("cannot sort");
     });
 
     test("an ignore marker cannot suppress it; unsorted is the only exception", () => {

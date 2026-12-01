@@ -41,7 +41,7 @@ async function mountNestedRepositoryTypeahead(
         fallbackLabel: "All repositories",
         placeholder: "Filter nested repositories…",
         onselect: (value: string) => {
-          target.dataset.value = value;
+          target.dataset["value"] = value;
         },
         ...overrides,
       },
@@ -510,7 +510,7 @@ test("a long error scrolls with the options inside the panel's height", async ({
         placeholder: "Pick one…",
         error: "Could not save this choice. ".repeat(30),
         onselect: (value: string) => {
-          target.dataset.value = value;
+          target.dataset["value"] = value;
         },
       },
     });
@@ -727,7 +727,7 @@ for (const { remote, expanded, query, selected } of [
         fallbackLabel: "Choose an option",
         placeholder: "Grouped choices",
         onselect: (name: string) => {
-          document.body.dataset.value = name;
+          document.body.dataset["value"] = name;
         },
       });
     }, remote);
@@ -882,7 +882,7 @@ test("the closed trigger speaks the fallback label, or only the placeholder with
       import("/src/lib/components/Typeahead.svelte"),
     ]);
     for (const [id, fallbackLabel] of [
-      ["bare-trigger-fixture", undefined],
+      ["bare-trigger-fixture", ""],
       ["fallback-trigger-fixture", "Server time"],
     ] as const) {
       const target = document.createElement("div");

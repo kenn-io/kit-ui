@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
+import type { PendingMention } from "./fixtures/mount-mention-textarea.js";
 import { gotoPage } from "./helpers.js";
+
+declare global {
+  interface Window {
+    __pending?: PendingMention;
+  }
+}
 
 // MentionTextarea acceptance (docs/components/mention-textarea.md): trigger
 // detection at word boundaries, async search states, the keyboard protocol,
@@ -192,7 +199,7 @@ test("Escape during a hidden pending search closes the query and reaches the fie
   await page.evaluate(async () => {
     const { mountPendingMention } =
       await import("/tests/browser/fixtures/mount-mention-textarea.ts");
-    Object.assign(window, { __pending: mountPendingMention("Pending") });
+    window.__pending = mountPendingMention("Pending");
   });
   const textarea = page.getByRole("textbox", { name: "Pending" });
 
@@ -201,11 +208,11 @@ test("Escape during a hidden pending search closes the query and reaches the fie
   await page.keyboard.press("Escape");
   // Matches that arrive after Escape must not reopen the dismissed menu.
   await page.evaluate(() =>
-    (window as any).__pending.resolve([{ id: "review", insert: "review", label: "Review" }]),
+    window.__pending?.resolve([{ id: "review", insert: "review", label: "Review" }]),
   );
   await page.waitForTimeout(100);
   await expect(page.locator(".kit-mention__menu")).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).__pending.keys)).toContain("Escape");
+  expect(await page.evaluate(() => window.__pending?.keys)).toContain("Escape");
 });
 
 test("embedded field drops its frame, grows with content, and exposes the textarea", async ({

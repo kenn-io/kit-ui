@@ -116,7 +116,7 @@ test("renders an ellipsis when a label is constrained", async ({ page }) => {
   const source = page.locator('[data-demo="button-glyph-safety"] .kit-button').nth(1);
   await source.evaluate((element) => {
     const probe = element.cloneNode(true) as HTMLButtonElement;
-    probe.dataset.ellipsisProbe = "true";
+    probe.dataset["ellipsisProbe"] = "true";
     probe.style.position = "fixed";
     probe.style.left = "300px";
     probe.style.top = "100px";
@@ -288,8 +288,8 @@ test.describe("button glyph safety", () => {
       const merge = glyphSafetyButtons.nth(1);
 
       await page.evaluate((themeName) => {
-        if (themeName === "default") delete document.documentElement.dataset.kitTheme;
-        else document.documentElement.dataset.kitTheme = themeName;
+        if (themeName === "default") delete document.documentElement.dataset["kitTheme"];
+        else document.documentElement.dataset["kitTheme"] = themeName;
       }, theme);
       await page.evaluate(() => document.fonts.ready);
 
@@ -297,13 +297,13 @@ test.describe("button glyph safety", () => {
         const lowercaseProbe = await infoSoft.evaluate((source, top) => {
           document.querySelector('[data-production-button-probe="lowercase"]')?.remove();
           const button = source.cloneNode(true) as HTMLButtonElement;
-          button.dataset.productionButtonProbe = "lowercase";
+          button.dataset["productionButtonProbe"] = "lowercase";
           button.style.position = "fixed";
           button.style.left = "300px";
           button.style.top = `${top}px`;
           button.style.zIndex = "99999";
           document.body.append(button);
-          return button.dataset.productionButtonProbe;
+          return button.dataset["productionButtonProbe"];
         }, 100 + phase);
         const lowercaseButton = page.locator(`[data-production-button-probe="${lowercaseProbe}"]`);
         const lowercase = await measureGlyph(page, lowercaseButton, "o");
@@ -312,13 +312,13 @@ test.describe("button glyph safety", () => {
         const mergeProbe = await merge.evaluate((source, top) => {
           document.querySelector('[data-production-button-probe="descender"]')?.remove();
           const button = source.cloneNode(true) as HTMLButtonElement;
-          button.dataset.productionButtonProbe = "descender";
+          button.dataset["productionButtonProbe"] = "descender";
           button.style.position = "fixed";
           button.style.left = "500px";
           button.style.top = `${top}px`;
           button.style.zIndex = "99999";
           document.body.append(button);
-          return button.dataset.productionButtonProbe;
+          return button.dataset["productionButtonProbe"];
         }, 100 + phase);
         const mergeButton = page.locator(`[data-production-button-probe="${mergeProbe}"]`);
         const label = mergeButton.locator(".kit-button__label");
@@ -396,7 +396,7 @@ test("busy buttons keep their box, colors, and neighbors in place", async ({ pag
   // 15 default-size tone buttons, the sm / md / lg size row, the three
   // shapes, then the busy-and-disabled button.
   expect(spinners.map((spinner) => spinner.size)).toEqual([
-    ...Array(15).fill(12),
+    ...Array<number>(15).fill(12),
     10,
     12,
     16,

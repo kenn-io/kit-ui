@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers";
 
+declare global {
+  interface Window {
+    finishPlacement?: () => Promise<void>;
+    restoredCounts?: string[];
+  }
+}
+
 test("watchListEnd prefetches as the scroll box changes", async ({ page }) => {
   for (const change of ["distance", "growth", "resize"]) {
     await test.step(change, async () => {
@@ -9,8 +16,7 @@ test("watchListEnd prefetches as the scroll box changes", async ({ page }) => {
       );
       await gotoPage(page, "load-on-scroll");
       const result = await page.evaluate(async (change) => {
-        const path = "/src/lib/components/virtual.ts";
-        const { watchListEnd } = await import(path);
+        const { watchListEnd } = await import("/src/lib/components/virtual.ts");
         const box = document.createElement("div");
         box.style.cssText =
           change === "distance"
@@ -49,10 +55,9 @@ test("watchListEnd prefetches as the scroll box changes", async ({ page }) => {
 test("scrolling before placement cancels it", async ({ page }) => {
   await gotoPage(page, "load-on-scroll");
   await page.evaluate(async () => {
-    const path = "/src/lib/utils/list-position.ts";
-    const { placeList } = await import(path);
+    const { placeList } = await import("/src/lib/utils/list-position.ts");
     const box = document.createElement("div");
-    box.dataset.testid = "placement-box";
+    box.dataset["testid"] = "placement-box";
     box.style.cssText = "position:fixed;top:0;left:0;width:300px;height:200px;overflow:auto";
     box.innerHTML =
       '<div style="height:1200px"><div data-list-row="target" style="margin-top:700px;height:40px">Row</div></div>';
@@ -65,7 +70,7 @@ test("scrolling before placement cancels it", async ({ page }) => {
       undefined,
       ready,
     );
-    (window as any).finishPlacement = async () => {
+    window.finishPlacement = async () => {
       release();
       await placement;
     };
@@ -76,7 +81,7 @@ test("scrolling before placement cancels it", async ({ page }) => {
   await page.mouse.wheel(0, 100);
   await expect.poll(() => box.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
   const position = await box.evaluate((el) => el.scrollTop);
-  await page.evaluate(() => (window as any).finishPlacement());
+  await page.evaluate(() => window.finishPlacement?.());
   await expect(box).toHaveJSProperty("scrollTop", position);
 });
 
@@ -84,8 +89,7 @@ test("a restarted list returns to its top", async ({ page }) => {
   await gotoPage(page, "load-on-scroll");
   await test.step("page scroller", async () => {
     const top = await page.evaluate(async () => {
-      const path = "/src/lib/index.ts";
-      const { showListTop } = await import(path);
+      const { showListTop } = await import("/src/lib/index.ts");
       const list = document.createElement("div");
       list.style.cssText = "height:2000px";
       document.body.append(list);
@@ -99,8 +103,7 @@ test("a restarted list returns to its top", async ({ page }) => {
   });
   await test.step("own scroll box", async () => {
     const top = await page.evaluate(async () => {
-      const path = "/src/lib/components/virtual.ts";
-      const { showListTop } = await import(path);
+      const { showListTop } = await import("/src/lib/components/virtual.ts");
       const box = document.createElement("div");
       box.style.cssText = "height:100px;overflow:auto";
       box.innerHTML = '<div style="height:500px"></div>';
@@ -167,7 +170,7 @@ for (const kind of ["list", "table"]) {
     await expect(page.getByRole("heading", { name: "Row 640" })).toBeVisible();
     await page.evaluate((kind) => {
       const counts: string[] = [];
-      (window as Window & { restoredCounts: string[] }).restoredCounts = counts;
+      window.restoredCounts = counts;
       new MutationObserver(() => {
         const count = document.querySelector(`[data-testid="${kind}-count"]`);
         if (count) counts.push(count.textContent ?? "");
@@ -176,9 +179,7 @@ for (const kind of ["list", "table"]) {
     await page.goBack();
     await expect(page.getByTestId(`${kind}-count`)).toHaveText("1000 rows loaded");
     await expect(link).toBeInViewport();
-    expect(
-      await page.evaluate(() => (window as Window & { restoredCounts: string[] }).restoredCounts),
-    ).not.toContain("100 rows loaded");
+    expect(await page.evaluate(() => window.restoredCounts)).not.toContain("100 rows loaded");
   });
 }
 
@@ -186,8 +187,8 @@ test("position tracking saves and restores the scroll box", async ({ page }) => 
   await gotoPage(page, "load-on-scroll");
   await test.step("page scroller past a horizontal wrapper", async () => {
     const result = await page.evaluate(async () => {
-      const path = "/src/lib/utils/list-position.ts";
-      const { keepListPosition, savedListPosition, placeList } = await import(path);
+      const { keepListPosition, savedListPosition, placeList } =
+        await import("/src/lib/utils/list-position.ts");
       const wrapper = document.createElement("div");
       wrapper.style.cssText = "overflow-x:auto; width:200px";
       wrapper.innerHTML =
@@ -214,8 +215,8 @@ test("position tracking saves and restores the scroll box", async ({ page }) => 
   });
   await test.step("own scroll box", async () => {
     const result = await page.evaluate(async () => {
-      const path = "/src/lib/utils/list-position.ts";
-      const { keepListPosition, savedListPosition, placeList } = await import(path);
+      const { keepListPosition, savedListPosition, placeList } =
+        await import("/src/lib/utils/list-position.ts");
       const box = document.createElement("div");
       box.style.cssText = "position:fixed;top:0;height:100px;width:200px;overflow:auto";
       box.innerHTML =
@@ -236,8 +237,7 @@ test("position tracking saves and restores the scroll box", async ({ page }) => 
   });
   await test.step("missing top row", async () => {
     const restored = await page.evaluate(async () => {
-      const path = "/src/lib/utils/list-position.ts";
-      const { placeList } = await import(path);
+      const { placeList } = await import("/src/lib/utils/list-position.ts");
       const box = document.createElement("div");
       box.style.cssText = "position:fixed;top:0;height:100px;width:200px;overflow:auto";
       box.innerHTML = '<div style="height:500px"></div>';
@@ -254,49 +254,36 @@ test("position tracking saves and restores the scroll box", async ({ page }) => 
 test("ListEnd asks for the next batch only when idle and not loading", async ({ page }) => {
   await gotoPage(page, "load-on-scroll");
   const calls = await page.evaluate(async () => {
-    const componentPath = "/src/lib/components/ListEnd.svelte";
-    const sveltePath = "/node_modules/.vite/deps/svelte.js";
-    const { default: ListEnd } = await import(componentPath);
-    const { mount, unmount, flushSync } = await import(sveltePath);
-    const internalPath = "/node_modules/.vite/deps/svelte_internal_client.js";
-    const { state, get, set } = await import(internalPath);
-    const idle = state(false);
-    const loading = state(false);
+    const [{ default: ListEnd }, { unmount, flushSync }, { mountReactive }] = await Promise.all([
+      import("/src/lib/components/ListEnd.svelte"),
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+    ]);
     const host = document.createElement("ul");
     document.body.prepend(host);
     let count = 0;
-    const component = mount(ListEnd, {
-      target: host,
-      props: {
-        rows: {
-          get loading() {
-            return get(loading);
-          },
-          problem: null,
-          retry: () => {},
-        },
-        get idle() {
-          return get(idle);
-        },
-        label: "rows",
-        onmore: () => {
-          count++;
-          set(loading, true);
-        },
+    const rows = { loading: false, problem: null, retry: () => {} };
+    const view = mountReactive(ListEnd, host, {
+      rows,
+      idle: false,
+      label: "rows",
+      onmore: () => {
+        count++;
+        view.update({ rows: { ...rows, loading: true } });
       },
     });
     flushSync();
     await new Promise((resolve) => setTimeout(resolve, 300));
     const before = count;
-    set(idle, true);
+    view.update({ idle: true });
     flushSync();
     await new Promise((resolve) => setTimeout(resolve, 300));
     const during = count;
-    set(loading, false);
+    view.update({ rows: { ...rows, loading: false } });
     flushSync();
     await new Promise((resolve) => setTimeout(resolve, 300));
     const after = count;
-    await unmount(component);
+    await unmount(view.component);
     host.remove();
     return { before, during, after };
   });

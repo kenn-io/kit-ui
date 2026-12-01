@@ -89,7 +89,7 @@ test("follows the page's scroll container when the table is unbounded", async ({
   const table = inFlow(page);
   await expect(table).toHaveAttribute("aria-rowcount", "2001");
   // Bring the table's middle on screen by scrolling whatever scrolls it.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const middle = el.querySelector("tbody")!;
     const rect = middle.getBoundingClientRect();
     let scroller: Element | null = el.parentElement;
@@ -146,7 +146,7 @@ test("a table the page scrolls keeps its header at the top of the page", async (
   );
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const head = el.tHead!.getBoundingClientRect();
         let s: Element | null = el.parentElement;
         while (s && s.scrollHeight <= s.clientHeight) s = s.parentElement;
@@ -194,7 +194,7 @@ test("a table that scrolls in its own box sticks its header to the box's top", a
   await scrollWrapper(table, "middle");
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const wrapper = el.parentElement!;
         return Math.round(
           el.tHead!.getBoundingClientRect().top -
@@ -215,7 +215,7 @@ test("a wide table in a flex row scrolls sideways instead of widening its box", 
   await expect(table).toHaveAttribute("aria-rowcount", "2001");
   // Columns re-pin to fit a narrower box and text wraps, so only a table
   // that cannot shrink below the box (here a minimum width) overflows it.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     el.style.minWidth = "800px";
     const flow = el.closest(".flow") as HTMLElement;
     flow.style.display = "flex";
@@ -225,7 +225,7 @@ test("a wide table in a flex row scrolls sideways instead of widening its box", 
   // scrolled, so only a real scroll shows the hidden columns are reachable.
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const wrapper = el.parentElement!;
         wrapper.scrollLeft = 100;
         return {
@@ -255,7 +255,7 @@ test("pinned widths do not add padding again when the app uses content-box sizin
   // table fills its box exactly.
   await expect
     .poll(() =>
-      table.evaluate((el) => ({
+      table.evaluate((el: HTMLTableElement) => ({
         drawnAsPinned: [...el.tHead!.rows[0]!.cells].every(
           (c) => Math.abs(c.getBoundingClientRect().width - parseFloat(c.style.width)) < 1,
         ),
@@ -283,7 +283,7 @@ test("rows fill space revealed when a scroller above the table grows", async ({ 
   await scroller.evaluate((s) => ((s as HTMLElement).style.maxHeight = ""));
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const s = document.querySelector(".content__body")!.getBoundingClientRect();
         const rows = el.querySelectorAll("tbody > tr:not(.kit-virtual-table__spacer)");
         const last = rows[rows.length - 1]!.getBoundingClientRect().bottom;
@@ -301,7 +301,7 @@ test("hiding a column re-pins the widths without a phantom column", async ({ pag
   await expect(table.locator("thead th")).toHaveCount(4);
   await expect
     .poll(() =>
-      table.evaluate((el) => ({
+      table.evaluate((el: HTMLTableElement) => ({
         spacerColspan: el.querySelector<HTMLTableCellElement>(".kit-virtual-table__spacer td")!
           .colSpan,
         fills:
@@ -326,7 +326,7 @@ test("refresh() fills the view after content above the table collapses", async (
   const scroller = page.locator(".content__body");
   // Put a tall block before the table and scroll until only the table's
   // first 100px show, then remove the block without scrolling.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     (document.querySelector(".content__body") as HTMLElement).style.overflowAnchor = "none";
     const block = document.createElement("div");
     block.id = "collapsible";
@@ -345,7 +345,7 @@ test("refresh() fills the view after content above the table collapses", async (
   await page.getByRole("button", { name: "Refresh the table" }).click();
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const s = document.querySelector(".content__body")!.getBoundingClientRect();
         const rows = el.querySelectorAll("tbody > tr:not(.kit-virtual-table__spacer)");
         const last = rows[rows.length - 1]!.getBoundingClientRect().bottom;
@@ -360,7 +360,7 @@ test("a populated table below the fold never shows its empty row", async ({ page
   const table = page.locator('table[aria-label="Reviews without overscan"]');
   await expect(table).toHaveAttribute("aria-rowcount", "301");
   await expect(table.getByText("No reviews")).toHaveCount(0);
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const s = document.querySelector(".content__body")!;
     s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top;
   });
@@ -412,14 +412,14 @@ test("a visible row growing deep in the table does not move the rows above it", 
   const table = bounded(page);
   await expect(dataRows(table).first()).toContainText("#0");
   // Jump deep so thousands of rows above are unmeasured, with anchoring off.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const wrapper = el.parentElement!;
     wrapper.style.overflowAnchor = "none";
     wrapper.scrollTop = wrapper.scrollHeight / 2;
   });
   await page.waitForTimeout(200);
   const topIndex = () =>
-    table.evaluate((el) => {
+    table.evaluate((el: HTMLTableElement) => {
       const top = el.parentElement!.getBoundingClientRect().top + el.tHead!.offsetHeight;
       const row = [...el.querySelectorAll("tbody > tr:not(.kit-virtual-table__spacer)")].find(
         (r) => r.getBoundingClientRect().bottom > top,
@@ -428,7 +428,7 @@ test("a visible row growing deep in the table does not move the rows above it", 
     });
   const before = await topIndex();
   // Grow a row lower in the view.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const rows = el.querySelectorAll<HTMLElement>("tbody > tr:not(.kit-virtual-table__spacer)");
     rows[Math.floor(rows.length / 2)]!.style.height = "400px";
   });
@@ -442,7 +442,7 @@ test("a visible row growing deep in the table does not move the rows above it", 
 test("rows kept across a change of scroll mode are measured again", async ({ page }) => {
   await gotoPage(page, "virtual-table");
   const table = inFlow(page);
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const scroller = document.querySelector(".content__body")!;
     scroller.scrollTop += el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   });
@@ -518,7 +518,7 @@ test("rows cover the view while the wheel scrolls quickly", async ({ page }) => 
   for (let i = 0; i < 30; i += 1) {
     await page.mouse.wheel(0, i < 20 ? 300 : -300);
     const gap = await table.evaluate(
-      (el) =>
+      (el: HTMLTableElement) =>
         new Promise<number>((resolve) =>
           requestAnimationFrame(() => {
             const wrapper = el.parentElement!.getBoundingClientRect();
@@ -555,7 +555,7 @@ test("a bounded table scrolled into view by the page fills its box", async ({ pa
   });
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const wrapper = el.parentElement!;
         const top = el.tHead!.getBoundingClientRect().bottom;
         const bottom =
@@ -603,7 +603,7 @@ test("a page-scrolled table keeps its full height in a bounded flex column", asy
   await gotoPage(page, "virtual-table");
   const table = inFlow(page);
   await expect(table).toHaveAttribute("aria-rowcount", "2001");
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     const flow = el.closest(".flow") as HTMLElement;
     flow.style.display = "flex";
     flow.style.flexDirection = "column";
@@ -611,7 +611,9 @@ test("a page-scrolled table keeps its full height in a bounded flex column", asy
     flow.style.overflowY = "auto";
   });
   await expect
-    .poll(() => table.evaluate((el) => el.parentElement!.clientHeight - el.offsetHeight))
+    .poll(() =>
+      table.evaluate((el: HTMLTableElement) => el.parentElement!.clientHeight - el.offsetHeight),
+    )
     .toBeGreaterThanOrEqual(-1);
 });
 
@@ -795,7 +797,7 @@ test("a fill column takes the width the others leave at their content's width", 
   await expect(dataRows(table).first()).toContainText("docs/guides/");
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const wrapper = el.parentElement!;
         const style = getComputedStyle(wrapper);
         const inner =
@@ -851,12 +853,12 @@ test("in a narrow box the fill column stops at its minWidth and the table scroll
   const table = filesTable(page);
   await table.scrollIntoViewIfNeeded();
   await expect(dataRows(table).first()).toContainText("docs/guides/");
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     (el.closest(".host") as HTMLElement).style.width = "300px";
   });
   await expect
     .poll(() =>
-      table.evaluate((el) => {
+      table.evaluate((el: HTMLTableElement) => {
         const wrapper = el.parentElement!;
         wrapper.scrollLeft = 50;
         return {
@@ -984,7 +986,7 @@ test("a wide page-scrolled table keeps its full height in a bounded flex column"
   const table = inFlow(page);
   await expect(table).toHaveAttribute("aria-rowcount", "2001");
   // Wider than its box, so the wrapper scrolls sideways.
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     el.style.minWidth = "3000px";
     const flow = el.closest(".flow") as HTMLElement;
     flow.style.display = "flex";
@@ -994,7 +996,9 @@ test("a wide page-scrolled table keeps its full height in a bounded flex column"
   });
   await expect(table.locator("xpath=..")).toHaveCSS("overflow-x", "auto");
   await expect
-    .poll(() => table.evaluate((el) => el.parentElement!.clientHeight - el.offsetHeight))
+    .poll(() =>
+      table.evaluate((el: HTMLTableElement) => el.parentElement!.clientHeight - el.offsetHeight),
+    )
     .toBeGreaterThanOrEqual(-20);
 });
 
@@ -1069,10 +1073,10 @@ test("rows a new array keeps on screen are measured again", async ({ page }) => 
   await page.waitForTimeout(200);
   const row = table.locator('tbody > tr[aria-rowindex="17"]');
   const top = () => row.evaluate((tr) => tr.getBoundingClientRect().top);
-  await table.evaluate((el) => (el.parentElement!.style.overflowAnchor = "none"));
+  await table.evaluate((el: HTMLTableElement) => (el.parentElement!.style.overflowAnchor = "none"));
   const before = await top();
   // Far enough that the tall first row leaves the rendered window.
-  await table.evaluate((el) => (el.parentElement!.scrollTop = 500));
+  await table.evaluate((el: HTMLTableElement) => (el.parentElement!.scrollTop = 500));
   await expect(dataRows(table).first()).not.toHaveAttribute("aria-rowindex", "2");
   expect(Math.abs((await top()) - (before - 500))).toBeLessThan(1);
 });
@@ -1097,7 +1101,7 @@ test("measuring rows leaves no resize report undelivered", async ({ page }) => {
   await expect(dataRows(table)).toHaveCount(11);
   await page.getByRole("searchbox", { name: "Filter reviews" }).fill("");
   await page.getByRole("checkbox", { name: "Show the Branch column" }).uncheck();
-  await table.evaluate((el) => {
+  await table.evaluate((el: HTMLTableElement) => {
     el.querySelector<HTMLElement>("tbody > tr:not(.kit-virtual-table__spacer)")!.style.height =
       "300px";
   });

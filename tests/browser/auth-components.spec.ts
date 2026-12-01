@@ -56,11 +56,9 @@ test("PageFrame does not add a second main landmark inside an app", async ({ pag
 test("PageFrame instances generate distinct heading relationships", async ({ page }) => {
   await gotoPage(page, "page-frame");
   await page.evaluate(async () => {
-    const sveltePath = "/node_modules/.vite/deps/svelte.js";
-    const componentPath = "/src/lib/components/PageFrame.svelte";
     const [{ mount }, { default: PageFrame }] = await Promise.all([
-      import(sveltePath),
-      import(componentPath),
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/PageFrame.svelte"),
     ]);
     const target = document.createElement("div");
     document.body.append(target);

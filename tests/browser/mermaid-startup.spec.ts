@@ -14,7 +14,7 @@ for (const [dependency, url] of [
     test.skip(browserName === "webkit", "load waits on the held requests in WebKit");
     const loaded = page.waitForEvent("load");
     await page.route("**/startup-load.svg", async (route) => {
-      await page.waitForFunction(() => document.body.dataset.mermaidLoaded === "true");
+      await page.waitForFunction(() => document.body.dataset["mermaidLoaded"] === "true");
       await route.fulfill({
         contentType: "image/svg+xml",
         body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
@@ -31,7 +31,7 @@ for (const [dependency, url] of [
     await page.route(/flowDiagram-.*\.js/, async (route) => {
       // A slow diagram chunk keeps an automatic render in progress until kit-ui
       // initializes. Release it at that boundary, without replacing Mermaid.
-      await page.waitForFunction(() => document.body.dataset.mermaidInitialized === "true");
+      await page.waitForFunction(() => document.body.dataset["mermaidInitialized"] === "true");
       await route.continue();
     });
 

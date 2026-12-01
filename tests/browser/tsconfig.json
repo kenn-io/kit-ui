@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "rootDirs": ["../../src/lib", "../../types"],
+    "paths": {
+      "/src/lib/*": ["../../src/lib/*", "../../types/*"],
+      "/src/*": ["../../src/*"],
+      "/tests/*": ["../../tests/*"],
+      "/node_modules/.vite/deps/svelte.js": ["./vite-deps/svelte.d.ts"],
+      "/node_modules/.vite/deps/svelte_reactivity.js": ["./vite-deps/svelte_reactivity.d.ts"],
+      "/node_modules/*": ["../../node_modules/*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.svelte"]
+}

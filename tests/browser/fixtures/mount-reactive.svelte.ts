@@ -3,12 +3,13 @@ import { mount, type Component } from "svelte";
 export function mountReactive<Props extends object>(
   component: Component<Props>,
   host: HTMLElement,
-  initial: Props,
+  initial: NoInfer<Props>,
 ) {
   const props = $state({ ...initial });
-  mount(component, { target: host, props });
+  const mounted = mount(component, { target: host, props });
   return {
     host,
+    component: mounted,
     update: (next: Partial<Props>) => Object.assign(props, next),
   };
 }

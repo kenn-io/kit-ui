@@ -20,7 +20,7 @@ test("forced overlay styles do not leak into nested sidebars", async ({ page }) 
     }
 
     const nested = source.cloneNode(true) as HTMLElement;
-    nested.dataset.testid = "nested-sidebar";
+    nested.dataset["testid"] = "nested-sidebar";
     nested.style.width = "500px";
     overlaySidebar.appendChild(nested);
   });

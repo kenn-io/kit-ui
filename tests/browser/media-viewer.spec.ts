@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { MediaViewerItem } from "../../src/lib/utils/media-gallery.js";
 import { gotoPage, setTheme } from "./helpers.js";
 
 // MediaViewer (docs/components/media-viewer.md): the shared expanded view
@@ -59,13 +60,12 @@ test("Reset, paging and item replacement clear pan and zoom", async ({ page }) =
     if (action === "replace") {
       await page.keyboard.press("Escape");
       await expect(viewer(page)).toHaveCount(0);
-      await page.evaluate(async (itemsSource) => {
+      await page.evaluate(async (items) => {
         const { mountMediaViewer } =
           await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
-        const items = new Function(`return ${itemsSource}`)();
         const host = mountMediaViewer(items, 0);
         (window as unknown as { __replace: () => void }).__replace = () =>
-          host.replaceItems([{ ...items[1], alt: "Replacement" }, ...items.slice(1)]);
+          host.replaceItems([{ ...items[1]!, alt: "Replacement" }, ...items.slice(1)]);
       }, swatchItems);
     }
     await page.locator(".kit-media-viewer__viewport").hover({ position: { x: 20, y: 20 } });
@@ -235,17 +235,19 @@ test("an onViewerOpen hook that updates app state leaves the viewer working", as
   expect(await depth()).toBe(0);
 });
 
-const swatchItems = `[
-  { kind: "image", src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'/%3E", alt: "First" },
-  { kind: "image", src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'/%3E", alt: "  " },
-  { kind: "image", src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'/%3E", alt: "Third" },
-]`;
+const swatchSrc =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'/%3E";
+const swatchItems: Extract<MediaViewerItem, { kind: "image" }>[] = [
+  { kind: "image", src: swatchSrc, alt: "First" },
+  { kind: "image", src: swatchSrc, alt: "  " },
+  { kind: "image", src: swatchSrc, alt: "Third" },
+];
 
 test("an out-of-range index wraps, and an empty alt falls back to a name", async ({ page }) => {
-  await page.evaluate(async (itemsSource) => {
+  await page.evaluate(async (items) => {
     const { mountMediaViewer } =
       await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
-    mountMediaViewer(new Function(`return ${itemsSource}`)(), 10);
+    mountMediaViewer(items, 10);
   }, swatchItems);
   // 10 wraps to the second item, whose alt is blank.
   await expect(viewer(page)).toHaveAccessibleName("Expanded view (2 of 3)");
@@ -255,10 +257,10 @@ test("an out-of-range index wraps, and an empty alt falls back to a name", async
 });
 
 test("alt text shows as a caption, and a blank alt shows none", async ({ page }) => {
-  await page.evaluate(async (itemsSource) => {
+  await page.evaluate(async (items) => {
     const { mountMediaViewer } =
       await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
-    mountMediaViewer(new Function(`return ${itemsSource}`)(), 0);
+    mountMediaViewer(items, 0);
   }, swatchItems);
   await expect(caption(page)).toHaveText("First");
   await expect(caption(page)).toBeVisible();
@@ -324,10 +326,10 @@ test("a long caption stays clear of the close button in a larger control context
 });
 
 test("the position counter and accessible name are localizable", async ({ page }) => {
-  await page.evaluate(async (itemsSource) => {
+  await page.evaluate(async (items) => {
     const { mountMediaViewer } =
       await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
-    mountMediaViewer(new Function(`return ${itemsSource}`)(), 0, {
+    mountMediaViewer(items, 0, {
       formatCounter: (p: number, t: number) => `${p}/${t} Bilder`,
       formatLabel: (label: string, p: number, t: number) => `Bild ${p} von ${t}: ${label}`,
     });
@@ -337,10 +339,10 @@ test("the position counter and accessible name are localizable", async ({ page }
 });
 
 test("replacing onViewerOpen restores the old hook and runs the new one", async ({ page }) => {
-  await page.evaluate(async (itemsSource) => {
+  await page.evaluate(async (items) => {
     const { mountMediaViewer } =
       await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
-    Object.assign(window, { __host: mountMediaViewer(new Function(`return ${itemsSource}`)(), 0) });
+    Object.assign(window, { __host: mountMediaViewer(items, 0) });
   }, swatchItems);
   await expect(viewer(page)).toBeVisible();
   const calls = () =>

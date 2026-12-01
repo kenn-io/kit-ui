@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createRequire } from "node:module";
+import type { ComponentProps } from "svelte";
+import type TypeaheadComponent from "../../src/lib/components/Typeahead.svelte";
 import { gotoPage, setTheme } from "./helpers.js";
 
 // axe-core against an open Typeahead (its combobox input and panel). Consumers run axe on their
@@ -22,7 +24,12 @@ async function axeViolations(page: Page): Promise<string[]> {
   });
 }
 
-async function mountTypeahead(page: Page, props: Record<string, unknown>): Promise<void> {
+type TypeaheadProps = ComponentProps<typeof TypeaheadComponent>;
+
+async function mountTypeahead(
+  page: Page,
+  props: Pick<TypeaheadProps, "options" | "remote" | "loading" | "error">,
+): Promise<void> {
   await gotoPage(page, "typeahead");
   await page.evaluate(async (props) => {
     const [{ mount }, { default: Typeahead }] = await Promise.all([

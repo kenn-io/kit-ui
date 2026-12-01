@@ -156,7 +156,7 @@ test("a wrapped view label keeps space above and below its text", async ({ page 
     const row = element.getBoundingClientRect();
     return {
       lines: rects.length,
-      top: rects[0].top - row.top,
+      top: rects[0]!.top - row.top,
       bottom: row.bottom - rects.at(-1)!.bottom,
     };
   });
@@ -904,7 +904,7 @@ test("the narrowest width keeps words fitting with zero scrollbar gutter", async
     const page = await browser.newPage({ baseURL });
     await open(page, "reports/overview", 1440);
     const gutter = () =>
-      scroller(page).evaluate((element) => element.offsetWidth - element.clientWidth);
+      scroller(page).evaluate((element: HTMLElement) => element.offsetWidth - element.clientWidth);
     const overflows = () =>
       scroller(page).evaluate((element) => element.scrollHeight > element.clientHeight);
     expect(await overflows()).toBe(false);
@@ -1135,14 +1135,16 @@ test("touch screens get 44px rows, menu button and pin", async ({ browser }) => 
     const size = (name: string) =>
       page
         .getByRole("button", { name })
-        .evaluate((element) => [element.offsetWidth, element.offsetHeight]);
+        .evaluate((element: HTMLElement) => [element.offsetWidth, element.offsetHeight]);
     await open(page, "reports/overview", 760);
     expect(await size("Open navigation")).toEqual([44, 44]);
 
     await page.setViewportSize({ width: 1024, height: 800 });
     expect(await size("Collapse sidebar")).toEqual([44, 44]);
     for (const row of ["Reports", "Overview"]) {
-      const height = await sectionLink(page, row).evaluate((element) => element.offsetHeight);
+      const height = await sectionLink(page, row).evaluate(
+        (element: HTMLElement) => element.offsetHeight,
+      );
       expect(height, row).toBeGreaterThanOrEqual(44);
     }
 
@@ -1150,17 +1152,21 @@ test("touch screens get 44px rows, menu button and pin", async ({ browser }) => 
       document.documentElement.style.setProperty("--nav-item-height", "60px");
       document.documentElement.style.setProperty("--nav-subitem-height", "48px");
     });
-    expect(await sectionLink(page, "Reports").evaluate((element) => element.offsetHeight)).toBe(60);
-    expect(await sectionLink(page, "Overview").evaluate((element) => element.offsetHeight)).toBe(
-      48,
-    );
+    expect(
+      await sectionLink(page, "Reports").evaluate((element: HTMLElement) => element.offsetHeight),
+    ).toBe(60);
+    expect(
+      await sectionLink(page, "Overview").evaluate((element: HTMLElement) => element.offsetHeight),
+    ).toBe(48);
 
     await page.evaluate(() => {
       document.documentElement.style.setProperty("--nav-item-height", "0");
       document.documentElement.style.setProperty("--nav-subitem-height", "0");
     });
     for (const row of ["Reports", "Overview"]) {
-      const height = await sectionLink(page, row).evaluate((element) => element.offsetHeight);
+      const height = await sectionLink(page, row).evaluate(
+        (element: HTMLElement) => element.offsetHeight,
+      );
       expect(height, row).toBeGreaterThanOrEqual(44);
     }
   } finally {

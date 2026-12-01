@@ -17,7 +17,7 @@ async function mountLongSelect(page: Page): Promise<Locator> {
         title: "Region",
         value: "r0",
         onchange: (value: string) => {
-          target.dataset.value = value;
+          target.dataset["value"] = value;
         },
         options: Array.from({ length: 30 }, (_, i) => ({ value: `r${i}`, label: `Region ${i}` })),
       },

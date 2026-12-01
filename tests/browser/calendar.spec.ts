@@ -498,7 +498,7 @@ test.describe("month strip", () => {
     const facts = () =>
       days.evaluateAll((nodes) =>
         nodes.map((node) => [
-          (node as HTMLElement).dataset.activity ?? null,
+          (node as HTMLElement).dataset["activity"] ?? null,
           node.getAttribute("aria-pressed"),
         ]),
       );

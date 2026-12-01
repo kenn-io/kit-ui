@@ -59,90 +59,6 @@ async function mountInRow(page: Page, name: string): Promise<void> {
   await gotoPage(page, "typeahead");
   await page.evaluate(async (name) => {
     const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
-    const load = {
-      Typeahead: () => import("/src/lib/components/Typeahead.svelte"),
-      "Typeahead with prefix": () => import("/src/lib/components/Typeahead.svelte"),
-      "Typeahead multiple": () => import("/src/lib/components/Typeahead.svelte"),
-      "Typeahead remote multiple": () => import("/src/lib/components/Typeahead.svelte"),
-      SelectDropdown: () => import("/src/lib/components/SelectDropdown.svelte"),
-      FilterDropdown: () => import("/src/lib/components/FilterDropdown.svelte"),
-      Menu: () => import("/tests/browser/fixtures/ZoomedMenu.svelte"),
-      DatePicker: () => import("/src/lib/components/DatePicker.svelte"),
-      DateRangePicker: () => import("/src/lib/components/DateRangePicker.svelte"),
-    }[name]!;
-    const { default: Control } = await load();
-    const noop = () => {};
-    // Callers own the choice: each control's select handler writes it back.
-    let control: { update: (next: Record<string, unknown>) => void } | undefined;
-    let values = name === "Typeahead remote multiple" ? ["claude", "codex"] : ["claude"];
-    const setValue = (value: string) => control?.update({ value });
-    const toggleValue = (name: string) => {
-      values = values.includes(name) ? values.filter((v) => v !== name) : [...values, name];
-      control?.update({ values });
-    };
-    const agents = ["claude", "codex", "gemini", "copilot"].map((n) => ({
-      name: n,
-      label: n[0]!.toUpperCase() + n.slice(1),
-    }));
-    agents.push({ name: "copilot-cli", label: "GitHub Copilot command line" });
-    const props = {
-      Typeahead: {
-        options: agents,
-        value: "claude",
-        fallbackLabel: "claude",
-        placeholder: "Insight agent",
-        onselect: setValue,
-      },
-      "Typeahead with prefix": {
-        options: agents,
-        value: "claude",
-        triggerPrefix: "Agent:",
-        fallbackLabel: "claude",
-        placeholder: "Search agents",
-        onselect: setValue,
-      },
-      "Typeahead multiple": {
-        options: agents,
-        multiple: true,
-        values,
-        fallbackLabel: "All agents",
-        placeholder: "Agents",
-        onselect: toggleValue,
-      },
-      // A remote list cannot reserve its labels ahead of time; the field
-      // holds its width while open instead.
-      "Typeahead remote multiple": {
-        options: agents,
-        multiple: true,
-        remote: true,
-        values,
-        fallbackLabel: "All agents",
-        placeholder: "Agents",
-        onselect: toggleValue,
-      },
-      SelectDropdown: {
-        value: "claude",
-        options: agents.map((a) => ({ value: a.name, label: a.label })),
-        onchange: setValue,
-      },
-      FilterDropdown: {
-        label: "Agent",
-        sections: [
-          {
-            items: agents.map((a) => ({
-              id: a.name,
-              label: a.label,
-              active: a.name === "claude",
-              onSelect: noop,
-            })),
-          },
-        ],
-      },
-      Menu: { onchange: noop },
-      DatePicker: { value: "2026-03-04", onchange: noop },
-      DateRangePicker: { selection: { mode: "relative", days: 7 }, onSelect: noop },
-    }[name]!;
-
     document.body.replaceChildren();
     const row = document.createElement("div");
     row.id = "row";
@@ -155,7 +71,99 @@ async function mountInRow(page: Page, name: string): Promise<void> {
     after.textContent = "Generate";
     row.append(target, after);
     document.body.append(row);
-    control = mountReactive(Control, target, props);
+
+    const noop = () => {};
+    // Callers own the choice: each control's select handler writes it back.
+    let update: ((next: { value?: string; values?: string[] }) => void) | undefined;
+    let values = name === "Typeahead remote multiple" ? ["claude", "codex"] : ["claude"];
+    const setValue = (value: string) => update?.({ value });
+    const toggleValue = (name: string) => {
+      values = values.includes(name) ? values.filter((v) => v !== name) : [...values, name];
+      update?.({ values });
+    };
+    const agents = ["claude", "codex", "gemini", "copilot"].map((n) => ({
+      name: n,
+      label: n[0]!.toUpperCase() + n.slice(1),
+    }));
+    agents.push({ name: "copilot-cli", label: "GitHub Copilot command line" });
+
+    if (name.startsWith("Typeahead")) {
+      const { default: Typeahead } = await import("/src/lib/components/Typeahead.svelte");
+      const props = {
+        Typeahead: {
+          options: agents,
+          value: "claude",
+          fallbackLabel: "claude",
+          placeholder: "Insight agent",
+          onselect: setValue,
+        },
+        "Typeahead with prefix": {
+          options: agents,
+          value: "claude",
+          triggerPrefix: "Agent:",
+          fallbackLabel: "claude",
+          placeholder: "Search agents",
+          onselect: setValue,
+        },
+        "Typeahead multiple": {
+          options: agents,
+          multiple: true,
+          values,
+          fallbackLabel: "All agents",
+          placeholder: "Agents",
+          onselect: toggleValue,
+        },
+        // A remote list cannot reserve its labels ahead of time; the field
+        // holds its width while open instead.
+        "Typeahead remote multiple": {
+          options: agents,
+          multiple: true,
+          remote: true,
+          values,
+          fallbackLabel: "All agents",
+          placeholder: "Agents",
+          onselect: toggleValue,
+        },
+      }[name]!;
+      update = mountReactive(Typeahead, target, props).update;
+    } else if (name === "SelectDropdown") {
+      const { default: SelectDropdown } = await import("/src/lib/components/SelectDropdown.svelte");
+      update = mountReactive(SelectDropdown, target, {
+        value: "claude",
+        options: agents.map((a) => ({ value: a.name, label: a.label })),
+        onchange: setValue,
+      }).update;
+    } else if (name === "FilterDropdown") {
+      const { default: FilterDropdown } = await import("/src/lib/components/FilterDropdown.svelte");
+      mountReactive(FilterDropdown, target, {
+        label: "Agent",
+        sections: [
+          {
+            items: agents.map((a) => ({
+              id: a.name,
+              label: a.label,
+              active: a.name === "claude",
+              onSelect: noop,
+            })),
+          },
+        ],
+      });
+    } else if (name === "Menu") {
+      const { default: ZoomedMenu } = await import("/tests/browser/fixtures/ZoomedMenu.svelte");
+      mountReactive(ZoomedMenu, target, { onchange: noop });
+    } else if (name === "DatePicker") {
+      const { default: DatePicker } = await import("/src/lib/components/DatePicker.svelte");
+      mountReactive(DatePicker, target, { value: "2026-03-04", onchange: noop });
+    } else if (name === "DateRangePicker") {
+      const { default: DateRangePicker } =
+        await import("/src/lib/components/DateRangePicker.svelte");
+      mountReactive(DateRangePicker, target, {
+        selection: { mode: "relative", days: 7 },
+        onSelect: noop,
+      });
+    } else {
+      throw new Error(`no control named ${name}`);
+    }
   }, name);
 }
 
