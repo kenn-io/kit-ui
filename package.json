@@ -161,7 +161,7 @@
     "svelte2tsx": "0.7.62",
     "typescript": "^6.0.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.0",
-    "vite-plus": "1.5.0"
+    "vite-plus": "1.5.1"
   },
   "peerDependencies": {
     "@lucide/svelte": ">=1.0.0",
