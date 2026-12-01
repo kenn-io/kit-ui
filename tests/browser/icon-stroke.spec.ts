@@ -54,7 +54,7 @@ const rows = (page: Page) => page.getByTestId("icon-weights").locator(".icon-wei
 test("icons draw the same line at every size, listed or not", async ({ page }) => {
   await gotoPage(page, "theme");
   const sizes = await rows(page).evaluateAll((all) =>
-    all.map((row) => Number((row as HTMLElement).dataset.iconSize)),
+    all.map((row) => Number((row as HTMLElement).dataset["iconSize"])),
   );
   // 15px sits between the usual steps; 18px is a 24px icon resized in CSS.
   expect(sizes).toEqual(expect.arrayContaining([12, 14, 15, 16, 18, 24]));

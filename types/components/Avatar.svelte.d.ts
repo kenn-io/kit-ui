@@ -1,5 +1,5 @@
-export type AvatarShape = "circle" | "rounded" | "square";
-export type AvatarTone = "hashed" | "neutral";
+import type { AvatarShape, AvatarTone } from "./avatar.js";
+export type { AvatarShape, AvatarTone };
 interface Props {
     /** Name of the person or account: the accessible name and the source of the initials. */
     name: string;

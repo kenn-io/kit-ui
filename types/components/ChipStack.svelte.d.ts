@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import type { ChipSize } from "./Chip.svelte";
+import type { ChipSize } from "./chip.js";
 declare function $$render<T>(): {
     props: {
         items: T[];

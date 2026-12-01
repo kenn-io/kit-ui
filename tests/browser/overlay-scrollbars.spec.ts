@@ -468,11 +468,10 @@ test("shrinking a deeply scrolled self-mode VirtualList clamps invalid scroll po
       row,
     };
 
-    const { unmount } = mount(VirtualList, { target: host, props });
-    (window as unknown as Record<string, unknown>).__setVirtualListCount = (count: number) => {
+    mount(VirtualList<string>, { target: host, props });
+    (window as unknown as Record<string, unknown>)["__setVirtualListCount"] = (count: number) => {
       store.set("items", makeItems(count));
     };
-    (window as unknown as Record<string, unknown>).__unmountShrinkTest = unmount;
   });
 
   const vlist = page.locator('.kit-virtual-list[aria-label="Shrinkable virtual list"]');
@@ -632,7 +631,7 @@ test("CollapsibleSidebar, Modal, DetailDrawer, and BottomDock show draggable hor
 
     // Mount helpers for Modal and DetailDrawer so they don't overlap each other.
     const w = window as unknown as Record<string, unknown>;
-    w.__openWideModal = () => {
+    w["__openWideModal"] = () => {
       const mHost = document.createElement("div");
       mHost.id = "wide-modal-host";
       document.body.append(mHost);
@@ -640,12 +639,12 @@ test("CollapsibleSidebar, Modal, DetailDrawer, and BottomDock show draggable hor
         target: mHost,
         props: { title: "Wide modal", width: "300px", children: wide() },
       });
-      w.__closeWideModal = () => {
+      w["__closeWideModal"] = () => {
         void unmount(instance);
         mHost.remove();
       };
     };
-    w.__openWideDrawer = () => {
+    w["__openWideDrawer"] = () => {
       const dHost = document.createElement("div");
       dHost.id = "wide-drawer-host";
       document.body.append(dHost);
@@ -653,7 +652,7 @@ test("CollapsibleSidebar, Modal, DetailDrawer, and BottomDock show draggable hor
         target: dHost,
         props: { title: "Wide drawer", width: "300px", children: wide() },
       });
-      w.__closeWideDrawer = () => {
+      w["__closeWideDrawer"] = () => {
         void unmount(instance);
         dHost.remove();
       };
@@ -880,7 +879,7 @@ test("SelectDropdown, MenuContent, and VirtualList render draggable horizontal o
     host.style.cssText =
       "position:fixed;top:16px;left:16px;width:240px;height:140px;z-index:2000;background:var(--bg-surface)";
     document.body.append(host);
-    mount(VirtualList, {
+    mount(VirtualList<string>, {
       target: host,
       props: {
         items: [label, "Row 2", "Row 3"],

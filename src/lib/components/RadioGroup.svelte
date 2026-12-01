@@ -1,9 +1,7 @@
 <script module lang="ts">
-  export interface RadioGroupOption {
-    value: string;
-    label: string;
-    disabled?: boolean;
-  }
+  import type { RadioGroupOption } from "./radio-group.js";
+
+  export type { RadioGroupOption };
 </script>
 
 <script lang="ts">

@@ -4,7 +4,8 @@
   import type { Attachment } from "svelte/attachments";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import IconButton from "./IconButton.svelte";
-  import SplitResizeHandle, { type SplitResizeEvent } from "./SplitResizeHandle.svelte";
+  import SplitResizeHandle from "./SplitResizeHandle.svelte";
+  import type { SplitResizeEvent } from "./split-resize.js";
 
   interface Props {
     open: boolean;

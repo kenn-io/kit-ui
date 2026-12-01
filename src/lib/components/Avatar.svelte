@@ -1,6 +1,7 @@
 <script module lang="ts">
-  export type AvatarShape = "circle" | "rounded" | "square";
-  export type AvatarTone = "hashed" | "neutral";
+  import type { AvatarShape, AvatarTone } from "./avatar.js";
+
+  export type { AvatarShape, AvatarTone };
 </script>
 
 <script lang="ts">

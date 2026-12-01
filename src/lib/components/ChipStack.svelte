@@ -1,7 +1,7 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
   import Chip from "./Chip.svelte";
-  import type { ChipSize } from "./Chip.svelte";
+  import type { ChipSize } from "./chip.js";
 
   interface Props {
     items: T[];

@@ -216,7 +216,7 @@ test("the description is on the control while its focus event is still being han
     document.addEventListener(
       "focusin",
       () => {
-        document.body.dataset.describedAtFocus =
+        document.body.dataset["describedAtFocus"] =
           document.activeElement?.getAttribute("aria-describedby") ?? "";
       },
       { once: true },

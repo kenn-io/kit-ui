@@ -1,11 +1,5 @@
-export interface FieldState {
-    id: string;
-    label: string;
-    value: string;
-    error?: string;
-    disabled?: boolean;
-}
-export type FormFieldType = "text" | "email" | "password" | "tel" | "url";
+import type { FieldState, FormFieldType } from "./form-field.js";
+export type { FieldState, FormFieldType };
 interface Props {
     field: FieldState;
     type?: FormFieldType;

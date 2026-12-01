@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export type ModalTone = "neutral" | "info" | "success" | "warning" | "danger";
+  import type { ModalTone } from "./modal.js";
+
+  export type { ModalTone };
 </script>
 
 <script lang="ts">

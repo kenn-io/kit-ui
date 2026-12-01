@@ -136,7 +136,7 @@ test("a picker that opens upward keeps the preset tier clear of its trigger", as
     .locator(".kit-date-range-picker")
     .first()
     .evaluate((el) => {
-      el.dataset.testPinned = "";
+      el.dataset["testPinned"] = "";
     });
   await page.addStyleTag({
     content:

@@ -1,11 +1,7 @@
-export type StructuredListLevel = "inset" | "default" | "raised";
-export interface StructuredListLabels {
-    readonly primary: string;
-    readonly secondary: string;
-    readonly description: string;
-    readonly status: string;
-}
-export declare const structuredListLabelsContext: unique symbol;
+import type { StructuredListLevel, StructuredListLabels } from "./structured-list.js";
+import { structuredListLabelsContext } from "./structured-list.js";
+export type { StructuredListLevel, StructuredListLabels };
+export { structuredListLabelsContext };
 import type { Snippet } from "svelte";
 interface Props {
     ariaLabel: string;

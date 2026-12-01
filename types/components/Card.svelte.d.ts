@@ -1,8 +1,5 @@
-import type { ChipTone } from "./Chip.svelte";
-export type CardLevel = "inset" | "default" | "raised";
-export type CardPadding = "none" | "sm" | "md";
-export type CardLayout = "stack" | "inline";
-export type CardTone = ChipTone;
+import type { CardLevel, CardPadding, CardLayout, CardTone } from "./card.js";
+export type { CardLevel, CardPadding, CardLayout, CardTone };
 import type { Snippet } from "svelte";
 interface Props {
     /** Hierarchy level: `inset` (well inside another surface), `default`

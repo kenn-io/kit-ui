@@ -1,4 +1,5 @@
-export type SidebarToggleState = "expanded" | "collapsed";
+import type { SidebarToggleState } from "./sidebar-toggle.js";
+export type { SidebarToggleState };
 import type { ClassValue } from "svelte/elements";
 interface Props {
     state?: SidebarToggleState;

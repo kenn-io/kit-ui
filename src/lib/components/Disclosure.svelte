@@ -1,17 +1,11 @@
 <script module lang="ts">
-  import type { HTMLAttributes, HTMLDetailsAttributes } from "svelte/elements";
+  import type { DisclosureVariant, DisclosureSummaryAttributes } from "./disclosure.js";
 
-  export type DisclosureVariant = "card" | "plain" | "bare";
-
-  /** Extra attributes and handlers for the summary, the element that
-   * toggles the disclosure. `class` is added to the summary's own classes.
-   * Handlers run before the native toggle; `preventDefault` in `onclick`
-   * cancels it. `tabindex` is allowed, such as `-1` for roving focus across
-   * rows; a summary with `-1` leaves the Tab order. */
-  export type DisclosureSummaryAttributes = Omit<HTMLAttributes<HTMLElement>, "children">;
+  export type { DisclosureVariant, DisclosureSummaryAttributes };
 </script>
 
 <script lang="ts">
+  import type { HTMLDetailsAttributes } from "svelte/elements";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { getContext, setContext, type Snippet } from "svelte";
   import { accordionContext, type AccordionContext } from "./accordion-context.js";

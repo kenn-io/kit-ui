@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export type TextInputSize = "sm" | "md" | "lg";
+  import type { TextInputSize } from "./text-input.js";
+
+  export type { TextInputSize };
 </script>
 
 <script lang="ts">

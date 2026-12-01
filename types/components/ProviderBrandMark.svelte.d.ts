@@ -1,4 +1,5 @@
-export type ProviderBrand = "google" | "sso";
+import type { ProviderBrand } from "./provider-brand.js";
+export type { ProviderBrand };
 interface Props {
     provider: ProviderBrand;
     iconUrl?: string;

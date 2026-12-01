@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import { type CardLevel, type CardTone } from "./Card.svelte";
+import type { CardLevel, CardTone } from "./card.js";
 interface Props {
     label: string;
     value: string;

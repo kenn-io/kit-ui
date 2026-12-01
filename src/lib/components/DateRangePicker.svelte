@@ -5,7 +5,8 @@
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
-  import SegmentedControl, { type SegmentedControlOption } from "./SegmentedControl.svelte";
+  import SegmentedControl from "./SegmentedControl.svelte";
+  import type { SegmentedControlOption } from "./segmented-control.js";
   import {
     DEFAULT_RANGE_PRESETS,
     formatDayLabel,

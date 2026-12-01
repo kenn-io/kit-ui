@@ -1,14 +1,9 @@
 <script module lang="ts">
-  export type StructuredListLevel = "inset" | "default" | "raised";
+  import type { StructuredListLevel, StructuredListLabels } from "./structured-list.js";
+  import { structuredListLabelsContext } from "./structured-list.js";
 
-  export interface StructuredListLabels {
-    readonly primary: string;
-    readonly secondary: string;
-    readonly description: string;
-    readonly status: string;
-  }
-
-  export const structuredListLabelsContext = Symbol("structured-list-labels");
+  export type { StructuredListLevel, StructuredListLabels };
+  export { structuredListLabelsContext };
 </script>
 
 <script lang="ts">

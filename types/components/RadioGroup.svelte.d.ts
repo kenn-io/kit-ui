@@ -1,8 +1,5 @@
-export interface RadioGroupOption {
-    value: string;
-    label: string;
-    disabled?: boolean;
-}
+import type { RadioGroupOption } from "./radio-group.js";
+export type { RadioGroupOption };
 interface Props {
     options: RadioGroupOption[];
     /** Chosen option value (bindable); undefined leaves every option unchosen. */

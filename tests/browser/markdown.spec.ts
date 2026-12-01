@@ -51,16 +51,15 @@ test.describe("render cache", () => {
         },
       });
       // Four sources of 2 * 1024 * 1024 characters fill the budget exactly.
-      const sources = ["a", "b", "c", "d"].map(
-        (id) => `<!--${id}${"文".repeat(2 * 1024 * 1024 - 8)}-->`,
-      );
-      for (const source of sources) await renderer.render(source);
-      await renderer.render(sources[0]);
+      const source = (id: string) => `<!--${id}${"文".repeat(2 * 1024 * 1024 - 8)}-->`;
+      const [a, b, c, d] = [source("a"), source("b"), source("c"), source("d")];
+      for (const text of [a, b, c, d]) await renderer.render(text);
+      await renderer.render(a);
       const atLimit = parses;
       await renderer.render("<!--new-->");
-      for (const i of [0, 2, 3]) await renderer.render(sources[i]);
+      for (const text of [a, c, d]) await renderer.render(text);
       const retained = parses;
-      await renderer.render(sources[1]);
+      await renderer.render(b);
       return { atLimit, retained, afterEvicted: parses };
     });
     expect(atCharacterLimit).toEqual({ atLimit: 4, retained: 5, afterEvicted: 6 });

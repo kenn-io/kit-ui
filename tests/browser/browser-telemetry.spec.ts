@@ -26,23 +26,23 @@ async function startTab(
     async ({ status, held, storageKey }) => {
       const { startBrowserTelemetry } = await import("/src/lib/utils/browser-telemetry.ts");
       const w = window as unknown as Record<string, unknown[]>;
-      w.posts = [];
-      w.replies = [];
-      w.quiet = [];
+      w["posts"] = [];
+      w["replies"] = [];
+      w["quiet"] = [];
       const reply = { status: 202, data: { status } };
       const reporter = startBrowserTelemetry({
         route: "/api/v1/telemetry/events",
         surface: "web",
         storageKey,
         post: (_route, event) => {
-          w.posts!.push(event.event);
+          w["posts"]!.push(event.event);
           return held
-            ? new Promise((resolve) => w.replies!.push(() => resolve(reply)))
+            ? new Promise((resolve) => w["replies"]!.push(() => resolve(reply)))
             : Promise.resolve(reply);
         },
       });
-      w.reporters = [reporter];
-      reporter.onQuietChange((quiet) => w.quiet!.push(quiet));
+      w["reporters"] = [reporter];
+      reporter.onQuietChange((quiet) => w["quiet"]!.push(quiet));
       for (let i = 0; i < 20; i++) await Promise.resolve();
     },
     { status, held, storageKey },
@@ -51,7 +51,7 @@ async function startTab(
 const read = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as Record<string, unknown[]>;
-    return { posts: w.posts, quiet: w.quiet };
+    return { posts: w["posts"], quiet: w["quiet"] };
   });
 
 const holdVisit = (page: Page) =>

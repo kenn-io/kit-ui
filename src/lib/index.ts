@@ -1,8 +1,8 @@
 // Components
 export { default as FormField } from "./components/FormField.svelte";
-export type { FieldState, FormFieldType } from "./components/FormField.svelte";
+export type { FieldState, FormFieldType } from "./components/form-field.js";
 export { default as Notice } from "./components/Notice.svelte";
-export type { NoticeTone, NoticeVariant } from "./components/Notice.svelte";
+export type { NoticeTone, NoticeVariant } from "./components/notice.js";
 export { default as PageFrame } from "./components/PageFrame.svelte";
 export { default as Accordion } from "./components/Accordion.svelte";
 export { default as AdaptiveActionGrid } from "./components/AdaptiveActionGrid.svelte";
@@ -13,7 +13,7 @@ export type {
   AdaptiveActionGridMode,
   AdaptiveActionGridRadius,
   AdaptiveActionGridSpace,
-} from "./components/AdaptiveActionGrid.svelte";
+} from "./components/adaptive-action-grid.js";
 export { default as AppSidebar } from "./components/AppSidebar.svelte";
 export type {
   SidebarGroup,
@@ -21,39 +21,37 @@ export type {
   SidebarSection,
   SidebarView,
   SidebarViewRun,
-} from "./components/AppSidebar.svelte";
+} from "./components/app-sidebar.js";
 export { default as Avatar } from "./components/Avatar.svelte";
-export type { AvatarShape, AvatarTone } from "./components/Avatar.svelte";
+export type { AvatarShape, AvatarTone } from "./components/avatar.js";
 export { default as BottomDock } from "./components/BottomDock.svelte";
 export { default as Button } from "./components/Button.svelte";
-export type { ButtonSize, ButtonSurface, ButtonTone } from "./components/Button.svelte";
+export type { ButtonSize, ButtonSurface, ButtonTone } from "./components/button.js";
 export { default as Calendar } from "./components/Calendar.svelte";
 export { default as Checkbox } from "./components/Checkbox.svelte";
 export { default as Card } from "./components/Card.svelte";
-export type { CardLayout, CardLevel, CardPadding, CardTone } from "./components/Card.svelte";
+export type { CardLayout, CardLevel, CardPadding, CardTone } from "./components/card.js";
 export { default as Chip } from "./components/Chip.svelte";
-export type { ChipSize, ChipTone } from "./components/Chip.svelte";
+export type { ChipSize, ChipTone } from "./components/chip.js";
 export { default as ChipStack } from "./components/ChipStack.svelte";
 export { default as CodeBlock } from "./components/CodeBlock.svelte";
 export { default as CollapsibleSidebar } from "./components/CollapsibleSidebar.svelte";
 export { default as ColorInput } from "./components/ColorInput.svelte";
-export type { ColorInputSize, ColorInputSwatch } from "./components/ColorInput.svelte";
+export type { ColorInputSize, ColorInputSwatch } from "./components/color-input.js";
 export { default as ColorLabel } from "./components/ColorLabel.svelte";
-export type { ColorLabelSize } from "./components/ColorLabel.svelte";
+export type { ColorLabelSize } from "./components/color-label.js";
 export { default as CommandPalette } from "./components/CommandPalette.svelte";
 export { default as CommentCard } from "./components/CommentCard.svelte";
-export type { PaletteCommand, PaletteLeaf } from "./components/CommandPalette.svelte";
+export type { PaletteCommand, PaletteLeaf } from "./components/command-palette.js";
 export { default as CopyButton } from "./components/CopyButton.svelte";
 export { default as DetailDrawer } from "./components/DetailDrawer.svelte";
 export { default as Disclosure } from "./components/Disclosure.svelte";
-export type {
-  DisclosureSummaryAttributes,
-  DisclosureVariant,
-} from "./components/Disclosure.svelte";
-export { default as DiffStats, formatDiffStat } from "./components/DiffStats.svelte";
+export type { DisclosureSummaryAttributes, DisclosureVariant } from "./components/disclosure.js";
+export { default as DiffStats } from "./components/DiffStats.svelte";
+export { formatDiffStat } from "./components/diff-stats.js";
 export { default as EmptyState } from "./components/EmptyState.svelte";
 export { default as FilterDropdown } from "./components/FilterDropdown.svelte";
-export type { FilterDropdownItem, FilterDropdownSection } from "./components/FilterDropdown.svelte";
+export type { FilterDropdownItem, FilterDropdownSection } from "./components/filter-dropdown.js";
 export { default as FindBar } from "./components/FindBar.svelte";
 export { default as FitStages } from "./components/FitStages.svelte";
 export { default as FlashBanner } from "./components/FlashBanner.svelte";
@@ -66,7 +64,7 @@ export {
   type HarnessIconInfo,
 } from "./components/harness-icon.js";
 export { default as IconButton } from "./components/IconButton.svelte";
-export type { IconButtonSize, IconButtonTone } from "./components/IconButton.svelte";
+export type { IconButtonSize, IconButtonTone } from "./components/icon-button.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";
@@ -80,15 +78,15 @@ export { default as MenuSeparator } from "./components/MenuSeparator.svelte";
 export { default as MenuTrigger } from "./components/MenuTrigger.svelte";
 export type { MenuAlign, MenuAnchorPoint } from "./components/menu.js";
 export { default as MentionTextarea } from "./components/MentionTextarea.svelte";
-export type { MentionOption, MentionTrigger } from "./components/MentionTextarea.svelte";
+export type { MentionOption, MentionTrigger } from "./components/mention.js";
 export { default as MetricCard } from "./components/MetricCard.svelte";
 export { default as Modal } from "./components/Modal.svelte";
-export type { ModalTone } from "./components/Modal.svelte";
+export type { ModalTone } from "./components/modal.js";
 export { default as NumberInput } from "./components/NumberInput.svelte";
 export { default as PageHeader } from "./components/PageHeader.svelte";
 export { default as ProviderBrandMark } from "./components/ProviderBrandMark.svelte";
 export { default as ProviderButton } from "./components/ProviderButton.svelte";
-export type { ProviderBrand } from "./components/ProviderBrandMark.svelte";
+export type { ProviderBrand } from "./components/provider-brand.js";
 export { default as DatePicker } from "./components/DatePicker.svelte";
 export { default as DateRangePicker } from "./components/DateRangePicker.svelte";
 export {
@@ -141,7 +139,7 @@ export {
   type DayLaneTick,
 } from "./components/day-lane.js";
 export { default as RadioGroup } from "./components/RadioGroup.svelte";
-export type { RadioGroupOption } from "./components/RadioGroup.svelte";
+export type { RadioGroupOption } from "./components/radio-group.js";
 export { default as RefreshControl } from "./components/RefreshControl.svelte";
 export { default as ScrollBox } from "./components/ScrollBox.svelte";
 export { default as SearchByMeaningRow } from "./components/SearchByMeaningRow.svelte";
@@ -157,29 +155,26 @@ export { default as SegmentedControl } from "./components/SegmentedControl.svelt
 export type {
   SegmentedControlOption,
   SegmentedControlTone,
-} from "./components/SegmentedControl.svelte";
+} from "./components/segmented-control.js";
 export { default as SelectDropdown } from "./components/SelectDropdown.svelte";
 export type {
   SelectDropdownIndicator,
   SelectDropdownIndicatorTone,
   SelectDropdownOption,
-} from "./components/SelectDropdown.svelte";
+} from "./components/select-dropdown.js";
 export { default as SettingsLayout } from "./components/SettingsLayout.svelte";
-export type { SettingsCategory } from "./components/SettingsLayout.svelte";
+export type { SettingsCategory } from "./components/settings-layout.js";
 export { default as SettingsSection } from "./components/SettingsSection.svelte";
 export { default as SidebarToggle } from "./components/SidebarToggle.svelte";
-export type { SidebarToggleState } from "./components/SidebarToggle.svelte";
+export type { SidebarToggleState } from "./components/sidebar-toggle.js";
 export { default as Spinner } from "./components/Spinner.svelte";
 export { default as SplitResizeHandle } from "./components/SplitResizeHandle.svelte";
-export type {
-  SplitResizeEvent,
-  SplitResizeOrientation,
-} from "./components/SplitResizeHandle.svelte";
+export type { SplitResizeEvent, SplitResizeOrientation } from "./components/split-resize.js";
 export { default as StatusBar } from "./components/StatusBar.svelte";
 export { default as StatusDot } from "./components/StatusDot.svelte";
-export type { StatusDotStatus } from "./components/StatusDot.svelte";
+export type { StatusDotStatus } from "./components/status-dot.js";
 export { default as StructuredList } from "./components/StructuredList.svelte";
-export type { StructuredListLevel } from "./components/StructuredList.svelte";
+export type { StructuredListLevel } from "./components/structured-list.js";
 export { default as StructuredListRow } from "./components/StructuredListRow.svelte";
 export { default as Table } from "./components/Table.svelte";
 export { default as Tabs } from "./components/Tabs.svelte";
@@ -189,7 +184,7 @@ export type {
   TabListAttributes,
   TabsActivation,
   TabsVariant,
-} from "./components/Tabs.svelte";
+} from "./components/tabs.js";
 export { default as TableHeaderCell } from "./components/TableHeaderCell.svelte";
 export type { ColumnResize } from "./components/table-columns.js";
 export { TableSort } from "./components/table-sort.svelte.js";
@@ -205,11 +200,11 @@ export {
   type TableSortControl,
 } from "./components/table-sort.js";
 export { default as TextInput } from "./components/TextInput.svelte";
-export type { TextInputSize } from "./components/TextInput.svelte";
+export type { TextInputSize } from "./components/text-input.js";
 export { default as ThemeToggle } from "./components/ThemeToggle.svelte";
 export { default as Timeline } from "./components/Timeline.svelte";
 export { default as TimelineItem } from "./components/TimelineItem.svelte";
-export type { TimelineTone } from "./components/TimelineItem.svelte";
+export type { TimelineTone } from "./components/timeline-item.js";
 export { default as Toggle } from "./components/Toggle.svelte";
 export { default as Tooltip } from "./components/Tooltip.svelte";
 export { default as TopBar } from "./components/TopBar.svelte";
@@ -217,13 +212,13 @@ export type {
   TopBarTab,
   TopBarTabIndicator,
   TopBarTabIndicatorTone,
-} from "./components/TopBar.svelte";
+} from "./components/top-bar.js";
 export { default as Typeahead } from "./components/Typeahead.svelte";
 export type {
   TypeaheadInputAttributes,
   TypeaheadOption,
   TypeaheadTriggerProps,
-} from "./components/Typeahead.svelte";
+} from "./components/typeahead.js";
 export { default as VideoPlayer } from "./components/VideoPlayer.svelte";
 export { default as VirtualList } from "./components/VirtualList.svelte";
 export { default as VirtualTable } from "./components/VirtualTable.svelte";

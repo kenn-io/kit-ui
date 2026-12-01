@@ -1,18 +1,7 @@
 <script module lang="ts">
-  /** Compact diff counts: 999 → "999", 12345 → "12.3k", 2_000_000 → "2M". */
-  export function formatDiffStat(value: number): string {
-    const abs = Math.abs(value);
-    if (abs < 1000) return String(value);
+  import { formatDiffStat } from "./diff-stats.js";
 
-    const divisor = abs >= 999_500 ? 1_000_000 : 1000;
-    const suffix = divisor === 1_000_000 ? "M" : "k";
-    const scaled = value / divisor;
-    const integerDigits = Math.max(1, Math.floor(Math.abs(scaled)).toString().length);
-    const fractionDigits = Math.max(0, 3 - integerDigits);
-    const compact = Number(scaled.toFixed(fractionDigits)).toString();
-
-    return `${compact}${suffix}`;
-  }
+  export { formatDiffStat };
 </script>
 
 <script lang="ts">

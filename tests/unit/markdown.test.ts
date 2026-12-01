@@ -156,7 +156,9 @@ describe("applyMarkdownAlerts", () => {
     const [quote] = lex("> [!NOTE]\n>\n> body");
     expect(quote!.kitAlert).toBe("note");
     expect(blockTypes(quote!)).toEqual(["paragraph"]);
-    expect(quote!.tokens.find((t) => t.type === "paragraph")!.text).toBe("body");
+    expect(quote!.tokens.find((t): t is Tokens.Paragraph => t.type === "paragraph")!.text).toBe(
+      "body",
+    );
   });
 
   test("leaves ordinary quotes alone", () => {

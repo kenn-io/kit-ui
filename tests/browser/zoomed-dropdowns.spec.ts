@@ -16,63 +16,69 @@ async function mountZoomed(
   await page.evaluate(
     async ({ component, zoom, extraModels }) => {
       const { mount } = await import("/node_modules/.vite/deps/svelte.js");
-      const { default: Control } =
-        component === "SelectDropdown"
-          ? await import("/src/lib/components/SelectDropdown.svelte")
-          : component === "FilterDropdown"
-            ? await import("/src/lib/components/FilterDropdown.svelte")
-            : component === "Menu"
-              ? await import("/tests/browser/fixtures/ZoomedMenu.svelte")
-              : await import("/src/lib/components/Typeahead.svelte");
       document.body.replaceChildren();
       const target = document.createElement("div");
       target.id = "zoomed-control";
       target.style.cssText = `position:fixed;right:24px;bottom:24px;width:240px;zoom:${zoom}`;
       document.body.append(target);
       const select = (value: string) => {
-        target.dataset.value = value;
+        target.dataset["value"] = value;
       };
-      mount(Control, {
-        target,
-        props:
-          component === "Menu"
-            ? { onchange: select, extraModels }
-            : component === "FilterDropdown"
-              ? {
-                  label: "Model",
-                  sections: [
-                    {
-                      items: ["balanced", "deep"].map((value) => ({
-                        id: value,
-                        label: value === "deep" ? "Deep" : "Balanced",
-                        active: value === "balanced",
-                        closeOnSelect: true,
-                        onSelect: () => select(value),
-                      })),
-                    },
-                  ],
-                }
-              : component === "SelectDropdown"
-                ? {
-                    title: "Model",
-                    value: "balanced",
-                    onchange: select,
-                    options: [
-                      { value: "balanced", label: "Balanced" },
-                      { value: "deep", label: "Deep" },
-                    ],
-                  }
-                : {
-                    value: "balanced",
-                    onselect: select,
-                    placeholder: "Model",
-                    triggerPrefix: "Model:",
-                    options: [
-                      { name: "balanced", label: "Balanced" },
-                      { name: "deep", label: "Deep" },
-                    ],
-                  },
-      });
+      if (component === "Menu") {
+        const { default: ZoomedMenu } = await import("/tests/browser/fixtures/ZoomedMenu.svelte");
+        mount(ZoomedMenu, { target, props: { onchange: select, extraModels } });
+      } else if (component === "FilterDropdown") {
+        const { default: FilterDropdown } =
+          await import("/src/lib/components/FilterDropdown.svelte");
+        mount(FilterDropdown, {
+          target,
+          props: {
+            label: "Model",
+            sections: [
+              {
+                items: ["balanced", "deep"].map((value) => ({
+                  id: value,
+                  label: value === "deep" ? "Deep" : "Balanced",
+                  active: value === "balanced",
+                  closeOnSelect: true,
+                  onSelect: () => select(value),
+                })),
+              },
+            ],
+          },
+        });
+      } else if (component === "SelectDropdown") {
+        const { default: SelectDropdown } =
+          await import("/src/lib/components/SelectDropdown.svelte");
+        mount(SelectDropdown, {
+          target,
+          props: {
+            title: "Model",
+            value: "balanced",
+            onchange: select,
+            options: [
+              { value: "balanced", label: "Balanced" },
+              { value: "deep", label: "Deep" },
+            ],
+          },
+        });
+      } else {
+        const { default: Typeahead } = await import("/src/lib/components/Typeahead.svelte");
+        mount(Typeahead, {
+          target,
+          props: {
+            value: "balanced",
+            onselect: select,
+            placeholder: "Model",
+            triggerPrefix: "Model:",
+            fallbackLabel: "",
+            options: [
+              { name: "balanced", label: "Balanced" },
+              { name: "deep", label: "Deep" },
+            ],
+          },
+        });
+      }
     },
     { component, zoom, extraModels },
   );

@@ -62,9 +62,10 @@ for (const signal of SIGNALS) {
             { name: "beta", label: "Beta" },
           ],
           value: "",
+          fallbackLabel: "",
           placeholder: "IME options…",
           onselect: (value: string) => {
-            target.dataset.value = value;
+            target.dataset["value"] = value;
           },
         },
       });
@@ -128,7 +129,7 @@ for (const signal of SIGNALS) {
           { id: "first", label: "First command" },
           { id: "second", label: "Second command" },
         ],
-        onrun: (command) => (fixture.host.dataset.ran = command.id),
+        onrun: (command) => (fixture.host.dataset["ran"] = command.id),
       });
     });
     const input = page.getByRole("combobox", { name: "Command palette" });
@@ -161,12 +162,14 @@ for (const signal of SIGNALS) {
       target.id = "ime-find-bar";
       document.body.append(target);
       const record = (call: string) => {
-        target.dataset.calls = `${target.dataset.calls ?? ""}${call};`;
+        target.dataset["calls"] = `${target.dataset["calls"] ?? ""}${call};`;
       };
       mount(FindBar, {
         target,
         props: {
           inputAriaLabel: "IME find",
+          matchCount: 0,
+          currentIndex: 0,
           autofocus: true,
           onnext: () => record("next"),
           onclose: () => record("close"),
@@ -228,7 +231,7 @@ for (const signal of SIGNALS) {
           value: 5,
           ariaLabel: "IME number",
           onchange: (value: number | null) => {
-            target.dataset.changes = `${target.dataset.changes ?? ""}${value};`;
+            target.dataset["changes"] = `${target.dataset["changes"] ?? ""}${value};`;
           },
         },
       });

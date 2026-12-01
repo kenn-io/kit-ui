@@ -1,4 +1,5 @@
-export type ColorLabelSize = "sm" | "md";
+import type { ColorLabelSize } from "./color-label.js";
+export type { ColorLabelSize };
 interface Props {
     /** Label text. */
     name: string;

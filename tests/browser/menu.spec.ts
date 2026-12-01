@@ -93,9 +93,9 @@ async function labelGeometry(page: Page, menuName: string) {
 
 test("one icon indents every label in the menu", async ({ page }) => {
   await gotoPage(page, "menu");
-  const geometry = await labelGeometry(page, "Task actions");
-  expect(geometry[0].labelLeft - geometry[0].itemLeft).toBeGreaterThan(geometry[0].paddingLeft);
-  for (const item of geometry) expect(item.labelLeft).toBe(geometry[0].labelLeft);
+  const [first, ...rest] = await labelGeometry(page, "Task actions");
+  expect(first!.labelLeft - first!.itemLeft).toBeGreaterThan(first!.paddingLeft);
+  for (const item of rest) expect(item.labelLeft).toBe(first!.labelLeft);
 });
 
 test("a menu without icons starts labels at the item padding", async ({ page }) => {

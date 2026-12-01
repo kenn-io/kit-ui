@@ -20,7 +20,8 @@ const g = globalThis as Record<string, unknown>;
 let stored: Map<string, string>;
 let sent: { route: string; event: BrowserTelemetryEvent; options?: { keepalive?: boolean } }[];
 type Reply = TelemetryReceipt;
-let statuses: (number | "offline" | "held" | Reply)[];
+type Status = number | "offline" | "held" | Reply;
+let statuses: Status[];
 let release: (status: number | Reply) => void;
 let stops: (() => void)[];
 let elapsed: number;
@@ -39,6 +40,11 @@ const post: BrowserTelemetryOptions["post"] = (route, event, options) => {
   return next === "offline"
     ? Promise.reject(new TypeError("Failed to fetch"))
     : Promise.resolve(reply(next));
+};
+/** One property of a sent event. Tests read keys that only some event kinds carry. */
+const property = (event: BrowserTelemetryEvent | undefined, key: string): unknown => {
+  const properties: Record<string, unknown> = event?.properties ?? {};
+  return properties[key];
 };
 const start = (storageKey = STORAGE_KEY, send = post) => {
   const reporter = startBrowserTelemetry({ route: ROUTE, surface: "web", storageKey, post: send });
@@ -102,8 +108,8 @@ beforeEach(() => {
   sent = [];
   statuses = [];
   stops = [];
-  g.window = globalThis;
-  g.localStorage = storage();
+  g["window"] = globalThis;
+  g["localStorage"] = storage();
   jest.useFakeTimers({ now: DAY_ONE });
   elapsed = 0;
   jest
@@ -117,8 +123,8 @@ afterEach(() => {
   for (const stop of stops) stop();
   jest.useRealTimers();
   jest.restoreAllMocks();
-  delete g.localStorage;
-  delete g.window;
+  delete g["localStorage"];
+  delete g["window"];
 });
 
 describe("startBrowserTelemetry", () => {
@@ -196,7 +202,7 @@ describe("startBrowserTelemetry", () => {
     start();
     for (let i = 0; i < 4; i++) await settle();
     expect(
-      sent.filter(({ event }) => event.event === "held").map(({ event }) => event.properties.i),
+      sent.filter(({ event }) => event.event === "held").map(({ event }) => property(event, "i")),
     ).toEqual(Array.from({ length: 64 }, (_, i) => i));
   });
 
@@ -221,7 +227,7 @@ describe("startBrowserTelemetry", () => {
   });
 
   test("enqueue ranks preserve order with equal clocks, rollback, and reversed storage keys", async () => {
-    g.localStorage = new Proxy(storage(), { ownKeys: () => [...stored.keys()].reverse() });
+    g["localStorage"] = new Proxy(storage(), { ownKeys: () => [...stored.keys()].reverse() });
     statuses = ["held", "held"];
     const first = start();
     first.reportVisit({ event: "first", properties: {} });
@@ -261,7 +267,7 @@ describe("startBrowserTelemetry", () => {
     const reporter = start();
     const stale = start();
     let raced = false;
-    g.localStorage = new Proxy(
+    g["localStorage"] = new Proxy(
       storage({
         setItem: (key, value) => {
           stored.set(key, value);
@@ -281,7 +287,7 @@ describe("startBrowserTelemetry", () => {
       },
     );
     stale.reportVisit({ event: "late", properties: {} });
-    g.localStorage = storage();
+    g["localStorage"] = storage();
     expect([...stored.keys()].filter((key) => key.startsWith(`${PREFIX}outcome.`))).toHaveLength(1);
     return reporter;
   };
@@ -322,7 +328,7 @@ describe("startBrowserTelemetry", () => {
     jest.setSystemTime(DAY_TWO);
     statuses = ["held"];
     const reporter = start();
-    g.localStorage = storage({
+    g["localStorage"] = storage({
       setItem: (key, value) => {
         if (key.startsWith(`${PREFIX}outcome.`))
           throw new DOMException("full", "QuotaExceededError");
@@ -384,7 +390,7 @@ describe("startBrowserTelemetry", () => {
       [...stored].reduce((total, [key, value]) => total + key.length + value.length, 0);
     const capacity = size();
     const tokenWrites: { value: string; remaining: string[] }[] = [];
-    g.localStorage = storage({
+    g["localStorage"] = storage({
       setItem: (key, value) => {
         if (
           key.startsWith(PREFIX) &&
@@ -460,7 +466,7 @@ describe("startBrowserTelemetry", () => {
         token: "",
       }),
     );
-    g.localStorage = storage({
+    g["localStorage"] = storage({
       setItem: (key, value) => {
         if (value.includes("session_ended")) throw new Error("quota");
         stored.set(key, value);
@@ -490,7 +496,7 @@ describe("startBrowserTelemetry", () => {
 
   test("repeated terminal daily actions do not scan localStorage", async () => {
     let scans = 0;
-    g.localStorage = new Proxy(storage(), {
+    g["localStorage"] = new Proxy(storage(), {
       ownKeys: (target) => {
         scans++;
         return Reflect.ownKeys(target);
@@ -653,7 +659,7 @@ describe("startBrowserTelemetry", () => {
     "daily opt-out via %s clears stored caller keys and stops storage scans",
     async (source) => {
       let scans = 0;
-      g.localStorage = new Proxy(storage(), {
+      g["localStorage"] = new Proxy(storage(), {
         ownKeys: (target) => {
           scans++;
           return Reflect.ownKeys(target);
@@ -706,7 +712,7 @@ describe("startBrowserTelemetry", () => {
   });
 
   test("a 404 app-open check stays claimed across a same-day reload", async () => {
-    statuses = Array(12).fill(404);
+    statuses = Array<Status>(12).fill(404);
     const reporter = start();
     await settle();
     reporter.stop();
@@ -732,7 +738,7 @@ describe("startBrowserTelemetry", () => {
     await settle();
     expect(sent.map(({ event }) => event.event)).toEqual(["screen_viewed"]);
     reporter.reportScreen("A");
-    expect(sent.at(-1)?.event.properties.screen).toBe("A");
+    expect(property(sent.at(-1)?.event, "screen")).toBe("A");
     release(202);
     await settle();
     expect(sent.slice(1).map(({ event }) => event)).toEqual([
@@ -762,7 +768,7 @@ describe("startBrowserTelemetry", () => {
     expect(reasons.at(-1)).toEqual([true, "checking"]);
     reporter.reportVisit(VISIT);
     expect(sent).toHaveLength(3);
-    expect(sent.at(-1)?.event.properties.screen).toBe("A");
+    expect(property(sent.at(-1)?.event, "screen")).toBe("A");
     release(202);
     await settle();
     expect(reasons.at(-1)).toEqual([false, "enabled"]);
@@ -819,11 +825,11 @@ describe("startBrowserTelemetry", () => {
   test.each(["daily", "queued"])(
     "six %s failures stop reporting until a new day's enabled receipt",
     async (kind) => {
-      statuses = kind === "queued" ? ["held"] : Array(6).fill(503);
+      statuses = kind === "queued" ? ["held"] : Array<Status>(6).fill(503);
       const reporter = start();
       if (kind === "queued") {
         for (let i = 0; i < 8; i++) reporter.reportVisit({ event: "held", properties: { i } });
-        statuses = Array(6).fill(503);
+        statuses = Array<Status>(6).fill(503);
         release(202);
       }
       await settle();
@@ -846,7 +852,9 @@ describe("startBrowserTelemetry", () => {
       await settle();
       if (kind === "queued")
         expect(
-          sent.filter(({ event }) => event.event === "held").map(({ event }) => event.properties.i),
+          sent
+            .filter(({ event }) => event.event === "held")
+            .map(({ event }) => property(event, "i")),
         ).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
       else
         expect(sent.slice(count).map(({ event }) => event.event)).toEqual([
@@ -874,7 +882,7 @@ describe("startBrowserTelemetry", () => {
   test.each(["recovered", "observed"])(
     "%s storage after a failed write keeps the page's claims",
     async (failure) => {
-      g.localStorage = storage({
+      g["localStorage"] = storage({
         setItem: () => {
           throw new Error("full");
         },
@@ -882,7 +890,7 @@ describe("startBrowserTelemetry", () => {
       const reporter = start();
       reporter.reportScreen("A");
       await settle();
-      g.localStorage = storage();
+      g["localStorage"] = storage();
       if (failure === "observed") {
         const other = start();
         other.reportScreen("A");
@@ -908,7 +916,7 @@ describe("startBrowserTelemetry", () => {
       if (failure === "blocked") blockStorage();
       else if (failure === "write") {
         seed(`${PREFIX}open`, "2026-10-03");
-        g.localStorage = storage({
+        g["localStorage"] = storage({
           setItem: () => {
             throw new DOMException("full", "QuotaExceededError");
           },
@@ -956,7 +964,7 @@ describe("startBrowserTelemetry", () => {
     reporter.onQuietChange((value) => quiet.push(value));
     reporter.reportScreen("A");
     await settle();
-    expect(sent.map(({ event }) => event.properties.screen ?? event.event)).toEqual([
+    expect(sent.map(({ event }) => property(event, "screen") ?? event.event)).toEqual([
       "app_opened",
       "A",
     ]);
@@ -1031,7 +1039,7 @@ describe("startBrowserTelemetry", () => {
       const other = start();
       await settle();
       // Another renderer's opt-out lands between this tab's opt-out check and its write.
-      g.localStorage = storage({
+      g["localStorage"] = storage({
         setItem: (key: string, value: string) => {
           if (key.startsWith(`${PREFIX}screen.A:`)) other.disable();
           stored.set(key, value);
@@ -1169,7 +1177,7 @@ describe("startBrowserTelemetry", () => {
     focus();
     await settle();
     expect(claims()[`${PREFIX}screen.A`]).toBe("2026-10-03");
-    expect(sent.map(({ event }) => event.properties.screen ?? event.event)).toEqual([
+    expect(sent.map(({ event }) => property(event, "screen") ?? event.event)).toEqual([
       "app_opened",
       "A",
       "B",
@@ -1303,7 +1311,7 @@ describe("startBrowserTelemetry", () => {
     reporter.reportVisit({ event: "held", properties: { i: 1 } });
     release(202);
     await settle();
-    expect(sent.slice(1).map(({ event }) => event.properties.i)).toEqual([0, 1]);
+    expect(sent.slice(1).map(({ event }) => property(event, "i"))).toEqual([0, 1]);
     expect(sent[1]?.options).toEqual({ keepalive: true });
   });
 
@@ -1370,7 +1378,7 @@ describe("startBrowserTelemetry", () => {
       unsubscribe = reporter.onQuietChange((value) => changes.push(value));
     release(202);
     await settle();
-    expect(changes).toEqual(expected);
+    expect(changes).toEqual([...expected]);
     if (action === "rollover") {
       expect(sent.map(({ event }) => event.event)).toEqual(["app_opened", "app_opened"]);
       focus();
@@ -1549,7 +1557,7 @@ describe("startBrowserTelemetry", () => {
     const previous = release;
     jest.setSystemTime(DAY_TWO);
     focus();
-    expect(sent.map(({ event }) => event.properties.screen ?? event.event)).toEqual([
+    expect(sent.map(({ event }) => property(event, "screen") ?? event.event)).toEqual([
       "app_opened",
       "A",
       "app_opened",
@@ -1570,18 +1578,18 @@ describe("startBrowserTelemetry", () => {
       expect(claims()[`${PREFIX}screen.A`]).toBe(
         reply === "same-success" ? "2026-10-03" : undefined,
       );
-      expect(sent.filter(({ event }) => event.properties.screen === "A")).toHaveLength(
+      expect(sent.filter(({ event }) => property(event, "screen") === "A")).toHaveLength(
         reply === "same-success" ? 1 : 2,
       );
       if (reply === "same-failure") release(503);
-      statuses = Array(6).fill(503);
+      statuses = Array<Status>(6).fill(503);
       await settle();
       await advance(999);
       expect(sent).toHaveLength(reply === "same-success" ? 3 : 4);
       await advance(1);
       for (const delay of [2000, 4000, 8000, 16000, 60000]) await advance(delay);
       reporter.reportScreen("A");
-      expect(sent.filter(({ event }) => event.properties.screen === "A")).toHaveLength(
+      expect(sent.filter(({ event }) => property(event, "screen") === "A")).toHaveLength(
         reply === "same-success" ? 1 : 7,
       );
     },
@@ -1595,20 +1603,20 @@ describe("startBrowserTelemetry", () => {
       previous(reply === 503 ? 503 : 202);
       await settle();
       const current = release;
-      statuses = Array(6).fill(503);
-      expect(sent.filter(({ event }) => event.properties.screen === "B")).toHaveLength(1);
+      statuses = Array<Status>(6).fill(503);
+      expect(sent.filter(({ event }) => property(event, "screen") === "B")).toHaveLength(1);
       expect(claims()[`${PREFIX}screen.A`]).toBe(reply === 503 ? undefined : "2026-10-03");
       current(503);
       await settle();
       await advance(999);
-      expect(sent.map(({ event }) => event.properties.screen ?? event.event)).toEqual([
+      expect(sent.map(({ event }) => property(event, "screen") ?? event.event)).toEqual([
         "app_opened",
         "A",
         "app_opened",
         "B",
       ]);
       await advance(1);
-      expect(sent.filter(({ event }) => event.properties.screen === "B")).toHaveLength(2);
+      expect(sent.filter(({ event }) => property(event, "screen") === "B")).toHaveLength(2);
       reporter.onQuietChange((quiet) => {
         if (reply !== "callback" || !quiet) return;
         statuses = ["held", "held"];
@@ -1618,10 +1626,10 @@ describe("startBrowserTelemetry", () => {
         reporter.reportScreen("B");
       });
       for (const delay of [2000, 4000, 8000, 16000]) await advance(delay);
-      expect(sent.filter(({ event }) => event.properties.screen === "B")).toHaveLength(
+      expect(sent.filter(({ event }) => property(event, "screen") === "B")).toHaveLength(
         reply === "callback" ? 7 : 6,
       );
-      expect(sent.filter(({ event }) => event.properties.screen === "A")).toHaveLength(1);
+      expect(sent.filter(({ event }) => property(event, "screen") === "A")).toHaveLength(1);
       expect(sent.filter(({ event }) => event.event === "app_opened")).toHaveLength(2);
       const count = sent.length;
       await advance(60000);
@@ -1734,7 +1742,7 @@ describe("startBrowserTelemetry", () => {
   );
 
   test("a disabled page waits for focus after rollover despite screen and visit reports and stays quiet on rollback", async () => {
-    statuses = Array(2).fill({ status: 202, data: { status: "disabled" } });
+    statuses = Array<Status>(2).fill({ status: 202, data: { status: "disabled" } });
     const reporter = start();
     await settle();
     jest.setSystemTime(DAY_TWO);
@@ -1776,14 +1784,14 @@ describe("startBrowserTelemetry", () => {
   test("enabled visits pace admission and block keepalive at the failure cap", async () => {
     const reporter = start();
     await settle();
-    statuses = Array(6).fill(503);
+    statuses = Array<Status>(6).fill(503);
     for (let i = 0; i < 6; i++) {
       reporter.reportVisit({ event: "action", properties: { count: i } });
       await settle();
       if (i < 5) {
         reporter.reportVisit(VISIT);
         expect(sent).toHaveLength(i + 2);
-        await advance([1000, 2000, 4000, 8000, 16000][i] - 1);
+        await advance([1000, 2000, 4000, 8000, 16000][i]! - 1);
         reporter.reportVisit(VISIT);
         expect(sent).toHaveLength(i + 2);
         await advance(1);
@@ -1877,7 +1885,7 @@ describe("startBrowserTelemetry", () => {
       await settle();
       const quiet: boolean[] = [];
       reporter.onQuietChange((value) => quiet.push(value));
-      statuses = ["held", ...Array(6).fill(503)];
+      statuses = ["held", ...Array<Status>(6).fill(503)];
       reporter.reportVisit(VISIT);
       reporter.reportScreen("A");
       await settle();
@@ -1901,7 +1909,7 @@ describe("startBrowserTelemetry", () => {
     const reasons: string[] = [];
     reporter.onQuietChange((_, reason) => reasons.push(reason));
     // A reloading page rejects every request it still has in flight at once.
-    statuses = [...Array(7).fill("offline"), "held"];
+    statuses = [...Array<Status>(7).fill("offline"), "held"];
     for (let i = 0; i < 7; i++) reporter.reportVisit({ event: "action", properties: { count: i } });
     await settle();
     expect(sent).toHaveLength(8);
@@ -1931,7 +1939,7 @@ describe("startBrowserTelemetry", () => {
     await advance(999);
     expect(sent).toHaveLength(1);
     await advance(1);
-    expect(sent.map(({ event }) => event.properties.screen)).toEqual(["initial", "initial", "A"]);
+    expect(sent.map(({ event }) => property(event, "screen"))).toEqual(["initial", "initial", "A"]);
     expect(claims()[`${PREFIX}screen.A`]).toBe("2026-10-03");
   });
 

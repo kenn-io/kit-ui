@@ -1,17 +1,21 @@
 <script module lang="ts">
-  import type { Snippet } from "svelte";
+  import type {
+    AdaptiveActionGridMode,
+    AdaptiveActionGridFrame,
+    AdaptiveActionGridRadius,
+    AdaptiveActionGridSpace,
+    AdaptiveActionGridLayout,
+    AdaptiveActionGridItem,
+  } from "./adaptive-action-grid.js";
 
-  export type AdaptiveActionGridMode = "row" | "grid" | "compact";
-  export type AdaptiveActionGridFrame = "none" | "outline";
-  export type AdaptiveActionGridRadius = "none" | "sm" | "md" | "lg" | "pill";
-  export type AdaptiveActionGridSpace = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-  export type AdaptiveActionGridLayout = "adaptive" | "fill";
-  export interface AdaptiveActionGridItem {
-    /** Stable unique key for this item. */
-    id: string;
-    /** Control or compound control rendered in the item wrapper. */
-    content: Snippet;
-  }
+  export type {
+    AdaptiveActionGridMode,
+    AdaptiveActionGridFrame,
+    AdaptiveActionGridRadius,
+    AdaptiveActionGridSpace,
+    AdaptiveActionGridLayout,
+    AdaptiveActionGridItem,
+  };
 
   const RADIUS_VALUES: Record<AdaptiveActionGridRadius, string> = {
     none: "0px",
@@ -35,6 +39,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { flushSync, tick, untrack } from "svelte";
 

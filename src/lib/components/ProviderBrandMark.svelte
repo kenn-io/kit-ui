@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export type ProviderBrand = "google" | "sso";
+  import type { ProviderBrand } from "./provider-brand.js";
+
+  export type { ProviderBrand };
 </script>
 
 <script lang="ts">

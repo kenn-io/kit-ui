@@ -1,4 +1,4 @@
-import { type ProviderBrand } from "./ProviderBrandMark.svelte";
+import type { ProviderBrand } from "./provider-brand.js";
 interface Props {
     provider: ProviderBrand;
     label: string;

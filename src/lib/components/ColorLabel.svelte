@@ -1,7 +1,8 @@
 <script module lang="ts">
+  import type { ColorLabelSize } from "./color-label.js";
   import { parseHexColor, readableInk } from "../utils/color-contrast.js";
 
-  export type ColorLabelSize = "sm" | "md";
+  export type { ColorLabelSize };
 
   /* Candidate text colors: GitHub's label ink and plain white. Raw hex is
    * intentional — these feed the WCAG contrast math against an arbitrary

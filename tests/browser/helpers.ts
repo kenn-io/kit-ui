@@ -152,8 +152,8 @@ export async function clipboardReader(
 /** Select a pluggable theme by name, or the default pair with `null`. */
 export async function useTheme(page: Page, name: string | null): Promise<void> {
   await page.evaluate((themeName) => {
-    if (themeName) document.documentElement.dataset.kitTheme = themeName;
-    else delete document.documentElement.dataset.kitTheme;
+    if (themeName) document.documentElement.dataset["kitTheme"] = themeName;
+    else delete document.documentElement.dataset["kitTheme"];
   }, name);
 }
 

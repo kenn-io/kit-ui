@@ -22,7 +22,7 @@ test.describe("palette", () => {
       const swatch = swatches.and(page.locator(`[data-fill="${fill}"]`)).first();
       const { image, color, expected } = await swatch.evaluate((el) => {
         const probe = document.createElement("span");
-        probe.style.color = (el as HTMLElement).dataset.color!;
+        probe.style.color = (el as HTMLElement).dataset["color"]!;
         document.body.append(probe);
         const expected = getComputedStyle(probe).color;
         probe.remove();

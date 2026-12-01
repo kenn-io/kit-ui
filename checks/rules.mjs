@@ -1961,7 +1961,13 @@ export const ALL_RULES = {
   "rounded-side-stripe": checkRoundedSideStripe,
 };
 
-/** Run all (or the selected) rules on one file's source. */
+/** @typedef {{ rule: string, line: number, message: string }} Finding */
+
+/** Run all (or the selected) rules on one file's source.
+ * @param {string} source
+ * @param {string} filename
+ * @param {string[]} [ruleNames]
+ * @returns {Finding[]} */
 export function checkSource(source, filename, ruleNames = Object.keys(ALL_RULES)) {
   const lines = source.split("\n");
   const findings = [];

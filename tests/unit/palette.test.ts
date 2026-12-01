@@ -56,7 +56,7 @@ describe("createPalette families", () => {
 describe("colorblind option", () => {
   test("swaps a family that is not color-blind safe for Petroff", () => {
     const palette = createPalette("matplotlib", { colorblind: true, omit: ["#94a4a2"] });
-    expect([...palette.assign(keys(10)).values()]).toEqual(PALETTES.petroff10);
+    expect([...palette.assign(keys(10)).values()]).toEqual([...PALETTES.petroff10]);
   });
 
   test("replaces custom lists", () => {

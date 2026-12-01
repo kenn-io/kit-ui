@@ -1,4 +1,5 @@
-export type ModalTone = "neutral" | "info" | "success" | "warning" | "danger";
+import type { ModalTone } from "./modal.js";
+export type { ModalTone };
 import type { Snippet } from "svelte";
 interface Props {
     title?: string;

@@ -1,4 +1,5 @@
-export type StatusDotStatus = "working" | "waiting" | "idle" | "stale" | "unclean" | "quiet";
+import type { StatusDotStatus } from "./status-dot.js";
+export type { StatusDotStatus };
 interface Props {
     status: StatusDotStatus;
     /** Accessible label / tooltip; defaults to the status name. */

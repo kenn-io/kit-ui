@@ -74,7 +74,7 @@ for (const dark of [false, true]) {
       const probe = await page.evaluate((background) => {
         document.querySelector("[data-quiet-muted-probe]")?.remove();
         const host = document.createElement("div");
-        host.dataset.quietMutedProbe = "";
+        host.dataset["quietMutedProbe"] = "";
         host.style.background = background;
         host.style.position = "fixed";
         host.style.inset = "0 auto auto 0";

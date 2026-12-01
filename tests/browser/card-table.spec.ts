@@ -11,9 +11,9 @@ test.describe("Card with a table", () => {
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await gotoPage(page, "card");
-      const [flush, withNote] = [0, 1].map((index) =>
-        page.getByTestId("flush-table-cards").locator(".kit-card").nth(index),
-      );
+      const cards = page.getByTestId("flush-table-cards").locator(".kit-card");
+      const flush = cards.nth(0);
+      const withNote = cards.nth(1);
 
       await expect(flush.getByRole("cell", { name: "Running" })).toBeVisible();
       expect(await bottomRule(flush.getByRole("cell", { name: "Running" }))).toBe("0px");

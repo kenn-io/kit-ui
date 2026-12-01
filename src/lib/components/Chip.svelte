@@ -1,15 +1,7 @@
 <script module lang="ts">
-  export type ChipSize = "xs" | "sm" | "md";
-  export type ChipTone =
-    | "muted"
-    | "neutral"
-    | "success"
-    | "warning"
-    | "danger"
-    | "info"
-    | "merged"
-    | "canceled"
-    | "workspace";
+  import type { ChipSize, ChipTone } from "./chip.js";
+
+  export type { ChipSize, ChipTone };
 </script>
 
 <script lang="ts">

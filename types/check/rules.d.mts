@@ -421,8 +421,13 @@ export function checkRoundedSideStripe(source: any, filename: any): {
     line: number;
     message: string;
 }[];
-/** Run all (or the selected) rules on one file's source. */
-export function checkSource(source: any, filename: any, ruleNames?: string[]): any[];
+/** @typedef {{ rule: string, line: number, message: string }} Finding */
+/** Run all (or the selected) rules on one file's source.
+ * @param {string} source
+ * @param {string} filename
+ * @param {string[]} [ruleNames]
+ * @returns {Finding[]} */
+export function checkSource(source: string, filename: string, ruleNames?: string[]): Finding[];
 /**
  * Rules for kit-ui-check: scan Svelte/CSS sources in a consuming project for
  * hand-rolled equivalents of kit-ui components and design-token violations.
@@ -494,4 +499,9 @@ export const ALL_RULES: {
     "chip-label-override": typeof checkChipLabelOverride;
     "split-handle-override": typeof checkSplitHandleOverride;
     "rounded-side-stripe": typeof checkRoundedSideStripe;
+};
+export type Finding = {
+    rule: string;
+    line: number;
+    message: string;
 };

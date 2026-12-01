@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Card, { type CardLevel, type CardTone } from "./Card.svelte";
+  import Card from "./Card.svelte";
+  import type { CardLevel, CardTone } from "./card.js";
 
   interface Props {
     label: string;

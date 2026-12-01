@@ -134,7 +134,7 @@ async function mountSubmenuFixture(page: Page, zoom = 1, flyoutRows = 0): Promis
 
 test("reports open and close, including when removed while open", async ({ page }) => {
   await mountSubmenuFixture(page);
-  const reportedOpen = () => page.evaluate(() => document.body.dataset.fixtureOpen);
+  const reportedOpen = () => page.evaluate(() => document.body.dataset["fixtureOpen"]);
   // Mounting closed is not a change, so nothing is reported.
   expect(await reportedOpen()).toBeUndefined();
 
