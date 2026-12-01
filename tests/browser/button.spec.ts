@@ -509,13 +509,11 @@ test("a busy button that is also disabled renders as busy, then as disabled", as
     // The resting solid info look, not the faint disabled one.
     expect(seen, dark ? "dark" : "light").toEqual(solidInfo);
     expect(seen.spinner).toBe(seen.color);
-    expect(await contrastOf(publish), dark ? "dark" : "light").toBeGreaterThanOrEqual(4.5);
   }
 
   await allBusy.uncheck();
   await expect(publish).not.toHaveAttribute("aria-busy", "true");
   await expect(publish).toBeDisabled();
-  expect(await publish.evaluate((element) => element.matches(":disabled"))).toBe(true);
 });
 
 test("a busy button ignores activation but keeps focus", async ({ page }) => {

@@ -43,10 +43,10 @@ Set `busy` while the button's action runs:
 - The button keeps its resting width, height, and position, so neighbors never
   move. The label and any icons stay in place at 35% opacity, and a
   [`Spinner`](spinner.md) sits over them at the button's center (10px for
-  `sm`, 12px for `md`, 16px for `lg`) in the button's full text color. The spinner is
-  centered in the button's box, so its place does not depend on the font, the
-  line height, or a consumer rule that changes the button's `display` or
-  padding.
+  `sm`, 12px for `md`, 16px for `lg`) in the button's full text color. The
+  spinner is centered in the button's box, so its place does not depend on the
+  font, the line height, or a consumer rule that changes the button's
+  `display` or padding.
 - The button keeps its full colors: no disabled dimming, and no hover or press
   feedback.
 - `busy` takes precedence over `disabled`. While both are set the button
