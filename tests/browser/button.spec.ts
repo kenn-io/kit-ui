@@ -411,7 +411,7 @@ test("busy buttons keep their box, colors, and neighbors in place", async ({ pag
   expect(await snapshot()).toEqual(resting);
 });
 
-test("a busy button hides its label and icons so only the spinner shows", async ({ page }) => {
+test("a busy button dims its label and icons under a full-strength spinner", async ({ page }) => {
   await gotoPage(page, "button");
 
   const demo = page.locator('[data-demo="button-busy"]');
@@ -428,14 +428,20 @@ test("a busy button hides its label and icons so only the spinner shows", async 
         .map((child) => getComputedStyle(child).opacity),
       // Bare text nodes, such as a trailing arrow, paint with this fill.
       textFill: getComputedStyle(element).webkitTextFillColor,
+      // Label text already sits in a dimmed child; its own fill stays solid.
+      labelFill: [...element.querySelectorAll(".kit-button__label-text")].map(
+        (text) => getComputedStyle(text).webkitTextFillColor,
+      ),
       spinner: getComputedStyle(element.querySelector(".kit-spinner")!.parentElement!).opacity,
     })),
   );
   for (const button of seen) {
-    expect(button.content.length, JSON.stringify(button)).toBeGreaterThan(0);
-    expect(new Set(button.content), JSON.stringify(button)).toEqual(new Set(["0"]));
-    expect(button.textFill, JSON.stringify(button)).toBe("rgba(0, 0, 0, 0)");
-    expect(button.spinner, JSON.stringify(button)).toBe("1");
+    const about = JSON.stringify(button);
+    expect(button.content.length, about).toBeGreaterThan(0);
+    expect(new Set(button.content), about).toEqual(new Set(["0.35"]));
+    expect(button.textFill, about).toMatch(/ \/ 0\.35\)$/);
+    for (const fill of button.labelFill) expect(fill, about).not.toMatch(/ \/ 0?\.\d+\)$/);
+    expect(button.spinner, about).toBe("1");
   }
 });
 

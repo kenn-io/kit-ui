@@ -16,7 +16,7 @@
     /** Ignored while `busy` is set: a busy button stays focusable and keeps
      * its resting colors, and becomes disabled when `busy` clears. */
     disabled?: boolean;
-    /** Hides the label and icons behind a centered spinner and ignores
+    /** Dims the label and icons under a centered spinner and ignores
      * clicks, keeping the button's size, colors, and focus. Takes precedence
      * over `disabled`. */
     busy?: boolean;
@@ -310,17 +310,17 @@
     cursor: progress;
   }
 
-  /* Every child but the spinner hides in place, keeping its space so the
-   * button keeps its width and no visible text can meet the spinner.
-   * Opacity keeps the content in the accessibility tree, where
-   * visibility: hidden would drop it from a content-derived name. Bare text
-   * nodes, such as a trailing arrow, are not elements, so the text fill
-   * hides them; the spinner draws with borders and keeps currentColor. */
+  /* Every child but the spinner dims in place, keeping its space so the
+   * button keeps its width. Bare text nodes, such as a trailing arrow, are
+   * not elements, so they dim through the text fill instead; each element
+   * child resets the fill so its text is not dimmed twice. The spinner draws
+   * with borders and keeps the full currentColor. */
   .kit-button--busy {
-    -webkit-text-fill-color: transparent;
+    -webkit-text-fill-color: color-mix(in srgb, currentColor 35%, transparent);
   }
   .kit-button--busy > :global(:not(.kit-button__busy)) {
-    opacity: 0;
+    opacity: 0.35;
+    -webkit-text-fill-color: currentColor;
   }
 
   /* Fills the button's padding box and centers the spinner there, so its

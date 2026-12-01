@@ -24,7 +24,7 @@ variants. Extracted from Forge's `ActionButton`.
 | `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths)  |
 | `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                               |
 | `disabled`                                              | `boolean`                                                    | `false`     | Ignored while `busy` is set                                                   |
-| `busy`                                                  | `boolean`                                                    | `false`     | Spinner in place of the label; ignores clicks (see [Busy state](#busy-state)) |
+| `busy`                                                  | `boolean`                                                    | `false`     | Spinner over the dimmed label; ignores clicks (see [Busy state](#busy-state)) |
 | `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`           |
 | `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                    |
 | `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                 |
@@ -41,9 +41,9 @@ Set `busy` while the button's action runs:
 ```
 
 - The button keeps its resting width, height, and position, so neighbors never
-  move. The label and any icons hide but keep their space, and a
-  [`Spinner`](spinner.md) sits alone at the button's center (10px for `sm`,
-  12px for `md`, 16px for `lg`) in the button's text color. The spinner is
+  move. The label and any icons stay in place at 35% opacity, and a
+  [`Spinner`](spinner.md) sits over them at the button's center (10px for
+  `sm`, 12px for `md`, 16px for `lg`) in the button's full text color. The spinner is
   centered in the button's box, so its place does not depend on the font, the
   line height, or a consumer rule that changes the button's `display` or
   padding.
