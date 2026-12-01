@@ -13,9 +13,12 @@
     surface?: ButtonSurface;
     size?: ButtonSize;
     type?: "button" | "submit" | "reset";
+    /** Ignored while `busy` is set: a busy button stays focusable and keeps
+     * its resting colors, and becomes disabled when `busy` clears. */
     disabled?: boolean;
-    /** Shows a centered spinner over the faded label and ignores clicks,
-     * keeping the button's size, colors, and focus. */
+    /** Hides the label and icons behind a centered spinner and ignores
+     * clicks, keeping the button's size, colors, and focus. Takes precedence
+     * over `disabled`. */
     busy?: boolean;
     /** Accessible name while busy; falls back to `ariaLabel`, then `label`. */
     busyLabel?: string | undefined;
@@ -97,7 +100,7 @@
 <button
   {type}
   class={classes}
-  {disabled}
+  disabled={disabled && !busy}
   {title}
   aria-expanded={ariaExpanded}
   aria-label={busy ? (busyName ?? restingLabel) : restingLabel}
@@ -210,6 +213,13 @@
     line-height: normal;
   }
 
+  /* The containing block for the busy spinner. Zero specificity, so any
+   * position a consumer sets wins; every value but static still contains
+   * the spinner. */
+  :where(.kit-button) {
+    position: relative;
+  }
+
   .kit-button--sm {
     /* The 24px floor contains the protected line box, a 14px icon, and both
      * borders. Touch type remains free to grow the auto block size above it. */
@@ -300,18 +310,28 @@
     cursor: progress;
   }
 
-  /* Every child but the spinner fades in place, keeping its space. */
+  /* Every child but the spinner hides in place, keeping its space so the
+   * button keeps its width and no visible text can meet the spinner.
+   * Opacity keeps the content in the accessibility tree, where
+   * visibility: hidden would drop it from a content-derived name. Bare text
+   * nodes, such as a trailing arrow, are not elements, so the text fill
+   * hides them; the spinner draws with borders and keeps currentColor. */
+  .kit-button--busy {
+    -webkit-text-fill-color: transparent;
+  }
   .kit-button--busy > :global(:not(.kit-button__busy)) {
-    opacity: 0.1;
+    opacity: 0;
   }
 
-  /* No insets: an absolutely positioned child of a flex container sits at
-   * its static position, which justify-content and align-items center in
-   * the button. The button itself stays unpositioned, so a consumer's
-   * position rule is never overridden. */
+  /* Fills the button's padding box and centers the spinner there, so its
+   * place depends on neither the label's line box nor the button's display
+   * or padding. */
   .kit-button__busy {
     position: absolute;
+    inset: 0;
     display: flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
   }
 
@@ -431,8 +451,8 @@
    * to read. Instead a disabled solid keeps a faint fill and edge in its
    * tone, so it still reads as the panel's main action, and takes the same
    * --disabled-ink as a disabled secondary, so the two read as equally
-   * unavailable side by side. Busy buttons are not :disabled and keep
-   * their resting look. */
+   * unavailable side by side. Busy buttons are never :disabled, even with
+   * the disabled prop set, and keep their resting look. */
   .kit-button--solid {
     --kit-button-tone: var(--accent-blue);
   }

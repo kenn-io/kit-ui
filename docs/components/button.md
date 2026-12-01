@@ -15,22 +15,22 @@ variants. Extracted from Forge's `ActionButton`.
 
 ## Props
 
-| Prop                                                    | Type                                                         | Default     | Notes                                                                        |
-| ------------------------------------------------------- | ------------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------- |
-| `tone`                                                  | `"neutral" \| "success" \| "danger" \| "info" \| "workflow"` | `"neutral"` | Semantic color                                                               |
-| `surface`                                               | `"outline" \| "soft" \| "solid"`                             | `"outline"` | Visual weight                                                                |
-| `size`                                                  | `"sm" \| "md" \| "lg"`                                       | `"md"`      | 24px / 28px controls; 36px-minimum `lg` control                              |
-| `label`                                                 | `string`                                                     | —           | Button text                                                                  |
-| `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths) |
-| `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                              |
-| `disabled`                                              | `boolean`                                                    | `false`     |                                                                              |
-| `busy`                                                  | `boolean`                                                    | `false`     | Spinner over the faded label; ignores clicks (see [Busy state](#busy-state)) |
-| `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`          |
-| `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                   |
-| `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                |
-| `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                              |
-| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                      |
-| `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                      |
+| Prop                                                    | Type                                                         | Default     | Notes                                                                         |
+| ------------------------------------------------------- | ------------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
+| `tone`                                                  | `"neutral" \| "success" \| "danger" \| "info" \| "workflow"` | `"neutral"` | Semantic color                                                                |
+| `surface`                                               | `"outline" \| "soft" \| "solid"`                             | `"outline"` | Visual weight                                                                 |
+| `size`                                                  | `"sm" \| "md" \| "lg"`                                       | `"md"`      | 24px / 28px controls; 36px-minimum `lg` control                               |
+| `label`                                                 | `string`                                                     | —           | Button text                                                                   |
+| `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths)  |
+| `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                               |
+| `disabled`                                              | `boolean`                                                    | `false`     | Ignored while `busy` is set                                                   |
+| `busy`                                                  | `boolean`                                                    | `false`     | Spinner in place of the label; ignores clicks (see [Busy state](#busy-state)) |
+| `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`           |
+| `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                    |
+| `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                 |
+| `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                               |
+| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                       |
+| `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                       |
 
 ## Busy state
 
@@ -41,19 +41,24 @@ Set `busy` while the button's action runs:
 ```
 
 - The button keeps its resting width, height, and position, so neighbors never
-  move. The label and any icons stay in place at 10% opacity, and a
-  [`Spinner`](spinner.md) sits at the button's center (10px for `sm`, 12px for
-  `md`, 16px for `lg`) in the button's text color.
+  move. The label and any icons hide but keep their space, and a
+  [`Spinner`](spinner.md) sits alone at the button's center (10px for `sm`,
+  12px for `md`, 16px for `lg`) in the button's text color. The spinner is
+  centered in the button's box, so its place does not depend on the font, the
+  line height, or a consumer rule that changes the button's `display` or
+  padding.
 - The button keeps its full colors: no disabled dimming, and no hover or press
   feedback.
+- `busy` takes precedence over `disabled`. While both are set the button
+  renders as busy and stays focusable; when `busy` clears it becomes disabled.
 - It sets `aria-busy` and `aria-disabled` and ignores clicks, including the
   form submission of a `type="submit"` button. It stays focusable, so keyboard
   focus is not lost.
 - Its accessible name while busy is `busyLabel`, falling back to `ariaLabel`,
   then `label`.
 
-Prefer `busy` over swapping the label text (which resizes the button) or
-setting `disabled` (which dims the spinner along with the button).
+Prefer `busy` over swapping the label text (which resizes the button). There
+is no need to also set `disabled` to block clicks: `busy` already ignores them.
 
 ## Rounded ends
 
