@@ -46,7 +46,8 @@ Set `busy` while the button's action runs:
   `sm`, 12px for `md`, 16px for `lg`) in the button's full text color. The
   spinner is centered in the button's box, so its place does not depend on the
   font, the line height, or a consumer rule that changes the button's
-  `display` or padding.
+  `display` or padding. The spinner is positioned against the button, so do
+  not set `position: static` on a busy button.
 - The button keeps its full colors: no disabled dimming, and no hover or press
   feedback.
 - `busy` takes precedence over `disabled`. While both are set the button

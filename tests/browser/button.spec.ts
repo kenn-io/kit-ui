@@ -477,6 +477,24 @@ test("the busy spinner stays centered whatever the button's display and padding"
   }
 });
 
+test("the busy spinner keeps a distinct arc in forced-colors mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "button");
+  await page.getByRole("switch", { name: "All busy" }).check();
+
+  const rings = await page
+    .locator('[data-demo="button-busy"] .kit-button[aria-busy="true"] .kit-spinner')
+    .evaluateAll((spinners) =>
+      spinners.map((spinner) => {
+        const style = getComputedStyle(spinner);
+        return { arc: style.borderTopColor, track: style.borderRightColor };
+      }),
+    );
+  expect(rings.length).toBeGreaterThan(0);
+  // A ring drawn in one color does not visibly turn.
+  for (const ring of rings) expect(ring.arc, JSON.stringify(ring)).not.toBe(ring.track);
+});
+
 test("a busy button that is also disabled renders as busy, then as disabled", async ({ page }) => {
   await gotoPage(page, "button");
   const publish = page.locator("[data-busy-disabled] .kit-button");

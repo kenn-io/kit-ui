@@ -341,6 +341,16 @@
     border-top-color: currentColor;
   }
 
+  /* Forced colors paint every border side one system color, so the ring
+   * would not visibly turn. Keep the arc distinct from the track. */
+  @media (forced-colors: active) {
+    .kit-button__busy :global(.kit-spinner) {
+      forced-color-adjust: none;
+      border-color: GrayText;
+      border-top-color: ButtonText;
+    }
+  }
+
   /* Neutral outline — cancel / secondary */
   .kit-button--outline.kit-button--neutral {
     background: var(--kit-button-fill);
