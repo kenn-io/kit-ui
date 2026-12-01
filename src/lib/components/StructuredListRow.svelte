@@ -2,7 +2,7 @@
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { getContext } from "svelte";
   import type { Snippet } from "svelte";
-  import { structuredListLabelsContext, type StructuredListLabels } from "./StructuredList.svelte";
+  import { structuredListLabelsContext, type StructuredListLabels } from "./structured-list.js";
 
   interface Props {
     primary: Snippet;

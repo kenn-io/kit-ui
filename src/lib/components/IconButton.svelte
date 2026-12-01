@@ -1,6 +1,7 @@
 <script module lang="ts">
-  export type IconButtonSize = "sm" | "md";
-  export type IconButtonTone = "neutral" | "success" | "danger" | "info" | "workflow";
+  import type { IconButtonSize, IconButtonTone } from "./icon-button.js";
+
+  export type { IconButtonSize, IconButtonTone };
 </script>
 
 <script lang="ts">

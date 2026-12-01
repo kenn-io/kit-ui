@@ -1,4 +1,4 @@
-import type { ChipTone } from "./Chip.svelte";
+import type { ChipTone } from "./chip.js";
 export declare const HOUR_MINUTES = 60;
 /** One thing that happened on the day. */
 export interface DayLaneItem {

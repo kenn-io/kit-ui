@@ -4,7 +4,7 @@
 // says how long the day is (`dayMinutes`: 1440, or 1380 and 1500 on DST
 // days), so each hour row is sixty elapsed minutes.
 
-import type { ChipTone } from "./Chip.svelte";
+import type { ChipTone } from "./chip.js";
 
 export const HOUR_MINUTES = 60;
 

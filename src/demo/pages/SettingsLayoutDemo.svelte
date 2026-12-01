@@ -1,7 +1,6 @@
 <script lang="ts">
-  import SettingsLayout, {
-    type SettingsCategory,
-  } from "../../lib/components/SettingsLayout.svelte";
+  import SettingsLayout from "../../lib/components/SettingsLayout.svelte";
+  import type { SettingsCategory } from "../../lib/components/settings-layout.js";
   import SettingsSection from "../../lib/components/SettingsSection.svelte";
   import { Button, SearchInput, SegmentedControl, showFlash, Toggle } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";

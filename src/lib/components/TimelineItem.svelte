@@ -1,7 +1,7 @@
 <script module lang="ts">
-  import type { ChipTone } from "./Chip.svelte";
+  import type { TimelineTone } from "./timeline-item.js";
 
-  export type TimelineTone = ChipTone;
+  export type { TimelineTone };
 </script>
 
 <script lang="ts">

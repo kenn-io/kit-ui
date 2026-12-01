@@ -1,4 +1,4 @@
-import { type TextInputSize } from "./TextInput.svelte";
+import type { TextInputSize } from "./text-input.js";
 interface Props {
     /** Current query (bindable). */
     value?: string;

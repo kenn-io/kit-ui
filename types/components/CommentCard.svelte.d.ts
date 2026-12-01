@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import { type CardLayout, type CardTone } from "./Card.svelte";
+import type { CardLayout, CardTone } from "./card.js";
 interface Props {
     /** Uppercase event label ("comment", "review", "merged"…). */
     typeLabel?: string | undefined;

@@ -1,6 +1,7 @@
 <script module lang="ts">
-  export type NoticeTone = "info" | "success" | "warning" | "error" | "note" | "tip" | "important";
-  export type NoticeVariant = "card" | "inline";
+  import type { NoticeTone, NoticeVariant } from "./notice.js";
+
+  export type { NoticeTone, NoticeVariant };
 </script>
 
 <script lang="ts">

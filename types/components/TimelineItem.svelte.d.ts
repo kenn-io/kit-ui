@@ -1,5 +1,5 @@
-import type { ChipTone } from "./Chip.svelte";
-export type TimelineTone = ChipTone;
+import type { TimelineTone } from "./timeline-item.js";
+export type { TimelineTone };
 import type { Snippet } from "svelte";
 interface Props {
     /** Dot accent, using the Chip tone vocabulary. Untinted dots read as

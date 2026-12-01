@@ -1,27 +1,11 @@
 <script module lang="ts">
-  import type {
-    SelectDropdownIndicator,
-    SelectDropdownIndicatorTone,
-    SelectDropdownOption,
-  } from "./SelectDropdown.svelte";
+  import type { TopBarTabIndicator, TopBarTabIndicatorTone, TopBarTab } from "./top-bar.js";
 
-  /** Same shape as the collapsed dropdown's option indicator — the tab's
-   * indicator is handed to SelectDropdown verbatim when the tabs collapse. */
-  export type TopBarTabIndicator = SelectDropdownIndicator;
-  export type TopBarTabIndicatorTone = SelectDropdownIndicatorTone;
-
-  export interface TopBarTab {
-    id: string;
-    label: string;
-    disabled?: boolean;
-    /** Small status dot after the label ("daemon unreachable" etc.).
-     * Rendered on the expanded tab, in the collapsed dropdown's option and
-     * trigger, and in the measurement probe (it counts toward collapse). */
-    indicator?: TopBarTabIndicator;
-  }
+  export type { TopBarTabIndicator, TopBarTabIndicatorTone, TopBarTab };
 </script>
 
 <script lang="ts">
+  import type { SelectDropdownOption } from "./select-dropdown.js";
   import { untrack, type Snippet } from "svelte";
   import SelectDropdown from "./SelectDropdown.svelte";
 

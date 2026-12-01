@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from "./Button.svelte";
-  import ProviderBrandMark, { type ProviderBrand } from "./ProviderBrandMark.svelte";
+  import ProviderBrandMark from "./ProviderBrandMark.svelte";
+  import type { ProviderBrand } from "./provider-brand.js";
 
   interface Props {
     provider: ProviderBrand;

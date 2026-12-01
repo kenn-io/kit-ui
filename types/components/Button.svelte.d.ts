@@ -1,6 +1,5 @@
-export type ButtonTone = "neutral" | "success" | "danger" | "info" | "workflow";
-export type ButtonSurface = "outline" | "soft" | "solid";
-export type ButtonSize = "sm" | "md" | "lg";
+import type { ButtonTone, ButtonSurface, ButtonSize } from "./button.js";
+export type { ButtonTone, ButtonSurface, ButtonSize };
 import type { Snippet } from "svelte";
 interface Props {
     tone?: ButtonTone;

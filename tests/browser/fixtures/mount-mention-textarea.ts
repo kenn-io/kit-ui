@@ -3,9 +3,8 @@
 // a lookup is pending (mention-textarea.spec.ts). Served by the Vite dev
 // server, which resolves the bare imports.
 import { mount } from "svelte";
-import MentionTextarea, {
-  type MentionOption,
-} from "../../../src/lib/components/MentionTextarea.svelte";
+import MentionTextarea from "../../../src/lib/components/MentionTextarea.svelte";
+import type { MentionOption } from "../../../src/lib/components/mention.js";
 
 export interface PendingMention {
   /** Settles every pending lookup with these options. */

@@ -1,15 +1,6 @@
+import type { AdaptiveActionGridMode, AdaptiveActionGridFrame, AdaptiveActionGridRadius, AdaptiveActionGridSpace, AdaptiveActionGridLayout, AdaptiveActionGridItem } from "./adaptive-action-grid.js";
+export type { AdaptiveActionGridMode, AdaptiveActionGridFrame, AdaptiveActionGridRadius, AdaptiveActionGridSpace, AdaptiveActionGridLayout, AdaptiveActionGridItem, };
 import type { Snippet } from "svelte";
-export type AdaptiveActionGridMode = "row" | "grid" | "compact";
-export type AdaptiveActionGridFrame = "none" | "outline";
-export type AdaptiveActionGridRadius = "none" | "sm" | "md" | "lg" | "pill";
-export type AdaptiveActionGridSpace = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
-export type AdaptiveActionGridLayout = "adaptive" | "fill";
-export interface AdaptiveActionGridItem {
-    /** Stable unique key for this item. */
-    id: string;
-    /** Control or compound control rendered in the item wrapper. */
-    content: Snippet;
-}
 interface Props {
     /** Atomic top-level controls, in visual and keyboard order. */
     items: AdaptiveActionGridItem[];

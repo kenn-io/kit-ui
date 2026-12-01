@@ -2,7 +2,8 @@
   import type { Snippet } from "svelte";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import SidebarToggle from "./SidebarToggle.svelte";
-  import SplitResizeHandle, { type SplitResizeEvent } from "./SplitResizeHandle.svelte";
+  import SplitResizeHandle from "./SplitResizeHandle.svelte";
+  import type { SplitResizeEvent } from "./split-resize.js";
 
   interface Props {
     /** Main-area content. */

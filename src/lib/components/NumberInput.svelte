@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { isComposingKey } from "../utils/ime.js";
-  import TextInput, { type TextInputSize } from "./TextInput.svelte";
+  import TextInput from "./TextInput.svelte";
+  import type { TextInputSize } from "./text-input.js";
   import {
     allowsDecimals,
     allowsNegative,

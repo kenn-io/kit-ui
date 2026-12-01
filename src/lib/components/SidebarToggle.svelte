@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export type SidebarToggleState = "expanded" | "collapsed";
+  import type { SidebarToggleState } from "./sidebar-toggle.js";
+
+  export type { SidebarToggleState };
 </script>
 
 <script lang="ts">

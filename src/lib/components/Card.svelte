@@ -1,10 +1,7 @@
 <script module lang="ts">
-  import type { ChipTone } from "./Chip.svelte";
+  import type { CardLevel, CardPadding, CardLayout, CardTone } from "./card.js";
 
-  export type CardLevel = "inset" | "default" | "raised";
-  export type CardPadding = "none" | "sm" | "md";
-  export type CardLayout = "stack" | "inline";
-  export type CardTone = ChipTone;
+  export type { CardLevel, CardPadding, CardLayout, CardTone };
 </script>
 
 <script lang="ts">

@@ -1,5 +1,7 @@
 <script module lang="ts">
-  export type StatusDotStatus = "working" | "waiting" | "idle" | "stale" | "unclean" | "quiet";
+  import type { StatusDotStatus } from "./status-dot.js";
+
+  export type { StatusDotStatus };
 </script>
 
 <script lang="ts">

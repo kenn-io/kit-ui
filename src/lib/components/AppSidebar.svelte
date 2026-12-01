@@ -1,45 +1,17 @@
 <script module lang="ts">
-  import type { Component, Snippet } from "svelte";
+  import type {
+    SidebarView,
+    SidebarViewRun,
+    SidebarSection,
+    SidebarGroup,
+    SidebarLocation,
+  } from "./app-sidebar.js";
 
-  export interface SidebarView {
-    id: string;
-    label: string;
-    href: string;
-  }
-
-  /** A run of views under an optional heading. `heading: null` renders no heading. */
-  export interface SidebarViewRun {
-    heading: string | null;
-    views: SidebarView[];
-  }
-
-  export interface SidebarSection {
-    id: string;
-    label: string;
-    href: string;
-    /** An icon component, such as one from @lucide/svelte. Rendered at size 16. */
-    icon: Component;
-    /** Empty when the section has no views. */
-    viewRuns: SidebarViewRun[];
-  }
-
-  export interface SidebarGroup {
-    label: string | null;
-    sections: SidebarSection[];
-    /**
-     * Places the group at the bottom of the panel, above the footer, apart
-     * from the groups before it. List end groups last.
-     */
-    end?: boolean;
-  }
-
-  export interface SidebarLocation {
-    section: string | null;
-    view: string | null;
-  }
+  export type { SidebarView, SidebarViewRun, SidebarSection, SidebarGroup, SidebarLocation };
 </script>
 
 <script lang="ts">
+  import type { Component, Snippet } from "svelte";
   import Menu from "@lucide/svelte/icons/menu";
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
@@ -57,7 +29,8 @@
     shortcutMatches,
   } from "../utils/shortcuts.js";
   import IconButton from "./IconButton.svelte";
-  import SplitResizeHandle, { type SplitResizeEvent } from "./SplitResizeHandle.svelte";
+  import SplitResizeHandle from "./SplitResizeHandle.svelte";
+  import type { SplitResizeEvent } from "./split-resize.js";
 
   interface Props {
     groups: SidebarGroup[];

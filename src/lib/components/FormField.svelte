@@ -1,13 +1,7 @@
 <script module lang="ts">
-  export interface FieldState {
-    id: string;
-    label: string;
-    value: string;
-    error?: string;
-    disabled?: boolean;
-  }
+  import type { FieldState, FormFieldType } from "./form-field.js";
 
-  export type FormFieldType = "text" | "email" | "password" | "tel" | "url";
+  export type { FieldState, FormFieldType };
 </script>
 
 <script lang="ts">

@@ -3,7 +3,8 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { isComposingKey } from "../utils/ime.js";
   import KbdBadge from "./KbdBadge.svelte";
-  import TextInput, { type TextInputSize } from "./TextInput.svelte";
+  import TextInput from "./TextInput.svelte";
+  import type { TextInputSize } from "./text-input.js";
 
   interface Props {
     /** Current query (bindable). */

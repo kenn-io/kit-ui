@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import { type TextInputSize } from "./TextInput.svelte";
+import type { TextInputSize } from "./text-input.js";
 interface Props {
     /** Current number, or null when the field is empty (bindable). */
     value?: number | null;

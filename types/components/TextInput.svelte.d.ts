@@ -1,4 +1,5 @@
-export type TextInputSize = "sm" | "md" | "lg";
+import type { TextInputSize } from "./text-input.js";
+export type { TextInputSize };
 import type { Snippet } from "svelte";
 import type { HTMLInputAttributes } from "svelte/elements";
 interface Props {
