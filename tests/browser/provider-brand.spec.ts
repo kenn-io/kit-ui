@@ -157,13 +157,22 @@ test("configured image failure and public surface variables remain functional", 
   await expect(missing.locator(".kit-provider-brand-mark svg")).toBeVisible();
 
   const custom = page.getByRole("button", { name: "Styled provider" });
-  await expect(custom).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(custom).toHaveCSS(
+    "background-color",
+    await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+  );
   await expect(custom).toHaveCSS("border-color", "rgb(8, 145, 178)");
   await expect(custom).toHaveCSS("color", "rgb(37, 99, 235)");
 
   const customDisabled = page.getByRole("button", { name: "Styled unavailable provider" });
-  await expect(customDisabled).toHaveCSS("background-color", "rgb(245, 246, 248)");
-  await expect(customDisabled).toHaveCSS("border-color", "rgb(228, 230, 236)");
+  await expect(customDisabled).toHaveCSS(
+    "background-color",
+    await resolvedStyle(page, "background-color", "var(--bg-primary)"),
+  );
+  await expect(customDisabled).toHaveCSS(
+    "border-color",
+    await resolvedStyle(page, "border-color", "var(--border-muted)"),
+  );
   await expect(customDisabled).toHaveCSS(
     "color",
     await resolvedStyle(page, "color", "var(--text-muted)"),
