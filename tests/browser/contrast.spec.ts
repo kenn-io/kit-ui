@@ -194,6 +194,29 @@ for (const mode of MODES) {
 // Default-palette checks (light, dark, high-contrast); quiet-theme.spec.ts
 // covers the quiet theme.
 for (const mode of MODES.filter((m) => !("theme" in m))) {
+  test(`semantic chips on recessed inset fill reach AA · ${mode.name}`, async ({ page }) => {
+    await gotoPage(page, "chip");
+    await applyMode(page, mode);
+    const tones = [
+      "neutral",
+      "success",
+      "warning",
+      "danger",
+      "info",
+      "merged",
+      "workspace",
+    ] as const;
+    await page.evaluate(() => {
+      const section = document.querySelector(".kit-chip--tone-workspace")?.parentElement;
+      if (section) (section as HTMLElement).style.background = "var(--bg-inset)";
+    });
+    for (const tone of tones) {
+      const chip = page.locator(`.kit-chip--tone-${tone}`).first();
+      await expect(chip).toBeVisible();
+      expect(await contrastOf(chip), `chip ${tone} on --bg-inset`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   test(`selected highlighted select-dropdown option reaches AA · ${mode.name}`, async ({
     page,
   }) => {

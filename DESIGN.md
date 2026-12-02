@@ -12,11 +12,11 @@ colors:
   ink-primary: "#17191c"
   ink-secondary: "#42454c"
   ink-muted: "#5a5d64"
-  signal-amber: "#b45309"
+  signal-amber: "#a64b08"
   workflow-violet: "#7c3aed"
-  confirm-green: "#059669"
-  danger-red: "#dc2626"
-  workspace-teal: "#0891b2"
+  confirm-green: "#047454"
+  danger-red: "#b91c1c"
+  workspace-teal: "#0d6d87"
   waiting-gold: "#a48a55"
 typography:
   body:
@@ -127,11 +127,11 @@ Tinted cool-grey neutrals with a restrained six-accent semantic vocabulary; the 
 
 ### Secondary
 
-- **Confirm Green** (#059669): success, merge, approve. Deepened 82% toward black on solid fills to clear AA at 13px.
-- **Danger Red** (#dc2626): destructive actions and errors.
-- **Signal Amber** (#b45309): warnings.
+- **Confirm Green** (#047454): success, merge, approve. Deepened 82% toward black on solid fills to clear AA at 13px.
+- **Danger Red** (#b91c1c): destructive actions and errors.
+- **Signal Amber** (#a64b08): warnings.
 - **Workflow Violet** (#7c3aed): merged/workflow states.
-- **Workspace Teal** (#0891b2): workspace identity; cyan-leaning so it never reads as success green.
+- **Workspace Teal** (#0d6d87): workspace identity; cyan-leaning so it never reads as success green.
 - **Waiting Gold** (#a48a55): StatusDot's "your turn" bubble only.
 
 ### Named Rules

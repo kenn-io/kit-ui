@@ -12,11 +12,11 @@
       "textSecondary": "#42454c",
       "textMuted": "#5a5d64",
       "action": "#1d4ed8",
-      "warning": "#b45309",
+      "warning": "#a64b08",
       "purple": "#7c3aed",
-      "success": "#059669",
-      "danger": "#dc2626",
-      "teal": "#0891b2",
+      "success": "#047454",
+      "danger": "#b91c1c",
+      "teal": "#0d6d87",
       "waiting": "#a48a55"
     },
     "dark": {

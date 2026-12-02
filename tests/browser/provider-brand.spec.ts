@@ -161,7 +161,10 @@ test("configured image failure and public surface variables remain functional", 
     "background-color",
     await resolvedStyle(page, "background-color", "var(--bg-surface)"),
   );
-  await expect(custom).toHaveCSS("border-color", "rgb(8, 145, 178)");
+  await expect(custom).toHaveCSS(
+    "border-color",
+    await resolvedStyle(page, "border-color", "var(--accent-teal)"),
+  );
   await expect(custom).toHaveCSS("color", await resolvedStyle(page, "color", "var(--accent-blue)"));
 
   const customDisabled = page.getByRole("button", { name: "Styled unavailable provider" });
