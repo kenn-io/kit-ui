@@ -2,7 +2,7 @@
 name: kit-ui
 description: Shared Svelte 5 component library for kenn-io frontends — a calm, dense tool surface
 colors:
-  primary: "#2563eb"
+  primary: "#1d4ed8"
   workbench-fog: "#f0f0ee"
   paper-white: "#fafaf8"
   hover-wash: "#ecece8"
@@ -12,7 +12,7 @@ colors:
   ink-primary: "#17191c"
   ink-secondary: "#42454c"
   ink-muted: "#5a5d64"
-  signal-amber: "#d97706"
+  signal-amber: "#b45309"
   workflow-violet: "#7c3aed"
   confirm-green: "#059669"
   danger-red: "#dc2626"
@@ -114,7 +114,7 @@ Tinted cool-grey neutrals with a restrained six-accent semantic vocabulary; the 
 
 ### Primary
 
-- **Action Blue** (#2563eb): primary buttons, selected items, links, the focus ring. The single "do the thing" color; brightens to #60a5fa in dark mode so solid buttons keep dark-ink contrast.
+- **Action Blue** (#1d4ed8): primary buttons, selected items, links, the focus ring. The single "do the thing" color; brightens to #60a5fa in dark mode so solid buttons keep dark-ink contrast.
 
 ### Neutral
 
@@ -129,7 +129,7 @@ Tinted cool-grey neutrals with a restrained six-accent semantic vocabulary; the 
 
 - **Confirm Green** (#059669): success, merge, approve. Deepened 82% toward black on solid fills to clear AA at 13px.
 - **Danger Red** (#dc2626): destructive actions and errors.
-- **Signal Amber** (#d97706): warnings.
+- **Signal Amber** (#b45309): warnings.
 - **Workflow Violet** (#7c3aed): merged/workflow states.
 - **Workspace Teal** (#0891b2): workspace identity; cyan-leaning so it never reads as success green.
 - **Waiting Gold** (#a48a55): StatusDot's "your turn" bubble only.

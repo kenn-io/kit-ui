@@ -178,6 +178,34 @@ for (const mode of MODES) {
   });
 }
 
+for (const mode of MODES) {
+  test(`toned flash banners reach AA · ${mode.name}`, async ({ page }) => {
+    await gotoPage(page, "flash-banner");
+    await applyMode(page, mode);
+    for (const tone of ["info", "success", "warning", "danger"] as const) {
+      await page.getByRole("button", { name: tone, exact: true }).click();
+      const banner = page.locator(`.kit-flash-banner[data-kit-tone="${tone}"]`).last();
+      await expect(banner).toBeVisible();
+      expect(await contrastOf(banner), `flash banner ${tone}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
+// Default-palette checks (light, dark, high-contrast); quiet-theme.spec.ts
+// covers the quiet theme.
+for (const mode of MODES.filter((m) => !("theme" in m))) {
+  test(`selected highlighted select-dropdown option reaches AA · ${mode.name}`, async ({
+    page,
+  }) => {
+    await gotoPage(page, "select-dropdown");
+    await applyMode(page, mode);
+    await page.locator(".kit-select-dropdown__trigger").first().click();
+    const active = page.locator(".kit-select-dropdown__option.selected.highlighted").first();
+    await expect(active).toBeVisible();
+    expect(await contrastOf(active), "selected highlighted option").toBeGreaterThanOrEqual(4.5);
+  });
+}
+
 // Muted ink carries placeholders, metadata, and secondary labels, so it is
 // text and needs 4.5:1 on every neutral fill it sits on. quiet-theme.spec.ts
 // covers the quiet theme.
