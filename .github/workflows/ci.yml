@@ -9,8 +9,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run. Every push to main
+# gets its own group so each merged commit finishes with a real result; a
+# cancelled main run would otherwise fail the "Browser tests" gate below.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
