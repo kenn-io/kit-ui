@@ -2,21 +2,21 @@
 name: kit-ui
 description: Shared Svelte 5 component library for kenn-io frontends — a calm, dense tool surface
 colors:
-  primary: "#2563eb"
-  workbench-fog: "#f5f6f8"
-  paper-white: "#ffffff"
-  hover-wash: "#f0f1f4"
-  inset-well: "#ecedf2"
-  edge-default: "#d8dae2"
-  edge-muted: "#e4e6ec"
-  ink-primary: "#181b24"
-  ink-secondary: "#474d5f"
-  ink-muted: "#62687c"
-  signal-amber: "#d97706"
+  primary: "#1d4ed8"
+  workbench-fog: "#f0f0ee"
+  paper-white: "#fafaf8"
+  hover-wash: "#ecece8"
+  inset-well: "#e7e7e3"
+  edge-default: "#d0d0ca"
+  edge-muted: "#e2e2dc"
+  ink-primary: "#17191c"
+  ink-secondary: "#42454c"
+  ink-muted: "#5a5d64"
+  signal-amber: "#a64b08"
   workflow-violet: "#7c3aed"
-  confirm-green: "#059669"
-  danger-red: "#dc2626"
-  workspace-teal: "#0891b2"
+  confirm-green: "#047454"
+  danger-red: "#b91c1c"
+  workspace-teal: "#0d6d87"
   waiting-gold: "#a48a55"
 typography:
   body:
@@ -114,24 +114,24 @@ Tinted cool-grey neutrals with a restrained six-accent semantic vocabulary; the 
 
 ### Primary
 
-- **Action Blue** (#2563eb): primary buttons, selected items, links, the focus ring. The single "do the thing" color; brightens to #60a5fa in dark mode so solid buttons keep dark-ink contrast.
+- **Action Blue** (#1d4ed8): primary buttons, selected items, links, the focus ring. The single "do the thing" color; brightens to #60a5fa in dark mode so solid buttons keep dark-ink contrast.
 
 ### Neutral
 
-- **Workbench Fog** (#f5f6f8): the app canvas (`--bg-primary`).
-- **Paper White** (#ffffff): raised surfaces — cards, popovers, inputs (`--bg-surface`).
-- **Hover Wash** (#f0f1f4): the universal hover tint (`--bg-surface-hover`).
-- **Inset Well** (#ecedf2): recessed regions — wells, secondary button fills (`--bg-inset`).
-- **Edge Default / Edge Muted** (#d8dae2 / #e4e6ec): structural 1px borders and quieter dividers.
-- **Ink Primary / Secondary / Muted** (#181b24 / #474d5f / #62687c): three-step text hierarchy. Muted still carries text (placeholders, metadata), so it clears 4.5:1 on every neutral fill in both themes.
+- **Workbench Fog** (#f0f0ee): the warm-neutral app canvas (`--bg-primary`); drops to obsidian `#000000` in dark mode.
+- **Paper White** (#fafaf8): glare-free off-white raised surfaces — cards, popovers, inputs (`--bg-surface`); `#0d0e11` in dark mode.
+- **Hover Wash** (#ecece8): the universal hover tint (`--bg-surface-hover`); `#191b22` in dark mode.
+- **Inset Well** (#e7e7e3): recessed regions — wells, secondary button fills (`--bg-inset`); `#07080a` in dark mode.
+- **Edge Default / Edge Muted** (#d0d0ca / #e2e2dc): structural 1px borders and quieter dividers (`#262832` / `#191b22` in dark mode).
+- **Ink Primary / Secondary / Muted** (#17191c / #42454c / #5a5d64; `#f7f7f9` / `#aeb3bf` / `#8d929e` in dark): three-step text hierarchy. Muted still carries text (placeholders, metadata), so it clears 4.5:1 on every neutral fill in both themes.
 
 ### Secondary
 
-- **Confirm Green** (#059669): success, merge, approve. Deepened 82% toward black on solid fills to clear AA at 13px.
-- **Danger Red** (#dc2626): destructive actions and errors.
-- **Signal Amber** (#d97706): warnings.
+- **Confirm Green** (#047454): success, merge, approve. Deepened 82% toward black on solid fills to clear AA at 13px.
+- **Danger Red** (#b91c1c): destructive actions and errors.
+- **Signal Amber** (#a64b08): warnings.
 - **Workflow Violet** (#7c3aed): merged/workflow states.
-- **Workspace Teal** (#0891b2): workspace identity; cyan-leaning so it never reads as success green.
+- **Workspace Teal** (#0d6d87): workspace identity; cyan-leaning so it never reads as success green.
 - **Waiting Gold** (#a48a55): StatusDot's "your turn" bubble only.
 
 ### Named Rules
