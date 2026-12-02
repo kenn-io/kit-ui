@@ -34,11 +34,13 @@ import {
   type TokenizerObject,
 } from "marked";
 import {
-  createJavaScriptRegexEngine,
-  getSingletonHighlighter,
-  type BundledLanguage,
-  type Highlighter,
-} from "shiki";
+  createBundledHighlighter,
+  createSingletonShorthands,
+  type HighlighterGeneric,
+} from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+import { bundledLanguages, type BundledLanguage } from "shiki/langs";
+import { bundledThemes, type BundledTheme } from "shiki/themes";
 
 const SHIKI_LIGHT_THEME = "github-light-default";
 const SHIKI_DARK_THEME = "github-dark-default";
@@ -54,6 +56,23 @@ export const SHIKI_MAX_HIGHLIGHTED_FENCES = 20;
 export const SHIKI_MAX_DISTINCT_LANGUAGES = 8;
 export const SHIKI_MAX_HIGHLIGHTED_BYTES = 100_000;
 
+type Highlighter = HighlighterGeneric<BundledLanguage, BundledTheme>;
+
+// Built from shiki/core rather than the "shiki" entry, whose default engine
+// imports shiki/wasm. Bundlers emit that import as a chunk holding the
+// Oniguruma binary as a large base64 string even when nothing loads it.
+//
+// WebAssembly needs 'wasm-unsafe-eval' in a page's script-src. The JavaScript
+// engine needs nothing; `forgiving` skips the few grammar patterns it cannot
+// translate instead of failing the language.
+const { getSingletonHighlighter } = createSingletonShorthands(
+  createBundledHighlighter<BundledLanguage, BundledTheme>({
+    langs: bundledLanguages,
+    themes: bundledThemes,
+    engine: () => createJavaScriptRegexEngine({ forgiving: true }),
+  }),
+);
+
 let shikiHighlighter: Highlighter | undefined;
 let shikiHighlighterPromise: Promise<Highlighter> | undefined;
 let shikiNonceFallbackCounter = 0;
@@ -62,10 +81,6 @@ function getShikiHighlighter(): Promise<Highlighter> {
   shikiHighlighterPromise ??= getSingletonHighlighter({
     themes: [SHIKI_LIGHT_THEME, SHIKI_DARK_THEME],
     langs: [],
-    // WebAssembly needs 'wasm-unsafe-eval' in a page's script-src. The
-    // JavaScript engine needs nothing; `forgiving` skips the few grammar
-    // patterns it cannot translate instead of failing the language.
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
   }).then(
     (highlighter) => {
       shikiHighlighter = highlighter;
