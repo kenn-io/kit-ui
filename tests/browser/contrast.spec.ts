@@ -251,3 +251,31 @@ for (const mode of MODES.filter((m) => !("theme" in m))) {
     }
   });
 }
+
+test("dark neutral surfaces, inset wells, and hairlines stay distinct", async ({ page }) => {
+  await gotoPage(page, "theme");
+  await applyMode(page, { name: "dark", dark: true, highContrast: false });
+  const pairs: readonly [string, string, number][] = [
+    ["--bg-surface", "--bg-primary", 1.14],
+    ["--bg-inset", "--bg-primary", 1.06],
+    ["--bg-surface", "--bg-inset", 1.07],
+    ["--border-default", "--bg-surface", 1.4],
+    ["--border-muted", "--bg-surface", 1.16],
+  ];
+  for (const [fg, bg, min] of pairs) {
+    const probe = page.locator("[data-test-surface-probe]");
+    await page.evaluate(
+      ([foreground, background]) => {
+        document.querySelector("[data-test-surface-probe]")?.remove();
+        const el = document.createElement("span");
+        el.dataset["testSurfaceProbe"] = "";
+        el.textContent = "probe";
+        el.style.color = `var(${foreground})`;
+        el.style.background = `var(${background})`;
+        document.body.append(el);
+      },
+      [fg, bg] as const,
+    );
+    expect(await contrastOf(probe), `${fg} vs ${bg}`).toBeGreaterThanOrEqual(min);
+  }
+});
