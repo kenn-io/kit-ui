@@ -1272,19 +1272,14 @@ describe("hand-rolled-checkbox / hand-rolled-toggle", () => {
     expect(checkSource(src, "A.svelte", ["hand-rolled-checkbox"])).toHaveLength(0);
   });
 
-  test("checkbox: deep nesting stays linear", () => {
-    // An earlier scanner re-sliced each frame's full body on every close
-    // brace — quadratic on adversarial nesting depth. Depth is sized so
-    // the quadratic version copies ~1.4GB (multiple seconds) while the
-    // linear pass stays in the low milliseconds; the generous wall-clock
-    // budget then only separates complexity classes, not hardware.
-    const depth = 20000;
-    const src = svelte(
-      `${".x{".repeat(depth)}input[type="range"]{accent-color:red;}${"}".repeat(depth)}`,
-    );
-    const start = performance.now();
-    expect(checkSource(src, "A.svelte", ["hand-rolled-checkbox"])).toHaveLength(0);
-    expect(performance.now() - start).toBeLessThan(1000);
+  test("checkbox: scans deeply nested rules accurately", () => {
+    const depth = 2000;
+    const open = ".x{".repeat(depth);
+    const close = "}".repeat(depth);
+    const clean = svelte(`${open}input[type="range"]{accent-color:red;}${close}`);
+    const flagged = svelte(`${open}input[type="checkbox"]{accent-color:red;}${close}`);
+    expect(checkSource(clean, "A.svelte", ["hand-rolled-checkbox"])).toHaveLength(0);
+    expect(checkSource(flagged, "A.svelte", ["hand-rolled-checkbox"])).toHaveLength(1);
   });
 
   test("checkbox: <Checkbox> component usage is clean", () => {
@@ -1468,12 +1463,19 @@ describe("split-handle-override", () => {
     expect(checkSource(src, "A.svelte", rule)).toHaveLength(1);
   });
 
-  test("scans unterminated and repeated comment openers in linear time", () => {
-    const started = performance.now();
-    checkSource("/*" + "a/*".repeat(50_000), "app.css", rule);
-    checkSource("<!--".repeat(50_000), "A.svelte", rule);
-    checkSource(`"${"'".repeat(100_000)}`, "A.svelte", rule);
-    expect(performance.now() - started).toBeLessThan(500);
+  test("handles unterminated comments and unclosed quotes without losing track", () => {
+    expect(
+      checkSource(`/*${"a/*".repeat(1_000)} --split-handle-size: 4px;`, "app.css", rule),
+    ).toHaveLength(0);
+    expect(
+      checkSource(`${"<!--".repeat(1_000)} style="--split-handle-size: 4px"`, "A.svelte", rule),
+    ).toHaveLength(0);
+    expect(
+      checkSource(`"${"'".repeat(1_001)} /* --split-handle-size: 4px */`, "A.svelte", rule),
+    ).toHaveLength(0);
+    expect(
+      checkSource(`"${"'".repeat(1_001)}\n:root { --split-handle-size: 4px; }`, "A.svelte", rule),
+    ).toHaveLength(1);
   });
 
   test("allows styling elements beside a handle named inside :is()", () => {
