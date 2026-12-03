@@ -9,8 +9,6 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'kenn-io/actions@main'
         - 'step-security/setup-bun@v2.1.3'
-    '.github/workflows/delete-waiting-runs.yml':
-        - 'kenn-io/actions@main'
     '.github/workflows/workflow-validation.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
