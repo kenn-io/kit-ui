@@ -47,10 +47,12 @@ with content, and an optional shortcut hint while empty. For numbers, use
 | `inputEl`                                                                              | `HTMLInputElement` (bindable)                                   | —        | The underlying input, for focus management                                                                                                   |
 | `class`                                                                                | `string`                                                        | `""`     |                                                                                                                                              |
 
-Focus renders as an `--accent-blue` border and visible focus ring, while invalid
-renders as `--accent-red`; both follow the FindBar card convention. Browsers
-with `:has()` enhance the ring onto the wrapper, while older engines keep an
-input-level or native outline fallback. The native webkit search-cancel button
+Focus renders as an `--accent-blue` border, while invalid renders as
+`--accent-red`; both follow the FindBar card convention. Keyboard focus draws
+`--focus-ring` over the wrapper's border, so the field shows one ring rather
+than a border plus a second ring outside it; an invalid field's ring stays
+`--accent-red`. Browsers without `:has()` keep an input-level or native
+outline fallback. The native webkit search-cancel button
 is suppressed — the wrapper owns the clear affordance.
 
 `FormField` composes the `lg` size with a persistent label and accessible
