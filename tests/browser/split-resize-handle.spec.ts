@@ -220,6 +220,12 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(vRest.height).toBe("1px");
 
+  // Disable the background transition so hover and drag checks read settled colors
+  // instead of a mid-transition frame.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--transition-fast", "0s");
+  });
+
   // Hovering widens the line to 2px with a muted tint rather than full --accent-blue.
   const box = await horizontal.boundingBox();
   if (!box) throw new Error("Horizontal split handle is not visible");
