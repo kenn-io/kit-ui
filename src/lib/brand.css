@@ -74,15 +74,15 @@
 
 :root.dark {
   --bg-primary: #000000;
-  --bg-surface: #0d0e11;
-  --bg-surface-hover: #191b22;
-  --bg-inset: #07080a;
-  --border-default: #262832;
-  --border-muted: #191b22;
+  --bg-surface: #14161c;
+  --bg-surface-hover: #1f222b;
+  --bg-inset: #0b0c10;
+  --border-default: #303340;
+  --border-muted: #22252f;
   --text-primary: #f7f7f9;
-  --text-secondary: #aeb3bf;
-  --text-muted: #8d929e;
-  --accent-blue: #60a5fa;
+  --text-secondary: #b2b7c4;
+  --text-muted: #9095a3;
+  --accent-blue: #6cb0ff;
   --accent-amber: #fbbf24;
   --accent-purple: #a78bfa;
   --accent-green: #34d399;
