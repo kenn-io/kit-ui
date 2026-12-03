@@ -233,10 +233,17 @@
     outline: none;
   }
 
+  /* The ring sits on the wrapper's border rather than outside it, so
+   * keyboard focus reads as one line instead of a border plus a second
+   * ring. An invalid field keeps its error color while focused. */
   @supports selector(:has(*)) {
     .kit-text-input:has(.kit-text-input__control:focus-visible) {
       outline: var(--focus-ring);
-      outline-offset: 2px;
+      outline-offset: calc(-1 * var(--border-width));
+    }
+
+    .kit-text-input--invalid:has(.kit-text-input__control:focus-visible) {
+      outline-color: var(--accent-red);
     }
 
     .kit-text-input__control:focus-visible {
