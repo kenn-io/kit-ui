@@ -183,3 +183,62 @@ test("accepts a grab just outside the visible line", async ({ page }) => {
   await page.mouse.up();
   await expect(horizontal).toHaveAttribute("aria-valuenow", "224");
 });
+
+test("draws a 1px resting hairline that widens to a muted 2px hover and 2px accent drag line", async ({
+  page,
+}) => {
+  await gotoPage(page, "split-resize");
+
+  const horizontal = page.getByRole("separator", { name: "Resize left pane" });
+  const vertical = page.getByRole("separator", { name: "Resize top pane" });
+
+  const lineStyle = (el: typeof horizontal) =>
+    el.evaluate((node) => {
+      const host = getComputedStyle(node);
+      const before = getComputedStyle(node, "::before");
+      const probe = document.createElement("span");
+      probe.style.color = "var(--accent-blue)";
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        hostBg: host.backgroundColor,
+        width: before.width,
+        height: before.height,
+        bg: before.backgroundColor,
+        accent,
+      };
+    });
+
+  // Resting pane handles stay transparent on their 4px box and draw a 1px hairline.
+  const hRest = await lineStyle(horizontal);
+  expect(hRest.hostBg).toBe("rgba(0, 0, 0, 0)");
+  expect(hRest.width).toBe("1px");
+  expect(hRest.bg).not.toBe(hRest.accent);
+
+  const vRest = await lineStyle(vertical);
+  expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
+  expect(vRest.height).toBe("1px");
+
+  // Disable the background transition so hover and drag checks read settled colors
+  // instead of a mid-transition frame.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--transition-fast", "0s");
+  });
+
+  // Hovering widens the line to 2px with a muted tint rather than full --accent-blue.
+  const box = await horizontal.boundingBox();
+  if (!box) throw new Error("Horizontal split handle is not visible");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(async () => (await lineStyle(horizontal)).width).toBe("2px");
+  const hHover = await lineStyle(horizontal);
+  expect(hHover.bg).not.toBe(hRest.bg);
+  expect(hHover.bg).not.toBe(hHover.accent);
+
+  // Dragging promotes the 2px line to full --accent-blue while keeping the 4px box.
+  await page.mouse.down();
+  await expect.poll(async () => (await lineStyle(horizontal)).bg).toBe(hHover.accent);
+  expect((await lineStyle(horizontal)).width).toBe("2px");
+  await expect(horizontal).toHaveCSS("width", "4px");
+  await page.mouse.up();
+});

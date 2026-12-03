@@ -26,8 +26,10 @@ selector such as `.layout :global(.kit-split-resize-handle) { display: none; }`.
 Read the token, for example to reserve room for an absolutely positioned
 handle, with `var(--split-handle-size)`.
 
-The handle's pointer target extends 2px past each edge of the visible line, so
-it is easy to grab without looking thicker.
+The handle reserves a 4px slot (`--split-handle-size`) and extends its pointer
+target 2px past each edge, while painting a 1px hairline at rest (`--border-muted`),
+a 2px muted accent tint on hover, and a 2px `--accent-blue` line while dragging
+or keyboard-focused.
 
 ```svelte
 <script lang="ts">
