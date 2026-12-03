@@ -189,7 +189,7 @@
 ></button>
 
 <style>
-  /* Every split in every app has the same thickness: --split-handle-size from
+  /* Every split in every app reserves the same slot: --split-handle-size from
      brand.json. There is deliberately no class prop, and the thickness is
      !important, so a consumer cannot restyle one handle; kit-ui-check's
      split-handle-override rule rejects the attempt. Consumers only place the
@@ -199,7 +199,7 @@
 
     position: relative;
     z-index: 1;
-    background: var(--border-muted);
+    background: transparent;
     appearance: none;
     border: 0;
     margin: 0;
@@ -207,9 +207,20 @@
     flex: none;
   }
 
+  /* The visible divider sits inside the 4px slot: a 1px hairline at rest,
+     widening to a 2px muted tint on hover and 2px --accent-blue only while
+     dragging or keyboard-focused. */
+  .kit-split-resize-handle::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    background: var(--border-muted);
+    transition: background var(--transition-fast) ease;
+  }
+
   /* A thin line is hard to grab. Extend the pointer target 2px past both
      edges with a transparent pseudo-element; it hit-tests as the button but
-     paints nothing, so the visible line keeps the token's thickness. */
+     paints nothing, so the visible line stays slim. */
   .kit-split-resize-handle::after {
     content: "";
     position: absolute;
@@ -224,6 +235,13 @@
     touch-action: pan-y;
   }
 
+  .kit-split-resize-handle--horizontal::before {
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 1px;
+  }
+
   .kit-split-resize-handle--vertical {
     height: var(--split-handle-size) !important;
     min-height: var(--split-handle-size) !important;
@@ -232,15 +250,39 @@
     touch-action: pan-x;
   }
 
+  .kit-split-resize-handle--vertical::before {
+    left: 0;
+    right: 0;
+    top: 2px;
+    height: 1px;
+  }
+
   .kit-split-resize-handle--vertical::after {
     inset: -2px 0;
   }
 
+  .kit-split-resize-handle:where(:hover:not(:disabled))::before {
+    background: color-mix(in srgb, var(--accent-blue) 42%, var(--border-default));
+  }
+
   /* A drag keeps the line lit even when the pointer leaves it. */
-  .kit-split-resize-handle:hover:not(:disabled),
-  .kit-split-resize-handle:focus-visible,
-  .kit-split-resize-handle--dragging {
+  .kit-split-resize-handle:focus-visible::before,
+  .kit-split-resize-handle.kit-split-resize-handle--dragging::before {
     background: var(--accent-blue);
+  }
+
+  .kit-split-resize-handle--horizontal:hover:not(:disabled)::before,
+  .kit-split-resize-handle--horizontal:focus-visible::before,
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--dragging::before {
+    left: 1px;
+    width: 2px;
+  }
+
+  .kit-split-resize-handle--vertical:hover:not(:disabled)::before,
+  .kit-split-resize-handle--vertical:focus-visible::before,
+  .kit-split-resize-handle--vertical.kit-split-resize-handle--dragging::before {
+    top: 1px;
+    height: 2px;
   }
 
   /* A table column's edge is a hairline next to the cell borders, not a
@@ -249,6 +291,14 @@
     width: 1px !important;
     min-width: 1px !important;
     max-width: 1px !important;
+  }
+
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column::before,
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column:hover:not(:disabled)::before,
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column:focus-visible::before,
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column.kit-split-resize-handle--dragging::before {
+    inset: 0;
+    width: auto;
   }
 
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--column::after {
