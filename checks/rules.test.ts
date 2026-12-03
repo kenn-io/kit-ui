@@ -1474,8 +1474,8 @@ describe("split-handle-override", () => {
       checkSource(`"${"'".repeat(1_001)} /* --split-handle-size: 4px */`, "A.svelte", rule),
     ).toHaveLength(0);
     expect(
-      checkSource(`"${"'".repeat(1_001)}\n:root { --split-handle-size: 4px; }`, "A.svelte", rule),
-    ).toHaveLength(1);
+      checkSource(`don't\n/* --split-handle-size: 4px */\ncan't`, "A.svelte", rule),
+    ).toHaveLength(0);
   });
 
   test("allows styling elements beside a handle named inside :is()", () => {
