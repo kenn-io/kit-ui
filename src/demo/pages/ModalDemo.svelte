@@ -79,12 +79,16 @@
 </Modal>
 
 <style>
-  .status { margin-right: auto; }
+  .status {
+    margin-right: auto;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
   .actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--space-4);
   }
 </style>`}
 >
