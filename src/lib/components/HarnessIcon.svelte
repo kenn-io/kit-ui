@@ -59,6 +59,10 @@
   import junie from "../assets/harness-icons/junie.svg?raw";
   import omo from "../assets/harness-icons/omo.svg?raw";
   import stepfun from "../assets/harness-icons/stepfun.svg?raw";
+  import factory from "../assets/harness-icons/factory.svg?raw";
+  import fx from "../assets/harness-icons/fx.svg?raw";
+  import openInterpreter from "../assets/harness-icons/open-interpreter.svg?raw";
+  import musePersonal from "../assets/harness-icons/muse-personal.svg?raw";
   import { harnessIconInfo, type HarnessIconId } from "./harness-icon.js";
 
   interface Props {
@@ -143,6 +147,10 @@
     junie,
     omo,
     stepfun,
+    factory,
+    fx,
+    "open-interpreter": openInterpreter,
+    "muse-personal": musePersonal,
   };
 
   const info = $derived(harnessIconInfo(harness));
@@ -176,8 +184,7 @@
     color: inherit;
   }
 
-  /* The sprite draws every glyph without a fill so the page colours it; the
-     two stroked glyphs carry their own stroke="currentColor". */
+  /* Glyphs inherit the text colour unless they specify their own fill. */
   .kit-harness-icon :global(svg) {
     display: block;
     width: 100%;

@@ -1,7 +1,6 @@
 /**
- * Coding-agent harnesses kit-ui ships a glyph for. Ids and artwork mirror the
- * icon sprite on the AgentsView documentation landing page, which draws one
- * 24×24 monochrome glyph per harness.
+ * Coding-agent harnesses kit-ui ships a glyph for. The AgentsView documentation
+ * landing page uses the same 24×24 monochrome glyph format.
  */
 export type HarnessIconId =
   | "claude"
@@ -63,7 +62,11 @@ export type HarnessIconId =
   | "codebuddy"
   | "junie"
   | "omo"
-  | "stepfun";
+  | "stepfun"
+  | "factory"
+  | "fx"
+  | "open-interpreter"
+  | "muse-personal";
 
 export interface HarnessIconInfo {
   id: HarnessIconId;
@@ -73,7 +76,7 @@ export interface HarnessIconInfo {
   agents: readonly string[];
 }
 
-/** Every harness with a glyph, in the order the AgentsView docs present them. */
+/** Every harness with a glyph. */
 export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "claude", label: "Claude", agents: ["Claude Code", "OpenClaude", "Claude Cowork"] },
   { id: "openai", label: "OpenAI", agents: ["Codex"] },
@@ -135,6 +138,10 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "junie", label: "Junie", agents: ["Junie"] },
   { id: "omo", label: "OMO", agents: ["OMO"] },
   { id: "stepfun", label: "StepFun", agents: ["StepCode"] },
+  { id: "factory", label: "Factory", agents: ["Factory Droid"] },
+  { id: "fx", label: "fx", agents: ["fx"] },
+  { id: "open-interpreter", label: "Open Interpreter", agents: ["Open Interpreter"] },
+  { id: "muse-personal", label: "Muse Personal", agents: ["Muse Personal"] },
 ];
 
 const BY_ID: ReadonlyMap<HarnessIconId, HarnessIconInfo> = new Map(
