@@ -734,14 +734,8 @@
     flex: none;
     width: 15rem;
     height: var(--kit-app-sidebar-height, 100dvh);
-    background: var(--bg-surface);
-    box-shadow: var(--shadow-raised, none);
-  }
-
-  :global(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"]))
-    :is(.kit-app-sidebar, .kit-app-sidebar__bar, .kit-app-sidebar__drawer) {
-    background: var(--bg-primary);
-    box-shadow: none;
+    background: var(--bg-sidebar, var(--bg-surface));
+    box-shadow: var(--shadow-sidebar, var(--shadow-raised, none));
   }
 
   .kit-app-sidebar__rem {
@@ -778,7 +772,7 @@
     min-height: var(--header-height);
     padding-inline: var(--space-5);
     border-bottom: 1px solid var(--border-default);
-    background: var(--bg-surface);
+    background: var(--bg-sidebar, var(--bg-surface));
   }
 
   .kit-app-sidebar__drawer {
@@ -791,7 +785,7 @@
     padding: 0;
     border: 0;
     border-right: 1px solid var(--border-default);
-    background: var(--bg-surface);
+    background: var(--bg-sidebar, var(--bg-surface));
     color: var(--text-primary);
   }
 
@@ -898,13 +892,13 @@
 
   .kit-app-sidebar__section[aria-current],
   .kit-app-sidebar__view[aria-current] {
-    background: var(--selected-nav-bg, var(--bg-surface-hover));
+    background: var(--selected-list-bg, var(--bg-surface-hover));
   }
 
-  /* Zero-specificity theme scope, so the forced-colors block below wins. */
-  :global(:where(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"])))
-    .kit-app-sidebar__section[aria-current] {
-    box-shadow: inset 0 0 0 1px var(--border-default);
+  /* The ring resolves --border-default on the row, so a row-level override
+   * recolors it. */
+  .kit-app-sidebar__section[aria-current] {
+    box-shadow: inset 0 0 0 var(--selected-nav-ring, 0) var(--border-default);
   }
 
   .kit-app-sidebar__section[aria-current] :global(svg) {
@@ -928,14 +922,9 @@
   .kit-app-sidebar__view[aria-current="page"] {
     border-start-start-radius: 0;
     border-end-start-radius: 0;
-    box-shadow: inset 2px 0 0 var(--kit-sidebar-accent, var(--accent-blue));
-  }
-
-  :global(:where(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"])))
-    .kit-app-sidebar__view[aria-current="page"] {
     box-shadow:
       inset 2px 0 0 var(--kit-sidebar-accent, var(--accent-blue)),
-      inset 0 0 0 1px var(--border-default);
+      inset 0 0 0 var(--selected-nav-ring, 0) var(--border-default);
   }
 
   .kit-app-sidebar__run-heading {

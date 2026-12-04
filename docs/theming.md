@@ -34,7 +34,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Fonts       | `--font-sans`, `--font-mono`                                                                                                                                                                                                               |
 | Font sizes  | `--font-size-2xs` … `--font-size-2xl` (rem — see Typography), `--font-size-root`                                                                                                                                                           |
 | Chrome      | `--header-height` (44px), `--nav-item-height` (34px), `--nav-subitem-height` (26px), `--status-bar-height` (24px), `--split-handle-size` (4px, read-only in apps)                                                                          |
-| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-bg` (see Selected state)                                                           |
+| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-ring` (see Selected state)                                                         |
 | Scrollbars  | `--scrollbar-size`, `--scrollbar-track-size`, `--scrollbar-inset`, `--scrollbar-min-thumb`, `--scrollbar-radius`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`, `--scrollbar-track` (see Overlay scrollbars) |
 
 Semantic accent usage: blue = info/primary, green = success, red = danger,
@@ -65,11 +65,16 @@ Selected text is primary ink at `--selected-strong-weight`. Themes that set
 `--shadow-raised` keep their own edge on the pill.
 
 The quieter `--selected-bg` / `--selected-edge` pair marks a chosen control
-without lifting it, and `--selected-list-bg` fills the current row of a list
-that already sits on the surface (the SettingsLayout nav).
-`--selected-nav-bg` fills AppSidebar's current section and falls back to the
-hover fill. Default dark and Quiet dark set `#1d1f28` and ring the current
-section with `--border-default`.
+without lifting it, and `--selected-list-bg` fills the current row of a
+navigation list (the SettingsLayout nav and AppSidebar). It is unset by
+default, so each component falls back to its own fill: SettingsLayout to
+`--bg-inset` in light and `--bg-surface-hover` in dark, and AppSidebar to the
+hover fill, so a sidebar-level `--bg-surface-hover` override reaches it.
+Default dark and Quiet dark set it to `#1d1f28`, and set
+`--selected-nav-ring: 1px` to ring AppSidebar's current rows in
+`--border-default`, resolved on the row. The same themes set `--bg-sidebar`
+and `--shadow-sidebar` so the sidebar sits on the page without a shadow; they
+fall back to `--bg-surface` and `--shadow-raised`.
 
 ## Overlay scrollbars
 
@@ -692,7 +697,8 @@ Depth is optional. The eight depth tokens (`--edge-highlight`,
 `--table-outline`, `--bg-table-header`, `--bg-raised`) have no effect until a
 theme sets them, so components keep today's look. The default dark palette
 (no `data-kit-theme`) is the exception: it sets `--bg-table-header` and
-`--bg-raised`. A named theme leaves both unset unless it sets them.
+`--bg-raised`, and the sidebar and selection tokens in Selected state. A named
+theme leaves them unset unless it sets them.
 `--table-outline` draws a Table's edge, for themes whose `--shadow-panel` has
 no ring. A theme that sets them can declare the composites
 once in its light block, because each `var()` inside them resolves against the

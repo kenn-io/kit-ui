@@ -1831,14 +1831,6 @@ function stripeSides(property, side, value) {
   ];
 }
 
-/** A selector and each shorter selector made by dropping its leading parts. */
-function trailingSelectors(selector) {
-  const parts = topLevelParts(selector, /\s/);
-  return parts
-    .map((_, index) => parts.slice(index).join(" "))
-    .filter((tail) => !/^[>+~]/.test(tail));
-}
-
 /**
  * A side stripe is a colored bar on one edge of a box: a side border of 2px
  * or more, or an inset box-shadow offset only sideways by 2px or more. On a
@@ -1846,8 +1838,7 @@ function trailingSelectors(selector) {
  *
  * A stripe passes when, for each selector in its rule's selector list, rules
  * in this file for that selector square both corners on the stripe's side.
- * A rule for the selector's trailing part counts too: an ancestor scope such
- * as a theme class narrows the same elements. Media queries and other conditions are not modeled: a square corner in any
+ * Media queries and other conditions are not modeled: a square corner in any
  * of them counts. A radius set elsewhere, by another selector or a component,
  * cannot be seen here, so it counts as rounded. Quotations keep their side
  * border.
@@ -1883,9 +1874,7 @@ export function checkRoundedSideStripe(source, filename) {
         const side = stripeSides(property, declaration[2], value).find((stripe) =>
           selectors(rule).some(
             (selector) =>
-              !trailingSelectors(selector).some((tail) =>
-                STRIPE_CORNERS[stripe].every((corner) => squared.get(tail)?.[corner]),
-              ),
+              !STRIPE_CORNERS[stripe].every((corner) => squared.get(selector)?.[corner]),
           ),
         );
         if (!side) continue;

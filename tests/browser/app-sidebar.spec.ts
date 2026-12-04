@@ -1269,14 +1269,14 @@ test("hosts recolor the current marks through custom properties", async ({ page 
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--kit-sidebar-accent", "rgb(200, 0, 0)"),
   );
-  await expect(overview).toHaveCSS("box-shadow", "rgb(200, 0, 0) 2px 0px 0px 0px inset");
+  await expect(overview).toHaveCSS("box-shadow", /^rgb\(200, 0, 0\) 2px 0px 0px 0px inset/);
   await expect(reportsIcon).toHaveCSS("color", "rgb(200, 0, 0)");
 
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--kit-sidebar-current-icon", "rgb(0, 120, 0)"),
   );
   await expect(reportsIcon).toHaveCSS("color", "rgb(0, 120, 0)");
-  await expect(overview).toHaveCSS("box-shadow", "rgb(200, 0, 0) 2px 0px 0px 0px inset");
+  await expect(overview).toHaveCSS("box-shadow", /^rgb\(200, 0, 0\) 2px 0px 0px 0px inset/);
 });
 
 test("a host below other window chrome sets the sidebar's height", async ({ page }) => {
@@ -1371,7 +1371,8 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
         await resolvedStyle(page, "box-shadow", "var(--shadow-raised, none)"),
       );
       await expect(current, label).toHaveCSS("background-color", "rgb(1, 2, 3)");
-      await expect(current, label).toHaveCSS("box-shadow", "none");
+      // Themes without a ring width draw a zero-width ring.
+      await expect(current, label).toHaveCSS("box-shadow", "rgb(4, 5, 6) 0px 0px 0px 0px inset");
     }
     await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
@@ -1396,11 +1397,31 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
   await open(page, "home", 1440);
   await useTheme(page, null);
   await setTheme(page, { dark: true });
+  // Root overrides of the theme tokens reach the sidebar and its current row.
   await page.evaluate(() => {
-    document.documentElement.style.setProperty("--selected-nav-bg", "rgb(7, 8, 9)");
+    const root = document.documentElement.style;
+    root.setProperty("--selected-list-bg", "rgb(7, 8, 9)");
+    root.setProperty("--bg-sidebar", "rgb(10, 11, 12)");
+    root.setProperty("--shadow-sidebar", "rgb(13, 14, 15) 0px 1px 2px 0px");
+    root.setProperty("--selected-nav-ring", "2px");
   });
   await expect(sectionLink(page, "Home")).toHaveCSS("background-color", "rgb(7, 8, 9)");
-  await page.evaluate(() => document.documentElement.style.removeProperty("--selected-nav-bg"));
+  await expect(sidebar(page)).toHaveCSS("background-color", "rgb(10, 11, 12)");
+  await expect(sidebar(page)).toHaveCSS("box-shadow", "rgb(13, 14, 15) 0px 1px 2px 0px");
+  await expect(sectionLink(page, "Home")).toHaveCSS(
+    "box-shadow",
+    /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 2px inset$/,
+  );
+  await page.evaluate(() => {
+    for (const name of [
+      "--selected-list-bg",
+      "--bg-sidebar",
+      "--shadow-sidebar",
+      "--selected-nav-ring",
+    ]) {
+      document.documentElement.style.removeProperty(name);
+    }
+  });
 });
 
 test("an end group sits at the bottom of the panel, above the footer", async ({ page }) => {

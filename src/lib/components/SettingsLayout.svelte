@@ -238,14 +238,18 @@
   }
 
   .kit-settings__nav-item--active {
-    background: var(--selected-list-bg);
+    background: var(--selected-list-bg, var(--bg-inset));
     color: var(--text-primary);
     font-weight: 650;
   }
 
   .kit-settings__nav-item--active:hover {
-    background: var(--selected-list-bg);
+    background: var(--selected-list-bg, var(--bg-inset));
     color: var(--text-primary);
+  }
+
+  :global(:root.dark) .kit-settings__nav-item--active {
+    background: var(--selected-list-bg, var(--bg-surface-hover));
   }
 
   .kit-settings__content {

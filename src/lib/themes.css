@@ -762,7 +762,10 @@
   --shadow-panel: var(--shadow-sm);
   --table-outline: 1px solid var(--border-muted);
   --bg-table-header: #181a20;
-  --selected-nav-bg: #1d1f28;
+  --selected-list-bg: #1d1f28;
+  --bg-sidebar: var(--bg-primary);
+  --shadow-sidebar: none;
+  --selected-nav-ring: 1px;
 }
 
 /* Slate — "dim, not dark". A cool mist by day and blue-gray by night, with
