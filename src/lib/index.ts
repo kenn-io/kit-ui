@@ -201,6 +201,8 @@ export {
 } from "./components/table-sort.js";
 export { default as TextInput } from "./components/TextInput.svelte";
 export type { TextInputSize } from "./components/text-input.js";
+export { default as ThemePicker } from "./components/ThemePicker.svelte";
+export type { ThemePickerDefault } from "./components/theme-picker.js";
 export { default as ThemeToggle } from "./components/ThemeToggle.svelte";
 export { default as Timeline } from "./components/Timeline.svelte";
 export { default as TimelineItem } from "./components/TimelineItem.svelte";
@@ -255,11 +257,15 @@ export {
   getThemeName,
   initTheme,
   isDark,
+  KIT_DEFAULT_THEME,
   KIT_THEMES,
+  KIT_WORKSPACE_THEMES,
   setHighContrast,
   setThemeMode,
   setThemeName,
   type KitThemeInfo,
+  type KitThemeSwatch,
+  type KitThemeSwatches,
   type ThemeMode,
   type ThemeOptions,
 } from "./stores/theme.svelte.js";

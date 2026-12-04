@@ -532,8 +532,10 @@ setThemeName("gallery"); // sets data-kit-theme="gallery" on <html>
 setThemeName(null); // back to the default pair
 ```
 
-`KIT_THEMES` exports metadata (`name`, `label`, `description`) for building a
-picker. The nine built-in identities:
+`KIT_THEMES` exports metadata (`name`, `label`, `description`, and for the
+workspace family `swatches`) for building a picker, and
+[ThemePicker](components/theme-picker.md) is that picker ready-made. The
+built-in themes:
 
 | Name           | Identity                                                                                                                                                                                                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -546,8 +548,30 @@ picker. The nine built-in identities:
 | `ember`        | Last light: warm peach neutrals, burnt-orange primary, sun-tinted shadows, humanist type (Seravek / Trebuchet), pointer-tracking warm glow on buttons                                                                                                                                         |
 | `graphite`     | Machined steel: 0.5px hairline borders, tight 2–4px radii, linear 0.06s response, no press travel, safety orange; deliberately keeps the base Inter                                                                                                                                           |
 | `quiet`        | Calm workspace: platform system type, neutral surfaces layered inset < page < surface, one blue accent, sentence-case labels (`--label-transform: none`), depth tokens on (raised controls, sunken fields, ringed panels, lit table headers), AA muted text on every surface, no canvas decor |
+| `slate`        | Workspace family: dim, not dark. A cool mist by day and a mid blue-gray by night, steel-blue accent                                                                                                                                                                                           |
+| `manila`       | Workspace family: ledger paper. Warm paper by day and warm charcoal by night, ink-blue accent; the lowest-glare pair                                                                                                                                                                          |
+| `evergreen`    | Workspace family: the map and the forest. Parchment by day and deep woods by night, a luminous teal accent, gold warnings                                                                                                                                                                     |
+
+### The workspace family
+
+`quiet`, `slate`, `manila`, and `evergreen` are one structure with four
+palettes. They share quiet's system type, sentence-case labels, and depth
+tokens, and differ only in color, so an app can let people choose among them
+without its layout, type, or control shapes moving. They are exported as
+`KIT_WORKSPACE_THEMES`, which is what `ThemePicker` offers by default.
+
+Every palette in the family keeps the same promises, checked in
+`tests/browser/quiet-theme.spec.ts`: surfaces layer inset < page < surface in
+both modes, muted text clears WCAG AA on every surface, and the action color
+clears AA both as link ink and under a solid button's label.
+
+An app that restyles one of them should key shared overrides, such as its
+own font stack, on `:root[data-kit-theme]` rather than on one name, so the
+override holds whichever palette is chosen.
 
 ### Canvas decor
+
+The workspace family paints no decor; its ground stays flat.
 
 Each theme also paints the **app canvas** — the body, where `--bg-primary`
 shows through — with an identity-specific ground: an engineering grid
@@ -712,6 +736,7 @@ import {
   setHighContrast,
   getThemeName,
   setThemeName, // pluggable theme (data-kit-theme), or null for default
+  KIT_WORKSPACE_THEMES, // the four-palette family ThemePicker offers
 } from "@kenn-io/kit-ui";
 
 initTheme(); // once, at app startup (SSR-safe; no-op on the server)
@@ -746,3 +771,8 @@ A name the app sets with `setThemeName`, or one it restores from storage,
 wins. `getThemeName()` still reports only the app's own choice, and
 `getHostThemeName()` reads the host's. The app must import the theme's CSS
 (`themes.css` for the built-in pack) for the name to change anything.
+
+A host that lets people choose the theme owns that choice for every app it
+shows. An app with its own `ThemePicker` should hide it while
+`getHostThemeName()` returns a name, so one window never offers two pickers
+that disagree.

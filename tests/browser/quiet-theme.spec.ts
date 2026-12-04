@@ -1,8 +1,32 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme, useTheme } from "./helpers.js";
 
-// The quiet theme drops uppercase label styling through the
-// --label-transform token; the default Workbench pair must keep it.
+// The workspace family (quiet, slate, manila, evergreen) drops uppercase
+// label styling through the --label-transform token; the default Workbench
+// pair must keep it. Every palette in the family keeps the same promises.
+const WORKSPACE_THEMES = ["quiet", "slate", "manila", "evergreen"];
+
+/** Contrast of `color` text on a `background` fill under the current theme. */
+async function tokenContrast(page: Page, color: string, background: string): Promise<number> {
+  const probe = await page.evaluate(
+    ([ink, fill]) => {
+      document.querySelector("[data-theme-contrast-probe]")?.remove();
+      const host = document.createElement("div");
+      host.dataset["themeContrastProbe"] = "";
+      host.style.background = fill;
+      host.style.position = "fixed";
+      host.style.inset = "0 auto auto 0";
+      const text = document.createElement("span");
+      text.textContent = "Probe";
+      text.style.color = ink;
+      host.append(text);
+      document.body.append(host);
+      return "[data-theme-contrast-probe] span";
+    },
+    [color, background] as const,
+  );
+  return contrastOf(page.locator(probe));
+}
 
 /** The computed background as rounded 0–255 sRGB channels, whether the
  * browser serializes it as rgb() or as color(srgb …) from color-mix(). */
@@ -40,54 +64,66 @@ test("default theme keeps uppercase chip and eyebrow labels", async ({ page }) =
   expect((await labelStyle(page, ".kit-card__eyebrow")).transform).toBe("uppercase");
 });
 
-test("quiet theme renders chip and eyebrow labels in sentence case", async ({ page }) => {
-  await gotoPage(page, "chip");
-  await useTheme(page, "quiet");
-  expect(await labelStyle(page, ".kit-chip:not(.kit-chip--plain-case)")).toEqual({
-    transform: "none",
-    spacing: "normal",
-  });
-
-  await gotoPage(page, "card");
-  await useTheme(page, "quiet");
-  expect(await labelStyle(page, ".kit-card__eyebrow")).toEqual({
-    transform: "none",
-    spacing: "normal",
-  });
-});
-
-for (const dark of [false, true]) {
-  test(`quiet muted text clears AA on every surface (${dark ? "dark" : "light"})`, async ({
-    page,
-  }) => {
+for (const theme of WORKSPACE_THEMES) {
+  test(`${theme} theme renders chip and eyebrow labels in sentence case`, async ({ page }) => {
     await gotoPage(page, "chip");
-    await useTheme(page, "quiet");
-    await setTheme(page, { dark });
-    // The last entry is the fill of a raised control.
-    for (const surface of [
-      "var(--bg-inset)",
-      "var(--bg-primary)",
-      "var(--bg-surface)",
-      "var(--bg-surface-hover)",
-      "var(--bg-raised, var(--bg-inset))",
-    ]) {
-      const probe = await page.evaluate((background) => {
-        document.querySelector("[data-quiet-muted-probe]")?.remove();
-        const host = document.createElement("div");
-        host.dataset["quietMutedProbe"] = "";
-        host.style.background = background;
-        host.style.position = "fixed";
-        host.style.inset = "0 auto auto 0";
-        const text = document.createElement("span");
-        text.textContent = "Muted";
-        text.style.color = "var(--text-muted)";
-        host.append(text);
-        document.body.append(host);
-        return "[data-quiet-muted-probe] span";
-      }, surface);
-      expect(await contrastOf(page.locator(probe)), surface).toBeGreaterThanOrEqual(4.5);
-    }
+    await useTheme(page, theme);
+    expect(await labelStyle(page, ".kit-chip:not(.kit-chip--plain-case)")).toEqual({
+      transform: "none",
+      spacing: "normal",
+    });
+
+    await gotoPage(page, "card");
+    await useTheme(page, theme);
+    expect(await labelStyle(page, ".kit-card__eyebrow")).toEqual({
+      transform: "none",
+      spacing: "normal",
+    });
   });
+}
+
+for (const theme of WORKSPACE_THEMES) {
+  for (const dark of [false, true]) {
+    const mode = dark ? "dark" : "light";
+
+    test(`${theme} muted text clears AA on every surface (${mode})`, async ({ page }) => {
+      await gotoPage(page, "chip");
+      await useTheme(page, theme);
+      await setTheme(page, { dark });
+      // The last entry is the fill of a raised control.
+      for (const surface of [
+        "var(--bg-inset)",
+        "var(--bg-primary)",
+        "var(--bg-surface)",
+        "var(--bg-surface-hover)",
+        "var(--bg-raised, var(--bg-inset))",
+      ]) {
+        expect(
+          await tokenContrast(page, "var(--text-muted)", surface),
+          surface,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    // Each palette picks its own action color, which is both link ink and
+    // the fill under a solid button's surface-colored label.
+    test(`${theme} action color clears AA as ink and as a solid fill (${mode})`, async ({
+      page,
+    }) => {
+      await gotoPage(page, "chip");
+      await useTheme(page, theme);
+      await setTheme(page, { dark });
+      for (const surface of ["var(--bg-primary)", "var(--bg-surface)", "var(--bg-surface-hover)"]) {
+        expect(
+          await tokenContrast(page, "var(--accent-blue)", surface),
+          surface,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(
+        await tokenContrast(page, "var(--bg-surface)", "var(--accent-blue)"),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 }
 
 test("default theme keeps GitHub-style solid label fills", async ({ page }) => {
@@ -128,17 +164,19 @@ async function surfaceLuminance(page: Page, token: string): Promise<number> {
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
-for (const dark of [false, true]) {
-  test(`quiet layers inset below page below surface (${dark ? "dark" : "light"})`, async ({
-    page,
-  }) => {
-    await gotoPage(page, "chip");
-    await useTheme(page, "quiet");
-    await setTheme(page, { dark });
-    const inset = await surfaceLuminance(page, "--bg-inset");
-    const primary = await surfaceLuminance(page, "--bg-primary");
-    const surface = await surfaceLuminance(page, "--bg-surface");
-    expect(inset).toBeLessThan(primary);
-    expect(primary).toBeLessThan(surface);
-  });
+for (const theme of WORKSPACE_THEMES) {
+  for (const dark of [false, true]) {
+    test(`${theme} layers inset below page below surface (${dark ? "dark" : "light"})`, async ({
+      page,
+    }) => {
+      await gotoPage(page, "chip");
+      await useTheme(page, theme);
+      await setTheme(page, { dark });
+      const inset = await surfaceLuminance(page, "--bg-inset");
+      const primary = await surfaceLuminance(page, "--bg-primary");
+      const surface = await surfaceLuminance(page, "--bg-surface");
+      expect(inset).toBeLessThan(primary);
+      expect(primary).toBeLessThan(surface);
+    });
+  }
 }
