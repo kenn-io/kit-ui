@@ -1562,6 +1562,13 @@ describe("rounded-side-stripe", () => {
     expect(lines(src)).toEqual([]);
   });
 
+  test("counts square corners set for the selector without its ancestor scope", () => {
+    const src = svelte(`.view.current { border-start-start-radius: 0; border-end-start-radius: 0; }
+      :global(:where(:root.dark)) .view.current { box-shadow: inset 2px 0 0 var(--accent-blue); }
+      :global(:root.dark) .row { box-shadow: inset 2px 0 0 var(--accent-blue); }`);
+    expect(checkSource(src, "A.svelte", rule).map((f) => f.line)).toEqual([6]);
+  });
+
   test("flags a selector list when any of its selectors has rounded corners", () => {
     const src = `.a { border-radius: 0; }
 .a, .b { border-left: 3px solid var(--accent-red); }

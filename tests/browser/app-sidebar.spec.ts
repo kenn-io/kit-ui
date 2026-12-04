@@ -1343,6 +1343,7 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
   for (const [theme, dark, approved] of [
     [null, false, false],
     [null, true, true],
+    ["quiet", false, false],
     ["quiet", true, true],
     ["slate", true, false],
   ] as const) {
@@ -1364,6 +1365,10 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
       await expect(sidebar(page), label).toHaveCSS(
         "background-color",
         await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+      );
+      await expect(sidebar(page), label).toHaveCSS(
+        "box-shadow",
+        await resolvedStyle(page, "box-shadow", "var(--shadow-raised, none)"),
       );
       await expect(current, label).toHaveCSS("background-color", "rgb(1, 2, 3)");
       await expect(current, label).toHaveCSS("box-shadow", "none");
