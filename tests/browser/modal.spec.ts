@@ -5,11 +5,18 @@ test("a narrow modal wraps its footer instead of pushing it past the edge", asyn
   await gotoPage(page, "modal");
   for (const width of [320, 390, 1024]) {
     await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(
+      (touch) => document.documentElement.classList.toggle("kit-type-touch", touch),
+      width < 1024,
+    );
     await page.getByRole("button", { name: "Open status footer" }).click();
     const dialog = page.getByRole("dialog", { name: "Add repositories" });
     const footer = dialog.locator(".kit-modal-footer");
     const panel = (await dialog.boundingBox())!;
-    const elements = footer.locator(".footer-status, .footer-actions button");
+    const elements = footer
+      .getByText("Selected 0 of 1", { exact: true })
+      .or(footer.getByRole("button", { name: "Cancel" }))
+      .or(footer.getByRole("button", { name: "Add selected repositories" }));
     await expect(elements).toHaveText(["Selected 0 of 1", "Cancel", "Add selected repositories"]);
     const children = await elements.all();
     const boxes = await Promise.all(children.map(async (child) => (await child.boundingBox())!));
@@ -23,7 +30,10 @@ test("a narrow modal wraps its footer instead of pushing it past the edge", asyn
     const cancel = boxes[1]!;
     const add = boxes[2]!;
     expect(cancel.y < add.y || (cancel.y === add.y && cancel.x < add.x)).toBe(true);
-    if (width < 1024) expect(add.y).toBeGreaterThan(status.y + status.height);
+    if (width < 1024) {
+      expect(cancel.y).toBeGreaterThanOrEqual(status.y + status.height);
+      expect(add.y).toBeGreaterThanOrEqual(status.y + status.height);
+    }
     if (width === 1024) {
       expect(status.y + status.height / 2).toBeCloseTo(cancel.y + cancel.height / 2, 0);
       expect(cancel.y + cancel.height / 2).toBeCloseTo(add.y + add.height / 2, 0);
