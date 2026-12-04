@@ -10,7 +10,8 @@
  * theme store does this for you (setThemeName). No attribute (or an unknown
  * name) falls back to the untouched default light/dark pair in theme.css.
  *
- * Every theme is a full identity, not a palette swap: it retunes shape
+ * Every theme outside the workspace family (see its block below) is a full
+ * identity, not a palette swap: it retunes shape
  * (--radius-*), elevation character (--shadow-*), border presence
  * (--border-*), hover feel (--bg-surface-hover), motion speed
  * (--transition-fast), the focus treatment (--focus-ring), and typography
@@ -644,18 +645,24 @@
 }
 
 /* ────────────────────────────────────────────────────────────────────────
- * Quiet — "the tool disappears into the task"
- * A calm workspace for apps people live in all day: the platform's own
- * system type, neutral surfaces, one blue accent, and sentence-case labels
- * (--label-transform: none) instead of uppercase tracking. Surfaces layer
- * inset < page < surface in both modes. Quiet turns on the depth tokens:
- * controls stand raised, fields sit sunken, panels get a hairline ring, and
- * table headers are lit, all with short, crisp shadows. In dark mode raised
- * controls also fill lighter than the surfaces. Muted text clears
- * WCAG AA on every surface in both modes. No canvas decor: the ground
- * stays a flat neutral.
+ * The workspace family — Quiet, Slate, Manila, Evergreen
+ * Four palettes over one structure, for apps people live in all day. The
+ * family shares the platform's own system type, sentence-case labels
+ * (--label-transform: none) instead of uppercase tracking, and the depth
+ * tokens: controls stand raised, fields sit sunken, panels get a hairline
+ * ring, and table headers are lit, all with short, crisp shadows. Because
+ * shape, type, and depth never change inside the family, an app can let
+ * people pick among these four without its layout moving. Each palette
+ * layers inset < page < surface in both modes, fills raised controls
+ * lighter than the surfaces in dark mode, and keeps muted text at WCAG AA
+ * on every surface. No canvas decor: the ground stays flat.
  * ──────────────────────────────────────────────────────────────────────── */
-:root[data-kit-theme="quiet"] {
+:root:is(
+  [data-kit-theme="quiet"],
+  [data-kit-theme="slate"],
+  [data-kit-theme="manila"],
+  [data-kit-theme="evergreen"]
+) {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
     "Liberation Sans", system-ui, sans-serif;
@@ -668,6 +675,35 @@
   --color-label-fill: 16%;
   --color-label-ink-mix: 0%;
 
+  /* Depth. The composites resolve against the root's current palette, so
+   * the dark block re-sets only the highlight, and each palette its
+   * shadows. */
+  --edge-highlight: #ffffff;
+  --shadow-raised: inset 0 1px var(--edge-highlight), var(--shadow-sm);
+  /* On a saturated solid fill the full highlight reads as a bright line, so
+   * solid buttons take a quarter of it as a soft sheen. */
+  --shadow-raised-solid:
+    inset 0 1px color-mix(in srgb, var(--edge-highlight) 25%, transparent), var(--shadow-sm);
+  --shadow-sunken: inset var(--shadow-sm);
+  --shadow-panel: 0 0 0 1px var(--border-muted), var(--shadow-raised);
+  --bg-table-header: linear-gradient(
+    var(--bg-surface),
+    color-mix(in srgb, var(--bg-primary) 60%, var(--bg-surface))
+  );
+}
+
+:root.dark:is(
+    [data-kit-theme="quiet"],
+    [data-kit-theme="slate"],
+    [data-kit-theme="manila"],
+    [data-kit-theme="evergreen"]
+  ) {
+  --edge-highlight: rgba(255, 255, 255, 0.06);
+}
+
+/* Quiet — "the tool disappears into the task". Neutral grays and one blue
+ * accent. */
+:root[data-kit-theme="quiet"] {
   --bg-primary: #f7f8fa;
   --bg-surface: #ffffff;
   --bg-surface-hover: #f2f4f7;
@@ -691,21 +727,6 @@
   --shadow-md: 0 2px 4px rgba(16, 24, 40, 0.14);
   --shadow-lg: 0 3px 8px rgba(16, 24, 40, 0.18);
   --overlay-bg: rgba(16, 24, 40, 0.32);
-
-  /* Depth. The composites resolve against the root's current palette, so
-   * the dark block re-sets only the highlight and the shadows. */
-  --edge-highlight: #ffffff;
-  --shadow-raised: inset 0 1px var(--edge-highlight), var(--shadow-sm);
-  /* On a saturated solid fill the full highlight reads as a bright line, so
-   * solid buttons take a quarter of it as a soft sheen. */
-  --shadow-raised-solid:
-    inset 0 1px color-mix(in srgb, var(--edge-highlight) 25%, transparent), var(--shadow-sm);
-  --shadow-sunken: inset var(--shadow-sm);
-  --shadow-panel: 0 0 0 1px var(--border-muted), var(--shadow-raised);
-  --bg-table-header: linear-gradient(
-    var(--bg-surface),
-    color-mix(in srgb, var(--bg-primary) 60%, var(--bg-surface))
-  );
 }
 
 :root.dark[data-kit-theme="quiet"] {
@@ -732,11 +753,176 @@
   --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 3px 8px rgba(0, 0, 0, 0.55);
   --overlay-bg: rgba(0, 0, 0, 0.55);
-  --edge-highlight: rgba(255, 255, 255, 0.06);
   /* The inset well is darker than the page here, so raised controls fill
    * lighter than the surfaces instead of reading as wells. Light leaves the
    * token unset, so they keep the inset fill there. */
   --bg-raised: #26282b;
+}
+
+/* Slate — "dim, not dark". A cool mist by day and blue-gray by night, with
+ * a steel-blue accent. The dark ground is a mid blue-gray rather than a
+ * near-black, for people who find dark themes too stark. */
+:root[data-kit-theme="slate"] {
+  --bg-primary: #e8eeee;
+  --bg-surface: #f6f9f9;
+  --bg-surface-hover: #dfe8ea;
+  --bg-inset: #e0e8e8;
+  --border-default: #c3cfd0;
+  --border-muted: #dae3e4;
+
+  --text-primary: #161b20;
+  --text-secondary: #3c4449;
+  --text-muted: #566066;
+
+  --accent-blue: #1d5bbf;
+  --accent-amber: #9a4f08;
+  --accent-purple: #6746c9;
+  --accent-green: #0b6e4f;
+  --accent-red: #bd2525;
+  --accent-teal: #0c6c80;
+  --status-waiting: #7d6a38;
+
+  --shadow-sm: 0 1px 2px rgba(20, 34, 44, 0.12);
+  --shadow-md: 0 2px 4px rgba(20, 34, 44, 0.14);
+  --shadow-lg: 0 3px 8px rgba(20, 34, 44, 0.18);
+  --overlay-bg: rgba(20, 34, 44, 0.32);
+}
+
+:root.dark[data-kit-theme="slate"] {
+  --bg-primary: #1d222b;
+  --bg-surface: #262c37;
+  --bg-surface-hover: #323a48;
+  --bg-inset: #171b22;
+  --border-default: #40495a;
+  --border-muted: #313846;
+
+  --text-primary: #eef0f3;
+  --text-secondary: #b8bfca;
+  --text-muted: #a1a9b7;
+
+  --accent-blue: #82b4ff;
+  --accent-amber: #f0b25a;
+  --accent-purple: #b3a1f7;
+  --accent-green: #55cf98;
+  --accent-red: #f58080;
+  --accent-teal: #5ccbdc;
+  --status-waiting: #cbb078;
+
+  --shadow-sm: 0 1px 2px rgba(8, 11, 16, 0.4);
+  --shadow-md: 0 2px 4px rgba(8, 11, 16, 0.45);
+  --shadow-lg: 0 3px 8px rgba(8, 11, 16, 0.55);
+  --overlay-bg: rgba(8, 11, 16, 0.55);
+  --bg-raised: #303745;
+}
+
+/* Manila — "ledger paper". Warm paper by day and warm charcoal by night,
+ * with an ink-blue accent. The lowest-glare pair in the family. */
+:root[data-kit-theme="manila"] {
+  --bg-primary: #ebe6da;
+  --bg-surface: #f8f5ed;
+  --bg-surface-hover: #ede7d8;
+  --bg-inset: #e4decf;
+  --border-default: #cdc6b5;
+  --border-muted: #e0dacc;
+
+  --text-primary: #1c1a17;
+  --text-secondary: #423f39;
+  --text-muted: #5b574e;
+
+  --accent-blue: #22508f;
+  --accent-amber: #944b08;
+  --accent-purple: #6a42b8;
+  --accent-green: #1a6b3c;
+  --accent-red: #b3261e;
+  --accent-teal: #0f6672;
+  --status-waiting: #7a6632;
+
+  --shadow-sm: 0 1px 2px rgba(48, 38, 20, 0.12);
+  --shadow-md: 0 2px 4px rgba(48, 38, 20, 0.14);
+  --shadow-lg: 0 3px 8px rgba(48, 38, 20, 0.18);
+  --overlay-bg: rgba(48, 38, 20, 0.32);
+}
+
+:root.dark[data-kit-theme="manila"] {
+  --bg-primary: #211e1a;
+  --bg-surface: #2a2722;
+  --bg-surface-hover: #37332c;
+  --bg-inset: #1a1815;
+  --border-default: #474238;
+  --border-muted: #36322b;
+
+  --text-primary: #f0ebdf;
+  --text-secondary: #c0b9aa;
+  --text-muted: #a8a192;
+
+  --accent-blue: #9cc0f5;
+  --accent-amber: #f2b35c;
+  --accent-purple: #bea9f5;
+  --accent-green: #6fcf97;
+  --accent-red: #f58a7c;
+  --accent-teal: #6fcad2;
+  --status-waiting: #cdb27a;
+
+  --shadow-sm: 0 1px 2px rgba(10, 8, 5, 0.4);
+  --shadow-md: 0 2px 4px rgba(10, 8, 5, 0.45);
+  --shadow-lg: 0 3px 8px rgba(10, 8, 5, 0.55);
+  --overlay-bg: rgba(10, 8, 5, 0.55);
+  --bg-raised: #353129;
+}
+
+/* Evergreen — "the map and the forest". An old map by day and deep woods
+ * by night: parchment ink, a luminous teal accent, and gold for warnings. */
+:root[data-kit-theme="evergreen"] {
+  --bg-primary: #e7dfc6;
+  --bg-surface: #f6f0dc;
+  --bg-surface-hover: #e4e8cf;
+  --bg-inset: #dfd6b9;
+  --border-default: #c8bd9b;
+  --border-muted: #dcd3b6;
+
+  --text-primary: #1c2118;
+  --text-secondary: #3d4233;
+  --text-muted: #545845;
+
+  --accent-blue: #1f585a;
+  --accent-amber: #8a4f08;
+  --accent-purple: #6a3fa8;
+  --accent-green: #1c6a2c;
+  --accent-red: #b0251c;
+  --accent-teal: #1c6388;
+  --status-waiting: #766327;
+
+  --shadow-sm: 0 1px 2px rgba(40, 44, 20, 0.12);
+  --shadow-md: 0 2px 4px rgba(40, 44, 20, 0.14);
+  --shadow-lg: 0 3px 8px rgba(40, 44, 20, 0.18);
+  --overlay-bg: rgba(40, 44, 20, 0.32);
+}
+
+:root.dark[data-kit-theme="evergreen"] {
+  --bg-primary: #151c18;
+  --bg-surface: #1e2822;
+  --bg-surface-hover: #2a3830;
+  --bg-inset: #101612;
+  --border-default: #3a4a40;
+  --border-muted: #2b372f;
+
+  --text-primary: #efe8d3;
+  --text-secondary: #bcc0aa;
+  --text-muted: #a2a893;
+
+  --accent-blue: #8fd6d8;
+  --accent-amber: #f2c14e;
+  --accent-purple: #c3a6f2;
+  --accent-green: #7ddc6b;
+  --accent-red: #ff8a7a;
+  --accent-teal: #6cc4ea;
+  --status-waiting: #d2b96e;
+
+  --shadow-sm: 0 1px 2px rgba(4, 8, 5, 0.4);
+  --shadow-md: 0 2px 4px rgba(4, 8, 5, 0.45);
+  --shadow-lg: 0 3px 8px rgba(4, 8, 5, 0.55);
+  --overlay-bg: rgba(4, 8, 5, 0.55);
+  --bg-raised: #283329;
 }
 
 /* ────────────────────────────────────────────────────────────────────────

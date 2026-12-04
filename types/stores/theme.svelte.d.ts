@@ -5,6 +5,22 @@ export interface ThemeOptions {
      * `${storageKey}-name`. */
     storageKey?: string;
 }
+/** The four colors a picker paints to preview a theme in one mode. */
+export interface KitThemeSwatch {
+    /** The page ground (`--bg-primary`). */
+    canvas: string;
+    /** Panels and cards (`--bg-surface`). */
+    surface: string;
+    /** Body text (`--text-primary`). */
+    ink: string;
+    /** Links and filled actions (`--accent-blue`). */
+    accent: string;
+}
+/** A theme's preview colors in each mode. */
+export interface KitThemeSwatches {
+    light: KitThemeSwatch;
+    dark: KitThemeSwatch;
+}
 /** Descriptor for a pluggable theme, as listed in `KIT_THEMES`. */
 export interface KitThemeInfo {
     /** The `data-kit-theme` attribute value. */
@@ -13,13 +29,26 @@ export interface KitThemeInfo {
     label: string;
     /** One-line identity description for pickers. */
     description: string;
+    /** Preview colors for `ThemePicker`; a theme without them shows its
+     * label alone. */
+    swatches?: KitThemeSwatches;
 }
 /**
+ * The workspace family in `themes.css`: four palettes over one shape, type,
+ * and depth, so an app can let people choose among them without its layout
+ * moving. `ThemePicker` offers these by default.
+ */
+export declare const KIT_WORKSPACE_THEMES: readonly KitThemeInfo[];
+/** The label and preview colors of the default pair in `theme.css`, for the
+ * choice that clears the named theme. */
+export declare const KIT_DEFAULT_THEME: Omit<KitThemeInfo, "name">;
+/**
  * The built-in theme pack shipped in `themes.css` (import it alongside
- * theme.css to use these). Each entry is a full identity — shape,
- * elevation, borders, motion, focus, type, palette — with light and dark
- * variants. `setThemeName` accepts any string, so apps can register their
- * own themes outside this list.
+ * theme.css to use these). The first eight are full identities — shape,
+ * elevation, borders, motion, focus, type, palette — and the rest are the
+ * workspace family. Every theme has light and dark variants. `setThemeName`
+ * accepts any string, so apps can register their own themes outside this
+ * list.
  */
 export declare const KIT_THEMES: readonly KitThemeInfo[];
 /**
