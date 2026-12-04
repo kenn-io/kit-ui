@@ -11,12 +11,15 @@ test("a narrow modal wraps its footer instead of pushing it past the edge", asyn
     const panel = (await dialog.boundingBox())!;
     const children = await footer.locator(":scope > *").all();
     const boxes = await Promise.all(children.map(async (child) => (await child.boundingBox())!));
+    expect(boxes).toHaveLength(3);
     for (const box of boxes) {
       expect(box.x).toBeGreaterThanOrEqual(panel.x);
       expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
     }
     expect(await footer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const [status, cancel, add] = boxes;
+    const status = boxes[0]!;
+    const cancel = boxes[1]!;
+    const add = boxes[2]!;
     expect(cancel.y < add.y || (cancel.y === add.y && cancel.x < add.x)).toBe(true);
     if (width < 1024) expect(add.y).toBeGreaterThan(status.y + status.height);
     if (width === 1024) {
