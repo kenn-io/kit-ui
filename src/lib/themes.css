@@ -757,6 +757,9 @@
    * lighter than the surfaces instead of reading as wells. Light leaves the
    * token unset, so they keep the inset fill there. */
   --bg-raised: #1d1f26;
+  /* One outline without the inner highlight, and solid table heads. */
+  --shadow-panel: 0 0 0 1px var(--border-muted), var(--shadow-sm);
+  --bg-table-header: #181a20;
 }
 
 /* Slate — "dim, not dark". A cool mist by day and blue-gray by night, with

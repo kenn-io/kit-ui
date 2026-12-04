@@ -27,7 +27,7 @@
 
 /* Depth tokens: --shadow-raised, --shadow-raised-solid, --shadow-sunken,
  * --shadow-panel, --bg-table-header and --bg-raised stay unset by default,
- * and components fall back to today's look. --edge-highlight is declared
+ * except --bg-table-header in dark, and components fall back to today's look. --edge-highlight is declared
  * because themes use it inside those values, where an unset reference would
  * void the whole shadow. */
 :root {
@@ -61,7 +61,12 @@
     0 1px 2px color-mix(in srgb, #000 35%, transparent);
   --selected-bg: var(--bg-surface-hover);
   --selected-list-bg: var(--bg-surface-hover);
-  --sidebar-selected-bg: #1d1f28;
+}
+
+/* Default dark table heads take the approved solid fill, a step above the
+ * panel surface. */
+:root.dark:not([data-kit-theme]) {
+  --bg-table-header: #181a20;
 }
 
 :root.high-contrast :focus-visible {

@@ -749,10 +749,13 @@
     background: var(--bg-primary);
   }
 
-  :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar__section[aria-current],
-  :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar__section[aria-current] {
-    background: var(--sidebar-selected-bg);
-    box-shadow: var(--selected-edge);
+  /* Forced colors keep the system selection fill and no ring. */
+  @media not (forced-colors: active) {
+    :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar__section[aria-current],
+    :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar__section[aria-current] {
+      background: #1d1f28;
+      box-shadow: var(--selected-edge);
+    }
   }
 
   .kit-app-sidebar__rem {

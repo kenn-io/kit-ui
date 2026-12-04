@@ -364,7 +364,8 @@ test("table headers keep today's background until a theme lights them", async ({
   const header = page.locator(body(".kit-th")).first();
   for (const theme of OTHER_THEMES) {
     await useTheme(page, theme);
-    for (const dark of [false, true]) {
+    // Default dark takes the approved solid head fill, checked below.
+    for (const dark of theme === null ? [false] : [false, true]) {
       await setTheme(page, { dark });
       const inset = await resolvedStyle(page, "background-color", "var(--bg-inset)");
       await expect(header).toHaveCSS("background-image", "none");
@@ -372,12 +373,45 @@ test("table headers keep today's background until a theme lights them", async ({
     }
   }
   await useTheme(page, "quiet");
-  for (const dark of [false, true]) {
-    await setTheme(page, { dark });
-    const lit = await resolvedStyle(page, "background-image", "var(--bg-table-header)");
-    expect(lit).toContain("linear-gradient");
-    await expect(header).toHaveCSS("background-image", lit);
+  await setTheme(page, { dark: false });
+  const lit = await resolvedStyle(page, "background-image", "var(--bg-table-header)");
+  expect(lit).toContain("linear-gradient");
+  await expect(header).toHaveCSS("background-image", lit);
+});
+
+test("dark default and Quiet table heads use the approved solid fill", async ({ page }) => {
+  await gotoPage(page, "table");
+  const header = page.locator(body(".kit-th")).first();
+  for (const theme of [null, "quiet"]) {
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
+    await expect(header, `${theme ?? "default"}`).toHaveCSS("background-image", "none");
+    await expect(header, `${theme ?? "default"}`).toHaveCSS("background-color", "rgb(24, 26, 32)");
   }
+});
+
+test("quiet dark: panels keep one outline without the inner highlight", async ({ page }) => {
+  await gotoPage(page, "card");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+  const card = page.locator(body(".kit-card--raised")).first();
+  const shadow = await card.evaluate((element) => getComputedStyle(element).boxShadow);
+  expect(shadow).not.toContain("inset");
+  expect(shadow.match(/0px 0px 0px 1px/g)).toHaveLength(1);
+  await expect(card).toHaveCSS(
+    "box-shadow",
+    await resolvedStyle(page, "box-shadow", "0 0 0 1px var(--border-muted), var(--shadow-sm)"),
+  );
+  await gotoPage(page, "button");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+  const button = page.locator(body(".kit-button:not(.kit-button--solid)")).first();
+  await expect(button).toHaveCSS("box-shadow", await resolvedStyle(page, "box-shadow", RAISED));
+  expect(await resolvedStyle(page, "box-shadow", RAISED)).toContain("inset");
+  await setTheme(page, { dark: false });
+  await gotoPage(page, "card");
+  await useTheme(page, "quiet");
+  expect(await resolvedStyle(page, "box-shadow", PANEL)).toContain("inset");
 });
 
 for (const theme of [null, "quiet"] as const) {

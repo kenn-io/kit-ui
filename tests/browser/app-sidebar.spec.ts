@@ -1322,6 +1322,29 @@ test("forced colors mark the current rows with the system selection colors", asy
   );
 });
 
+test("forced colors keep the system selection on the dark default and Quiet sidebars", async ({
+  page,
+}) => {
+  await open(page, "home", 1440);
+  await page.emulateMedia({ forcedColors: "active" });
+  await setTheme(page, { dark: true });
+  // Dark mode changes the system pair, so read it once dark is on.
+  const selection = await page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "forced-color-adjust: none; background-color: SelectedItem";
+    document.body.append(probe);
+    const { backgroundColor } = getComputedStyle(probe);
+    probe.remove();
+    return backgroundColor;
+  });
+  for (const theme of [null, "quiet"]) {
+    await useTheme(page, theme);
+    const current = sectionLink(page, "Home");
+    await expect(current, `${theme ?? "default"}`).toHaveCSS("background-color", selection);
+    await expect(current, `${theme ?? "default"}`).toHaveCSS("box-shadow", "none");
+  }
+});
+
 test("the dark default and Quiet sidebars share the page and mark the current section", async ({
   page,
 }) => {
