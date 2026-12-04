@@ -402,8 +402,10 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
     "border-top-color",
     await resolvedStyle(page, "border-top-color", "var(--border-default)"),
   );
-  const cardShadow = await card.evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(cardShadow).not.toContain("inset");
+  await expect(card).toHaveCSS(
+    "box-shadow",
+    await resolvedStyle(page, "box-shadow", "var(--shadow-sm)"),
+  );
 
   const custom = "0 0 0 3px red";
   await page.evaluate(
@@ -412,6 +414,7 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   );
   for (const selector of [".kit-card--raised", ".kit-metric-card__surface"])
     await expectShadow(page, body(selector), custom);
+  await page.evaluate(() => document.documentElement.style.removeProperty("--shadow-panel"));
 
   await gotoPage(page, "table");
   await useTheme(page, "quiet");
@@ -429,8 +432,10 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
     "border-top-color",
     await resolvedStyle(page, "border-top-color", "var(--border-default)"),
   );
-  const tableShadow = await table.evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(tableShadow).not.toContain("inset");
+  await expect(table).toHaveCSS(
+    "box-shadow",
+    await resolvedStyle(page, "box-shadow", "var(--shadow-sm)"),
+  );
   await page.evaluate(
     (value) => document.documentElement.style.setProperty("--shadow-panel", value),
     custom,
