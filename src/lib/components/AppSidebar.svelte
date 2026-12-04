@@ -738,6 +738,23 @@
     box-shadow: var(--shadow-raised, none);
   }
 
+  :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar,
+  :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar {
+    background: var(--bg-primary);
+    box-shadow: none;
+  }
+
+  :global(:root.dark:not([data-kit-theme])) :is(.kit-app-sidebar__bar, .kit-app-sidebar__drawer),
+  :global(:root.dark[data-kit-theme="quiet"]) :is(.kit-app-sidebar__bar, .kit-app-sidebar__drawer) {
+    background: var(--bg-primary);
+  }
+
+  :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar__section[aria-current],
+  :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar__section[aria-current] {
+    background: var(--sidebar-selected-bg);
+    box-shadow: var(--selected-edge);
+  }
+
   .kit-app-sidebar__rem {
     position: absolute;
     width: 1rem;

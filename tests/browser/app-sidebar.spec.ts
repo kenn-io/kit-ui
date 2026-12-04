@@ -1322,16 +1322,38 @@ test("forced colors mark the current rows with the system selection colors", asy
   );
 });
 
-test("the sidebar stands raised only under a theme with depth tokens", async ({ page }) => {
+test("the dark default and Quiet sidebars share the page and mark the current section", async ({
+  page,
+}) => {
   await open(page, "home", 1440);
-  await expect(sidebar(page)).toHaveCSS("box-shadow", "none");
-  await useTheme(page, "quiet");
-  for (const dark of [false, true]) {
-    await setTheme(page, { dark });
-    const raised = await resolvedStyle(page, "box-shadow", "var(--shadow-raised)");
-    expect(raised).not.toBe("none");
-    await expect(sidebar(page)).toHaveCSS("box-shadow", raised);
+  for (const theme of [null, "quiet"]) {
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
+    await expect(sidebar(page)).toHaveCSS("background-color", "rgb(12, 13, 16)");
+    await expect(sidebar(page)).toHaveCSS("box-shadow", "none");
+    const current = sectionLink(page, "Home");
+    await expect(current).toHaveCSS("background-color", "rgb(29, 31, 40)");
+    await expect(current).toHaveCSS(
+      "box-shadow",
+      await resolvedStyle(page, "box-shadow", "var(--selected-edge)"),
+    );
   }
+  await setTheme(page, { dark: false });
+  await expect(sidebar(page)).toHaveCSS(
+    "background-color",
+    await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+  );
+  await expect(sidebar(page)).toHaveCSS(
+    "box-shadow",
+    await resolvedStyle(page, "box-shadow", "var(--shadow-raised)"),
+  );
+  await expect(sectionLink(page, "Home")).toHaveCSS("box-shadow", "none");
+  await useTheme(page, "slate");
+  await setTheme(page, { dark: true });
+  await expect(sidebar(page)).toHaveCSS(
+    "background-color",
+    await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+  );
 });
 
 test("an end group sits at the bottom of the panel, above the footer", async ({ page }) => {

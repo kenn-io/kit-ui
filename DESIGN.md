@@ -121,12 +121,12 @@ Tinted cool-grey neutrals with a restrained six-accent semantic vocabulary; the 
 
 ### Neutral
 
-- **Workbench Fog** (#f0f0ee): the warm-neutral app canvas (`--bg-primary`); drops to obsidian `#000000` in dark mode.
-- **Paper White** (#fafaf8): glare-free off-white raised surfaces — cards, popovers, inputs (`--bg-surface`); `#14161c` in dark mode.
-- **Hover Wash** (#ecece8): the universal hover tint (`--bg-surface-hover`); `#1f222b` in dark mode.
-- **Inset Well** (#e7e7e3): recessed regions — wells, secondary button fills (`--bg-inset`); `#0b0c10` in dark mode.
-- **Edge Default / Edge Muted** (#d0d0ca / #e2e2dc): structural 1px borders and quieter dividers (`#303340` / `#22252f` in dark mode).
-- **Ink Primary / Secondary / Muted** (#17191c / #42454c / #5a5d64; `#f7f7f9` / `#b2b7c4` / `#9095a3` in dark): three-step text hierarchy. Muted still carries text (placeholders, metadata), so it clears 4.5:1 on every neutral fill in both themes.
+- **Workbench Fog** (#f0f0ee): the warm-neutral app canvas (`--bg-primary`); drops to dark gray `#0c0d10` in dark mode.
+- **Paper White** (#fafaf8): glare-free off-white raised surfaces — cards, popovers, inputs (`--bg-surface`); `#14151a` in dark mode.
+- **Hover Wash** (#ecece8): the universal hover tint (`--bg-surface-hover`); `#1d1f26` in dark mode.
+- **Inset Well** (#e7e7e3): recessed regions — wells, secondary button fills (`--bg-inset`); `#08090b` in dark mode.
+- **Edge Default / Edge Muted** (#d0d0ca / #e2e2dc): structural 1px borders and quieter dividers (`#2a2c35` / `#1f2128` in dark mode).
+- **Ink Primary / Secondary / Muted** (#17191c / #42454c / #5a5d64; `#f2f2f4` / `#b2b7c4` / `#9095a3` in dark): three-step text hierarchy. Muted still carries text (placeholders, metadata), so it clears 4.5:1 on every neutral fill in both themes.
 
 ### Secondary
 
