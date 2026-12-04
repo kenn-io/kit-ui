@@ -933,6 +933,8 @@
 
   :global(:where(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"])))
     .kit-app-sidebar__view[aria-current="page"] {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
     box-shadow:
       inset 2px 0 0 var(--kit-sidebar-accent, var(--accent-blue)),
       inset 0 0 0 1px var(--border-default);
