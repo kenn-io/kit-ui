@@ -1370,6 +1370,16 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
     }
     await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
+  // A current view takes the approved fill and keeps its accent bar.
+  await open(page, "reports/overview", 1440);
+  await useTheme(page, null);
+  await setTheme(page, { dark: true });
+  const view = sectionLink(page, "Overview");
+  await expect(view).toHaveCSS("background-color", "rgb(29, 31, 40)");
+  expect(await view.evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(
+    /2px 0px 0px 0px inset$/,
+  );
+  await open(page, "home", 1440);
   await useTheme(page, null);
   await setTheme(page, { dark: true });
   await page.evaluate(() => {

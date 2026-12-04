@@ -401,7 +401,8 @@ test("dark default and Quiet use the approved table head and raised control fill
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
-// border, and a borderless table shows the table outline.
+// border, a borderless table shows the theme edge, and a table whose caller
+// supplies a border shows only that border.
 test("quiet dark: cards and tables show one edge without the inner highlight", async ({ page }) => {
   await gotoPage(page, "card");
   await useTheme(page, "quiet");
@@ -419,14 +420,21 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   await gotoPage(page, "table");
   await useTheme(page, "quiet");
   await setTheme(page, { dark: true });
-  const table = page.locator(body(".kit-table-wrapper")).first();
-  await expect(table).toHaveCSS("border-top-width", "0px");
-  await expect(table).toHaveCSS("outline-style", "solid");
-  await expect(table).toHaveCSS("outline-width", "1px");
+  const table = page.locator(body(".kit-table-wrapper:not(.table-card)")).first();
+  await expect(table).toHaveCSS("border-top-style", "solid");
+  await expect(table).toHaveCSS("border-top-width", "1px");
   await expect(table).toHaveCSS(
-    "outline-color",
-    await resolvedStyle(page, "outline-color", "var(--border-muted)"),
+    "border-top-color",
+    await resolvedStyle(page, "border-top-color", "var(--border-muted)"),
   );
+  await expect(table).toHaveCSS("outline-style", "none");
+  const bordered = page.locator(body(".kit-table-wrapper.table-card")).first();
+  await expect(bordered).toHaveCSS("border-top-width", "1px");
+  await expect(bordered).toHaveCSS(
+    "border-top-color",
+    await resolvedStyle(page, "border-top-color", "var(--border-default)"),
+  );
+  await expect(bordered).toHaveCSS("outline-style", "none");
   const tableShadow = await table.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(tableShadow).not.toContain("inset");
   expect(tableShadow).not.toContain("0px 0px 0px 1px");

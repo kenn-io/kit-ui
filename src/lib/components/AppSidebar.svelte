@@ -896,7 +896,8 @@
     color: var(--text-primary);
   }
 
-  .kit-app-sidebar__section[aria-current] {
+  .kit-app-sidebar__section[aria-current],
+  .kit-app-sidebar__view[aria-current] {
     background: var(--selected-nav-bg, var(--bg-surface-hover));
   }
 

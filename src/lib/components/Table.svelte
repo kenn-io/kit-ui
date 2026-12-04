@@ -169,7 +169,11 @@
     min-height: 0;
     overflow: clip;
     box-shadow: var(--shadow-panel, none);
-    outline: var(--table-outline, none);
+  }
+
+  /* Zero specificity, so a caller's own border replaces the theme edge. */
+  :where(.kit-table-wrapper) {
+    border: var(--table-outline, 0);
   }
 
   .kit-table-viewport {
