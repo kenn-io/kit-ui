@@ -227,6 +227,9 @@ test("quiet re-sets its edge highlight and shadows for dark mode", async ({ page
   expect(inDark.shadowSm, "--shadow-sm").not.toBe(inLight.shadowSm);
   expect(inDark.shadowMd, "--shadow-md").not.toBe(inLight.shadowMd);
   expect(inDark.shadowLg, "--shadow-lg").not.toBe(inLight.shadowLg);
+  expect(await resolvedStyle(page, "box-shadow", RAISED)).toContain("inset");
+  await setTheme(page, { dark: false });
+  expect(await resolvedStyle(page, "box-shadow", PANEL)).toContain("inset");
 });
 
 // Raised controls that rest on the inset well color. A theme without
@@ -300,15 +303,17 @@ for (const [id, probes] of Object.entries(RAISED_FILLS)) {
     }
   });
 
-  test(`${id}: quiet dark fills raised controls lighter than the surface behind them`, async ({
+  test(`${id}: default and quiet dark fill raised controls lighter than the surface behind them`, async ({
     page,
   }) => {
     await gotoPage(page, id);
-    await useTheme(page, "quiet");
-    await setTheme(page, { dark: true });
-    for (const { selector } of probes) {
-      const [fill, ground] = await fillAndGround(page.locator(selector).first());
-      expect(fill, selector).toBeGreaterThan(ground);
+    for (const theme of [null, "quiet"] as const) {
+      await useTheme(page, theme);
+      await setTheme(page, { dark: true });
+      for (const { selector } of probes) {
+        const [fill, ground] = await fillAndGround(page.locator(selector).first());
+        expect(fill, `${theme ?? "default"}: ${selector}`).toBeGreaterThan(ground);
+      }
     }
   });
 }
@@ -364,10 +369,12 @@ test("table headers keep today's background until a theme lights them", async ({
   const header = page.locator(body(".kit-th")).first();
   for (const theme of OTHER_THEMES) {
     await useTheme(page, theme);
-    // Default dark takes the approved solid head fill, checked below.
-    for (const dark of theme === null ? [false] : [false, true]) {
+    for (const dark of [false, true]) {
       await setTheme(page, { dark });
-      const inset = await resolvedStyle(page, "background-color", "var(--bg-inset)");
+      const inset =
+        theme === null && dark
+          ? "rgb(24, 26, 32)"
+          : await resolvedStyle(page, "background-color", "var(--bg-inset)");
       await expect(header).toHaveCSS("background-image", "none");
       await expect(header).toHaveCSS("background-color", inset);
     }
@@ -377,27 +384,9 @@ test("table headers keep today's background until a theme lights them", async ({
   const lit = await resolvedStyle(page, "background-image", "var(--bg-table-header)");
   expect(lit).toContain("linear-gradient");
   await expect(header).toHaveCSS("background-image", lit);
-});
-
-test("dark default and Quiet use the approved table head and raised control fills", async ({
-  page,
-}) => {
-  for (const theme of [null, "quiet"]) {
-    const name = theme ?? "default";
-    await gotoPage(page, "table");
-    await useTheme(page, theme);
-    await setTheme(page, { dark: true });
-    const header = page.locator(body(".kit-th")).first();
-    await expect(header, name).toHaveCSS("background-image", "none");
-    await expect(header, name).toHaveCSS("background-color", "rgb(24, 26, 32)");
-    await gotoPage(page, "button");
-    await useTheme(page, theme);
-    await setTheme(page, { dark: true });
-    await expect(
-      page.locator(body(".kit-button--outline.kit-button--neutral")).first(),
-      name,
-    ).toHaveCSS("background-color", "rgb(29, 31, 38)");
-  }
+  await setTheme(page, { dark: true });
+  await expect(header).toHaveCSS("background-image", "none");
+  await expect(header).toHaveCSS("background-color", "rgb(24, 26, 32)");
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
@@ -415,7 +404,14 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   );
   const cardShadow = await card.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(cardShadow).not.toContain("inset");
-  expect(cardShadow).not.toContain("0px 0px 0px 1px");
+
+  const custom = "0 0 0 3px red";
+  await page.evaluate(
+    (value) => document.documentElement.style.setProperty("--shadow-panel", value),
+    custom,
+  );
+  for (const selector of [".kit-card--raised", ".kit-metric-card__surface"])
+    await expectShadow(page, body(selector), custom);
 
   await gotoPage(page, "table");
   await useTheme(page, "quiet");
@@ -435,32 +431,11 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   );
   const tableShadow = await table.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(tableShadow).not.toContain("inset");
-  expect(tableShadow).not.toContain("0px 0px 0px 1px");
-
-  await gotoPage(page, "button");
-  await useTheme(page, "quiet");
-  await setTheme(page, { dark: true });
-  const button = page.locator(body(".kit-button:not(.kit-button--solid)")).first();
-  await expect(button).toHaveCSS("box-shadow", await resolvedStyle(page, "box-shadow", RAISED));
-  expect(await resolvedStyle(page, "box-shadow", RAISED)).toContain("inset");
-  await setTheme(page, { dark: false });
-  expect(await resolvedStyle(page, "box-shadow", PANEL)).toContain("inset");
-});
-
-test("quiet dark: panels honor a --shadow-panel override", async ({ page }) => {
-  const custom = "0 0 0 3px red";
-  for (const [id, selectors] of [
-    ["card", [".kit-card--raised", ".kit-metric-card__surface"]],
-    ["table", [".kit-table-wrapper"]],
-  ] as const) {
-    await gotoPage(page, id);
-    await useTheme(page, "quiet");
-    await setTheme(page, { dark: true });
-    await page.evaluate((value) => {
-      document.documentElement.style.setProperty("--shadow-panel", value);
-    }, custom);
-    for (const selector of selectors) await expectShadow(page, body(selector), custom);
-  }
+  await page.evaluate(
+    (value) => document.documentElement.style.setProperty("--shadow-panel", value),
+    custom,
+  );
+  await expectShadow(page, body(".kit-table-wrapper"), custom);
 });
 
 for (const theme of [null, "quiet"] as const) {

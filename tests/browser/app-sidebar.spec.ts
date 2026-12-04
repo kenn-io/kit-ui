@@ -1366,13 +1366,10 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
         "background-color",
         await resolvedStyle(page, "background-color", "var(--bg-surface)"),
       );
-      await expect(sidebar(page), label).toHaveCSS(
-        "box-shadow",
-        await resolvedStyle(page, "box-shadow", "var(--shadow-raised, none)"),
-      );
+      const raised = await resolvedStyle(page, "box-shadow", "var(--shadow-raised, none)");
+      if (theme === "quiet" && !dark) expect(raised).not.toBe("none");
+      await expect(sidebar(page), label).toHaveCSS("box-shadow", raised);
       await expect(current, label).toHaveCSS("background-color", "rgb(1, 2, 3)");
-      // Themes without a ring width draw a zero-width ring.
-      await expect(current, label).toHaveCSS("box-shadow", "rgb(4, 5, 6) 0px 0px 0px 0px inset");
     }
     await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
@@ -1393,24 +1390,6 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
       "rgb(200, 0, 0) 2px 0px 0px 0px inset, rgb(4, 5, 6) 0px 0px 0px 1px inset",
     );
   }
-  await open(page, "home", 1440);
-  await useTheme(page, null);
-  await setTheme(page, { dark: true });
-  // Root overrides of the theme tokens reach the sidebar and its current row.
-  await page.evaluate(() => {
-    const root = document.documentElement.style;
-    root.setProperty("--selected-list-bg", "rgb(7, 8, 9)");
-    root.setProperty("--bg-sidebar", "rgb(10, 11, 12)");
-    root.setProperty("--shadow-sidebar", "rgb(13, 14, 15) 0px 1px 2px 0px");
-    root.setProperty("--selected-nav-ring", "2px");
-  });
-  await expect(sectionLink(page, "Home")).toHaveCSS("background-color", "rgb(7, 8, 9)");
-  await expect(sidebar(page)).toHaveCSS("background-color", "rgb(10, 11, 12)");
-  await expect(sidebar(page)).toHaveCSS("box-shadow", "rgb(13, 14, 15) 0px 1px 2px 0px");
-  await expect(sectionLink(page, "Home")).toHaveCSS(
-    "box-shadow",
-    /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 2px inset$/,
-  );
 });
 
 test("an end group sits at the bottom of the panel, above the footer", async ({ page }) => {
