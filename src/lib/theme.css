@@ -79,8 +79,8 @@
     )
   ) {
   --bg-raised: var(--bg-surface-hover);
-  --bg-card-raised: var(--bg-raised);
   --bg-table-header: #181a20;
+  --bg-card-raised: var(--bg-table-header);
   --selected-list-bg: #1d1f28;
   --bg-sidebar: var(--bg-primary);
   --shadow-sidebar: none;

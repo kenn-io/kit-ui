@@ -470,7 +470,8 @@ test("default and quiet dark: raised cards use their card surface", async ({ pag
     await useTheme(page, theme);
     await setTheme(page, { dark: true });
     const raisedFill = await resolvedStyle(page, "background-color", "var(--bg-card-raised)");
-    expect(raisedFill).toBe(await resolvedStyle(page, "background-color", "var(--bg-raised)"));
+    expect(raisedFill).toBe(await resolvedStyle(page, "background-color", "var(--bg-table-header)"));
+    expect(raisedFill).not.toBe(await resolvedStyle(page, "background-color", "var(--bg-raised)"));
     await expect(ordinary).not.toHaveCSS("background-color", raisedFill);
     await expect(raised).toHaveCSS("background-color", raisedFill);
   }
