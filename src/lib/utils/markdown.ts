@@ -541,7 +541,11 @@ export function createMarkdownRenderer(options: MarkdownRendererOptions = {}): M
   if (options.extensions?.length) {
     marked.use({ extensions: options.extensions });
   }
-  marked.use({ tokenizer: options.tokenizer, renderer: codeRenderer });
+  if (options.tokenizer === undefined) {
+    marked.use({ renderer: codeRenderer });
+  } else {
+    marked.use({ tokenizer: options.tokenizer, renderer: codeRenderer });
+  }
   const alerts = options.alerts ?? true;
   if (alerts) {
     marked.use({
