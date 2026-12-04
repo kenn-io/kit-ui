@@ -66,13 +66,21 @@
 
 <DemoSection
   title="Footer with status"
+  description="On a narrow screen the status takes its own line and the actions wrap under it, right-aligned."
   code={`<Modal title="Add repositories" onclose={close}>
   {#snippet footer()}
-    <span style="margin-right: auto">Selected 0 of 1</span>
+    <span class="status">Selected 0 of 1</span>
     <Button label="Cancel" onclick={close} />
     <Button label="Add selected repositories" surface="solid" onclick={close} />
   {/snippet}
-</Modal>`}
+</Modal>
+
+<style>
+  .status { margin-right: auto; }
+  @media (max-width: 640px) {
+    .status { flex-basis: 100%; }
+  }
+</style>`}
 >
   <Button label="Open status footer" onclick={() => (statusOpen = true)} />
   {#if statusOpen}
@@ -245,6 +253,12 @@
   .footer-status {
     margin-right: auto;
     color: var(--text-secondary);
+  }
+
+  @media (max-width: 640px) {
+    .footer-status {
+      flex-basis: 100%;
+    }
   }
 
   .demo-rows {
