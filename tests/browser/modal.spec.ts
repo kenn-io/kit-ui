@@ -9,7 +9,9 @@ test("a narrow modal wraps its footer instead of pushing it past the edge", asyn
     const dialog = page.getByRole("dialog", { name: "Add repositories" });
     const footer = dialog.locator(".kit-modal-footer");
     const panel = (await dialog.boundingBox())!;
-    const children = await footer.locator(":scope > *").all();
+    const elements = footer.locator(".footer-status, .footer-actions button");
+    await expect(elements).toHaveText(["Selected 0 of 1", "Cancel", "Add selected repositories"]);
+    const children = await elements.all();
     const boxes = await Promise.all(children.map(async (child) => (await child.boundingBox())!));
     expect(boxes).toHaveLength(3);
     for (const box of boxes) {
