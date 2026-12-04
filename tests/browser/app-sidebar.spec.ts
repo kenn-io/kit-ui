@@ -1392,7 +1392,6 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
       "box-shadow",
       "rgb(200, 0, 0) 2px 0px 0px 0px inset, rgb(4, 5, 6) 0px 0px 0px 1px inset",
     );
-    await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
   await open(page, "home", 1440);
   await useTheme(page, null);
@@ -1412,16 +1411,6 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
     "box-shadow",
     /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 2px inset$/,
   );
-  await page.evaluate(() => {
-    for (const name of [
-      "--selected-list-bg",
-      "--bg-sidebar",
-      "--shadow-sidebar",
-      "--selected-nav-ring",
-    ]) {
-      document.documentElement.style.removeProperty(name);
-    }
-  });
 });
 
 test("an end group sits at the bottom of the panel, above the footer", async ({ page }) => {

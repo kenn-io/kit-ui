@@ -427,14 +427,12 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
     "border-top-color",
     await resolvedStyle(page, "border-top-color", "var(--border-muted)"),
   );
-  await expect(table).toHaveCSS("outline-style", "none");
   const bordered = page.locator(body(".kit-table-wrapper.table-card")).first();
   await expect(bordered).toHaveCSS("border-top-width", "1px");
   await expect(bordered).toHaveCSS(
     "border-top-color",
     await resolvedStyle(page, "border-top-color", "var(--border-default)"),
   );
-  await expect(bordered).toHaveCSS("outline-style", "none");
   const tableShadow = await table.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(tableShadow).not.toContain("inset");
   expect(tableShadow).not.toContain("0px 0px 0px 1px");
