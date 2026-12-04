@@ -257,6 +257,7 @@ and each call site keeps its own tuned default until a theme opts in.
 | `--shadow-raised`                              | `none` (fallback; the active SegmentedControl segment falls back to `--shadow-sm`) | controls that stand up: Button and ProviderButton, IconButton, CopyButton, FilterDropdown and SelectDropdown triggers, MenuTrigger, the Typeahead trigger, the active SegmentedControl segment (except borderless), a scrolled sticky Table header, AppSidebar                                                                        |
 | `--shadow-raised-solid`                        | `--shadow-raised` (fallback)                                                       | solid Buttons in place of `--shadow-raised`, such as a softer top highlight that does not read as a bright line on a saturated fill; pressed or open, they still take `--shadow-sunken`                                                                                                                                               |
 | `--bg-raised`                                  | `--bg-inset` (fallback)                                                            | resting fill of raised controls that otherwise fill with `--bg-inset`: neutral and danger outline Buttons, neutral soft Buttons, the SSO ProviderButton, FilterDropdown, SelectDropdown and Typeahead triggers, MenuTrigger, and AdaptiveActionGrid icon buttons; pressed or open controls keep `--bg-inset`                          |
+| `--bg-card-raised`                             | `--bg-surface` (fallback)                                                          | raised Card fill in default dark and Quiet dark, derived from `--bg-raised`; other themes keep the surface fill                                                                                                                                                                                                                       |
 | `--shadow-sunken`                              | `none` (fallback)                                                                  | fields and pressed or open controls: TextInput and SearchInput, MentionTextarea (except embedded), the open Typeahead input, the SegmentedControl track (except borderless), pressed buttons and triggers, toggled IconButtons (`aria-pressed`), and open Button, IconButton, FilterDropdown, SelectDropdown and MenuTrigger triggers |
 | `--shadow-panel`                               | per site (fallback)                                                                | panels: Card `raised` and MetricCard (`--shadow-sm`; MetricCard only at `level="raised"`, its default), the Table scroll wrapper (`none`)                                                                                                                                                                                             |
 | `--bg-table-header`                            | `--bg-inset` (fallback)                                                            | TableHeaderCell background, such as a lit gradient                                                                                                                                                                                                                                                                                    |
@@ -692,13 +693,15 @@ Two cascade rules to respect (see the comment atop `themes.css`):
   `data-kit-theme` — a custom theme file should copy those two blocks (or
   simply be imported before `themes.css`).
 
-Depth is optional. The eight depth tokens (`--edge-highlight`,
+Depth is optional. The nine depth tokens (`--edge-highlight`,
 `--shadow-raised`, `--shadow-raised-solid`, `--shadow-sunken`, `--shadow-panel`,
-`--table-outline`, `--bg-table-header`, `--bg-raised`) have no effect until a
-theme sets them, so components keep today's look. The default dark palette
-(no `data-kit-theme`) is the exception: it sets `--bg-table-header` and
-`--bg-raised`, and the sidebar and selection tokens in Selected state. A named
-theme leaves them unset unless it sets them.
+`--table-outline`, `--bg-table-header`, `--bg-raised`, `--bg-card-raised`) have
+no effect until a theme sets them, so components keep today's look. The default
+dark palette applies when `data-kit-theme` is absent or names an unknown saved
+theme. It sets `--bg-table-header`, `--bg-raised`, and `--bg-card-raised`, plus
+the sidebar and selection tokens in Selected state. Quiet dark also derives
+`--bg-card-raised` from `--bg-raised`. Other themes keep the surface fill for
+raised Cards, even when they set `--bg-raised` for controls.
 `--table-outline` draws a Table's edge, for themes whose `--shadow-panel` has
 no ring. A theme that sets them can declare the composites
 once in its light block, because each `var()` inside them resolves against the

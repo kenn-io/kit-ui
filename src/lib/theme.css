@@ -26,9 +26,9 @@
 }
 
 /* Depth shadows stay unset by default. The default dark palette sets
- * --bg-table-header and --bg-raised. --edge-highlight is declared because
- * themes use it inside shadow values, where an unset reference would void the
- * whole shadow. */
+ * --bg-table-header, --bg-raised, and --bg-card-raised. --edge-highlight is
+ * declared because themes use it inside shadow values, where an unset
+ * reference would void the whole shadow. */
 :root {
   --edge-highlight: transparent;
 }
@@ -79,6 +79,7 @@
     )
   ) {
   --bg-raised: var(--bg-surface-hover);
+  --bg-card-raised: var(--bg-raised);
   --bg-table-header: #181a20;
   --selected-list-bg: #1d1f28;
   --bg-sidebar: var(--bg-primary);
