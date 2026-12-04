@@ -1297,51 +1297,42 @@ test("a host below other window chrome sets the sidebar's height", async ({ page
 test("forced colors mark the current rows with the system selection colors", async ({ page }) => {
   await open(page, "reports/overview", 1440);
   await page.emulateMedia({ forcedColors: "active" });
-  // Forced colors replace author colors, so read the system pair from an exempt probe.
-  const selection = await page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.cssText =
-      "forced-color-adjust: none; background-color: SelectedItem; color: SelectedItemText";
-    document.body.append(probe);
-    const { backgroundColor, color } = getComputedStyle(probe);
-    probe.remove();
-    return [backgroundColor, color];
-  });
   const colors = (element: Element) => {
     const { backgroundColor, color } = getComputedStyle(element);
     return [backgroundColor, color];
   };
-  expect(await sectionLink(page, "Overview").evaluate(colors)).toEqual(selection);
-  expect(await sectionLink(page, "Reports").evaluate(colors)).toEqual(selection);
-  expect(await sectionLink(page, "History").evaluate(colors)).not.toEqual(selection);
-  const icon = sectionLink(page, "Reports").locator("svg");
-  expect(await icon.evaluate((element) => getComputedStyle(element).color)).toBe(selection[1]);
-  await expect(sectionLink(page, "Overview")).toHaveCSS(
-    "box-shadow",
-    `${selection[1]} 2px 0px 0px 0px inset`,
-  );
-});
-
-test("forced colors keep the system selection on the dark default and Quiet sidebars", async ({
-  page,
-}) => {
-  await open(page, "home", 1440);
-  await page.emulateMedia({ forcedColors: "active" });
-  await setTheme(page, { dark: true });
-  // Dark mode changes the system pair, so read it once dark is on.
-  const selection = await page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.cssText = "forced-color-adjust: none; background-color: SelectedItem";
-    document.body.append(probe);
-    const { backgroundColor } = getComputedStyle(probe);
-    probe.remove();
-    return backgroundColor;
-  });
-  for (const theme of [null, "quiet"]) {
+  for (const [theme, dark] of [
+    [null, false],
+    [null, true],
+    ["quiet", true],
+  ] as const) {
+    const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
     await useTheme(page, theme);
-    const current = sectionLink(page, "Home");
-    await expect(current, `${theme ?? "default"}`).toHaveCSS("background-color", selection);
-    await expect(current, `${theme ?? "default"}`).toHaveCSS("box-shadow", "none");
+    await setTheme(page, { dark });
+    // Forced colors replace author colors, and dark mode changes the system
+    // pair, so read it from an exempt probe once the mode is set.
+    const selection = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "forced-color-adjust: none; background-color: SelectedItem; color: SelectedItemText";
+      document.body.append(probe);
+      const { backgroundColor, color } = getComputedStyle(probe);
+      probe.remove();
+      return [backgroundColor, color];
+    });
+    expect(await sectionLink(page, "Overview").evaluate(colors), label).toEqual(selection);
+    expect(await sectionLink(page, "Reports").evaluate(colors), label).toEqual(selection);
+    expect(await sectionLink(page, "History").evaluate(colors), label).not.toEqual(selection);
+    const icon = sectionLink(page, "Reports").locator("svg");
+    expect(await icon.evaluate((element) => getComputedStyle(element).color), label).toBe(
+      selection[1],
+    );
+    // The current view keeps its bar; the current section gets no ring.
+    await expect(sectionLink(page, "Overview"), label).toHaveCSS(
+      "box-shadow",
+      `${selection[1]} 2px 0px 0px 0px inset`,
+    );
+    await expect(sectionLink(page, "Reports"), label).toHaveCSS("box-shadow", "none");
   }
 });
 

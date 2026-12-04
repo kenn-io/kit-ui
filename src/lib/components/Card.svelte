@@ -166,6 +166,12 @@
     --kit-card-shadow: var(--shadow-panel, var(--shadow-sm));
   }
 
+  /* Quiet dark's panel ring outlines borderless tables; a raised card has its
+   * own border, so it takes the plain shadow to show one edge. */
+  :global(:root.dark[data-kit-theme="quiet"]) .kit-card--raised {
+    --kit-card-shadow: var(--shadow-sm);
+  }
+
   .kit-card--pad-none {
     padding: 0;
   }
