@@ -749,15 +749,6 @@
     background: var(--bg-primary);
   }
 
-  /* Forced colors keep the system selection fill and no ring. */
-  @media not (forced-colors: active) {
-    :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar__section[aria-current],
-    :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar__section[aria-current] {
-      background: #1d1f28;
-      box-shadow: var(--selected-edge);
-    }
-  }
-
   .kit-app-sidebar__rem {
     position: absolute;
     width: 1rem;
@@ -908,6 +899,14 @@
   .kit-app-sidebar__view[aria-current] {
     background: var(--bg-surface-hover);
     color: var(--text-primary);
+  }
+
+  /* Forced colors keep the system selection fill and no ring. */
+  @media not (forced-colors: active) {
+    .kit-app-sidebar__section[aria-current] {
+      background: var(--selected-nav-bg);
+      box-shadow: var(--selected-nav-edge);
+    }
   }
 
   .kit-app-sidebar__section[aria-current] :global(svg) {

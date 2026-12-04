@@ -1336,6 +1336,26 @@ test("forced colors mark the current rows with the system selection colors", asy
   }
 });
 
+test("the current section fill follows the --selected-nav-bg token", async ({ page }) => {
+  await open(page, "home", 1440);
+  for (const [theme, dark] of [
+    [null, false],
+    [null, true],
+    ["quiet", true],
+  ] as const) {
+    await useTheme(page, theme);
+    await setTheme(page, { dark });
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty("--selected-nav-bg", "rgb(1, 2, 3)");
+    });
+    await expect(sectionLink(page, "Home"), `${theme ?? "default"} ${dark}`).toHaveCSS(
+      "background-color",
+      "rgb(1, 2, 3)",
+    );
+    await page.evaluate(() => document.documentElement.style.removeProperty("--selected-nav-bg"));
+  }
+});
+
 test("the dark default and Quiet sidebars share the page and mark the current section", async ({
   page,
 }) => {

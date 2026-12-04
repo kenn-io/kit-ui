@@ -30,8 +30,6 @@ interface Probe {
   today: string;
   /** The box-shadow under quiet. */
   quiet: string;
-  /** The box-shadow under quiet dark, when it differs. */
-  quietDark?: string;
 }
 
 const body = (selector: string) => `.content__body ${selector}`;
@@ -81,20 +79,9 @@ const PROBES: Record<string, Probe[]> = {
       quiet: "none",
     },
   ],
-  // A raised card has its own border, so quiet dark drops the panel ring.
   card: [
-    {
-      selector: body(".kit-card--raised"),
-      today: "var(--shadow-sm)",
-      quiet: PANEL,
-      quietDark: "var(--shadow-sm)",
-    },
-    {
-      selector: body(".kit-metric-card__surface"),
-      today: "var(--shadow-sm)",
-      quiet: PANEL,
-      quietDark: "var(--shadow-sm)",
-    },
+    { selector: body(".kit-card--raised"), today: "var(--shadow-sm)", quiet: PANEL },
+    { selector: body(".kit-metric-card__surface"), today: "var(--shadow-sm)", quiet: PANEL },
   ],
   table: [{ selector: body(".kit-table-wrapper"), today: "none", quiet: PANEL }],
 };
@@ -137,9 +124,7 @@ for (const [id, probes] of Object.entries(PROBES)) {
     await useTheme(page, "quiet");
     for (const dark of [false, true]) {
       await setTheme(page, { dark });
-      for (const probe of probes) {
-        await expectShadow(page, probe.selector, (dark && probe.quietDark) || probe.quiet);
-      }
+      for (const probe of probes) await expectShadow(page, probe.selector, probe.quiet);
     }
   });
 }
@@ -421,7 +406,7 @@ test("dark default and Quiet use the approved table head and raised control fill
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
-// border, and a borderless table shows the panel ring.
+// border, and a borderless table shows the table outline.
 test("quiet dark: cards and tables show one edge without the inner highlight", async ({ page }) => {
   await gotoPage(page, "card");
   await useTheme(page, "quiet");
@@ -441,9 +426,15 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   await setTheme(page, { dark: true });
   const table = page.locator(body(".kit-table-wrapper")).first();
   await expect(table).toHaveCSS("border-top-width", "0px");
+  await expect(table).toHaveCSS("outline-style", "solid");
+  await expect(table).toHaveCSS("outline-width", "1px");
+  await expect(table).toHaveCSS(
+    "outline-color",
+    await resolvedStyle(page, "outline-color", "var(--border-muted)"),
+  );
   const tableShadow = await table.evaluate((element) => getComputedStyle(element).boxShadow);
   expect(tableShadow).not.toContain("inset");
-  expect(tableShadow.match(/0px 0px 0px 1px/g)).toHaveLength(1);
+  expect(tableShadow).not.toContain("0px 0px 0px 1px");
 
   await gotoPage(page, "button");
   await useTheme(page, "quiet");
@@ -453,6 +444,22 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   expect(await resolvedStyle(page, "box-shadow", RAISED)).toContain("inset");
   await setTheme(page, { dark: false });
   expect(await resolvedStyle(page, "box-shadow", PANEL)).toContain("inset");
+});
+
+test("quiet dark: panels honor a --shadow-panel override", async ({ page }) => {
+  const custom = "0 0 0 3px red";
+  for (const [id, selectors] of [
+    ["card", [".kit-card--raised", ".kit-metric-card__surface"]],
+    ["table", [".kit-table-wrapper"]],
+  ] as const) {
+    await gotoPage(page, id);
+    await useTheme(page, "quiet");
+    await setTheme(page, { dark: true });
+    await page.evaluate((value) => {
+      document.documentElement.style.setProperty("--shadow-panel", value);
+    }, custom);
+    for (const selector of selectors) await expectShadow(page, body(selector), custom);
+  }
 });
 
 for (const theme of [null, "quiet"] as const) {

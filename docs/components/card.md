@@ -15,11 +15,11 @@ rule steers external projects to it.
 
 ## Hierarchy levels
 
-| `level`   | Recipe                                                                                                         | Use for                                  |
-| --------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `inset`   | bg-inset + border-muted + radius-sm                                                                            | wells inside another surface             |
-| `default` | bg-surface + `--card-border` + radius-md                                                                       | list tiles, timeline cards (the default) |
-| `raised`  | bg-surface + border-default + radius-lg + shadow-panel (falls back to shadow-sm; shadow-sm only in Quiet dark) | page-level panels                        |
+| `level`   | Recipe                                                                           | Use for                                  |
+| --------- | -------------------------------------------------------------------------------- | ---------------------------------------- |
+| `inset`   | bg-inset + border-muted + radius-sm                                              | wells inside another surface             |
+| `default` | bg-surface + `--card-border` + radius-md                                         | list tiles, timeline cards (the default) |
+| `raised`  | bg-surface + border-default + radius-lg + shadow-panel (falls back to shadow-sm) | page-level panels                        |
 
 Levels compose — an `inset` well inside a `raised` panel reads as
 hierarchy. Don't nest same-level cards.

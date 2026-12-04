@@ -169,6 +169,7 @@
     min-height: 0;
     overflow: clip;
     box-shadow: var(--shadow-panel, none);
+    outline: var(--table-outline, none);
   }
 
   .kit-table-viewport {
