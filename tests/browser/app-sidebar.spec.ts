@@ -1336,58 +1336,47 @@ test("forced colors mark the current rows with the system selection colors", asy
   }
 });
 
-test("the current section fill follows the --selected-nav-bg token", async ({ page }) => {
-  await open(page, "home", 1440);
-  for (const [theme, dark] of [
-    [null, false],
-    [null, true],
-    ["quiet", true],
-  ] as const) {
-    await useTheme(page, theme);
-    await setTheme(page, { dark });
-    await page.evaluate(() => {
-      document.documentElement.style.setProperty("--selected-nav-bg", "rgb(1, 2, 3)");
-    });
-    await expect(sectionLink(page, "Home"), `${theme ?? "default"} ${dark}`).toHaveCSS(
-      "background-color",
-      "rgb(1, 2, 3)",
-    );
-    await page.evaluate(() => document.documentElement.style.removeProperty("--selected-nav-bg"));
-  }
-});
-
-test("the dark default and Quiet sidebars share the page and mark the current section", async ({
+test("dark default and Quiet sidebars sit on the page and ring the current section", async ({
   page,
 }) => {
   await open(page, "home", 1440);
-  for (const theme of [null, "quiet"]) {
+  for (const [theme, dark, approved] of [
+    [null, false, false],
+    [null, true, true],
+    ["quiet", true, true],
+    ["slate", true, false],
+  ] as const) {
+    const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
     await useTheme(page, theme);
-    await setTheme(page, { dark: true });
-    await expect(sidebar(page)).toHaveCSS("background-color", "rgb(12, 13, 16)");
-    await expect(sidebar(page)).toHaveCSS("box-shadow", "none");
+    await setTheme(page, { dark });
+    // A subtree override reaches the current section as it reaches hovered rows.
+    await sidebar(page).evaluate((element: HTMLElement) => {
+      element.style.setProperty("--bg-surface-hover", "rgb(1, 2, 3)");
+      element.style.setProperty("--border-default", "rgb(4, 5, 6)");
+    });
     const current = sectionLink(page, "Home");
-    await expect(current).toHaveCSS("background-color", "rgb(29, 31, 40)");
-    await expect(current).toHaveCSS(
-      "box-shadow",
-      await resolvedStyle(page, "box-shadow", "var(--selected-edge)"),
-    );
+    if (approved) {
+      await expect(sidebar(page), label).toHaveCSS("background-color", "rgb(12, 13, 16)");
+      await expect(sidebar(page), label).toHaveCSS("box-shadow", "none");
+      await expect(current, label).toHaveCSS("background-color", "rgb(29, 31, 40)");
+      await expect(current, label).toHaveCSS("box-shadow", "rgb(4, 5, 6) 0px 0px 0px 1px inset");
+    } else {
+      await expect(sidebar(page), label).toHaveCSS(
+        "background-color",
+        await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+      );
+      await expect(current, label).toHaveCSS("background-color", "rgb(1, 2, 3)");
+      await expect(current, label).toHaveCSS("box-shadow", "none");
+    }
+    await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
-  await setTheme(page, { dark: false });
-  await expect(sidebar(page)).toHaveCSS(
-    "background-color",
-    await resolvedStyle(page, "background-color", "var(--bg-surface)"),
-  );
-  await expect(sidebar(page)).toHaveCSS(
-    "box-shadow",
-    await resolvedStyle(page, "box-shadow", "var(--shadow-raised)"),
-  );
-  await expect(sectionLink(page, "Home")).toHaveCSS("box-shadow", "none");
-  await useTheme(page, "slate");
+  await useTheme(page, null);
   await setTheme(page, { dark: true });
-  await expect(sidebar(page)).toHaveCSS(
-    "background-color",
-    await resolvedStyle(page, "background-color", "var(--bg-surface)"),
-  );
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--selected-nav-bg", "rgb(7, 8, 9)");
+  });
+  await expect(sectionLink(page, "Home")).toHaveCSS("background-color", "rgb(7, 8, 9)");
+  await page.evaluate(() => document.documentElement.style.removeProperty("--selected-nav-bg"));
 });
 
 test("an end group sits at the bottom of the panel, above the footer", async ({ page }) => {

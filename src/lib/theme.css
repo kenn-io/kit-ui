@@ -51,8 +51,6 @@
   --selected-bg: var(--bg-surface);
   --selected-edge: inset 0 0 0 1px var(--border-default);
   --selected-list-bg: var(--bg-inset);
-  --selected-nav-bg: var(--bg-surface-hover);
-  --selected-nav-edge: none;
 }
 
 :root.dark {
@@ -67,10 +65,9 @@
 /* Default dark uses the approved fills for raised controls, table heads, and
  * the current sidebar section. */
 :root.dark:not([data-kit-theme]) {
-  --bg-raised: #1d1f26;
+  --bg-raised: var(--bg-surface-hover);
   --bg-table-header: #181a20;
   --selected-nav-bg: #1d1f28;
-  --selected-nav-edge: var(--selected-edge);
 }
 
 :root.high-contrast :focus-visible {

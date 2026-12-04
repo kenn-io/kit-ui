@@ -738,15 +738,10 @@
     box-shadow: var(--shadow-raised, none);
   }
 
-  :global(:root.dark:not([data-kit-theme])) .kit-app-sidebar,
-  :global(:root.dark[data-kit-theme="quiet"]) .kit-app-sidebar {
+  :global(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"]))
+    :is(.kit-app-sidebar, .kit-app-sidebar__bar, .kit-app-sidebar__drawer) {
     background: var(--bg-primary);
     box-shadow: none;
-  }
-
-  :global(:root.dark:not([data-kit-theme])) :is(.kit-app-sidebar__bar, .kit-app-sidebar__drawer),
-  :global(:root.dark[data-kit-theme="quiet"]) :is(.kit-app-sidebar__bar, .kit-app-sidebar__drawer) {
-    background: var(--bg-primary);
   }
 
   .kit-app-sidebar__rem {
@@ -901,12 +896,14 @@
     color: var(--text-primary);
   }
 
-  /* Forced colors keep the system selection fill and no ring. */
-  @media not (forced-colors: active) {
+  .kit-app-sidebar__section[aria-current] {
+    background: var(--selected-nav-bg, var(--bg-surface-hover));
+  }
+
+  /* Zero-specificity theme scope, so the forced-colors block below wins. */
+  :global(:where(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"])))
     .kit-app-sidebar__section[aria-current] {
-      background: var(--selected-nav-bg);
-      box-shadow: var(--selected-nav-edge);
-    }
+    box-shadow: inset 0 0 0 1px var(--border-default);
   }
 
   .kit-app-sidebar__section[aria-current] :global(svg) {
@@ -1026,6 +1023,7 @@
       forced-color-adjust: none;
       background: SelectedItem;
       color: SelectedItemText;
+      box-shadow: none;
     }
 
     .kit-app-sidebar__section[aria-current] :global(svg) {

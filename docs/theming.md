@@ -34,7 +34,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Fonts       | `--font-sans`, `--font-mono`                                                                                                                                                                                                               |
 | Font sizes  | `--font-size-2xs` … `--font-size-2xl` (rem — see Typography), `--font-size-root`                                                                                                                                                           |
 | Chrome      | `--header-height` (44px), `--nav-item-height` (34px), `--nav-subitem-height` (26px), `--status-bar-height` (24px), `--split-handle-size` (4px, read-only in apps)                                                                          |
-| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-bg`, `--selected-nav-edge` (see Selected state)                                    |
+| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-bg` (see Selected state)                                                           |
 | Scrollbars  | `--scrollbar-size`, `--scrollbar-track-size`, `--scrollbar-inset`, `--scrollbar-min-thumb`, `--scrollbar-radius`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`, `--scrollbar-track` (see Overlay scrollbars) |
 
 Semantic accent usage: blue = info/primary, green = success, red = danger,
@@ -67,9 +67,9 @@ Selected text is primary ink at `--selected-strong-weight`. Themes that set
 The quieter `--selected-bg` / `--selected-edge` pair marks a chosen control
 without lifting it, and `--selected-list-bg` fills the current row of a list
 that already sits on the surface (the SettingsLayout nav).
-`--selected-nav-bg` / `--selected-nav-edge` mark AppSidebar's current
-section. They default to the hover fill and no edge; default dark and Quiet
-dark set their own fill and the `--selected-edge` ring.
+`--selected-nav-bg` fills AppSidebar's current section and falls back to the
+hover fill. Default dark and Quiet dark set `#1d1f28` and ring the current
+section with `--border-default`.
 
 ## Overlay scrollbars
 
