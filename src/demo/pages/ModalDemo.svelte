@@ -262,6 +262,7 @@
   .footer-status {
     margin-right: auto;
     color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   .footer-actions {
