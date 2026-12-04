@@ -66,19 +66,24 @@
 
 <DemoSection
   title="Footer with status"
-  description="On a narrow screen the status takes its own line and the actions wrap under it, right-aligned."
+  description="The status and a group of actions share the row when they fit. When they don't, the actions drop to their own line, right-aligned, and the buttons wrap within it."
   code={`<Modal title="Add repositories" onclose={close}>
   {#snippet footer()}
     <span class="status">Selected 0 of 1</span>
-    <Button label="Cancel" onclick={close} />
-    <Button label="Add selected repositories" surface="solid" onclick={close} />
+    <div class="actions">
+      <Button label="Cancel" onclick={close} />
+      <Button label="Add selected repositories" surface="solid" onclick={close} />
+    </div>
   {/snippet}
 </Modal>
 
 <style>
   .status { margin-right: auto; }
-  @media (max-width: 640px) {
-    .status { flex-basis: 100%; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
   }
 </style>`}
 >
@@ -87,12 +92,14 @@
     <Modal title="Add repositories" onclose={() => (statusOpen = false)}>
       {#snippet footer()}
         <span class="footer-status">Selected 0 of 1</span>
-        <Button label="Cancel" onclick={() => (statusOpen = false)} />
-        <Button
-          label="Add selected repositories"
-          surface="solid"
-          onclick={() => (statusOpen = false)}
-        />
+        <div class="footer-actions">
+          <Button label="Cancel" onclick={() => (statusOpen = false)} />
+          <Button
+            label="Add selected repositories"
+            surface="solid"
+            onclick={() => (statusOpen = false)}
+          />
+        </div>
       {/snippet}
     </Modal>
   {/if}
@@ -255,10 +262,11 @@
     color: var(--text-secondary);
   }
 
-  @media (max-width: 640px) {
-    .footer-status {
-      flex-basis: 100%;
-    }
+  .footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4);
   }
 
   .demo-rows {
