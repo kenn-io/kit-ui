@@ -8,6 +8,7 @@
   let discardFailed = $state(false);
   let toneOpen = $state<ModalTone | null>(null);
   let tallOpen = $state(false);
+  let statusOpen = $state(false);
 
   const allRows = ["alpha", "beta", "gamma", "delta", "epsilon"];
   let rows = $state([...allRows]);
@@ -59,6 +60,32 @@
       onclose={() => (basicOpen = false)}
     >
       <p>Shared Svelte 5 components consolidated from Forge and agentsview.</p>
+    </Modal>
+  {/if}
+</DemoSection>
+
+<DemoSection
+  title="Footer with status"
+  code={`<Modal title="Add repositories" onclose={close}>
+  {#snippet footer()}
+    <span style="margin-right: auto">Selected 0 of 1</span>
+    <Button label="Cancel" onclick={close} />
+    <Button label="Add selected repositories" surface="solid" onclick={close} />
+  {/snippet}
+</Modal>`}
+>
+  <Button label="Open status footer" onclick={() => (statusOpen = true)} />
+  {#if statusOpen}
+    <Modal title="Add repositories" onclose={() => (statusOpen = false)}>
+      {#snippet footer()}
+        <span class="footer-status">Selected 0 of 1</span>
+        <Button label="Cancel" onclick={() => (statusOpen = false)} />
+        <Button
+          label="Add selected repositories"
+          surface="solid"
+          onclick={() => (statusOpen = false)}
+        />
+      {/snippet}
     </Modal>
   {/if}
 </DemoSection>
@@ -215,6 +242,11 @@
 </DemoSection>
 
 <style>
+  .footer-status {
+    margin-right: auto;
+    color: var(--text-secondary);
+  }
+
   .demo-rows {
     display: flex;
     flex-wrap: wrap;
