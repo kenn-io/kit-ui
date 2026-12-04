@@ -67,7 +67,7 @@
 <DemoSection
   title="Footer with status"
   description="The status and a group of actions share the row when they fit. When they don't, the actions drop to their own line, right-aligned, and the buttons wrap within it."
-  code={`<Modal title="Add repositories" onclose={close}>
+  code={`<Modal title="Add repositories" width="480px" onclose={close}>
   {#snippet footer()}
     <span class="status">Selected 0 of 1</span>
     <div class="actions">
@@ -89,7 +89,7 @@
 >
   <Button label="Open status footer" onclick={() => (statusOpen = true)} />
   {#if statusOpen}
-    <Modal title="Add repositories" onclose={() => (statusOpen = false)}>
+    <Modal title="Add repositories" width="480px" onclose={() => (statusOpen = false)}>
       {#snippet footer()}
         <span class="footer-status">Selected 0 of 1</span>
         <div class="footer-actions">
