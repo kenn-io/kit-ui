@@ -390,8 +390,8 @@ test("table headers keep today's background until a theme lights them", async ({
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
-// border, a borderless table shows the theme edge, and a table whose caller
-// supplies a border shows only that border.
+// border, the gallery table host supplies the table edge, and a table whose
+// caller supplies a border shows only that border.
 test("quiet dark: cards and tables show one edge without the inner highlight", async ({ page }) => {
   await gotoPage(page, "card");
   await useTheme(page, "quiet");
@@ -420,12 +420,7 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
   await useTheme(page, "quiet");
   await setTheme(page, { dark: true });
   const table = page.locator(body(".kit-table-wrapper:not(.table-card)")).first();
-  await expect(table).toHaveCSS("border-top-style", "solid");
-  await expect(table).toHaveCSS("border-top-width", "1px");
-  await expect(table).toHaveCSS(
-    "border-top-color",
-    await resolvedStyle(page, "border-top-color", "var(--border-muted)"),
-  );
+  await expect(table).toHaveCSS("border-top-width", "0px");
   const bordered = page.locator(body(".kit-table-wrapper.table-card")).first();
   await expect(bordered).toHaveCSS("border-top-width", "1px");
   await expect(bordered).toHaveCSS(
@@ -441,6 +436,29 @@ test("quiet dark: cards and tables show one edge without the inner highlight", a
     custom,
   );
   await expectShadow(page, body(".kit-table-wrapper"), custom);
+});
+
+test("quiet dark: the table host owns the frame edge", async ({ page }) => {
+  await gotoPage(page, "table");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+
+  const host = page.locator(body(".table-host")).first();
+  const table = host.locator(".kit-table-wrapper");
+  await expect(host).toHaveCSS("border-top-width", "1px");
+  await expect(table).toHaveCSS("border-top-width", "0px");
+});
+
+test("quiet dark: raised cards use the raised surface", async ({ page }) => {
+  await gotoPage(page, "card");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+
+  const ordinary = page.locator(body(".kit-card--default")).first();
+  const raised = page.locator(body(".kit-card--raised")).first();
+  const raisedFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
+  await expect(ordinary).not.toHaveCSS("background-color", raisedFill);
+  await expect(raised).toHaveCSS("background-color", raisedFill);
 });
 
 for (const theme of [null, "quiet"] as const) {

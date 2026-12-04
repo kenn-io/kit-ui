@@ -160,7 +160,7 @@
   }
 
   .kit-card--raised {
-    --kit-card-bg: var(--bg-surface);
+    --kit-card-bg: var(--bg-raised, var(--bg-surface));
     --kit-card-border: var(--border-default);
     --kit-card-radius: var(--radius-lg);
     --kit-card-shadow: var(--shadow-panel, var(--shadow-sm));

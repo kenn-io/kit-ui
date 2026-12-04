@@ -60,10 +60,24 @@
   --selected-bg: var(--bg-surface-hover);
 }
 
-/* Default dark uses the approved fills for raised controls, table heads, and
- * current navigation rows. The sidebar sits on the page without a shadow,
- * and its current rows take a 1px ring. */
-:root.dark:not([data-kit-theme]) {
+/* Default dark fills the gaps when no built-in theme matches, including a
+ * stale persisted name. Keep built-in themes on their own palette. */
+:root.dark:not(
+    :where(
+      [data-kit-theme="control-room"],
+      [data-kit-theme="terminal"],
+      [data-kit-theme="zine"],
+      [data-kit-theme="pebble"],
+      [data-kit-theme="gallery"],
+      [data-kit-theme="arctic"],
+      [data-kit-theme="ember"],
+      [data-kit-theme="graphite"],
+      [data-kit-theme="quiet"],
+      [data-kit-theme="slate"],
+      [data-kit-theme="manila"],
+      [data-kit-theme="evergreen"]
+    )
+  ) {
   --bg-raised: var(--bg-surface-hover);
   --bg-table-header: #181a20;
   --selected-list-bg: #1d1f28;
