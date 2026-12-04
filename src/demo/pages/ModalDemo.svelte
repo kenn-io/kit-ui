@@ -8,6 +8,7 @@
   let discardFailed = $state(false);
   let toneOpen = $state<ModalTone | null>(null);
   let tallOpen = $state(false);
+  let statusOpen = $state(false);
 
   const allRows = ["alpha", "beta", "gamma", "delta", "epsilon"];
   let rows = $state([...allRows]);
@@ -59,6 +60,53 @@
       onclose={() => (basicOpen = false)}
     >
       <p>Shared Svelte 5 components consolidated from Forge and agentsview.</p>
+    </Modal>
+  {/if}
+</DemoSection>
+
+<DemoSection
+  title="Footer with status"
+  description="The status and a group of actions share the row when they fit. When they don't, the actions drop to their own line, right-aligned, and the buttons wrap within it."
+  code={`<Modal title="Add repositories" width="480px" onclose={close}>
+  <p>Choose repositories to add.</p>
+  {#snippet footer()}
+    <span class="status">Selected 0 of 1</span>
+    <div class="actions">
+      <Button label="Cancel" onclick={close} />
+      <Button label="Add selected repositories" surface="solid" onclick={close} />
+    </div>
+  {/snippet}
+</Modal>
+
+<style>
+  .status {
+    margin-right: auto;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4);
+  }
+</style>`}
+>
+  <Button label="Open status footer" onclick={() => (statusOpen = true)} />
+  {#if statusOpen}
+    <Modal title="Add repositories" width="480px" onclose={() => (statusOpen = false)}>
+      <p>Choose repositories to add.</p>
+      {#snippet footer()}
+        <span class="footer-status">Selected 0 of 1</span>
+        <div class="footer-actions">
+          <Button label="Cancel" onclick={() => (statusOpen = false)} />
+          <Button
+            label="Add selected repositories"
+            surface="solid"
+            onclick={() => (statusOpen = false)}
+          />
+        </div>
+      {/snippet}
     </Modal>
   {/if}
 </DemoSection>
@@ -215,6 +263,19 @@
 </DemoSection>
 
 <style>
+  .footer-status {
+    margin-right: auto;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4);
+  }
+
   .demo-rows {
     display: flex;
     flex-wrap: wrap;

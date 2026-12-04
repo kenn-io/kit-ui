@@ -1,6 +1,55 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
+test("a narrow modal wraps its footer instead of pushing it past the edge", async ({ page }) => {
+  await gotoPage(page, "modal");
+  for (const width of [320, 390, 1024]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate(
+      (touch) => document.documentElement.classList.toggle("kit-type-touch", touch),
+      width < 1024,
+    );
+    await page.getByRole("button", { name: "Open status footer" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add repositories" });
+    const footer = dialog.locator(".kit-modal-footer");
+    const panel = (await dialog.boundingBox())!;
+    const elements = footer
+      .getByText("Selected 0 of 1", { exact: true })
+      .or(footer.getByRole("button", { name: "Cancel" }))
+      .or(footer.getByRole("button", { name: "Add selected repositories" }));
+    await expect(elements, `at ${width}px`).toHaveText([
+      "Selected 0 of 1",
+      "Cancel",
+      "Add selected repositories",
+    ]);
+    const children = await elements.all();
+    const boxes = await Promise.all(children.map(async (child) => (await child.boundingBox())!));
+    for (const box of boxes) {
+      expect(box.x, `at ${width}px`).toBeGreaterThanOrEqual(panel.x);
+      expect(box.x + box.width, `at ${width}px`).toBeLessThanOrEqual(panel.x + panel.width);
+    }
+    const status = boxes[0]!;
+    const cancel = boxes[1]!;
+    const add = boxes[2]!;
+    expect(cancel.y < add.y || (cancel.y === add.y && cancel.x < add.x), `at ${width}px`).toBe(
+      true,
+    );
+    if (width < 1024) {
+      expect(cancel.y, `at ${width}px`).toBeGreaterThanOrEqual(status.y + status.height);
+      expect(add.y, `at ${width}px`).toBeGreaterThanOrEqual(status.y + status.height);
+    }
+    if (width === 1024) {
+      expect(status.y + status.height / 2, `at ${width}px`).toBeCloseTo(
+        cancel.y + cancel.height / 2,
+        0,
+      );
+      expect(cancel.y + cancel.height / 2, `at ${width}px`).toBeCloseTo(add.y + add.height / 2, 0);
+      expect(panel.x + panel.width - (add.x + add.width), `at ${width}px`).toBeLessThan(20);
+    }
+    await page.keyboard.press("Escape");
+  }
+});
+
 // A phone gives a page two heights: the large one it has when the URL bar is
 // hidden, which 100vh reports, and the smaller one visible whenever the bar is
 // shown. A panel capped with the first can be taller than the screen, and the
