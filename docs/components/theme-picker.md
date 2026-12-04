@@ -42,7 +42,8 @@ modes.
   with the four colors for each mode so its card previews it.
 - **When a host owns the theme**, pass `value` and `onchange`. The picker
   then never touches the store: it shows `value` as chosen and reports each
-  choice, and the host applies it.
+  choice, and the host applies it. A host that declines a request, or
+  answers later, keeps its `value`, and the picker stays on it.
 - **Inside a host that sets a [host theme](../theming.md#host-theme)**, hide
   the app's own picker while `getHostThemeName()` returns a name.
 - The cards are native radio inputs in a `radiogroup`, so arrow keys move

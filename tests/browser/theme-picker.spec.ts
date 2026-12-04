@@ -66,3 +66,22 @@ test("a picker given a value reports the choice and leaves the page's theme alon
   await expect(picker(page).getByRole("radio", { name: "Default" })).toBeChecked();
   await expect(root(page)).not.toHaveAttribute("data-kit-theme");
 });
+
+// The browser moves the checked radio on a click whether or not the owner
+// accepts the choice, so the picker has to move it back.
+test("a picker whose owner keeps its value stays on that value", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  const owned = page.getByRole("radiogroup", { name: "Host theme" });
+  await page.getByRole("switch", { name: "Host declines requests" }).click();
+
+  await owned.getByRole("radio", { name: "Evergreen" }).click();
+  await expect(page.getByTestId("owned-request")).toHaveText("evergreen");
+  await expect(owned.getByRole("radio", { name: "Slate" })).toBeChecked();
+  await expect(owned.getByRole("radio", { name: "Evergreen" })).not.toBeChecked();
+
+  // Arrow keys move the choice from the focused card the same way.
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId("owned-request")).toHaveText("manila");
+  await expect(owned.getByRole("radio", { name: "Slate" })).toBeChecked();
+  await expect(owned.getByRole("radio", { name: "Manila" })).not.toBeChecked();
+});

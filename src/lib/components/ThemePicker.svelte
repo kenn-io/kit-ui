@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from "svelte";
   import {
     getThemeName,
     isDark,
@@ -61,13 +62,32 @@
   const selected = $derived(value === undefined ? getThemeName() : value);
   const mode = $derived(isDark() ? "dark" : "light");
 
-  function choose(name: string | null): void {
-    if (value === undefined) setThemeName(name);
+  let groupEl = $state<HTMLDivElement>();
+
+  async function choose(name: string | null): Promise<void> {
+    if (value === undefined) {
+      setThemeName(name);
+      onchange?.(name);
+      return;
+    }
     onchange?.(name);
+    // The browser has already moved the checked radio to the clicked card.
+    // An owner that keeps its value, because it declined the request or
+    // will answer later, changes nothing for Svelte to render, so the
+    // radios go back to the owner's value here.
+    await tick();
+    for (const input of groupEl?.querySelectorAll<HTMLInputElement>("input") ?? []) {
+      input.checked = input.value === (value ?? "");
+    }
   }
 </script>
 
-<div class={["kit-theme-picker", className]} role="radiogroup" aria-label={ariaLabel}>
+<div
+  class={["kit-theme-picker", className]}
+  role="radiogroup"
+  aria-label={ariaLabel}
+  bind:this={groupEl}
+>
   {#each choices as choice (choice.name ?? "")}
     {@const swatch = choice.swatches?.[mode]}
     <label class="kit-theme-picker__option">
@@ -77,7 +97,7 @@
         name={uid}
         value={choice.name ?? ""}
         checked={choice.name === selected}
-        onchange={() => choose(choice.name)}
+        onchange={() => void choose(choice.name)}
       />
       {#if swatch}
         <span

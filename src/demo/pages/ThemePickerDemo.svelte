@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { ThemePicker } from "../../lib/index.js";
+  import { ThemePicker, Toggle } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   let hostChoice = $state<string | null>("slate");
+  let hostRequest = $state<string | null>(null);
+  let hostDeclines = $state(false);
 </script>
 
 <DemoSection
@@ -20,17 +22,24 @@ import "@kenn-io/kit-ui/themes.css";
 
 <DemoSection
   title="Owned by the app"
-  description="With a value, the picker only reports the choice. Use this when a host's settings own the theme."
+  description="With a value, the picker only reports the choice. Use this when a host's settings own the theme. A host that declines a request keeps its value, and the picker goes back to it."
   code={`<ThemePicker value={choice} onchange={(name) => (choice = name)} defaultTheme={null} />`}
 >
   <div class="picker" data-testid="owned-picker">
     <ThemePicker
       value={hostChoice}
-      onchange={(name) => (hostChoice = name)}
+      onchange={(name) => {
+        hostRequest = name;
+        if (!hostDeclines) hostChoice = name;
+      }}
       defaultTheme={null}
       ariaLabel="Host theme"
     />
-    <span class="readout">choice: <code data-testid="owned-choice">{hostChoice}</code></span>
+    <Toggle bind:checked={hostDeclines} label="Host declines requests" />
+    <span class="readout">
+      choice: <code data-testid="owned-choice">{hostChoice}</code> · last request:
+      <code data-testid="owned-request">{hostRequest ?? "none"}</code>
+    </span>
   </div>
 </DemoSection>
 
