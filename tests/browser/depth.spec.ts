@@ -229,16 +229,17 @@ test("quiet re-sets its edge highlight and shadows for dark mode", async ({ page
   expect(inDark.shadowLg, "--shadow-lg").not.toBe(inLight.shadowLg);
 });
 
-// Raised controls that rest on the inset well color. A theme without
-// --bg-raised keeps that fill; quiet sets it in dark mode, where the inset
-// color is darker than the page and would make the controls read as wells.
+// Default dark and quiet set --bg-raised because the inset well is darker
+// than the page. Other themes keep their existing raised-control fills.
 const INSET = "var(--bg-inset)";
-const RAISED_FILLS: Record<string, { selector: string; today: string }[]> = {
+const DEFAULT_DARK_RAISED = "var(--bg-raised)";
+const RAISED_FILLS: Record<string, { selector: string; today: string; defaultDark?: string }[]> = {
   button: [
     { selector: body(".kit-button--outline.kit-button--neutral"), today: INSET },
     {
       selector: body(".kit-button--soft.kit-button--neutral"),
       today: "color-mix(in srgb, var(--text-muted) 8%, var(--bg-inset))",
+      defaultDark: "color-mix(in srgb, var(--text-muted) 8%, var(--bg-raised))",
     },
     { selector: body(".kit-button--outline.kit-button--danger"), today: INSET },
   ],
@@ -280,7 +281,7 @@ async function fillAndGround(locator: Locator): Promise<[number, number]> {
 }
 
 for (const [id, probes] of Object.entries(RAISED_FILLS)) {
-  test(`${id}: raised controls keep today's fill until a theme sets a raised fill`, async ({
+  test(`${id}: raised controls use the default dark fill and preserve fallbacks elsewhere`, async ({
     page,
   }) => {
     await gotoPage(page, id);
@@ -290,10 +291,14 @@ for (const [id, probes] of Object.entries(RAISED_FILLS)) {
       for (const dark of theme === "quiet" ? [false] : [false, true]) {
         await setTheme(page, { dark });
         for (const probe of probes) {
-          const today = await resolvedStyle(page, "background-color", probe.today);
+          const expected = await resolvedStyle(
+            page,
+            "background-color",
+            theme === null && dark ? (probe.defaultDark ?? DEFAULT_DARK_RAISED) : probe.today,
+          );
           await expect(page.locator(probe.selector).first(), probe.selector).toHaveCSS(
             "background-color",
-            today,
+            expected,
           );
         }
       }

@@ -25,11 +25,10 @@
   --provider-google-button-disabled-color: rgba(31, 31, 31, 0.38);
 }
 
-/* Depth tokens: --shadow-raised, --shadow-raised-solid, --shadow-sunken,
- * --shadow-panel, --bg-table-header and --bg-raised stay unset by default,
- * except --bg-table-header in dark, and components fall back to today's look. --edge-highlight is declared
- * because themes use it inside those values, where an unset reference would
- * void the whole shadow. */
+/* Depth shadows stay unset by default. The default dark palette sets
+ * --bg-table-header and --bg-raised. --edge-highlight is declared because
+ * themes use it inside shadow values, where an unset reference would void the
+ * whole shadow. */
 :root {
   --edge-highlight: transparent;
 }
@@ -63,9 +62,9 @@
   --selected-list-bg: var(--bg-surface-hover);
 }
 
-/* Default dark table heads take the approved solid fill, a step above the
- * panel surface. */
+/* Default dark uses the approved fills for raised controls and table heads. */
 :root.dark:not([data-kit-theme]) {
+  --bg-raised: #1d1f26;
   --bg-table-header: #181a20;
 }
 
