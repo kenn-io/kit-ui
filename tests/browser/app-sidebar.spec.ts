@@ -1327,7 +1327,7 @@ test("forced colors mark the current rows with the system selection colors", asy
     expect(await icon.evaluate((element) => getComputedStyle(element).color), label).toBe(
       selection[1],
     );
-    // The current view keeps its bar; the current section gets no ring.
+    // The current view keeps only its bar; the current section gets no ring.
     await expect(sectionLink(page, "Overview"), label).toHaveCSS(
       "box-shadow",
       `${selection[1]} 2px 0px 0px 0px inset`,
@@ -1370,15 +1370,24 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
     }
     await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
   }
-  // A current view takes the approved fill and keeps its accent bar.
+  // A current view takes the approved fill and ring and keeps its accent bar.
   await open(page, "reports/overview", 1440);
-  await useTheme(page, null);
-  await setTheme(page, { dark: true });
   const view = sectionLink(page, "Overview");
-  await expect(view).toHaveCSS("background-color", "rgb(29, 31, 40)");
-  expect(await view.evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(
-    /2px 0px 0px 0px inset$/,
-  );
+  for (const theme of [null, "quiet"] as const) {
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
+    await sidebar(page).evaluate((element: HTMLElement) => {
+      element.style.setProperty("--kit-sidebar-accent", "rgb(200, 0, 0)");
+      element.style.setProperty("--border-default", "rgb(4, 5, 6)");
+    });
+    const label = theme ?? "default";
+    await expect(view, label).toHaveCSS("background-color", "rgb(29, 31, 40)");
+    await expect(view, label).toHaveCSS(
+      "box-shadow",
+      "rgb(200, 0, 0) 2px 0px 0px 0px inset, rgb(4, 5, 6) 0px 0px 0px 1px inset",
+    );
+    await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
+  }
   await open(page, "home", 1440);
   await useTheme(page, null);
   await setTheme(page, { dark: true });

@@ -931,6 +931,13 @@
     box-shadow: inset 2px 0 0 var(--kit-sidebar-accent, var(--accent-blue));
   }
 
+  :global(:where(:root.dark:is(:not([data-kit-theme]), [data-kit-theme="quiet"])))
+    .kit-app-sidebar__view[aria-current="page"] {
+    box-shadow:
+      inset 2px 0 0 var(--kit-sidebar-accent, var(--accent-blue)),
+      inset 0 0 0 1px var(--border-default);
+  }
+
   .kit-app-sidebar__run-heading {
     margin: var(--space-3) 0 var(--space-1);
   }
