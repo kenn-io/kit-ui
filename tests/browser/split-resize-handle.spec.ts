@@ -269,3 +269,35 @@ test("keeps an end-edge divider flush while resting and dragging", async ({ page
   expect(await gap()).toBe(0);
   await page.mouse.up();
 });
+
+test("keeps demo pane widths independent", async ({ page }) => {
+  await gotoPage(page, "split-resize");
+  const left = page.getByRole("separator", { name: "Resize left pane" });
+  const right = page.getByRole("separator", { name: "Resize right pane" });
+  await left.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(left).toHaveAttribute("aria-valuenow", "224");
+  await expect(right).toHaveAttribute("aria-valuenow", "200");
+});
+
+test("aligns horizontal start and end edges in RTL", async ({ page }) => {
+  await gotoPage(page, "split-resize");
+  const start = page.getByRole("separator", { name: "Resize left pane" });
+  const end = page.getByRole("separator", { name: "Resize right pane" });
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const bounds = (handle: typeof start) =>
+    handle.evaluate((node) => {
+      const line = getComputedStyle(node, "::before");
+      return {
+        left: parseFloat(line.left),
+        width: parseFloat(line.width),
+        slot: node.getBoundingClientRect().width,
+      };
+    });
+  const startLine = await bounds(start);
+  const endLine = await bounds(end);
+  expect(startLine.left + startLine.width).toBe(startLine.slot);
+  expect(endLine.left).toBe(0);
+});

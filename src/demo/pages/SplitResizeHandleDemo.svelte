@@ -7,6 +7,11 @@
   let startWidth = 0;
   const width = $derived(dragWidth ?? committedWidth);
 
+  let committedRightWidth = $state(200);
+  let dragRightWidth = $state<number | null>(null);
+  let startRightWidth = 0;
+  const rightWidth = $derived(dragRightWidth ?? committedRightWidth);
+
   let committedHeight = $state(88);
   let dragHeight = $state<number | null>(null);
   let startHeight = 0;
@@ -18,6 +23,10 @@
 
   function clampHeight(event: SplitResizeEvent): number {
     return Math.max(56, Math.min(160, startHeight + event.delta));
+  }
+
+  function clampRightWidth(event: SplitResizeEvent): number {
+    return Math.max(120, Math.min(400, startRightWidth - event.delta));
   }
 </script>
 
@@ -60,15 +69,15 @@
       edge="end"
       ariaValueMin={120}
       ariaValueMax={400}
-      ariaValueNow={width}
-      onResizeStart={() => (startWidth = width)}
-      onResize={(e) => (dragWidth = Math.max(120, Math.min(400, startWidth - e.delta)))}
+      ariaValueNow={rightWidth}
+      onResizeStart={() => (startRightWidth = rightWidth)}
+      onResize={(e) => (dragRightWidth = clampRightWidth(e))}
       onResizeEnd={(e) => {
-        committedWidth = Math.max(120, Math.min(400, startWidth - e.delta));
-        dragWidth = null;
+        committedRightWidth = clampRightWidth(e);
+        dragRightWidth = null;
       }}
     />
-    <div class="split-pane" style:width="{width}px">right</div>
+    <div class="split-pane" style:width="{rightWidth}px">right</div>
   </div>
 
   <div class="split-host split-host--vertical" data-testid="vertical-split">

@@ -276,6 +276,7 @@
     <SplitResizeHandle
       {ariaLabel}
       orientation="vertical"
+      edge="end"
       {keyboardStep}
       ariaValueMin={measuredMinHeight}
       ariaValueMax={measuredMaxHeight}

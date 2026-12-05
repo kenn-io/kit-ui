@@ -11,7 +11,7 @@
     ariaLabel: string;
     /** Direction in which the two panes are arranged. */
     orientation?: SplitResizeOrientation;
-    /** Edge of the slot where the pane divider is drawn. */
+    /** Edge of the slot where the pane divider is drawn; ignored for column handles. */
     edge?: "start" | "end";
     /** `column` draws a 1px line for resizing a table column; its pointer
      * target stays as easy to grab as a pane divider's. */
@@ -242,7 +242,7 @@
   .kit-split-resize-handle--horizontal::before {
     top: 0;
     bottom: 0;
-    left: 0;
+    inset-inline-start: 0;
     width: 1px;
   }
 
@@ -288,8 +288,8 @@
   }
 
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--end::before {
-    left: auto;
-    right: 0;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
   }
 
   .kit-split-resize-handle--vertical.kit-split-resize-handle--end::before {
