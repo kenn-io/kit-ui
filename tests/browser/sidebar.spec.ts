@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { gotoPage } from "./helpers.js";
+import { gotoPage, setTheme } from "./helpers.js";
 
 test("forced overlay styles do not leak into nested sidebars", async ({ page }) => {
   await gotoPage(page, "sidebar");
@@ -65,4 +65,12 @@ test("the resize handle is the only divider between sidebar and main", async ({ 
   if (!sidebarBox || !mainBox) throw new Error("Sidebar layout is not visible");
   expect(mainBox.x - (sidebarBox.x + sidebarBox.width)).toBe(4);
   await expect(separator).toHaveCSS("width", "4px");
+  for (const dark of [false, true]) {
+    await setTheme(page, { dark });
+    const lineLeft = await separator.evaluate(
+      (node) =>
+        node.getBoundingClientRect().left + parseFloat(getComputedStyle(node, "::before").left),
+    );
+    expect(lineLeft).toBe(sidebarBox.x + sidebarBox.width);
+  }
 });

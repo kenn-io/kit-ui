@@ -53,6 +53,24 @@
     <div class="split-pane split-pane--rest">right</div>
   </div>
 
+  <div class="split-host split-host--horizontal">
+    <div class="split-pane split-pane--rest">left</div>
+    <SplitResizeHandle
+      ariaLabel="Resize right pane"
+      edge="end"
+      ariaValueMin={120}
+      ariaValueMax={400}
+      ariaValueNow={width}
+      onResizeStart={() => (startWidth = width)}
+      onResize={(e) => (dragWidth = Math.max(120, Math.min(400, startWidth - e.delta)))}
+      onResizeEnd={(e) => {
+        committedWidth = Math.max(120, Math.min(400, startWidth - e.delta));
+        dragWidth = null;
+      }}
+    />
+    <div class="split-pane" style:width="{width}px">right</div>
+  </div>
+
   <div class="split-host split-host--vertical" data-testid="vertical-split">
     <div class="split-pane" style:height="{height}px">top · {height}px</div>
     <SplitResizeHandle
