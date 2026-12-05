@@ -74,7 +74,6 @@ const KNOWN_FAILURES: Record<string, Record<string, number>> = {
   },
   "quiet-dark": {
     "kit-chip--tone-muted": 3.99,
-    "kit-chip--tone-canceled": 4.4,
   },
 };
 
@@ -256,11 +255,11 @@ test("dark neutral surfaces, inset wells, and hairlines stay distinct", async ({
   await gotoPage(page, "theme");
   await applyMode(page, { name: "dark", dark: true, highContrast: false });
   const pairs: readonly [string, string, number][] = [
-    ["--bg-surface", "--bg-primary", 1.14],
-    ["--bg-inset", "--bg-primary", 1.06],
+    ["--bg-surface", "--bg-primary", 1.06],
+    ["--bg-inset", "--bg-primary", 1.02],
     ["--bg-surface", "--bg-inset", 1.07],
-    ["--border-default", "--bg-surface", 1.4],
-    ["--border-muted", "--bg-surface", 1.16],
+    ["--border-default", "--bg-surface", 1.3],
+    ["--border-muted", "--bg-surface", 1.13],
   ];
   for (const [fg, bg, min] of pairs) {
     const probe = page.locator("[data-test-surface-probe]");

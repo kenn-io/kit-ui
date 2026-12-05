@@ -50,7 +50,7 @@ export const KIT_WORKSPACE_THEMES: readonly KitThemeInfo[] = [
     description: "Calm workspace: system type, neutral surfaces, sentence-case labels",
     swatches: {
       light: { canvas: "#f7f8fa", surface: "#ffffff", ink: "#1b1f24", accent: "#0061d5" },
-      dark: { canvas: "#151618", surface: "#1c1d20", ink: "#ececee", accent: "#4d9cff" },
+      dark: { canvas: "#0c0d10", surface: "#14151a", ink: "#f2f2f4", accent: "#4d9cff" },
     },
   },
   {
@@ -89,7 +89,7 @@ export const KIT_DEFAULT_THEME: Omit<KitThemeInfo, "name"> = {
   description: "The untouched base light/dark pair",
   swatches: {
     light: { canvas: "#f0f0ee", surface: "#fafaf8", ink: "#17191c", accent: "#1d4ed8" },
-    dark: { canvas: "#000000", surface: "#14161c", ink: "#f7f7f9", accent: "#6cb0ff" },
+    dark: { canvas: "#0c0d10", surface: "#14151a", ink: "#f2f2f4", accent: "#6cb0ff" },
   },
 };
 

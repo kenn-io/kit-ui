@@ -171,6 +171,11 @@
     box-shadow: var(--shadow-panel, none);
   }
 
+  /* Zero specificity, so a caller's own border replaces the theme edge. */
+  :where(.kit-table-wrapper) {
+    border: var(--table-outline, 0);
+  }
+
   .kit-table-viewport {
     flex: 1 1 auto;
     width: 100%;

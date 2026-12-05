@@ -1269,14 +1269,14 @@ test("hosts recolor the current marks through custom properties", async ({ page 
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--kit-sidebar-accent", "rgb(200, 0, 0)"),
   );
-  await expect(overview).toHaveCSS("box-shadow", "rgb(200, 0, 0) 2px 0px 0px 0px inset");
+  await expect(overview).toHaveCSS("box-shadow", /^rgb\(200, 0, 0\) 2px 0px 0px 0px inset/);
   await expect(reportsIcon).toHaveCSS("color", "rgb(200, 0, 0)");
 
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--kit-sidebar-current-icon", "rgb(0, 120, 0)"),
   );
   await expect(reportsIcon).toHaveCSS("color", "rgb(0, 120, 0)");
-  await expect(overview).toHaveCSS("box-shadow", "rgb(200, 0, 0) 2px 0px 0px 0px inset");
+  await expect(overview).toHaveCSS("box-shadow", /^rgb\(200, 0, 0\) 2px 0px 0px 0px inset/);
 });
 
 test("a host below other window chrome sets the sidebar's height", async ({ page }) => {
@@ -1297,40 +1297,98 @@ test("a host below other window chrome sets the sidebar's height", async ({ page
 test("forced colors mark the current rows with the system selection colors", async ({ page }) => {
   await open(page, "reports/overview", 1440);
   await page.emulateMedia({ forcedColors: "active" });
-  // Forced colors replace author colors, so read the system pair from an exempt probe.
-  const selection = await page.evaluate(() => {
-    const probe = document.createElement("div");
-    probe.style.cssText =
-      "forced-color-adjust: none; background-color: SelectedItem; color: SelectedItemText";
-    document.body.append(probe);
-    const { backgroundColor, color } = getComputedStyle(probe);
-    probe.remove();
-    return [backgroundColor, color];
-  });
   const colors = (element: Element) => {
     const { backgroundColor, color } = getComputedStyle(element);
     return [backgroundColor, color];
   };
-  expect(await sectionLink(page, "Overview").evaluate(colors)).toEqual(selection);
-  expect(await sectionLink(page, "Reports").evaluate(colors)).toEqual(selection);
-  expect(await sectionLink(page, "History").evaluate(colors)).not.toEqual(selection);
-  const icon = sectionLink(page, "Reports").locator("svg");
-  expect(await icon.evaluate((element) => getComputedStyle(element).color)).toBe(selection[1]);
-  await expect(sectionLink(page, "Overview")).toHaveCSS(
-    "box-shadow",
-    `${selection[1]} 2px 0px 0px 0px inset`,
-  );
+  for (const [theme, dark] of [
+    [null, false],
+    [null, true],
+    ["quiet", true],
+  ] as const) {
+    const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
+    await useTheme(page, theme);
+    await setTheme(page, { dark });
+    // Forced colors replace author colors, and dark mode changes the system
+    // pair, so read it from an exempt probe once the mode is set.
+    const selection = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "forced-color-adjust: none; background-color: SelectedItem; color: SelectedItemText";
+      document.body.append(probe);
+      const { backgroundColor, color } = getComputedStyle(probe);
+      probe.remove();
+      return [backgroundColor, color];
+    });
+    expect(await sectionLink(page, "Overview").evaluate(colors), label).toEqual(selection);
+    expect(await sectionLink(page, "Reports").evaluate(colors), label).toEqual(selection);
+    expect(await sectionLink(page, "History").evaluate(colors), label).not.toEqual(selection);
+    const icon = sectionLink(page, "Reports").locator("svg");
+    expect(await icon.evaluate((element) => getComputedStyle(element).color), label).toBe(
+      selection[1],
+    );
+    // The current view keeps only its bar; the current section gets no ring.
+    await expect(sectionLink(page, "Overview"), label).toHaveCSS(
+      "box-shadow",
+      `${selection[1]} 2px 0px 0px 0px inset`,
+    );
+    await expect(sectionLink(page, "Reports"), label).toHaveCSS("box-shadow", "none");
+  }
 });
 
-test("the sidebar stands raised only under a theme with depth tokens", async ({ page }) => {
+test("dark default and Quiet sidebars sit on the page and ring the current section", async ({
+  page,
+}) => {
   await open(page, "home", 1440);
-  await expect(sidebar(page)).toHaveCSS("box-shadow", "none");
-  await useTheme(page, "quiet");
-  for (const dark of [false, true]) {
+  for (const [theme, dark, approved] of [
+    [null, false, false],
+    [null, true, true],
+    ["quiet", false, false],
+    ["quiet", true, true],
+    ["slate", true, false],
+  ] as const) {
+    const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
+    await useTheme(page, theme);
     await setTheme(page, { dark });
-    const raised = await resolvedStyle(page, "box-shadow", "var(--shadow-raised)");
-    expect(raised).not.toBe("none");
-    await expect(sidebar(page)).toHaveCSS("box-shadow", raised);
+    // A subtree override reaches the current section as it reaches hovered rows.
+    await sidebar(page).evaluate((element: HTMLElement) => {
+      element.style.setProperty("--bg-surface-hover", "rgb(1, 2, 3)");
+      element.style.setProperty("--border-default", "rgb(4, 5, 6)");
+    });
+    const current = sectionLink(page, "Home");
+    if (approved) {
+      await expect(sidebar(page), label).toHaveCSS("background-color", "rgb(12, 13, 16)");
+      await expect(sidebar(page), label).toHaveCSS("box-shadow", "none");
+      await expect(current, label).toHaveCSS("background-color", "rgb(29, 31, 40)");
+      await expect(current, label).toHaveCSS("box-shadow", "rgb(4, 5, 6) 0px 0px 0px 1px inset");
+    } else {
+      await expect(sidebar(page), label).toHaveCSS(
+        "background-color",
+        await resolvedStyle(page, "background-color", "var(--bg-surface)"),
+      );
+      const raised = await resolvedStyle(page, "box-shadow", "var(--shadow-raised, none)");
+      if (theme === "quiet" && !dark) expect(raised).not.toBe("none");
+      await expect(sidebar(page), label).toHaveCSS("box-shadow", raised);
+      await expect(current, label).toHaveCSS("background-color", "rgb(1, 2, 3)");
+    }
+    await sidebar(page).evaluate((element: HTMLElement) => element.removeAttribute("style"));
+  }
+  // A current view takes the approved fill and ring and keeps its accent bar.
+  await open(page, "reports/overview", 1440);
+  const view = sectionLink(page, "Overview");
+  for (const theme of [null, "quiet"] as const) {
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
+    await sidebar(page).evaluate((element: HTMLElement) => {
+      element.style.setProperty("--kit-sidebar-accent", "rgb(200, 0, 0)");
+      element.style.setProperty("--border-default", "rgb(4, 5, 6)");
+    });
+    const label = theme ?? "default";
+    await expect(view, label).toHaveCSS("background-color", "rgb(29, 31, 40)");
+    await expect(view, label).toHaveCSS(
+      "box-shadow",
+      "rgb(200, 0, 0) 2px 0px 0px 0px inset, rgb(4, 5, 6) 0px 0px 0px 1px inset",
+    );
   }
 });
 

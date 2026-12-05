@@ -217,6 +217,10 @@
     overflow: hidden;
   }
 
+  .table-host :global(.kit-table-wrapper) {
+    border: 0;
+  }
+
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
