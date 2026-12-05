@@ -211,7 +211,7 @@
     flex: none;
   }
 
-  /* The visible divider is a 1px hairline at rest inside the 4px slot,
+  /* The visible divider sits inside the 4px slot: a 1px hairline at rest,
      widening to a 2px muted tint on hover and 2px --accent-blue only while
      dragging or keyboard-focused. */
   .kit-split-resize-handle::before {

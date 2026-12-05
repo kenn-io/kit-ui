@@ -32,7 +32,7 @@ a 2px muted accent tint on hover, and a 2px `--accent-blue` line while dragging
 or keyboard-focused.
 The horizontal pane divider touches the slot's start edge by default. Use `edge="end"`
 when the pane follows the handle or the handle is the last child of its pane.
-Horizontal edges follow the writing direction. Vertical and column handles ignore `edge`.
+Horizontal edges follow the writing direction.
 
 ```svelte
 <script lang="ts">
