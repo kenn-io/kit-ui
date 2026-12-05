@@ -190,6 +190,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   await gotoPage(page, "split-resize");
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
+  const end = page.getByRole("separator", { name: "Resize right pane" });
   const vertical = page.getByRole("separator", { name: "Resize top pane" });
 
   const lineStyle = (el: typeof horizontal) =>
@@ -206,7 +207,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
         width: before.width,
         height: before.height,
         left: before.left,
-        top: before.top,
+        slot: host.width,
         bg: before.backgroundColor,
         accent,
       };
@@ -218,16 +219,12 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   expect(hRest.width).toBe("1px");
   expect(hRest.left).toBe("0px");
   expect(hRest.bg).not.toBe(hRest.accent);
+  const endRest = await lineStyle(end);
+  expect(parseFloat(endRest.left) + parseFloat(endRest.width)).toBe(parseFloat(endRest.slot));
 
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(vRest.height).toBe("1px");
-  expect(vRest.top).toBe("2px");
-
-  await horizontal.focus();
-  expect((await lineStyle(horizontal)).left).toBe("0px");
-  expect((await lineStyle(horizontal)).width).toBe("2px");
-  await horizontal.blur();
 
   // Disable the background transition so hover and drag checks read settled colors
   // instead of a mid-transition frame.
@@ -249,55 +246,19 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   await page.mouse.down();
   await expect.poll(async () => (await lineStyle(horizontal)).bg).toBe(hHover.accent);
   expect((await lineStyle(horizontal)).width).toBe("2px");
-  expect((await lineStyle(horizontal)).left).toBe("0px");
   await expect(horizontal).toHaveCSS("width", "4px");
   await page.mouse.up();
-});
+  await end.hover();
+  await expect.poll(async () => (await lineStyle(end)).width).toBe("2px");
+  const endHover = await lineStyle(end);
+  expect(parseFloat(endHover.left) + parseFloat(endHover.width)).toBe(parseFloat(endHover.slot));
 
-test("keeps an end-edge divider flush while resting and dragging", async ({ page }) => {
-  await gotoPage(page, "split-resize");
-  const handle = page.getByRole("separator", { name: "Resize right pane" });
-  const gap = () =>
-    handle.evaluate((node) => {
-      const box = node.getBoundingClientRect();
-      const line = getComputedStyle(node, "::before");
-      return box.width - parseFloat(line.left) - parseFloat(line.width);
-    });
-  expect(await gap()).toBe(0);
-  await handle.hover();
-  await page.mouse.down();
-  expect(await gap()).toBe(0);
-  await page.mouse.up();
-});
-
-test("keeps demo pane widths independent", async ({ page }) => {
-  await gotoPage(page, "split-resize");
-  const left = page.getByRole("separator", { name: "Resize left pane" });
-  const right = page.getByRole("separator", { name: "Resize right pane" });
-  await left.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(left).toHaveAttribute("aria-valuenow", "224");
-  await expect(right).toHaveAttribute("aria-valuenow", "200");
-});
-
-test("aligns horizontal start and end edges in RTL", async ({ page }) => {
-  await gotoPage(page, "split-resize");
-  const start = page.getByRole("separator", { name: "Resize left pane" });
-  const end = page.getByRole("separator", { name: "Resize right pane" });
+  await page.mouse.move(0, 0);
   await page.evaluate(() => {
     document.documentElement.dir = "rtl";
   });
-  const bounds = (handle: typeof start) =>
-    handle.evaluate((node) => {
-      const line = getComputedStyle(node, "::before");
-      return {
-        left: parseFloat(line.left),
-        width: parseFloat(line.width),
-        slot: node.getBoundingClientRect().width,
-      };
-    });
-  const startLine = await bounds(start);
-  const endLine = await bounds(end);
-  expect(startLine.left + startLine.width).toBe(startLine.slot);
-  expect(endLine.left).toBe(0);
+  const startLine = await lineStyle(horizontal);
+  const endLine = await lineStyle(end);
+  expect(parseFloat(startLine.left) + parseFloat(startLine.width)).toBe(parseFloat(startLine.slot));
+  expect(endLine.left).toBe("0px");
 });

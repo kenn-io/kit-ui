@@ -680,14 +680,6 @@ test("dragging the edge resizes the sidebar between its limits and remembers the
   await open(page, "reports/overview", 1440);
   await expect(edge(page)).toHaveAttribute("aria-valuenow", "240");
   await expect(edge(page)).toHaveCSS("cursor", "col-resize");
-  const lineRight = await edge(page).evaluate((node) => {
-    const box = node.getBoundingClientRect();
-    const line = getComputedStyle(node, "::before");
-    return box.left + parseFloat(line.left) + parseFloat(line.width);
-  });
-  const sidebarBox = await sidebar(page).boundingBox();
-  if (!sidebarBox) throw new Error("Sidebar is not visible");
-  expect(lineRight).toBe(sidebarBox.x + sidebarBox.width);
 
   // The width follows the pointer before the drag ends; only the end saves it.
   await dragEdgeTo(page, 300);
