@@ -30,9 +30,9 @@ The handle reserves a 4px slot (`--split-handle-size`) and extends its pointer
 target 2px past each edge, while painting a 1px hairline at rest (`--border-muted`),
 a 2px muted accent tint on hover, and a 2px `--accent-blue` line while dragging
 or keyboard-focused.
-The pane divider touches the slot's start edge by default. Use `edge="end"`
+The horizontal pane divider touches the slot's start edge by default. Use `edge="end"`
 when the pane follows the handle or the handle is the last child of its pane.
-Horizontal edges follow the writing direction. Column handles ignore `edge`.
+Horizontal edges follow the writing direction. Vertical and column handles ignore `edge`.
 
 ```svelte
 <script lang="ts">
@@ -71,7 +71,7 @@ Horizontal edges follow the writing direction. Column handles ignore `edge`.
 | --------------- | ----------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `ariaLabel`     | `string`                            | required       | e.g. "Resize sidebar"                                                                                                              |
 | `orientation`   | `"horizontal" \| "vertical"`        | `"horizontal"` | Pane layout direction and active resize axis                                                                                       |
-| `edge`          | `"start" \| "end"`                  | `"start"`      | Edge of the slot where the pane divider is drawn; ignored for column handles                                                       |
+| `edge`          | `"start" \| "end"`                  | `"start"`      | Edge of a horizontal pane divider; ignored for vertical and column handles                                                         |
 | `variant`       | `"pane" \| "column"`                | `"pane"`       | `column` draws a 1px line for a table column edge, with a 4px pointer target past each side; panes always use the shared thickness |
 | `keyboardStep`  | `number`                            | `24`           | Pixels per matching arrow-key press                                                                                                |
 | `disabled`      | `boolean`                           | `false`        | Disables pointer and keyboard resizing                                                                                             |

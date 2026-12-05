@@ -275,7 +275,6 @@
   >
     <SplitResizeHandle
       {ariaLabel}
-      --border-muted="var(--border-default)"
       orientation="vertical"
       {keyboardStep}
       ariaValueMin={measuredMinHeight}
@@ -330,7 +329,6 @@
     overflow: hidden;
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-default);
-    border-top: 0;
   }
 
   .kit-bottom-dock__header {

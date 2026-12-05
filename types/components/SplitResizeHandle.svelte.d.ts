@@ -4,7 +4,7 @@ interface Props {
     ariaLabel: string;
     /** Direction in which the two panes are arranged. */
     orientation?: SplitResizeOrientation;
-    /** Edge of the slot where the pane divider is drawn; ignored for column handles. */
+    /** Edge of a horizontal pane divider; ignored for vertical and column handles. */
     edge?: "start" | "end";
     /** `column` draws a 1px line for resizing a table column; its pointer
      * target stays as easy to grab as a pane divider's. */

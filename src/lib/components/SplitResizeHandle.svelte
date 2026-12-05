@@ -11,7 +11,7 @@
     ariaLabel: string;
     /** Direction in which the two panes are arranged. */
     orientation?: SplitResizeOrientation;
-    /** Edge of the slot where the pane divider is drawn; ignored for column handles. */
+    /** Edge of a horizontal pane divider; ignored for vertical and column handles. */
     edge?: "start" | "end";
     /** `column` draws a 1px line for resizing a table column; its pointer
      * target stays as easy to grab as a pane divider's. */
@@ -211,7 +211,7 @@
     flex: none;
   }
 
-  /* The visible divider touches the edge of the 4px slot: a 1px hairline at rest,
+  /* The visible divider is a 1px hairline at rest inside the 4px slot,
      widening to a 2px muted tint on hover and 2px --accent-blue only while
      dragging or keyboard-focused. */
   .kit-split-resize-handle::before {
@@ -257,7 +257,7 @@
   .kit-split-resize-handle--vertical::before {
     left: 0;
     right: 0;
-    top: 0;
+    top: 2px;
     height: 1px;
   }
 
@@ -284,17 +284,13 @@
   .kit-split-resize-handle--vertical:hover:not(:disabled)::before,
   .kit-split-resize-handle--vertical:focus-visible::before,
   .kit-split-resize-handle--vertical.kit-split-resize-handle--dragging::before {
+    top: 1px;
     height: 2px;
   }
 
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--end::before {
     inset-inline-start: auto;
     inset-inline-end: 0;
-  }
-
-  .kit-split-resize-handle--vertical.kit-split-resize-handle--end::before {
-    top: auto;
-    bottom: 0;
   }
 
   /* A table column's edge is a hairline next to the cell borders, not a

@@ -222,7 +222,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(vRest.height).toBe("1px");
-  expect(vRest.top).toBe("0px");
+  expect(vRest.top).toBe("2px");
 
   await horizontal.focus();
   expect((await lineStyle(horizontal)).left).toBe("0px");
