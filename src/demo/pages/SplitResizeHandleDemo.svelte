@@ -95,6 +95,7 @@
     width: 100%;
     height: 180px;
     display: flex;
+    background: var(--bg-primary);
     border: var(--border-width) solid var(--border-muted);
     border-radius: var(--radius-md);
     overflow: hidden;
