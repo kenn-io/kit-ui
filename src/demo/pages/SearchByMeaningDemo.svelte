@@ -38,6 +38,7 @@
   let builtInClicks = $state<Record<string, number>>({});
   let readonly = $state(false);
   let french = $state(false);
+  let showKeywordHint = $state(true);
   const locale = $derived(french ? "fr" : "en");
   const labels = $derived(
     french
@@ -65,6 +66,7 @@
         }
       : {},
   );
+  const rowLabels = $derived(showKeywordHint ? labels : { ...labels, meanwhile: "" });
 </script>
 
 <div class="meaning-demo">
@@ -72,13 +74,14 @@
     <Checkbox bind:checked={readonly} label="Status only" />
   </div>
   <Checkbox bind:checked={french} label="French" />
+  <Checkbox bind:checked={showKeywordHint} label="Show keyword-search hint" />
   {#each examples as example (example.id)}
     <DemoSection title={example.title}>
       <div class="example" data-testid={`meaning-${example.id}`}>
         <SearchByMeaningRow
           state={example.state}
           {locale}
-          {labels}
+          labels={rowLabels}
           {readonly}
           itemNoun="messages"
           onturnon={() => (turnOnClicks[example.id] = (turnOnClicks[example.id] ?? 0) + 1)}
