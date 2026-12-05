@@ -275,6 +275,7 @@
   >
     <SplitResizeHandle
       {ariaLabel}
+      --border-muted="var(--border-default)"
       orientation="vertical"
       {keyboardStep}
       ariaValueMin={measuredMinHeight}

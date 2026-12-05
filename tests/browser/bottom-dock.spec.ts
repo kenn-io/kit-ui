@@ -72,11 +72,32 @@ test("renders and resizes a controlled inline bottom dock", async ({ page }) => 
   const line = await separator.evaluate((node) => ({
     top: node.getBoundingClientRect().top + parseFloat(getComputedStyle(node, "::before").top),
     height: getComputedStyle(node, "::before").height,
+    color: getComputedStyle(node, "::before").backgroundColor,
   }));
   const dockBox = await dock.boundingBox();
   if (!dockBox) throw new Error("Bottom dock is not visible");
   expect(line.top).toBe(dockBox.y);
   expect(line.height).toBe("1px");
+  expect(line.color).toBe(await dock.evaluate((node) => getComputedStyle(node).borderLeftColor));
+  await page.evaluate(() => document.documentElement.style.setProperty("--transition-fast", "0s"));
+  const colors = await separator.evaluate((node) => {
+    const probe = document.createElement("span");
+    node.appendChild(probe);
+    probe.style.background = "color-mix(in srgb, var(--accent-blue) 42%, var(--border-default))";
+    const hover = getComputedStyle(probe).backgroundColor;
+    probe.style.background = "var(--accent-blue)";
+    const drag = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { hover, drag };
+  });
+  const lineColor = () =>
+    separator.evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+  await separator.hover();
+  await expect.poll(lineColor).toBe(colors.hover);
+  await page.mouse.down();
+  await expect.poll(lineColor).toBe(colors.drag);
+  await page.mouse.up();
+  await page.mouse.move(0, 0);
   await expect(separator).toHaveAttribute("aria-valuemin", "180");
   await expect(separator).toHaveAttribute("aria-valuemax", "360");
   await expect(separator).toHaveAttribute("aria-valuenow", "260");
