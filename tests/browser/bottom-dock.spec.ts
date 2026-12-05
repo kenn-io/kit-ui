@@ -65,10 +65,18 @@ test("renders and resizes a controlled inline bottom dock", async ({ page }) => 
   await expect(dock).toBeVisible();
   await expect(dock).toHaveCSS("position", "static");
   await expect(separator).toHaveAttribute("aria-orientation", "horizontal");
-  const lineTop = await separator.evaluate((node) =>
-    parseFloat(getComputedStyle(node, "::before").top),
-  );
-  expect(lineTop).toBe(3);
+  await expect(dock).toHaveCSS("border-top-width", "0px");
+  for (const side of ["left", "right", "bottom"]) {
+    await expect(dock).toHaveCSS(`border-${side}-width`, "1px");
+  }
+  const line = await separator.evaluate((node) => ({
+    top: node.getBoundingClientRect().top + parseFloat(getComputedStyle(node, "::before").top),
+    height: getComputedStyle(node, "::before").height,
+  }));
+  const dockBox = await dock.boundingBox();
+  if (!dockBox) throw new Error("Bottom dock is not visible");
+  expect(line.top).toBe(dockBox.y);
+  expect(line.height).toBe("1px");
   await expect(separator).toHaveAttribute("aria-valuemin", "180");
   await expect(separator).toHaveAttribute("aria-valuemax", "360");
   await expect(separator).toHaveAttribute("aria-valuenow", "260");
