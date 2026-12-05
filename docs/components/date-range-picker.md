@@ -19,10 +19,32 @@ in place. `resolveRange()` turns any selection into concrete inclusive
 `{from, to}` bounds (local-timezone `YYYY-MM-DD` strings). Escape and outside
 clicks dismiss the popover.
 
-Opening on the Calendar or Custom tab moves focus to the calendar's day
-grid, where the [calendar keys](calendar.md#keyboard) move between days and
-Enter picks one. The Relative tab has no grid, so opening there leaves
-focus on the trigger.
+**Typed dates**: above the tabs, the popover opens with a text field,
+focused except on touch-first devices, so you can type the range instead: "last 30 days", "Sep 10 to Oct
+20", "since March", "this month", or one day ("yesterday"). Ghost text
+finishes the word you are typing (Tab or → takes it). Once the text parses,
+the picker switches to the Custom tab, moves the calendar to the start
+month, and shows the range as the draft, with a summary line under the field
+("Sep 10 – Oct 20, 2026 · 41 days"). Nothing commits until Enter, which
+commits through the same path as the Custom tab's second click: `onSelect`
+receives a `custom` selection, the text clears, and the popover stays open. Clicking a day
+drops the typed preview and starts a normal two-click pick. Text that isn't
+a date or range leaves the selection alone and shows `noMatchLabel` on
+Enter. Phrases are clamped to `earliestDate` and `maxDate`. See
+[DatePhraseInput](date-phrase-input.md) for everything the field
+understands. `textEntry={false}` leaves the field out. This field is the one
+`input` in the panel: the Custom tab's From/To stay readouts, and there are
+no native date inputs.
+
+**Typed windows and presets**: a rolling window of days or weeks ending
+today ("last 30 days", "past 2 weeks", "today") whose length in days equals
+an offered preset's `days` commits that preset through the same path as
+clicking its pill: `onSelect` gets `{ mode: "relative", days }`. While it
+previews, the Relative tab shows that pill and the summary leads with the
+preset's `longLabel`. Any other length, a window `maxDate` cuts short, or a
+picker with `presets={[]}` commits a `custom` range. Month and year phrases
+("last 3 months", "this month") always commit a `custom` range, even when
+their day count equals a preset's.
 
 The mode tabs (Relative / Calendar / Custom) are a normal SegmentedControl.
 The chosen mode's options (7d … All, or Day / Week / Month) are a lower tier
@@ -86,6 +108,11 @@ handling). Date strings are trusted input: feed the helpers valid
 | `previousMonthLabel` / `nextMonthLabel`                                                                                  | `string`                        | `"Previous month"` / `"Next month"`       | Calendar month-arrow `aria-label`s.                                                                                                                                                                                                                                                           |
 | `previousYearLabel` / `nextYearLabel` / `previousYearsLabel` / `nextYearsLabel` / `chooseMonthLabel` / `chooseYearLabel` | `string`                        | Calendar defaults                         | With the month arrows above, the shared `CalendarNavLabels` set — forwarded verbatim to the embedded [Calendar](calendar.md), whose own defaults apply                                                                                                                                        |
 | `locale`                                                                                                                 | `string`                        | browser locale                            | BCP 47 tag for calendar-mode trigger labels and the embedded calendar, for apps whose language setting can diverge from the browser locale. Complete custom bounds remain canonical `YYYY-MM-DD`. Trusted input: `Intl` throws on malformed tags, so validate persisted values                |
+| `textEntry`                                                                                                              | `boolean`                       | `true`                                    | Show typed entry                                                                                                                                                                                                                                                                              |
+| `textEntryPlaceholder` / `textEntryLabel` / `textEntryClearLabel`                                                        | `string`                        | English labels                            | Field and clear button labels                                                                                                                                                                                                                                                                 |
+| `applyLabel`                                                                                                             | `string`                        | `"Press Enter to apply"`                  | After the summary while Enter would apply the typed range                                                                                                                                                                                                                                     |
+| `textEntryHint` / `noMatchLabel`                                                                                         | `string`                        | English messages                          | Idle and invalid text                                                                                                                                                                                                                                                                         |
+| `dayCountLabel`                                                                                                          | `(count: number) => string`     | English day count                         | Typed range summary                                                                                                                                                                                                                                                                           |
 
 Calendar-mode trigger labels and the embedded Calendar format with the browser
 locale (memoized `Intl.DateTimeFormat` instances), or the `locale` prop when
@@ -105,7 +132,7 @@ handling.
 type RangeSelection =
   | { mode: "relative"; days: number } // rolling window; 0 = all
   | { mode: "calendar"; unit: "day" | "week" | "month"; anchor: string }
-  | { mode: "custom"; from: string; to: string };
+  | { mode: "custom"; from: string; to: string; dates?: string[]; label?: string };
 
 interface DateRange {
   from: string;

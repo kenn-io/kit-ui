@@ -68,10 +68,12 @@ export { default as ProviderBrandMark } from "./components/ProviderBrandMark.sve
 export { default as ProviderButton } from "./components/ProviderButton.svelte";
 export type { ProviderBrand } from "./components/provider-brand.js";
 export { default as DatePicker } from "./components/DatePicker.svelte";
+export { default as DatePhraseInput, focusOnOpen } from "./components/DatePhraseInput.svelte";
 export { default as DateRangePicker } from "./components/DateRangePicker.svelte";
-export { activityStep, allFromDate, daysAgo, DEFAULT_RANGE_PRESETS, localDateStr, monthGridDates, monthLabels, periodBounds, presetRange, resolveRange, stepAnchor, todayStr, weekdayLabels, type CalendarNavLabels, type CalendarSelection, type CalendarUnit, type WeekStart, type CustomSelection, type DateRange, type RangeMode, type RangePreset, type RangeSelection, type RelativeSelection, } from "./components/date-range.js";
+export { activityStep, allFromDate, daysAgo, DEFAULT_RANGE_PRESETS, localDateStr, monthGridDates, formatDayLabel, monthLabels, periodBounds, presetRange, resolveRange, stepAnchor, todayStr, weekdayLabels, type CalendarNavLabels, type CalendarSelection, type CalendarUnit, type WeekStart, type CustomSelection, type DateRange, type RangeMode, type RangePreset, type RangeSelection, type RelativeSelection, } from "./components/date-range.js";
+export { parseDatePhrase, type DatePhraseOptions, type DatePhraseResult, } from "./components/date-phrase.js";
 export { default as DayLane } from "./components/DayLane.svelte";
-export { buildDayLaneSegments, DAY_LANE_DEFAULTS, hourTicks, layoutDayLane, layoutDayLanes, minuteToY, placeColumns, placeDayLaneItems, placeTicks, type DayLaneEntry, type DayLaneItem, type DayLaneItemContext, type DayLaneLane, type DayLaneLanesLayout, type DayLaneLayout, type DayLaneLayoutOptions, type DayLaneOverflow, type DayLanePlacedItem, type DayLanePlacedTick, type DayLaneSegment, type DayLaneTick, } from "./components/day-lane.js";
+export { buildDayLaneSegments, DAY_LANE_DEFAULTS, hourTicks, layoutDayLane, minuteToY, placeColumns, placeDayLaneItems, placeTicks, type DayLaneEntry, type DayLaneItem, type DayLaneItemContext, type DayLaneLayout, type DayLaneLayoutOptions, type DayLaneOverflow, type DayLanePlacedItem, type DayLanePlacedTick, type DayLaneSegment, type DayLaneTick, } from "./components/day-lane.js";
 export { default as RadioGroup } from "./components/RadioGroup.svelte";
 export type { RadioGroupOption } from "./components/radio-group.js";
 export { default as RefreshControl } from "./components/RefreshControl.svelte";

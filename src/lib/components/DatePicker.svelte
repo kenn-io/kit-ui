@@ -5,6 +5,8 @@
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
+  import DatePhraseInput, { focusOnOpen } from "./DatePhraseInput.svelte";
+  import { parseDatePhrase } from "./date-phrase.js";
   import { formatDayLabel, todayStr, type CalendarNavLabels } from "./date-range.js";
 
   interface Props extends CalendarNavLabels {
@@ -28,6 +30,21 @@
      * locale. (`| undefined` keeps exactOptionalPropertyTypes consumers
      * happy.) */
     locale?: string | undefined;
+    /** Show the text field for typing a date ("tomorrow", "Sep 10",
+     * "last Friday") above the calendar. */
+    textEntry?: boolean;
+    /** Placeholder of the text field. */
+    textEntryPlaceholder?: string;
+    /** Accessible name of the text field. */
+    textEntryLabel?: string;
+    /** The text field's clear button label. */
+    textEntryClearLabel?: string;
+    /** The line under the text field while nothing is typed. */
+    textEntryHint?: string;
+    /** Shown when Enter is pressed on text that isn't a date. */
+    noMatchLabel?: string;
+    /** Shown after the summary while Enter would apply the typed text. */
+    applyLabel?: string;
   }
 
   let {
@@ -41,6 +58,13 @@
     block = false,
     dialogLabel = "Select date",
     locale = undefined,
+    textEntry = true,
+    textEntryPlaceholder = "Type a date",
+    textEntryLabel = "Type a date",
+    textEntryClearLabel = "Clear",
+    textEntryHint = "Type or select a date.",
+    noMatchLabel = "No date matches that. Choose one from the calendar.",
+    applyLabel = "Press Enter to apply",
     ...calendarLabels
   }: Props = $props();
 
@@ -55,6 +79,60 @@
   let month = $state<string>(todayStr());
 
   const label = $derived(value ? formatDayLabel(value, locale) : placeholder);
+
+  // Typed entry. `phrase` is the text; `typed` is the date it parses to
+  // right now, and `preview` is what the calendar shows as the pending
+  // pick. The preview follows valid text and holds while
+  // a phrase is incomplete, so the grid doesn't flicker on every keystroke.
+  // Nothing commits until Enter.
+  let phrase = $state("");
+  let preview = $state<string | null>(null);
+  let noMatch = $state(false);
+  let previewRevision = $state(0);
+
+  const parsed = $derived(parseDatePhrase(phrase, { locale, maxDate }));
+  const typed = $derived(parsed.kind === "date" ? parsed.date : null);
+
+  // Describes what the calendar shows: the current parse, or the preview
+  // held while the text is incomplete, so the line and the grid agree.
+  const summary = $derived.by(() => {
+    if (noMatch) return noMatchLabel;
+    const shown = typed ?? preview;
+    if (!shown) return "";
+    const label = formatDayLabel(shown, locale);
+    // Only the current parse is what Enter applies.
+    return typed && applyLabel ? `${label} ${applyLabel}` : label;
+  });
+
+  function resetPhrase(): void {
+    phrase = "";
+    preview = null;
+    noMatch = false;
+  }
+
+  function handlePhraseInput(): void {
+    noMatch = false;
+    if (phrase.trim() === "") {
+      // Emptied: back to the chosen date's month.
+      const initial = value ?? todayStr();
+      month = maxDate != null && initial > maxDate ? maxDate : initial;
+      preview = null;
+      return;
+    }
+    if (parsed.kind === "range") preview = null;
+    if (!typed) return;
+    preview = typed;
+    previewRevision++;
+    month = typed;
+  }
+
+  function submitPhrase(): void {
+    if (typed) {
+      pick(typed);
+    } else if (phrase.trim() !== "") {
+      noMatch = true;
+    }
+  }
 
   function positionPanel(): void {
     if (!containerEl || !panelEl) return;
@@ -74,6 +152,7 @@
   async function toggleOpen(): Promise<void> {
     if (disabled) return;
     open = !open;
+    resetPhrase();
     if (open) {
       const initial = value ?? todayStr();
       month = maxDate != null && initial > maxDate ? maxDate : initial;
@@ -86,6 +165,7 @@
   }
 
   function pick(date: string): void {
+    resetPhrase();
     open = false;
     onchange(date);
     triggerEl?.focus();
@@ -96,7 +176,10 @@
     const cleanups = [
       dismissable({
         owners: () => [containerEl],
-        dismiss: () => (open = false),
+        dismiss: () => {
+          open = false;
+          resetPhrase();
+        },
         escapeFocus: () => triggerEl,
       }),
       // Drilling into the month or year grid changes the panel's height.
@@ -137,15 +220,36 @@
       role="dialog"
       aria-label={dialogLabel}
     >
-      <Calendar
-        bind:this={calendar}
-        bind:month
-        selected={value ? { from: value, to: value } : null}
-        {maxDate}
-        {...calendarLabels}
-        {locale}
-        onpick={pick}
-      />
+      {#if textEntry}
+        <DatePhraseInput
+          bind:value={phrase}
+          class="kit-date-picker__phrase"
+          placeholder={textEntryPlaceholder}
+          ariaLabel={textEntryLabel}
+          clearLabel={textEntryClearLabel}
+          {summary}
+          hint={textEntryHint}
+          invalid={noMatch}
+          {locale}
+          autofocus={focusOnOpen()}
+          oninput={handlePhraseInput}
+          onsubmit={submitPhrase}
+        />
+      {/if}
+      {#key previewRevision}
+        <Calendar
+          bind:month
+          selected={preview
+            ? { from: preview, to: preview }
+            : value
+              ? { from: value, to: value }
+              : null}
+          {maxDate}
+          {...calendarLabels}
+          {locale}
+          onpick={pick}
+        />
+      {/key}
     </div>
   {/if}
 </div>
@@ -236,6 +340,12 @@
     z-index: var(--z-popover);
     padding: var(--space-4);
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .kit-date-picker__panel :global(.kit-date-picker__phrase) {
+    align-self: stretch;
   }
 </style>

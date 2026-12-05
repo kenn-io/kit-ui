@@ -88,6 +88,7 @@ export { default as ProviderBrandMark } from "./components/ProviderBrandMark.sve
 export { default as ProviderButton } from "./components/ProviderButton.svelte";
 export type { ProviderBrand } from "./components/provider-brand.js";
 export { default as DatePicker } from "./components/DatePicker.svelte";
+export { default as DatePhraseInput, focusOnOpen } from "./components/DatePhraseInput.svelte";
 export { default as DateRangePicker } from "./components/DateRangePicker.svelte";
 export {
   activityStep,
@@ -96,6 +97,7 @@ export {
   DEFAULT_RANGE_PRESETS,
   localDateStr,
   monthGridDates,
+  formatDayLabel,
   monthLabels,
   periodBounds,
   presetRange,
@@ -114,30 +116,11 @@ export {
   type RangeSelection,
   type RelativeSelection,
 } from "./components/date-range.js";
-export { default as DayLane } from "./components/DayLane.svelte";
 export {
-  buildDayLaneSegments,
-  DAY_LANE_DEFAULTS,
-  hourTicks,
-  layoutDayLane,
-  layoutDayLanes,
-  minuteToY,
-  placeColumns,
-  placeDayLaneItems,
-  placeTicks,
-  type DayLaneEntry,
-  type DayLaneItem,
-  type DayLaneItemContext,
-  type DayLaneLane,
-  type DayLaneLanesLayout,
-  type DayLaneLayout,
-  type DayLaneLayoutOptions,
-  type DayLaneOverflow,
-  type DayLanePlacedItem,
-  type DayLanePlacedTick,
-  type DayLaneSegment,
-  type DayLaneTick,
-} from "./components/day-lane.js";
+  parseDatePhrase,
+  type DatePhraseOptions,
+  type DatePhraseResult,
+} from "./components/date-phrase.js";
 export { default as RadioGroup } from "./components/RadioGroup.svelte";
 export type { RadioGroupOption } from "./components/radio-group.js";
 export { default as RefreshControl } from "./components/RefreshControl.svelte";

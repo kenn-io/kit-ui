@@ -6,7 +6,9 @@ interface Props extends CalendarNavLabels {
     month?: string;
     /** Inclusive range to highlight (e.g. the current selection). */
     selected?: DateRange | null;
-    /** Called with the picked date (YYYY-MM-DD) on click, Enter, or Space. */
+    /** Separate days to show selected, each on its own (no band). */
+    selectedDates?: readonly string[] | null;
+    /** Called with the clicked date (YYYY-MM-DD). */
     onpick?: (date: string) => void;
     /** Dates after this are disabled (still focusable, never picked);
      * paging into fully-later months is blocked. */

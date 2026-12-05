@@ -5,7 +5,8 @@
  * - relative: a rolling window ending today (last N days; days === 0 means
  *   "all", anchored to `earliestDate`).
  * - calendar: a single day/week/month period the user can step through.
- * - custom: an explicit from/to span.
+ * - custom: an explicit from/to span, or (with DateRangePicker's
+ *   `dateSets`) a set of separate days in `dates` that `from`/`to` bound.
  */
 export type RangeMode = "relative" | "calendar" | "custom";
 export type WeekStart = "monday" | "sunday";
@@ -24,6 +25,12 @@ export interface CustomSelection {
     mode: "custom";
     from: string;
     to: string;
+    /** Only from a DateRangePicker with `dateSets`: the separate days a set
+     * phrase picked ("last 3 Fridays"), ascending, from `from` to `to`.
+     * Absent for an ordinary span. */
+    dates?: string[] | undefined;
+    /** The set's name for display ("Fridays"), alongside `dates`. */
+    label?: string | undefined;
 }
 export type RangeSelection = RelativeSelection | CalendarSelection | CustomSelection;
 export interface DateRange {
@@ -56,6 +63,8 @@ export interface RangePreset {
     days: number;
 }
 export declare const DEFAULT_RANGE_PRESETS: RangePreset[];
+/** Parse and format civil dates without local timezone transitions. */
+export declare function parseDate(date: string): Date;
 /** Format a Date as a local-timezone YYYY-MM-DD string. */
 export declare function localDateStr(d: Date): string;
 /** Local date string for `n` days before today. */
@@ -101,15 +110,19 @@ export declare function dayGridKeyTarget(key: string, from: string, options?: {
     weekStart?: WeekStart;
     rtl?: boolean;
 }): string | null;
+export declare function addDays(anchor: string, days: number): string;
 /**
  * The 42 dates (six weeks, Monday-first by default) covering `anchor`'s month — the
  * cells of a fixed-height month grid. Leading/trailing dates belong to the
  * adjacent months.
  */
 export declare function monthGridDates(anchor: string, weekStart?: WeekStart): string[];
-/** Configurable first weekday, Monday by default. Weekday column labels ("Mon", …, or
- * "M", … with `style` "narrow"). `locale` is a BCP 47 tag; omitted = the browser locale. */
-export declare function weekdayLabels(locale?: string, weekStart?: WeekStart, style?: "short" | "narrow"): string[];
+/** Store `value` under `key` in a size-capped cache (FIFO eviction) and
+ * return it. Shared with date-phrase.ts's locale word tables. */
+export declare function capped<V>(cache: Map<string, V>, key: string, value: V): V;
+/** Configurable first weekday, Monday by default. Weekday column labels ("Mon", …). `locale` is a BCP 47 tag;
+ * omitted = the browser locale. */
+export declare function weekdayLabels(locale?: string, weekStart?: WeekStart): string[];
 /** January-first month labels ("Jan"/"January", …). `locale` omitted = the
  * browser locale. */
 export declare function monthLabels(style: "short" | "long", locale?: string): string[];
@@ -134,7 +147,8 @@ export declare function formatDayCellLabel(anchor: string, locale?: string): str
 /** "June 2026" style label for a month anchor. `locale` omitted = the
  * browser locale. */
 export declare function formatMonthLabel(anchor: string, locale?: string): string;
-/** Shade step for a day's activity count, from 0 (none) to 4 (busiest),
- * relative to `max`, the busiest count in view: each step covers a quarter
- * of `max`, and any count above zero gets at least step 1. */
-export declare function activityStep(count: number, max: number): 0 | 1 | 2 | 3 | 4;
+/** Inclusive number of days from `from` to `to` (both YYYY-MM-DD). */
+export declare function daysInRange(from: string, to: string): number;
+/** "Sep 10 – Oct 20, 2026" (or "Sep 10, 2026" for one day) in the locale's
+ * own range format. `locale` omitted = the browser locale. */
+export declare function formatDateRangeLabel(from: string, to: string, locale?: string): string;
