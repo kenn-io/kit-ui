@@ -41,10 +41,11 @@ interface CountFormats {
  * table cell, and building an Intl.NumberFormat is the expensive part. */
 const countFormats = new Map<string, CountFormats>();
 
-/** Formats a count or token total in one shape for a whole app: below 1,000
- * the plain number ("516"), from 1,000 the compact form with exactly one
- * decimal ("7.9K", "18.0K", "1.0M"). The fixed decimal keeps a column of
- * counts aligned, and a column never mixes full and compact forms.
+/** Formats a count or token total in the app language. Below 1,000, use the
+ * plain number ("516"). Larger values use a compact unit with exactly one
+ * decimal ("7.9K", "18.0K", "1.0M") when the locale provides one.
+ * Without a compact unit, keep the plain number: Chinese and Japanese
+ * show "1,184", while 12,000 becomes "1.2万".
  * `locale` defaults to the browser's; pass the app language to follow it. */
 export function formatCount(value: number, locale?: string): string {
   const key = locale ?? "";
@@ -60,9 +61,10 @@ export function formatCount(value: number, locale?: string): string {
     };
     countFormats.set(key, formats);
   }
-  return Math.abs(value) < COMPACT_COUNT_THRESHOLD
-    ? formats.standard.format(value)
-    : formats.compact.format(value);
+  if (Math.abs(value) < COMPACT_COUNT_THRESHOLD) return formats.standard.format(value);
+  const parts = formats.compact.formatToParts(value);
+  if (!parts.some((part) => part.type === "compact")) return formats.standard.format(value);
+  return parts.map((part) => part.value).join("");
 }
 
 /** Formats a token count as a compact string (e.g. "850", "1.2k", "3.5M"). */

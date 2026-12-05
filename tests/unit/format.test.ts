@@ -19,14 +19,17 @@ describe("formatCount", () => {
   });
 
   test("follows the locale it is given", () => {
-    expect(formatCount(18_000, "de")).toBe(
-      new Intl.NumberFormat("de", {
-        notation: "compact",
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
-      }).format(18_000),
-    );
-    expect(formatCount(18_000, "de")).not.toBe(formatCount(18_000, "en"));
+    expect(formatCount(18_000, "fr")).toBe("18,0\u00a0k");
+    expect(formatCount(18_000, "fr")).not.toBe(formatCount(18_000, "en"));
+  });
+
+  test("stays plain where the locale has no compact unit for the value", () => {
+    // Chinese and Japanese compact from 10,000 (万), German from a million.
+    expect(formatCount(1_184, "zh-CN")).toBe("1,184");
+    expect(formatCount(9_999, "ja")).toBe("9,999");
+    expect(formatCount(18_000, "de")).toBe("18.000");
+    expect(formatCount(12_000, "zh-CN")).toBe("1.2万");
+    expect(formatCount(1_500_000, "de")).toBe("1,5\u00a0Mio.");
   });
 });
 
