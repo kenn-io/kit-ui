@@ -190,6 +190,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   await gotoPage(page, "split-resize");
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
+  const end = page.getByRole("separator", { name: "Resize right pane" });
   const vertical = page.getByRole("separator", { name: "Resize top pane" });
 
   const lineStyle = (el: typeof horizontal) =>
@@ -205,6 +206,8 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
         hostBg: host.backgroundColor,
         width: before.width,
         height: before.height,
+        left: before.left,
+        slot: host.width,
         bg: before.backgroundColor,
         accent,
       };
@@ -214,7 +217,10 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   const hRest = await lineStyle(horizontal);
   expect(hRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(hRest.width).toBe("1px");
+  expect(hRest.left).toBe("0px");
   expect(hRest.bg).not.toBe(hRest.accent);
+  const endRest = await lineStyle(end);
+  expect(parseFloat(endRest.left) + parseFloat(endRest.width)).toBe(parseFloat(endRest.slot));
 
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
@@ -232,6 +238,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await expect.poll(async () => (await lineStyle(horizontal)).width).toBe("2px");
   const hHover = await lineStyle(horizontal);
+  expect(hHover.left).toBe("0px");
   expect(hHover.bg).not.toBe(hRest.bg);
   expect(hHover.bg).not.toBe(hHover.accent);
 
@@ -241,4 +248,17 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   expect((await lineStyle(horizontal)).width).toBe("2px");
   await expect(horizontal).toHaveCSS("width", "4px");
   await page.mouse.up();
+  await end.hover();
+  await expect.poll(async () => (await lineStyle(end)).width).toBe("2px");
+  const endHover = await lineStyle(end);
+  expect(parseFloat(endHover.left) + parseFloat(endHover.width)).toBe(parseFloat(endHover.slot));
+
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const startLine = await lineStyle(horizontal);
+  const endLine = await lineStyle(end);
+  expect(parseFloat(startLine.left) + parseFloat(startLine.width)).toBe(parseFloat(startLine.slot));
+  expect(endLine.left).toBe("0px");
 });
