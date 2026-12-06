@@ -1430,24 +1430,27 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - 1 - row.x - row.width, 0);
   expect(footer.x).toBe(row.x);
   expect(footer.width).toBe(row.width);
+  const navIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
+  const footerIcon = (await page.locator(".kit-app-sidebar__footer svg").first().boundingBox())!;
+  expect(Math.abs(navIcon.x - footerIcon.x)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1024, height: 800 });
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
-});
 
-test("footer glyphs align with navigation in the sidebar and drawer", async ({ page }) => {
-  for (const width of [1440, 760]) {
-    await open(page, "home", width);
-    if (width === 760) {
-      await page.getByRole("button", { name: "Open navigation" }).click();
-      const drawer = page.getByRole("dialog", { name: "Navigation" });
-      const row = (await drawer.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
-      const panel = (await drawer.locator(".kit-app-sidebar__panel").boundingBox())!;
-      expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - row.x - row.width, 0);
-    }
-    const navIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
-    const footerIcon = (await page.locator(".kit-app-sidebar__footer svg").first().boundingBox())!;
-    expect(Math.abs(navIcon.x - footerIcon.x)).toBeLessThanOrEqual(1);
-  }
+  await open(page, "home", 760);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  const drawerRow = (await drawer.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
+  const drawerPanel = (await drawer.locator(".kit-app-sidebar__panel").boundingBox())!;
+  expect(drawerRow.x - drawerPanel.x).toBeCloseTo(
+    drawerPanel.x + drawerPanel.width - drawerRow.x - drawerRow.width,
+    0,
+  );
+  const drawerIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
+  const drawerFooterIcon = (await page
+    .locator(".kit-app-sidebar__footer svg")
+    .first()
+    .boundingBox())!;
+  expect(Math.abs(drawerIcon.x - drawerFooterIcon.x)).toBeLessThanOrEqual(1);
 });
