@@ -13,8 +13,8 @@
     surface?: ButtonSurface;
     size?: ButtonSize;
     type?: "button" | "submit" | "reset";
-    /** Ignored while `busy` is set: a busy button stays focusable and keeps
-     * its resting colors, and becomes disabled when `busy` clears. */
+    /** A busy button stays focusable and keeps its resting colors. When busy
+     * clears, disabled applies with the focus behavior set by focusableWhenDisabled. */
     disabled?: boolean;
     /** Keep a disabled button focusable so its explanation can be reached. */
     focusableWhenDisabled?: boolean;
@@ -78,14 +78,12 @@
   const busyName = $derived(busyLabel ?? ariaLabel ?? label);
 
   // aria-disabled keeps a button focusable, so it still receives
-  // clicks; drop them here. preventDefault also stops a submit button from
-  // submitting its form.
-  function handleClick(event: MouseEvent) {
+  // clicks; stop them before they reach the handler or a clickable parent.
+  function guardClick(event: MouseEvent) {
     if (busy || (disabled && focusableWhenDisabled)) {
       event.preventDefault();
-      return;
+      event.stopPropagation();
     }
-    onclick?.(event);
   }
 
   // Publishes the pointer's element-relative position as --kit-pointer-x/y
@@ -110,7 +108,8 @@
   aria-describedby={ariaDescribedby}
   aria-disabled={busy || (disabled && focusableWhenDisabled) || undefined}
   aria-busy={busy || undefined}
-  onclick={handleClick}
+  onclickcapture={guardClick}
+  {onclick}
   onpointermove={trackPointer}
 >
   {#if children}
@@ -481,7 +480,8 @@
   .kit-button--solid.kit-button--workflow {
     --kit-button-tone: var(--accent-purple);
   }
-  .kit-button.kit-button--solid:where(:disabled, [aria-disabled="true"]:not(.kit-button--busy)) {
+  .kit-button.kit-button--solid:disabled,
+  .kit-button.kit-button--solid[aria-disabled="true"]:not(.kit-button--busy) {
     opacity: 1;
     background: color-mix(in srgb, var(--kit-button-tone) 12%, var(--bg-surface));
     border-color: color-mix(in srgb, var(--kit-button-tone) 24%, var(--disabled-edge));

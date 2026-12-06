@@ -6,10 +6,14 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   const demo = page.locator('[data-demo="focusable-disabled"]');
   const toggle = demo.getByRole("button", { name: "Toggle availability" });
   const button = demo.getByRole("button", { name: "Continue" });
-  const comparison = demo.getByRole("button", { name: "Disabled comparison" });
-  const output = demo.locator("output");
+  const comparison = demo.getByRole("button", { name: "Unavailable comparison" });
+  const outline = demo.getByRole("button", { name: "Outline action" });
+  const outlineComparison = demo.getByRole("button", { name: "Outline comparison" });
+  const output = demo.locator("output").first();
+  const parentClicks = page.getByTestId("parent-clicks");
 
   await toggle.focus();
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
   await expect(button).toHaveAttribute("aria-disabled", "true");
@@ -23,15 +27,42 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
         property,
       ),
     );
+    expect(
+      await outline.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+    ).toBe(
+      await outlineComparison.evaluate(
+        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+        property,
+      ),
+    );
   }
   await button.click({ force: true });
   await button.press("Enter");
   await button.press("Space");
+  await outline.focus();
+  await expect(outline).toBeFocused();
+  await expect(outline).toHaveAttribute("aria-disabled", "true");
+  await demo.getByRole("textbox", { name: "Option" }).press("Enter");
   await expect(output).toHaveText("0");
+  await expect(parentClicks).toHaveText("0");
+  await page.getByRole("switch", { name: "All busy" }).check();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await button.click({ force: true });
+  await button.press("Enter");
+  await expect(output).toHaveText("0");
+  await expect(parentClicks).toHaveText("0");
+  await page.getByRole("switch", { name: "All busy" }).uncheck();
+  await expect(button).not.toHaveAttribute("aria-busy", "true");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await button.click({ force: true });
+  await button.press("Space");
+  await expect(parentClicks).toHaveText("0");
   await toggle.click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await button.click();
   await expect(output).toHaveText("2");
+  await expect(parentClicks).toHaveText("1");
 });
 
 test("kit-control-states preserves native structural controls and shared interaction states", async ({
