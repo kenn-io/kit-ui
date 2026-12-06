@@ -16,6 +16,8 @@
     /** Ignored while `busy` is set: a busy button stays focusable and keeps
      * its resting colors, and becomes disabled when `busy` clears. */
     disabled?: boolean;
+    /** Keep a disabled button focusable so its explanation can be reached. */
+    focusableWhenDisabled?: boolean;
     /** Dims the label and icons under a centered spinner and ignores
      * clicks, keeping the button's size, colors, and focus. Takes precedence
      * over `disabled`. */
@@ -40,6 +42,7 @@
     size = "md",
     type = "button",
     disabled = false,
+    focusableWhenDisabled = false,
     busy = false,
     busyLabel = undefined,
     title = undefined,
@@ -74,11 +77,11 @@
   const restingLabel = $derived(ariaLabel ?? (label && shortLabel ? label : undefined));
   const busyName = $derived(busyLabel ?? ariaLabel ?? label);
 
-  // aria-disabled keeps a busy button focusable, so it still receives
+  // aria-disabled keeps a button focusable, so it still receives
   // clicks; drop them here. preventDefault also stops a submit button from
   // submitting its form.
   function handleClick(event: MouseEvent) {
-    if (busy) {
+    if (busy || (disabled && focusableWhenDisabled)) {
       event.preventDefault();
       return;
     }
@@ -100,12 +103,12 @@
 <button
   {type}
   class={classes}
-  disabled={disabled && !busy}
+  disabled={disabled && !busy && !focusableWhenDisabled}
   {title}
   aria-expanded={ariaExpanded}
   aria-label={busy ? (busyName ?? restingLabel) : restingLabel}
   aria-describedby={ariaDescribedby}
-  aria-disabled={busy || undefined}
+  aria-disabled={busy || (disabled && focusableWhenDisabled) || undefined}
   aria-busy={busy || undefined}
   onclick={handleClick}
   onpointermove={trackPointer}
@@ -478,7 +481,7 @@
   .kit-button--solid.kit-button--workflow {
     --kit-button-tone: var(--accent-purple);
   }
-  .kit-button.kit-button--solid:disabled {
+  .kit-button.kit-button--solid:where(:disabled, [aria-disabled="true"]:not(.kit-button--busy)) {
     opacity: 1;
     background: color-mix(in srgb, var(--kit-button-tone) 12%, var(--bg-surface));
     border-color: color-mix(in srgb, var(--kit-button-tone) 24%, var(--disabled-edge));

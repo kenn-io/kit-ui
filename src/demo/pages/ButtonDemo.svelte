@@ -26,6 +26,8 @@
   let allBusy = $state(false);
   let runningKeys = $state<string[]>([]);
   let busyRuns = $state(0);
+  let unavailable = $state(true);
+  let submissions = $state(0);
 
   function runTask(key: string) {
     busyRuns += 1;
@@ -84,6 +86,34 @@
   <Button label="Close" tone="danger" surface="outline" />
   <Button label="Delete" tone="danger" surface="solid" />
   <Button label="Run workflow" tone="workflow" surface="soft" />
+</DemoSection>
+
+<DemoSection
+  title="Focusable disabled button"
+  code={`<Button label="Continue" disabled focusableWhenDisabled ariaDescribedby="reason" />`}
+>
+  <form
+    onsubmit={(event) => {
+      event.preventDefault();
+      submissions += 1;
+    }}
+    data-demo="focusable-disabled"
+  >
+    <button type="button" onclick={() => (unavailable = !unavailable)}>Toggle availability</button>
+    <Button
+      label="Continue"
+      type="submit"
+      tone="info"
+      surface="solid"
+      disabled={unavailable}
+      focusableWhenDisabled
+      ariaDescribedby="unavailable-reason"
+      onclick={() => (submissions += 1)}
+    />
+    <Button label="Disabled comparison" tone="info" surface="solid" disabled />
+    <p id="unavailable-reason">Choose an option first.</p>
+    <output>{submissions}</output>
+  </form>
 </DemoSection>
 
 <DemoSection

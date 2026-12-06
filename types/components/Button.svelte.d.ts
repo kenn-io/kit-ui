@@ -9,6 +9,8 @@ interface Props {
     /** Ignored while `busy` is set: a busy button stays focusable and keeps
      * its resting colors, and becomes disabled when `busy` clears. */
     disabled?: boolean;
+    /** Keep a disabled button focusable so its explanation can be reached. */
+    focusableWhenDisabled?: boolean;
     /** Dims the label and icons under a centered spinner and ignores
      * clicks, keeping the button's size, colors, and focus. Takes precedence
      * over `disabled`. */

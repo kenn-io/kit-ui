@@ -1,6 +1,39 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
 
+test("a focusable disabled button exposes its reason and blocks activation", async ({ page }) => {
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  const toggle = demo.getByRole("button", { name: "Toggle availability" });
+  const button = demo.getByRole("button", { name: "Continue" });
+  const comparison = demo.getByRole("button", { name: "Disabled comparison" });
+  const output = demo.locator("output");
+
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toHaveAccessibleDescription("Choose an option first.");
+  for (const property of ["color", "background-color", "border-color", "opacity"]) {
+    expect(
+      await button.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+    ).toBe(
+      await comparison.evaluate(
+        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+        property,
+      ),
+    );
+  }
+  await button.click({ force: true });
+  await button.press("Enter");
+  await button.press("Space");
+  await expect(output).toHaveText("0");
+  await toggle.click();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  await button.click();
+  await expect(output).toHaveText("2");
+});
+
 test("kit-control-states preserves native structural controls and shared interaction states", async ({
   page,
 }) => {
