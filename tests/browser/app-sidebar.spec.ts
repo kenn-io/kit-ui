@@ -1432,7 +1432,7 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(footer.width).toBe(row.width);
   const navIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
   const footerIcon = (await page.locator(".kit-app-sidebar__footer svg").first().boundingBox())!;
-  expect(Math.abs(navIcon.x - footerIcon.x)).toBeLessThanOrEqual(1);
+  expect(footerIcon.x).toBeCloseTo(navIcon.x, 1);
   await page.setViewportSize({ width: 1024, height: 800 });
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
@@ -1452,5 +1452,5 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
     .locator(".kit-app-sidebar__footer svg")
     .first()
     .boundingBox())!;
-  expect(Math.abs(drawerIcon.x - drawerFooterIcon.x)).toBeLessThanOrEqual(1);
+  expect(drawerFooterIcon.x).toBeCloseTo(drawerIcon.x, 1);
 });
