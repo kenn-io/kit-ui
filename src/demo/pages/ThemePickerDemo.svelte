@@ -22,7 +22,7 @@ import "@kenn-io/kit-ui/themes.css";
 
 <DemoSection
   title="Owned by the app"
-  description="With a value, the picker only reports the choice. Use this when a host's settings own the theme. A host that declines a request keeps its value, and the picker goes back to it."
+  description="With a value, the picker only reports the choice. Use this when a host's settings own the theme. A host can also set the selected card fill. This example uses a stronger fill in dark mode. A host that declines a request keeps its value, and the picker goes back to it."
   code={`<ThemePicker value={choice} onchange={(name) => (choice = name)} defaultTheme={null} />`}
 >
   <div class="picker" data-testid="owned-picker">
@@ -50,6 +50,10 @@ import "@kenn-io/kit-ui/themes.css";
     gap: var(--space-4);
     width: 100%;
     max-width: 640px;
+  }
+
+  :global(.dark) .picker[data-testid="owned-picker"] {
+    --kit-theme-picker-selected-fill: color-mix(in srgb, var(--accent-blue) 16%, var(--bg-surface));
   }
 
   .readout {

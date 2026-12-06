@@ -134,7 +134,7 @@
     flex-direction: column;
     gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-3);
+    padding: var(--space-4);
     box-sizing: border-box;
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-default);
@@ -152,7 +152,10 @@
   /* Declared after :hover so the chosen card holds its tint. */
   .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
     border-color: var(--accent-blue);
-    background: color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface));
+    background: var(
+      --kit-theme-picker-selected-fill,
+      color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface))
+    );
     box-shadow: 0 0 0 1px var(--accent-blue);
   }
 
@@ -231,6 +234,23 @@
     font-weight: var(--font-weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  @media (forced-colors: active) {
+    .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
+      background: Highlight;
+      color: HighlightText;
+    }
+
+    .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
+      forced-color-adjust: none;
+      color: HighlightText;
+    }
+
+    .kit-theme-picker__swatch,
+    .kit-theme-picker__sheet {
+      border-color: CanvasText;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

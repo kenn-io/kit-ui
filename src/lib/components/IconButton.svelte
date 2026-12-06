@@ -1,7 +1,7 @@
 <script module lang="ts">
-  import type { IconButtonSize, IconButtonTone } from "./icon-button.js";
+  import type { IconButtonSize, IconButtonSurface, IconButtonTone } from "./icon-button.js";
 
-  export type { IconButtonSize, IconButtonTone };
+  export type { IconButtonSize, IconButtonSurface, IconButtonTone };
 </script>
 
 <script lang="ts">
@@ -17,6 +17,8 @@
     size?: IconButtonSize;
     /** Accent applied on hover (and to the pressed state). */
     tone?: IconButtonTone;
+    /** Outline row actions; ghost is suited to toolbars. */
+    surface?: IconButtonSurface;
     disabled?: boolean;
     /** Keep the button focusable while exposing and enforcing an unavailable state. */
     ariaDisabled?: boolean;
@@ -47,6 +49,7 @@
     title = undefined,
     size = "md",
     tone = "neutral",
+    surface = "ghost",
     disabled = false,
     ariaDisabled = false,
     ariaExpanded = undefined,
@@ -70,6 +73,7 @@
     "kit-control-states",
     `kit-icon-button--${size}`,
     `kit-icon-button--${tone}`,
+    `kit-icon-button--${surface}`,
     className,
   ]}
   {disabled}
@@ -110,6 +114,14 @@
       background var(--transition-fast) var(--transition-ease, ease),
       color var(--transition-fast) var(--transition-ease, ease),
       box-shadow var(--transition-fast) var(--transition-ease, ease);
+  }
+
+  .kit-icon-button--outline {
+    box-sizing: border-box;
+    border: var(--border-width, 1px) solid var(--border-default);
+    /* The edge replaces the raised depth at rest. */
+    box-shadow: none;
+    color: var(--text-secondary);
   }
 
   .kit-icon-button--sm {

@@ -32,6 +32,10 @@ modes.
 | `ariaLabel`    | `string`                         | `"Theme"`              | Accessible name for the radio group                                                          |
 | `class`        | `string`                         | `""`                   |                                                                                              |
 
+## Styling
+
+Set `--kit-theme-picker-selected-fill` to change the selected card background.
+
 ## Notes
 
 - **An app with its own default look** passes `defaultTheme` with that

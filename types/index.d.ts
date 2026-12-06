@@ -44,7 +44,7 @@ export { default as FlashBanner } from "./components/FlashBanner.svelte";
 export { default as HarnessIcon } from "./components/HarnessIcon.svelte";
 export { HARNESS_ICONS, harnessIconInfo, isHarnessIconId, type HarnessIconId, type HarnessIconInfo, } from "./components/harness-icon.js";
 export { default as IconButton } from "./components/IconButton.svelte";
-export type { IconButtonSize, IconButtonTone } from "./components/icon-button.js";
+export type { IconButtonSize, IconButtonSurface, IconButtonTone, } from "./components/icon-button.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";

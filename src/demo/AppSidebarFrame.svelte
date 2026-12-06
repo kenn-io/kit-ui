@@ -117,7 +117,7 @@
 <svelte:window onpopstate={() => (address = new URL(location.href))} />
 
 {#snippet themeFooter({ rail }: { rail: boolean; drawer: boolean })}
-  <ThemeToggle size={rail ? "md" : "sm"} />
+  <ThemeToggle size={rail ? "md" : "sm"} class={rail ? "" : "frame__theme-toggle"} />
 {/snippet}
 
 <div class="frame">
@@ -179,6 +179,11 @@
     font-size: var(--font-size-xl);
     font-weight: var(--font-weight-semibold, 600);
     text-decoration: none;
+  }
+
+  /* Center the 24px toggle on the navigation's 16px icon column. */
+  .frame :global(.frame__theme-toggle) {
+    margin-inline-start: var(--space-1);
   }
 
   .frame__where {
