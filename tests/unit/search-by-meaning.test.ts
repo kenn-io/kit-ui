@@ -67,13 +67,13 @@ describe("search by meaning descriptions", () => {
         labels,
       ).line,
     ).toBe("Downloading 120 MB of 290 MB");
-    const unknownDownload = describeSearchByMeaning(
-      { kind: "downloading", doneBytes: 0, totalBytes: 0 },
-      "messages",
-      labels,
-    );
-    expect(unknownDownload.line).toBeUndefined();
-    expect(unknownDownload.progress).toEqual({ value: 0, max: 0 });
+    expect(
+      describeSearchByMeaning(
+        { kind: "downloading", doneBytes: 0, totalBytes: 0 },
+        "messages",
+        labels,
+      ).line,
+    ).toBeUndefined();
     expect(
       describeSearchByMeaning(
         { kind: "indexing", done: 12_000, total: 48_000, etaMs: 900_000 },

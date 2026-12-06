@@ -108,23 +108,21 @@ export function describeSearchByMeaning(
     case "on":
       return { chip: labels.on, tone: "success" };
     case "downloading": {
-      const line =
+      // A total of 0 is unknown and shows no count.
+      const parts: string[] =
         state.totalBytes > 0
           ? [
               fill(labels.downloading, {
                 done: formatSize(state.doneBytes, locale),
                 total: formatSize(state.totalBytes, locale),
               }),
-              labels.meanwhile,
             ]
-              .filter(Boolean)
-              .join(" · ")
-          : labels.meanwhile;
+          : [];
+      if (labels.meanwhile) parts.push(labels.meanwhile);
       return {
         chip: labels.turningOn,
         tone: "info",
-        // A total of 0 is unknown and shows no count.
-        line: line || undefined,
+        line: parts.join(" · ") || undefined,
         progress: { value: state.doneBytes, max: state.totalBytes },
       };
     }
