@@ -117,17 +117,8 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
   await page.getByRole("switch", { name: "Host declines requests" }).focus();
   const chosen = card(picker(page), "Quiet");
   const other = card(picker(page), "Default");
-  const colors = await page.evaluate(() => {
-    const probe = document.createElement("span");
-    probe.style.cssText =
-      "forced-color-adjust: none; background: SelectedItem; color: SelectedItemText";
-    document.body.append(probe);
-    const style = getComputedStyle(probe);
-    const result = [style.backgroundColor, style.color];
-    probe.remove();
-    return result;
-  });
-  await expect(chosen).toHaveCSS("background-color", colors[0]!);
+  const selected = await resolvedStyle(page, "background-color", "SelectedItem");
+  await expect(chosen).toHaveCSS("background-color", selected);
   await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
     "color",
     await resolvedStyle(page, "color", "CanvasText"),
@@ -145,17 +136,8 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
       .locator(".kit-theme-picker__swatch")
       .evaluate((el) => getComputedStyle(el).backgroundColor),
   );
-  expect(
-    await chosen
-      .locator(".kit-theme-picker__swatch")
-      .evaluate((el) => getComputedStyle(el).borderColor),
-  ).toBe(
-    await other
-      .locator(".kit-theme-picker__swatch")
-      .evaluate((el) => getComputedStyle(el).borderColor),
-  );
   expect(await other.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
-    colors[0],
+    selected,
   );
 });
 

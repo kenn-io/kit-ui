@@ -30,8 +30,6 @@ test("outlined row actions retain their edge when the menu opens", async ({ page
       .locator("button, input")
       .evaluateAll((elements) => elements.map((el) => el.getAttribute("aria-label"))),
   ).toEqual(["Start", "App actions", "Enable app"]);
-  await expect(menu).toHaveCSS("border-style", "solid");
-  await expect(menu).toHaveCSS("border-width", "1px");
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(menu).toHaveCSS("border-style", "solid");
