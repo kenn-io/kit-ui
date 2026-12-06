@@ -134,7 +134,7 @@
     flex-direction: column;
     gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-3);
+    padding: var(--space-4);
     box-sizing: border-box;
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-default);
@@ -154,7 +154,7 @@
     border-color: var(--accent-blue);
     background: var(
       --kit-theme-picker-selected-fill,
-      color-mix(in srgb, var(--accent-blue) 4%, var(--bg-surface))
+      color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface))
     );
     box-shadow: 0 0 0 1px var(--accent-blue);
   }
@@ -191,7 +191,7 @@
     box-sizing: border-box;
     overflow: hidden;
     background: var(--kit-theme-picker-canvas);
-    border: 1px solid color-mix(in srgb, var(--kit-theme-picker-ink) 16%, transparent);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-sm);
   }
 

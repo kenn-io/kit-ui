@@ -168,3 +168,29 @@ test("a host can strengthen the selected card fill in dark mode", async ({ page 
     await normal.evaluate((el) => getComputedStyle(el).backgroundColor),
   );
 });
+
+test("theme cards leave eight pixels around their contents", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  await expect(card(picker(page), "Default")).toHaveCSS("padding", "8px");
+});
+
+test("theme preview frames use the shared border color", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  await expect(card(picker(page), "Default").locator(".kit-theme-picker__swatch")).toHaveCSS(
+    "border-top-color",
+    await resolvedStyle(page, "border-top-color", "var(--border-default)"),
+  );
+});
+
+test("the selected card keeps the default light tint", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  await page.getByRole("radio", { name: "Light", exact: true }).click();
+  await expect(card(picker(page), "Default")).toHaveCSS(
+    "background-color",
+    await resolvedStyle(
+      page,
+      "background-color",
+      "color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface))",
+    ),
+  );
+});
