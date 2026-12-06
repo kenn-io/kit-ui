@@ -137,7 +137,7 @@
   function isSequentiallyFocusable(element: HTMLElement): boolean {
     return (
       element.tabIndex >= 0 &&
-      !element.matches(':disabled, [aria-disabled="true"]') &&
+      !element.matches(":disabled") &&
       element.getClientRects().length > 0 &&
       getComputedStyle(element).visibility !== "hidden"
     );

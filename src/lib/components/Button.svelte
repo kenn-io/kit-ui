@@ -86,7 +86,7 @@
   }
 
   function handleClick(event: MouseEvent) {
-    if (busy) {
+    if (busy || (disabled && focusableWhenDisabled)) {
       event.preventDefault();
       return;
     }
@@ -494,6 +494,13 @@
     border-color: color-mix(in srgb, var(--kit-button-tone) 24%, var(--disabled-edge));
     color: color-mix(in srgb, var(--kit-button-tone) 18%, var(--disabled-ink));
     box-shadow: none;
+  }
+
+  @media (forced-colors: active) {
+    .kit-button.kit-button--solid[aria-disabled="true"]:not(.kit-button--busy) {
+      color: GrayText;
+      border-color: GrayText;
+    }
   }
 
   /* Success soft — approve. Toned soft/outline ink mixes 72% toward

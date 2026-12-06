@@ -1,6 +1,26 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
 
+test("focusable disabled solid buttons match native disabled colors in forced colors", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  const button = demo.getByRole("button", { name: "Continue" });
+  const comparison = demo.getByRole("button", { name: "Unavailable comparison" });
+  for (const property of ["color", "border-color", "background-color"]) {
+    expect(
+      await button.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+    ).toBe(
+      await comparison.evaluate(
+        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+        property,
+      ),
+    );
+  }
+});
+
 test("a focusable disabled button blocks native ancestor click listeners", async ({ page }) => {
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="focusable-disabled"]');
