@@ -170,6 +170,13 @@ test("selected card fill uses the default and host colors", async ({ page }) => 
       "color-mix(in srgb, var(--accent-blue) 16%, var(--bg-surface))",
     ),
   );
+  const sheetBorder = await owned
+    .locator(".kit-theme-picker__sheet")
+    .evaluate((element) => getComputedStyle(element).borderTopColor);
+  await expect(owned.locator(".kit-theme-picker__swatch")).toHaveCSS(
+    "border-top-color",
+    sheetBorder,
+  );
 });
 
 test("theme cards space and frame their previews", async ({ page }) => {
