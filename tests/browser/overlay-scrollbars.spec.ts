@@ -800,19 +800,27 @@ test("RTL horizontal ScrollBox and self-mode containers place thumbs at the righ
   });
   await expect(selfXTrack).toHaveAttribute("data-visible", "true");
 
-  const alignment = await selfRtl.evaluate((vp) => {
-    const vpRect = vp.getBoundingClientRect();
-    const xRect = vp.querySelector('[data-kit-scrollbar="x"]')!.getBoundingClientRect();
-    const yRect = vp.querySelector('[data-kit-scrollbar="y"]')!.getBoundingClientRect();
-    return {
-      xInsideLeft: xRect.left >= vpRect.left - 1,
-      xInsideRight: xRect.right <= vpRect.right + 1,
-      yAlignedRight: Math.abs(vpRect.right - yRect.right) <= 3,
-    };
-  });
-  expect(alignment.xInsideLeft).toBe(true);
-  expect(alignment.xInsideRight).toBe(true);
-  expect(alignment.yAlignedRight).toBe(true);
+  // Programmatic scrollLeft fires the native scroll event asynchronously on the
+  // next frame, and visibility="always" keeps data-visible="true" throughout, so
+  // wait for self-mode track repositioning before reading bounding boxes.
+  await expect
+    .poll(() =>
+      selfRtl.evaluate((vp) => {
+        const vpRect = vp.getBoundingClientRect();
+        const xRect = vp.querySelector('[data-kit-scrollbar="x"]')!.getBoundingClientRect();
+        const yRect = vp.querySelector('[data-kit-scrollbar="y"]')!.getBoundingClientRect();
+        return {
+          xInsideLeft: xRect.left >= vpRect.left - 1,
+          xInsideRight: xRect.right <= vpRect.right + 1,
+          yAlignedRight: Math.abs(vpRect.right - yRect.right) <= 3,
+        };
+      }),
+    )
+    .toEqual({
+      xInsideLeft: true,
+      xInsideRight: true,
+      yAlignedRight: true,
+    });
 
   const selfThumbBox = (await selfXThumb.boundingBox())!;
   await page.mouse.move(
