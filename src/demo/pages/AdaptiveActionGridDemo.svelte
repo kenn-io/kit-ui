@@ -29,6 +29,7 @@
   let longFilterLabel = $state(false);
   let archiveIncluded = $state(false);
   let reverseItems = $state(false);
+  let unavailableFirst = $state(false);
   let requiredQuery = $state("");
   let validationOpen = $state(false);
   let frame = $state<AdaptiveActionGridFrame>("none");
@@ -54,7 +55,7 @@
   const activeFilters = $derived(Number(projectActive) + Number(modelActive));
   const actionItems = $derived.by(() => {
     const next: AdaptiveActionGridItem[] = [
-      { id: "state", content: stateSelector },
+      { id: "state", content: unavailableFirst ? unavailableAction : stateSelector },
       { id: "project", content: projectFilter },
       { id: "model", content: modelFilter },
       { id: "refresh", content: refreshAction },
@@ -103,6 +104,10 @@
 
 {#snippet filledLabels()}
   <Button label="Labels" />
+{/snippet}
+
+{#snippet unavailableAction()}
+  <Button label="Unavailable" disabled focusableWhenDisabled />
 {/snippet}
 
 {#snippet stateSelector()}
@@ -328,6 +333,12 @@
       <Button
         label={archiveIncluded ? "Remove archive action" : "Add archive action"}
         onclick={() => (archiveIncluded = !archiveIncluded)}
+      />
+    </div>
+    <div class="parameter-control">
+      <Button
+        label="Toggle unavailable first action"
+        onclick={() => (unavailableFirst = !unavailableFirst)}
       />
     </div>
     <div class="parameter-control">

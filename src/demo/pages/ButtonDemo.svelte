@@ -6,6 +6,7 @@
   import {
     Button,
     showFlash,
+    TextInput,
     Toggle,
     type ButtonSize,
     type ButtonSurface,
@@ -26,6 +27,8 @@
   let allBusy = $state(false);
   let runningKeys = $state<string[]>([]);
   let busyRuns = $state(0);
+  let unavailable = $state(true);
+  let submissions = $state(0);
 
   function runTask(key: string) {
     busyRuns += 1;
@@ -84,6 +87,43 @@
   <Button label="Close" tone="danger" surface="outline" />
   <Button label="Delete" tone="danger" surface="solid" />
   <Button label="Run workflow" tone="workflow" surface="soft" />
+</DemoSection>
+
+<DemoSection
+  title="Focusable disabled button"
+  code={`<Button label="Continue" disabled focusableWhenDisabled ariaDescribedby="reason" />`}
+>
+  <form
+    onsubmit={(event) => {
+      event.preventDefault();
+      submissions += 1;
+    }}
+    data-demo="focusable-disabled"
+  >
+    <div class="focusable-demo__settings">
+      <Toggle label="Unavailable" bind:checked={unavailable} />
+      <TextInput ariaLabel="Option" placeholder="Option" />
+    </div>
+    <div class="focusable-demo__actions">
+      <Button
+        label="Continue"
+        type="submit"
+        tone="info"
+        surface="solid"
+        disabled={unavailable}
+        focusableWhenDisabled
+        busy={allBusy}
+        ariaDescribedby="unavailable-reason"
+      />
+      <Button label="Solid disabled" tone="info" surface="solid" disabled />
+      <Button label="Outline action" disabled focusableWhenDisabled />
+      <Button label="Outline disabled" disabled />
+      <Button label="Soft action" surface="soft" disabled focusableWhenDisabled />
+      <Button label="Soft disabled" surface="soft" disabled />
+    </div>
+    <p id="unavailable-reason">Unavailable: Choose an option first.</p>
+    <p>Submissions: <output>{submissions}</output></p>
+  </form>
 </DemoSection>
 
 <DemoSection
@@ -345,6 +385,35 @@
 </DemoSection>
 
 <style>
+  [data-demo="focusable-disabled"] {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 100%;
+  }
+
+  .focusable-demo__settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .focusable-demo__settings :global(.kit-text-input) {
+    flex: 1 1 180px;
+  }
+
+  .focusable-demo__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  [data-demo="focusable-disabled"] p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+  }
+
   .rounded-ends {
     display: grid;
     gap: var(--space-4);

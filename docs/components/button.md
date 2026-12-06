@@ -24,6 +24,7 @@ variants. Extracted from Forge's `ActionButton`.
 | `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths)  |
 | `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                               |
 | `disabled`                                              | `boolean`                                                    | `false`     | Ignored while `busy` is set                                                   |
+| `focusableWhenDisabled`                                 | `boolean`                                                    | `false`     | Keep a disabled button focusable and block activation                         |
 | `busy`                                                  | `boolean`                                                    | `false`     | Spinner over the dimmed label; ignores clicks (see [Busy state](#busy-state)) |
 | `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`           |
 | `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                    |
@@ -31,6 +32,13 @@ variants. Extracted from Forge's `ActionButton`.
 | `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                               |
 | `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                       |
 | `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                       |
+
+Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
+an explanation, such as text referenced by `ariaDescribedby`. The button uses
+`aria-disabled`, keeps its disabled appearance, and blocks clicks and the form
+submission they trigger. While the button is not busy, clicks do not propagate
+to ancestors. A direct `form.requestSubmit()` still submits the form. When
+`busy` is set, the busy state takes precedence and clicks propagate.
 
 ## Busy state
 
@@ -53,8 +61,9 @@ Set `busy` while the button's action runs:
 - `busy` takes precedence over `disabled`. While both are set the button
   renders as busy and stays focusable; when `busy` clears it becomes disabled.
 - It sets `aria-busy` and `aria-disabled` and ignores clicks, including the
-  form submission of a `type="submit"` button. It stays focusable, so keyboard
-  focus is not lost.
+  form submission a click on a `type="submit"` button triggers. Clicks still
+  propagate to ancestors, and a direct `form.requestSubmit()` still submits.
+  It stays focusable, so keyboard focus is not lost.
 - Its accessible name while busy is `busyLabel`, falling back to `ariaLabel`,
   then `label`.
 

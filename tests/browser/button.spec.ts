@@ -1,6 +1,75 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
 
+test("focusable disabled buttons match native disabled colors in forced colors", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  for (const [action, native] of [
+    ["Continue", "Solid disabled"],
+    ["Outline action", "Outline disabled"],
+    ["Soft action", "Soft disabled"],
+  ]) {
+    const button = demo.getByRole("button", { name: action });
+    const comparison = demo.getByRole("button", { name: native });
+    for (const property of ["color", "border-color"]) {
+      expect(
+        await button.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+      ).toBe(
+        await comparison.evaluate(
+          (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+          property,
+        ),
+      );
+    }
+  }
+});
+
+test("a focusable disabled button exposes its reason and blocks activation", async ({ page }) => {
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  const toggle = demo.getByRole("switch", { name: "Unavailable" });
+  const button = demo.getByRole("button", { name: "Continue" });
+  const output = demo.locator("output").first();
+  await demo.evaluate((element) => {
+    element.setAttribute("data-native-clicks", "0");
+    element.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("button")?.textContent?.trim() !== "Continue")
+        return;
+      element.setAttribute(
+        "data-native-clicks",
+        String(Number(element.getAttribute("data-native-clicks")) + 1),
+      );
+    });
+  });
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toHaveAccessibleDescription("Unavailable: Choose an option first.");
+  await button.click({ force: true });
+  await button.press("Enter");
+  await button.press("Space");
+  await demo.getByRole("textbox", { name: "Option" }).press("Enter");
+  await expect(output).toHaveText("0");
+  await expect(demo).toHaveAttribute("data-native-clicks", "0");
+  await page.getByRole("switch", { name: "All busy" }).check();
+  await button.click({ force: true });
+  await button.press("Enter");
+  await button.press("Space");
+  await expect(demo).toHaveAttribute("data-native-clicks", "3");
+  await page.getByRole("switch", { name: "All busy" }).uncheck();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await toggle.uncheck();
+  await expect(button).not.toHaveAttribute("aria-disabled", "true");
+  await button.click();
+  await expect(output).toHaveText("1");
+  await expect(demo).toHaveAttribute("data-native-clicks", "4");
+});
+
 test("kit-control-states preserves native structural controls and shared interaction states", async ({
   page,
 }) => {
@@ -31,7 +100,27 @@ test("kit-control-states preserves native structural controls and shared interac
   await expect(button).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("control-states-element-status")).toHaveText("bound");
 
-  const disabled = page.getByRole("button", { name: "Disabled" });
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  for (const [actionName, comparisonName] of [
+    ["Continue", "Solid disabled"],
+    ["Outline action", "Outline disabled"],
+    ["Soft action", "Soft disabled"],
+  ]) {
+    const action = demo.getByRole("button", { name: actionName });
+    const comparison = demo.getByRole("button", { name: comparisonName });
+    for (const property of ["color", "background-color", "border-color", "opacity"]) {
+      expect(
+        await action.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+      ).toBe(
+        await comparison.evaluate(
+          (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+          property,
+        ),
+      );
+    }
+  }
+
+  const disabled = page.getByRole("button", { name: "Disabled", exact: true });
   await expect(disabled).toHaveCSS("cursor", "not-allowed");
   expect(
     Number(await disabled.evaluate((element) => getComputedStyle(element).opacity)),
