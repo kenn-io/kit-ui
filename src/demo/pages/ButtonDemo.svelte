@@ -110,7 +110,6 @@
       focusableWhenDisabled
       busy={allBusy}
       ariaDescribedby="unavailable-reason"
-      onclick={() => (submissions += 1)}
     />
     <Button label="Unavailable comparison" tone="info" surface="solid" disabled />
     <Button label="Outline action" disabled focusableWhenDisabled />

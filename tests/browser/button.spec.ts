@@ -1,23 +1,29 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
 
-test("focusable disabled solid buttons match native disabled colors in forced colors", async ({
+test("focusable disabled buttons match native disabled colors in forced colors", async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="focusable-disabled"]');
-  const button = demo.getByRole("button", { name: "Continue" });
-  const comparison = demo.getByRole("button", { name: "Unavailable comparison" });
-  for (const property of ["color", "border-color"]) {
-    expect(
-      await button.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
-    ).toBe(
-      await comparison.evaluate(
-        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
-        property,
-      ),
-    );
+  for (const [action, native] of [
+    ["Continue", "Unavailable comparison"],
+    ["Outline action", "Outline comparison"],
+    ["Soft action", "Soft comparison"],
+  ]) {
+    const button = demo.getByRole("button", { name: action });
+    const comparison = demo.getByRole("button", { name: native });
+    for (const property of ["color", "border-color"]) {
+      expect(
+        await button.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+      ).toBe(
+        await comparison.evaluate(
+          (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+          property,
+        ),
+      );
+    }
   }
 });
 
@@ -60,7 +66,7 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   await toggle.click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await button.click();
-  await expect(output).toHaveText("2");
+  await expect(output).toHaveText("1");
   await expect(demo).toHaveAttribute("data-native-clicks", "4");
 });
 

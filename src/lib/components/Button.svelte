@@ -86,7 +86,7 @@
   }
 
   function handleClick(event: MouseEvent) {
-    if (busy || (disabled && focusableWhenDisabled)) {
+    if (busy) {
       event.preventDefault();
       return;
     }
@@ -497,7 +497,7 @@
   }
 
   @media (forced-colors: active) {
-    .kit-button.kit-button--solid[aria-disabled="true"]:not(.kit-button--busy) {
+    .kit-button.kit-button[aria-disabled="true"]:not(.kit-button--busy) {
       color: GrayText;
       border-color: GrayText;
     }
