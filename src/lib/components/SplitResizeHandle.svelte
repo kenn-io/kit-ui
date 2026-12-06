@@ -11,6 +11,8 @@
     ariaLabel: string;
     /** Direction in which the two panes are arranged. */
     orientation?: SplitResizeOrientation;
+    /** Edge of a horizontal pane divider; ignored for vertical and column handles. */
+    edge?: "start" | "end";
     /** `column` draws a 1px line for resizing a table column; its pointer
      * target stays as easy to grab as a pane divider's. */
     variant?: "pane" | "column";
@@ -33,6 +35,7 @@
   let {
     ariaLabel,
     orientation = "horizontal",
+    edge = "start",
     variant = "pane",
     disabled = false,
     keyboardStep = 24,
@@ -173,6 +176,7 @@
 <button
   class="kit-split-resize-handle kit-control-states kit-split-resize-handle--{orientation}"
   class:kit-split-resize-handle--column={variant === "column"}
+  class:kit-split-resize-handle--end={edge === "end"}
   class:kit-split-resize-handle--dragging={dragging}
   type="button"
   role="separator"
@@ -238,7 +242,7 @@
   .kit-split-resize-handle--horizontal::before {
     top: 0;
     bottom: 0;
-    left: 2px;
+    inset-inline-start: 0;
     width: 1px;
   }
 
@@ -274,7 +278,6 @@
   .kit-split-resize-handle--horizontal:hover:not(:disabled)::before,
   .kit-split-resize-handle--horizontal:focus-visible::before,
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--dragging::before {
-    left: 1px;
     width: 2px;
   }
 
@@ -283,6 +286,11 @@
   .kit-split-resize-handle--vertical.kit-split-resize-handle--dragging::before {
     top: 1px;
     height: 2px;
+  }
+
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--end::before {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
   }
 
   /* A table column's edge is a hairline next to the cell borders, not a

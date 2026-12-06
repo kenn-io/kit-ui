@@ -7,6 +7,11 @@
   let startWidth = 0;
   const width = $derived(dragWidth ?? committedWidth);
 
+  let committedRightWidth = $state(200);
+  let dragRightWidth = $state<number | null>(null);
+  let startRightWidth = 0;
+  const rightWidth = $derived(dragRightWidth ?? committedRightWidth);
+
   let committedHeight = $state(88);
   let dragHeight = $state<number | null>(null);
   let startHeight = 0;
@@ -18,6 +23,10 @@
 
   function clampHeight(event: SplitResizeEvent): number {
     return Math.max(56, Math.min(160, startHeight + event.delta));
+  }
+
+  function clampRightWidth(event: SplitResizeEvent): number {
+    return Math.max(120, Math.min(400, startRightWidth - event.delta));
   }
 </script>
 
@@ -53,6 +62,24 @@
     <div class="split-pane split-pane--rest">right</div>
   </div>
 
+  <div class="split-host split-host--horizontal">
+    <div class="split-pane split-pane--rest">left</div>
+    <SplitResizeHandle
+      ariaLabel="Resize right pane"
+      edge="end"
+      ariaValueMin={120}
+      ariaValueMax={400}
+      ariaValueNow={rightWidth}
+      onResizeStart={() => (startRightWidth = rightWidth)}
+      onResize={(e) => (dragRightWidth = clampRightWidth(e))}
+      onResizeEnd={(e) => {
+        committedRightWidth = clampRightWidth(e);
+        dragRightWidth = null;
+      }}
+    />
+    <div class="split-pane" style:width="{rightWidth}px">right</div>
+  </div>
+
   <div class="split-host split-host--vertical" data-testid="vertical-split">
     <div class="split-pane" style:height="{height}px">top · {height}px</div>
     <SplitResizeHandle
@@ -77,6 +104,7 @@
     width: 100%;
     height: 180px;
     display: flex;
+    background: var(--bg-primary);
     border: var(--border-width) solid var(--border-muted);
     border-radius: var(--radius-md);
     overflow: hidden;

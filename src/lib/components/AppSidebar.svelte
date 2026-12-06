@@ -707,6 +707,7 @@
     <div class="kit-app-sidebar__rem" aria-hidden="true" {@attach remResized}></div>
     <SplitResizeHandle
       ariaLabel={resizeLabel}
+      edge="end"
       ariaValueMin={rail ? collapsedWidth : (fitWidth ?? collapsedWidth)}
       ariaValueMax={maxWidth}
       ariaValueNow={rail ? collapsedWidth : (dragWidth ?? fullWidth ?? defaultWidth)}
