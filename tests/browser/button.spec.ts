@@ -1,6 +1,31 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
 
+test("a focusable disabled button blocks native ancestor click listeners", async ({ page }) => {
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="focusable-disabled"]');
+  const button = demo.getByRole("button", { name: "Continue" });
+  const parent = button.locator("..");
+  await parent.evaluate((element) => {
+    element.setAttribute("data-native-clicks", "0");
+    element.addEventListener("click", () => {
+      element.setAttribute(
+        "data-native-clicks",
+        String(Number(element.getAttribute("data-native-clicks")) + 1),
+      );
+    });
+  });
+
+  await button.click({ force: true });
+  await button.press("Enter");
+  await button.press("Space");
+  await expect(parent).toHaveAttribute("data-native-clicks", "0");
+
+  await demo.getByRole("button", { name: "Toggle availability" }).click();
+  await button.click();
+  await expect(parent).toHaveAttribute("data-native-clicks", "1");
+});
+
 test("a focusable disabled button exposes its reason and blocks activation", async ({ page }) => {
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="focusable-disabled"]');
