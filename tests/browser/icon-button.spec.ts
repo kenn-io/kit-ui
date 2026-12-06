@@ -18,9 +18,26 @@ test("outlined row actions retain their edge when the menu opens", async ({ page
   const menu = page.getByRole("button", { name: "App actions" });
   const box = await start.boundingBox();
   expect([box!.width, box!.height]).toEqual([28, 28]);
-  const shadow = await menu.evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(shadow).toContain("1px inset");
+  await menu.evaluate((element: HTMLElement) =>
+    element.style.setProperty("--shadow-sunken", "none"),
+  );
+  await expect(menu).toHaveCSS("border-style", "solid");
+  await expect(menu).toHaveCSS("border-width", "1px");
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
-  expect(await menu.evaluate((element) => getComputedStyle(element).boxShadow)).toContain(shadow);
+  await expect(menu).toHaveCSS("border-width", "1px");
+  await expect(menu).toHaveCSS("box-shadow", "none");
+});
+
+test("outlined row actions keep a visible border in forced colors", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "icon-button");
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await expect(start).toHaveCSS("border-style", "solid");
+  await expect(start).toHaveCSS("border-width", "1px");
+  const colors = await start.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.borderColor, style.backgroundColor];
+  });
+  expect(colors[0]).not.toBe(colors[1]);
 });

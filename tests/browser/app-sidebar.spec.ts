@@ -1436,3 +1436,28 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
   expect(pin.height).toBe(railRow.height);
 });
+
+test("drawer keeps symmetric insets", async ({ page }) => {
+  await open(page, "home", 760);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  const row = (await drawer.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
+  const panel = (await drawer.locator(".kit-app-sidebar__panel").boundingBox())!;
+  expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - row.x - row.width, 0);
+});
+
+test("rail footer controls keep touch targets", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await open(page, "home", 1024);
+    await page.getByRole("button", { name: "Collapse sidebar" }).tap();
+    const buttons = page.locator(".kit-app-sidebar__footer .kit-icon-button");
+    for (const button of await buttons.all()) {
+      const box = (await button.boundingBox())!;
+      expect([box.width, box.height]).toEqual([44, 44]);
+    }
+  } finally {
+    await context.close();
+  }
+});

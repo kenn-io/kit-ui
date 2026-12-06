@@ -117,7 +117,9 @@
   }
 
   .kit-icon-button--outline {
-    box-shadow: inset 0 0 0 var(--border-width, 1px) var(--border-default);
+    box-sizing: border-box;
+    border: var(--border-width, 1px) solid var(--border-default);
+    box-shadow: none;
     color: var(--text-secondary);
   }
 
@@ -142,16 +144,6 @@
     :active:not(:disabled):not([aria-disabled="true"])
   ) {
     box-shadow: var(--shadow-sunken, none);
-  }
-
-  .kit-icon-button--outline:where(
-    [aria-pressed="true"],
-    [aria-expanded="true"],
-    :active:not(:disabled):not([aria-disabled="true"])
-  ) {
-    box-shadow:
-      inset 0 0 0 var(--border-width, 1px) var(--border-default),
-      var(--shadow-sunken, 0 0 0 transparent);
   }
 
   .kit-icon-button[aria-pressed="true"] {

@@ -1,8 +1,7 @@
 # IconButton
 
-Square ghost button for a lone icon — the toolbar/header workhorse both apps
-kept hand-rolling (`.icon-btn`). Transparent at rest, surface tint on hover,
-`aria-label` required because an icon has no accessible name of its own.
+Square button for a lone icon. The ghost surface suits toolbars and headers;
+the outlined surface suits row actions. An accessible name is required.
 
 ```svelte
 <script lang="ts">
@@ -22,7 +21,7 @@ kept hand-rolling (`.icon-btn`). Transparent at rest, surface tint on hover,
 | `ariaLabel`        | `string`                                                         | required    | Accessible name; also the native `title` unless overridden                                                                                                       |
 | `title`            | `string`                                                         | `ariaLabel` | Native title — **mouse-hover only** (no keyboard/touch affordance). Wrap in [Tooltip](tooltip.md) or use visible text when the icon's meaning isn't conventional |
 | `size`             | `"sm" \| "md"`                                                   | `"md"`      | 24px / 28px square (a size-13/14 icon fits both)                                                                                                                 |
-| `surface`          | `"ghost" \| "outline"`                                           | `"ghost"`   | Use `outline` for row actions                                                                                                                                    |
+| `surface`          | `"ghost" \| "outline"`                                           | `"ghost"`   | Use `outline` with `md` size for row actions                                                                                                                     |
 | `tone`             | `"neutral" \| "success" \| "danger" \| "info" \| "workflow"`     | `"neutral"` | Accent applied on hover + pressed; rest state stays muted                                                                                                        |
 | `disabled`         | `boolean`                                                        | `false`     |                                                                                                                                                                  |
 | `ariaDisabled`     | `boolean`                                                        | `false`     | Renders `aria-disabled="true"`, remains focusable, and suppresses click and keyboard activation                                                                  |

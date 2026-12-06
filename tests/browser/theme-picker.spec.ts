@@ -90,11 +90,19 @@ test("keyboard selection keeps cards aligned", async ({ page }) => {
   await gotoPage(page, "theme-picker");
   const first = picker(page).getByRole("radio", { name: "Default" });
   const next = picker(page).getByRole("radio", { name: "Quiet" });
-  const before = await card(picker(page), "Quiet").boundingBox();
+  const chosen = card(picker(page), "Quiet");
+  const before = await chosen.boundingBox();
+  const unselectedBorder = await chosen.evaluate(
+    (element) => getComputedStyle(element).borderColor,
+  );
   await first.focus();
   await page.keyboard.press("ArrowRight");
   await expect(next).toBeChecked();
-  const after = await card(picker(page), "Quiet").boundingBox();
+  const after = await chosen.boundingBox();
+  expect(await chosen.evaluate((element) => getComputedStyle(element).borderColor)).not.toBe(
+    unselectedBorder,
+  );
+  await expect(chosen).toHaveCSS("box-shadow", /inset/);
   expect(after).toEqual(before);
   const left = await card(picker(page), "Default").boundingBox();
   expect(after!.x - left!.x - left!.width).toBe(8);
