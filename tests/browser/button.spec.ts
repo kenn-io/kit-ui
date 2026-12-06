@@ -101,9 +101,13 @@ test("kit-control-states preserves native structural controls and shared interac
   await expect(page.getByTestId("control-states-element-status")).toHaveText("bound");
 
   const demo = page.locator('[data-demo="focusable-disabled"]');
-  for (const surface of ["Outline", "Soft"]) {
-    const action = demo.getByRole("button", { name: `${surface} action` });
-    const comparison = demo.getByRole("button", { name: `${surface} comparison` });
+  for (const [actionName, comparisonName] of [
+    ["Continue", "Unavailable comparison"],
+    ["Outline action", "Outline comparison"],
+    ["Soft action", "Soft comparison"],
+  ]) {
+    const action = demo.getByRole("button", { name: actionName });
+    const comparison = demo.getByRole("button", { name: comparisonName });
     for (const property of ["color", "background-color", "border-color", "opacity"]) {
       expect(
         await action.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
@@ -662,19 +666,6 @@ test("a busy button is named by busyLabel, falling back to its label", async ({ 
 
 test("a disabled solid button keeps a faint tone fill and a readable label", async ({ page }) => {
   await gotoPage(page, "button");
-  const demo = page.locator('[data-demo="focusable-disabled"]');
-  const focusable = demo.getByRole("button", { name: "Continue" });
-  const comparison = demo.getByRole("button", { name: "Unavailable comparison" });
-  for (const property of ["color", "background-color", "border-color", "opacity"]) {
-    expect(
-      await focusable.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
-    ).toBe(
-      await comparison.evaluate(
-        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
-        property,
-      ),
-    );
-  }
   const enabled = page.getByRole("button", { name: "Save", exact: true }).last();
   const disabled = page.getByRole("button", { name: "Save draft" });
 
