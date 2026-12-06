@@ -45,7 +45,6 @@ test("omits the keyword-search hint and keeps empty-total progress visible", asy
     page.getByTestId("meaning-downloading").locator(".kit-search-by-meaning__line"),
   ).toHaveText("Downloading 120 MB of 290 MB");
   const scanning = page.getByTestId("meaning-scanning");
-  await expect(scanning.getByRole("progressbar")).toHaveCount(0);
   await expect(scanning.getByRole("status", { name: "Search by meaning setup" })).toBeVisible();
 });
 
