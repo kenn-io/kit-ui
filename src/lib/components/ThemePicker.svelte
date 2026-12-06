@@ -243,8 +243,9 @@
     }
 
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
-      background: Canvas;
-      color: CanvasText;
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
     }
 
     .kit-theme-picker__swatch,

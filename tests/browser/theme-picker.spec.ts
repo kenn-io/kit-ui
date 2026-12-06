@@ -119,12 +119,9 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
   await expect(chosen).toHaveCSS("background-color", selected);
   await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
     "color",
-    await resolvedStyle(page, "color", "CanvasText"),
+    await resolvedStyle(page, "color", "SelectedItemText"),
   );
-  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
-    "background-color",
-    await resolvedStyle(page, "background-color", "Canvas"),
-  );
+  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS("background-color", selected);
   expect(
     await chosen
       .locator(".kit-theme-picker__swatch")
