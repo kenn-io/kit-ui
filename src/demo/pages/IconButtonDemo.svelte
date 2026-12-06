@@ -56,7 +56,7 @@
 
 <DemoSection
   title="Row actions"
-  description="Use the outlined surface for table row actions."
+  description="Use the outlined surface for row actions. The switch is a separate toggle."
   code={`<IconButton surface="outline" ariaLabel="Start" class="play-action"><PlayIcon size={12} fill="currentColor" /></IconButton>`}
 >
   <div class="row row-actions">
