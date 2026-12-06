@@ -46,8 +46,6 @@ The exported `formatSize(bytes, locale?)` uses the same decimal megabyte formatt
 
 Both components accept `labels?: Partial<SearchByMeaningLabels>` with English defaults. Override only the words your app translates. Templates use named placeholders:
 
-Set `meanwhile: ""` to omit the optional interim-search line during downloads and indexing.
-
 | Label                   | Placeholders                   |
 | ----------------------- | ------------------------------ |
 | `download`              | `{size}`                       |
@@ -56,6 +54,8 @@ Set `meanwhile: ""` to omit the optional interim-search line during downloads an
 | `downloading`           | `{done}`, `{total}`            |
 | `indexing`              | `{done}`, `{total}`, `{items}` |
 | `timeLeft`, `aboutTime` | `{time}`                       |
+
+Set `meanwhile: ""` to omit the optional interim-search line during downloads and indexing; progress and the unknown-total spinner remain.
 
 Other labels are `name`, `off`, `on`, `ollama`, `turningOn`, `turnOn`, `useBuiltIn`, `downloaded`, `keepsIndex`, `meanwhile`, `underMinute`, `progress`, and `hint`.
 

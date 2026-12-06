@@ -108,13 +108,17 @@ export function describeSearchByMeaning(
     case "on":
       return { chip: labels.on, tone: "success" };
     case "downloading": {
-      const progress = fill(labels.downloading, {
-        done: formatSize(state.doneBytes, locale),
-        total: formatSize(state.totalBytes, locale),
-      });
       const line =
         state.totalBytes > 0
-          ? [progress, labels.meanwhile].filter(Boolean).join(" · ")
+          ? [
+              fill(labels.downloading, {
+                done: formatSize(state.doneBytes, locale),
+                total: formatSize(state.totalBytes, locale),
+              }),
+              labels.meanwhile,
+            ]
+              .filter(Boolean)
+              .join(" · ")
           : labels.meanwhile;
       return {
         chip: labels.turningOn,
