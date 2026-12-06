@@ -398,6 +398,10 @@
     gap: var(--space-4);
   }
 
+  .focusable-demo__settings :global(.kit-text-input) {
+    flex: 1 1 180px;
+  }
+
   .focusable-demo__actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
