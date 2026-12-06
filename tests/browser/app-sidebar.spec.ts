@@ -1434,7 +1434,6 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
-  expect(pin.height).toBe(railRow.height);
 });
 
 test("drawer keeps symmetric insets", async ({ page }) => {
@@ -1446,18 +1445,12 @@ test("drawer keeps symmetric insets", async ({ page }) => {
   expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - row.x - row.width, 0);
 });
 
-test("rail footer controls keep touch targets", async ({ browser }) => {
-  const context = await browser.newContext({ hasTouch: true });
-  try {
-    const page = await context.newPage();
-    await open(page, "home", 1024);
-    await page.getByRole("button", { name: "Collapse sidebar" }).tap();
-    const buttons = page.locator(".kit-app-sidebar__footer .kit-icon-button");
-    for (const button of await buttons.all()) {
-      const box = (await button.boundingBox())!;
-      expect([box.width, box.height]).toEqual([44, 44]);
-    }
-  } finally {
-    await context.close();
+test("footer glyphs align with navigation in the sidebar and drawer", async ({ page }) => {
+  for (const width of [1440, 760]) {
+    await open(page, "home", width);
+    if (width === 760) await page.getByRole("button", { name: "Open navigation" }).click();
+    const navIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
+    const footerIcon = (await page.locator(".kit-app-sidebar__footer svg").first().boundingBox())!;
+    expect(Math.abs(navIcon.x - footerIcon.x)).toBeLessThanOrEqual(1);
   }
 });

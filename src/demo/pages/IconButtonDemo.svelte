@@ -56,12 +56,11 @@
 
 <DemoSection
   title="Row actions"
-  code={`<IconButton surface="outline" ariaLabel="Start" class="play-action"><PlayIcon size={14} fill="currentColor" /></IconButton>`}
+  code={`<IconButton surface="outline" ariaLabel="Start" class="play-action"><PlayIcon size={12} fill="currentColor" /></IconButton>`}
 >
-  <div class="row">
-    <Toggle ariaLabel="Enable app" checked />
+  <div class="row row-actions">
     <IconButton surface="outline" ariaLabel="Start" class="play-action"
-      ><PlayIcon size="14" fill="currentColor" aria-hidden="true" /></IconButton
+      ><PlayIcon size="12" fill="currentColor" aria-hidden="true" /></IconButton
     >
     <Menu>
       <MenuTrigger ariaLabel="App actions">
@@ -75,12 +74,7 @@
         ><MenuItem onselect={() => showFlash("Settings")}>Settings</MenuItem></MenuContent
       >
     </Menu>
-    <IconButton surface="outline" ariaLabel="Unavailable" disabled
-      ><Trash2Icon size="14" aria-hidden="true" /></IconButton
-    >
-    <IconButton surface="outline" ariaLabel="Pinned" ariaPressed
-      ><PinIcon size="14" aria-hidden="true" /></IconButton
-    >
+    <Toggle ariaLabel="Enable app" checked />
   </div>
 </DemoSection>
 
@@ -139,6 +133,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  .row-actions {
+    gap: var(--space-3);
   }
 
   .row :global(.play-action) {

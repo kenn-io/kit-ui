@@ -102,7 +102,7 @@ test("keyboard selection keeps cards aligned", async ({ page }) => {
   expect(await chosen.evaluate((element) => getComputedStyle(element).borderColor)).not.toBe(
     unselectedBorder,
   );
-  await expect(chosen).toHaveCSS("box-shadow", /inset/);
+  await expect(chosen).not.toHaveCSS("box-shadow", "none");
   expect(after).toEqual(before);
   const left = await card(picker(page), "Default").boundingBox();
   expect(after!.x - left!.x - left!.width).toBe(8);
@@ -130,8 +130,43 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
     return result;
   });
   await expect(chosen).toHaveCSS("background-color", colors[0]!);
-  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS("color", colors[1]!);
+  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
+    "color",
+    await resolvedStyle(page, "color", "CanvasText"),
+  );
+  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
+    "background-color",
+    await resolvedStyle(page, "background-color", "Canvas"),
+  );
+  expect(
+    await chosen
+      .locator(".kit-theme-picker__swatch")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).toBe(
+    await other
+      .locator(".kit-theme-picker__swatch")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  expect(
+    await chosen
+      .locator(".kit-theme-picker__swatch")
+      .evaluate((el) => getComputedStyle(el).borderColor),
+  ).toBe(
+    await other
+      .locator(".kit-theme-picker__swatch")
+      .evaluate((el) => getComputedStyle(el).borderColor),
+  );
   expect(await other.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
     colors[0],
+  );
+});
+
+test("a host can strengthen the selected card fill in dark mode", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  await page.getByRole("radio", { name: "Dark", exact: true }).click();
+  const normal = card(picker(page), "Default");
+  const owned = card(page.getByRole("radiogroup", { name: "Host theme" }), "Slate");
+  expect(await owned.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
+    await normal.evaluate((el) => getComputedStyle(el).backgroundColor),
   );
 });

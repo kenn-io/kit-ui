@@ -16,8 +16,20 @@ test("outlined row actions retain their edge when the menu opens", async ({ page
   await gotoPage(page, "icon-button");
   const start = page.getByRole("button", { name: "Start", exact: true });
   const menu = page.getByRole("button", { name: "App actions" });
-  const box = await start.boundingBox();
-  expect([box!.width, box!.height]).toEqual([28, 28]);
+  for (const action of [start, menu]) {
+    const box = await action.boundingBox();
+    expect([box!.width, box!.height]).toEqual([28, 28]);
+    await expect(action).toHaveCSS("border-style", "solid");
+    await expect(action).toHaveCSS("border-width", "1px");
+  }
+  await expect(start).toHaveCSS("border-radius", "50%");
+  expect(await menu.evaluate((element) => getComputedStyle(element).borderRadius)).not.toBe("50%");
+  const row = page.locator(".row-actions");
+  expect(
+    await row
+      .locator("button, input")
+      .evaluateAll((elements) => elements.map((el) => el.getAttribute("aria-label"))),
+  ).toEqual(["Start", "App actions", "Enable app"]);
   await menu.evaluate((element: HTMLElement) =>
     element.style.setProperty("--shadow-sunken", "none"),
   );

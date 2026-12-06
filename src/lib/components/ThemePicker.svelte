@@ -132,9 +132,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-width: 0;
-    padding: var(--space-4);
+    padding: var(--space-3);
     box-sizing: border-box;
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-default);
@@ -152,8 +152,11 @@
   /* Declared after :hover so the chosen card holds its tint. */
   .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
     border-color: var(--accent-blue);
-    background: color-mix(in srgb, var(--accent-blue) 4%, var(--bg-surface));
-    box-shadow: inset 0 0 0 1px var(--accent-blue);
+    background: var(
+      --kit-theme-picker-selected-fill,
+      color-mix(in srgb, var(--accent-blue) 4%, var(--bg-surface))
+    );
+    box-shadow: 0 0 0 1px var(--accent-blue);
   }
 
   /* As in RadioGroup: the real input is invisible but stretched over the
@@ -188,7 +191,7 @@
     box-sizing: border-box;
     overflow: hidden;
     background: var(--kit-theme-picker-canvas);
-    border: 1px solid var(--border-default);
+    border: 1px solid color-mix(in srgb, var(--kit-theme-picker-ink) 16%, transparent);
     border-radius: var(--radius-sm);
   }
 
@@ -203,7 +206,7 @@
     padding: 0 var(--space-4);
     box-sizing: border-box;
     background: var(--kit-theme-picker-surface);
-    border: 1px solid var(--border-default);
+    border: 1px solid color-mix(in srgb, var(--kit-theme-picker-ink) 16%, transparent);
     border-bottom: 0;
     border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   }
@@ -235,13 +238,18 @@
 
   @media (forced-colors: active) {
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
-      forced-color-adjust: none;
       background: SelectedItem;
       color: SelectedItemText;
     }
 
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
-      color: SelectedItemText;
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .kit-theme-picker__swatch,
+    .kit-theme-picker__sheet {
+      border-color: CanvasText;
     }
   }
 

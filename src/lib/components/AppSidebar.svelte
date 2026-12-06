@@ -807,11 +807,7 @@
     flex: 1 0 auto;
     flex-direction: column;
     gap: var(--space-5);
-    padding: 0 var(--space-4) var(--space-5);
-  }
-
-  .kit-app-sidebar__scroll .kit-app-sidebar__panel {
-    padding-inline-end: calc(var(--space-4) - var(--kit-app-sidebar-edge));
+    padding: 0 calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px)) var(--space-5) var(--space-4);
   }
 
   /* As tall as a TopBar and flush with the top, so a brand lines up with a
@@ -855,7 +851,7 @@
   }
 
   .kit-app-sidebar__group-label {
-    padding: 0 var(--space-5) var(--space-2);
+    padding: 0 var(--space-3) var(--space-2);
   }
 
   .kit-app-sidebar__sections,
@@ -943,12 +939,12 @@
     justify-content: space-between;
     gap: var(--space-4);
     margin-top: auto;
-    padding: var(--space-5) 0 0;
+    padding: var(--space-4) var(--space-3) 0;
     border-top: 1px solid var(--border-muted);
   }
 
-  .kit-app-sidebar__scroll .kit-app-sidebar__panel--rail {
-    padding-inline: var(--kit-app-sidebar-edge) 0;
+  .kit-app-sidebar__panel--rail {
+    padding-inline: var(--kit-app-sidebar-edge, 0px) 0;
   }
 
   .kit-app-sidebar__panel--rail .kit-app-sidebar__brand {
@@ -965,13 +961,8 @@
 
   .kit-app-sidebar__panel--rail .kit-app-sidebar__footer {
     flex-direction: column;
-    gap: var(--space-1);
-    margin-inline: calc(var(--space-4) - var(--kit-app-sidebar-edge));
-  }
-
-  .kit-app-sidebar__panel--rail .kit-app-sidebar__footer :global(.kit-icon-button) {
-    width: 2.25rem;
-    height: var(--nav-item-height, 2.25rem);
+    padding-inline: 0;
+    margin-inline: calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px));
   }
 
   /* The height leaves FLYOUT_MARGIN (8px) above and below. */
@@ -1017,7 +1008,6 @@
     }
 
     .kit-app-sidebar__bar :global(.kit-app-sidebar__menu),
-    .kit-app-sidebar__panel--rail .kit-app-sidebar__footer :global(.kit-icon-button),
     .kit-app-sidebar__footer :global(.kit-app-sidebar__pin) {
       width: 44px;
       height: 44px;

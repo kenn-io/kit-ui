@@ -119,6 +119,7 @@
   .kit-icon-button--outline {
     box-sizing: border-box;
     border: var(--border-width, 1px) solid var(--border-default);
+    /* The edge replaces the raised depth at rest. */
     box-shadow: none;
     color: var(--text-secondary);
   }

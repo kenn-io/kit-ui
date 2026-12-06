@@ -52,6 +52,10 @@ import "@kenn-io/kit-ui/themes.css";
     max-width: 640px;
   }
 
+  :global(.dark) .picker[data-testid="owned-picker"] {
+    --kit-theme-picker-selected-fill: color-mix(in srgb, var(--accent-blue) 16%, var(--bg-surface));
+  }
+
   .readout {
     font-size: var(--font-size-sm);
     color: var(--text-muted);
