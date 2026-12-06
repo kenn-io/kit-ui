@@ -279,12 +279,7 @@ test("restores focus to an aria-disabled control in sequential Tab order", async
   await gotoPage(page, "adaptive-action-grid");
   const grid = page.locator(".demo-action-grid");
   const slider = page.locator('input[type="range"]').first();
-  await grid
-    .locator(".kit-adaptive-action-grid__item")
-    .first()
-    .evaluate((element) => {
-      element.innerHTML = '<button aria-disabled="true">Unavailable</button>';
-    });
+  await page.getByRole("button", { name: "Toggle unavailable first action" }).click();
   await setSlider(slider, 460);
   await expect(grid).toHaveClass(/kit-adaptive-action-grid--compact/);
   await grid.getByRole("button", { name: /Filters and actions/ }).focus();

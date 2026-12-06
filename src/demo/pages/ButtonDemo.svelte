@@ -28,7 +28,6 @@
   let busyRuns = $state(0);
   let unavailable = $state(true);
   let submissions = $state(0);
-  let parentClicks = $state(0);
 
   function runTask(key: string) {
     busyRuns += 1;
@@ -102,19 +101,17 @@
   >
     <button type="button" onclick={() => (unavailable = !unavailable)}>Toggle availability</button>
     <input aria-label="Option" />
-    <div role="presentation" onclick={() => (parentClicks += 1)}>
-      <Button
-        label="Continue"
-        type="submit"
-        tone="info"
-        surface="solid"
-        disabled={unavailable}
-        focusableWhenDisabled
-        busy={allBusy}
-        ariaDescribedby="unavailable-reason"
-        onclick={() => (submissions += 1)}
-      />
-    </div>
+    <Button
+      label="Continue"
+      type="submit"
+      tone="info"
+      surface="solid"
+      disabled={unavailable}
+      focusableWhenDisabled
+      busy={allBusy}
+      ariaDescribedby="unavailable-reason"
+      onclick={() => (submissions += 1)}
+    />
     <Button label="Unavailable comparison" tone="info" surface="solid" disabled />
     <Button label="Outline action" disabled focusableWhenDisabled />
     <Button label="Outline comparison" disabled />
@@ -122,7 +119,6 @@
     <Button label="Soft comparison" surface="soft" disabled />
     <p id="unavailable-reason">Choose an option first.</p>
     <output>{submissions}</output>
-    <output data-testid="parent-clicks">{parentClicks}</output>
   </form>
 </DemoSection>
 
