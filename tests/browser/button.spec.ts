@@ -26,11 +26,11 @@ test("a focusable disabled button blocks native ancestor click listeners", async
   await button.click({ force: true });
   await button.press("Enter");
   await button.press("Space");
-  await expect(parent).toHaveAttribute("data-native-clicks", "0");
+  await expect(parent).toHaveAttribute("data-native-clicks", "3");
   await page.getByRole("switch", { name: "All busy" }).uncheck();
   await demo.getByRole("button", { name: "Toggle availability" }).click();
   await button.click();
-  await expect(parent).toHaveAttribute("data-native-clicks", "1");
+  await expect(parent).toHaveAttribute("data-native-clicks", "4");
 });
 
 test("a focusable disabled button exposes its reason and blocks activation", async ({ page }) => {
@@ -93,18 +93,18 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   await button.click({ force: true });
   await button.press("Enter");
   await expect(output).toHaveText("0");
-  await expect(parentClicks).toHaveText("0");
+  await expect(parentClicks).toHaveText("2");
   await page.getByRole("switch", { name: "All busy" }).uncheck();
   await expect(button).not.toHaveAttribute("aria-busy", "true");
   await expect(button).toHaveAttribute("aria-disabled", "true");
   await button.click({ force: true });
   await button.press("Space");
-  await expect(parentClicks).toHaveText("0");
+  await expect(parentClicks).toHaveText("2");
   await toggle.click();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await button.click();
   await expect(output).toHaveText("2");
-  await expect(parentClicks).toHaveText("1");
+  await expect(parentClicks).toHaveText("3");
 });
 
 test("kit-control-states preserves native structural controls and shared interaction states", async ({

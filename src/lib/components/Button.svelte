@@ -77,13 +77,20 @@
   const restingLabel = $derived(ariaLabel ?? (label && shortLabel ? label : undefined));
   const busyName = $derived(busyLabel ?? ariaLabel ?? label);
 
-  // aria-disabled keeps a button focusable, so it still receives
-  // clicks; stop them before they reach the handler or a clickable parent.
+  // Stop focusable disabled clicks before they reach a clickable parent.
   function guardClick(event: MouseEvent) {
-    if (busy || (disabled && focusableWhenDisabled)) {
+    if (!busy && disabled && focusableWhenDisabled) {
       event.preventDefault();
       event.stopPropagation();
     }
+  }
+
+  function handleClick(event: MouseEvent) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    onclick?.(event);
   }
 
   // Publishes the pointer's element-relative position as --kit-pointer-x/y
@@ -109,7 +116,7 @@
   aria-disabled={busy || (disabled && focusableWhenDisabled) || undefined}
   aria-busy={busy || undefined}
   onclickcapture={guardClick}
-  {onclick}
+  onclick={handleClick}
   onpointermove={trackPointer}
 >
   {#if children}
