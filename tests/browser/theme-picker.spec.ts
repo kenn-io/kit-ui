@@ -144,6 +144,7 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
     await expect(frame).toHaveCSS("background-color", fill);
     await expect(other.locator(selector)).toHaveCSS("background-color", fill);
     await expect(frame).toHaveCSS("border-top-color", border);
+    await expect(other.locator(selector)).toHaveCSS("border-top-color", border);
   }
 });
 
