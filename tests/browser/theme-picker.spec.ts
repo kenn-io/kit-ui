@@ -107,3 +107,31 @@ test("keyboard selection keeps cards aligned", async ({ page }) => {
   const left = await card(picker(page), "Default").boundingBox();
   expect(after!.x - left!.x - left!.width).toBe(8);
 });
+
+test("forced colors keep the chosen theme distinct after focus leaves", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "theme-picker");
+  const first = picker(page).getByRole("radio", { name: "Default" });
+  const next = picker(page).getByRole("radio", { name: "Quiet" });
+  await first.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(next).toBeChecked();
+  await page.getByRole("switch", { name: "Host declines requests" }).focus();
+  const chosen = card(picker(page), "Quiet");
+  const other = card(picker(page), "Default");
+  const colors = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.cssText =
+      "forced-color-adjust: none; background: SelectedItem; color: SelectedItemText";
+    document.body.append(probe);
+    const style = getComputedStyle(probe);
+    const result = [style.backgroundColor, style.color];
+    probe.remove();
+    return result;
+  });
+  await expect(chosen).toHaveCSS("background-color", colors[0]!);
+  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS("color", colors[1]!);
+  expect(await other.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
+    colors[0],
+  );
+});

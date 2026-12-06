@@ -233,6 +233,18 @@
     white-space: nowrap;
   }
 
+  @media (forced-colors: active) {
+    .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+
+    .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
+      color: SelectedItemText;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .kit-theme-picker__option {
       transition: none;
