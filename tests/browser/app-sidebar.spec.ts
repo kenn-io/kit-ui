@@ -1430,9 +1430,9 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - 1 - row.x - row.width, 0);
   expect(footer.x).toBe(row.x);
   expect(footer.width).toBe(row.width);
-  const navIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
+  const navIcon = (await sectionLink(page, "Preferences").locator("svg").boundingBox())!;
   const footerIcon = (await page.locator(".kit-app-sidebar__footer svg").first().boundingBox())!;
-  expect(footerIcon.x).toBeCloseTo(navIcon.x, 1);
+  expect(footerIcon.x + footerIcon.width / 2).toBeCloseTo(navIcon.x + navIcon.width / 2, 1);
   await page.setViewportSize({ width: 1024, height: 800 });
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
@@ -1447,10 +1447,13 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
     drawerPanel.x + drawerPanel.width - drawerRow.x - drawerRow.width,
     0,
   );
-  const drawerIcon = (await sectionLink(page, "Home").locator("svg").boundingBox())!;
+  const drawerIcon = (await sectionLink(page, "Preferences").locator("svg").boundingBox())!;
   const drawerFooterIcon = (await page
     .locator(".kit-app-sidebar__footer svg")
     .first()
     .boundingBox())!;
-  expect(drawerFooterIcon.x).toBeCloseTo(drawerIcon.x, 1);
+  expect(drawerFooterIcon.x + drawerFooterIcon.width / 2).toBeCloseTo(
+    drawerIcon.x + drawerIcon.width / 2,
+    1,
+  );
 });

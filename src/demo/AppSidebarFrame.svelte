@@ -181,9 +181,9 @@
     text-decoration: none;
   }
 
-  /* The 14px icon in the 24px toggle starts 1px before a nav icon. */
+  /* Center the 24px toggle on the navigation's 16px icon column. */
   .frame :global(.frame__theme-toggle) {
-    margin-inline-start: 1px;
+    margin-inline-start: var(--space-1);
   }
 
   .frame__where {
