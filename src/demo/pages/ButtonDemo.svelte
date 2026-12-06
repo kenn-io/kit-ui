@@ -6,6 +6,7 @@
   import {
     Button,
     showFlash,
+    TextInput,
     Toggle,
     type ButtonSize,
     type ButtonSurface,
@@ -99,25 +100,29 @@
     }}
     data-demo="focusable-disabled"
   >
-    <button type="button" onclick={() => (unavailable = !unavailable)}>Toggle availability</button>
-    <input aria-label="Option" />
-    <Button
-      label="Continue"
-      type="submit"
-      tone="info"
-      surface="solid"
-      disabled={unavailable}
-      focusableWhenDisabled
-      busy={allBusy}
-      ariaDescribedby="unavailable-reason"
-    />
-    <Button label="Unavailable comparison" tone="info" surface="solid" disabled />
-    <Button label="Outline action" disabled focusableWhenDisabled />
-    <Button label="Outline comparison" disabled />
-    <Button label="Soft action" surface="soft" disabled focusableWhenDisabled />
-    <Button label="Soft comparison" surface="soft" disabled />
-    <p id="unavailable-reason">Choose an option first.</p>
-    <output>{submissions}</output>
+    <div class="focusable-demo__settings">
+      <Toggle label="Unavailable" bind:checked={unavailable} />
+      <TextInput ariaLabel="Option" placeholder="Option" />
+    </div>
+    <div class="focusable-demo__actions">
+      <Button
+        label="Continue"
+        type="submit"
+        tone="info"
+        surface="solid"
+        disabled={unavailable}
+        focusableWhenDisabled
+        busy={allBusy}
+        ariaDescribedby="unavailable-reason"
+      />
+      <Button label="Solid disabled" tone="info" surface="solid" disabled />
+      <Button label="Outline action" disabled focusableWhenDisabled />
+      <Button label="Outline disabled" disabled />
+      <Button label="Soft action" surface="soft" disabled focusableWhenDisabled />
+      <Button label="Soft disabled" surface="soft" disabled />
+    </div>
+    <p id="unavailable-reason">Unavailable: Choose an option first.</p>
+    <p>Submissions: <output>{submissions}</output></p>
   </form>
 </DemoSection>
 
@@ -380,6 +385,31 @@
 </DemoSection>
 
 <style>
+  [data-demo="focusable-disabled"] {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 100%;
+  }
+
+  .focusable-demo__settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .focusable-demo__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  [data-demo="focusable-disabled"] p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+  }
+
   .rounded-ends {
     display: grid;
     gap: var(--space-4);

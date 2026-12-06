@@ -8,9 +8,9 @@ test("focusable disabled buttons match native disabled colors in forced colors",
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="focusable-disabled"]');
   for (const [action, native] of [
-    ["Continue", "Unavailable comparison"],
-    ["Outline action", "Outline comparison"],
-    ["Soft action", "Soft comparison"],
+    ["Continue", "Solid disabled"],
+    ["Outline action", "Outline disabled"],
+    ["Soft action", "Soft disabled"],
   ]) {
     const button = demo.getByRole("button", { name: action });
     const comparison = demo.getByRole("button", { name: native });
@@ -30,7 +30,7 @@ test("focusable disabled buttons match native disabled colors in forced colors",
 test("a focusable disabled button exposes its reason and blocks activation", async ({ page }) => {
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="focusable-disabled"]');
-  const toggle = demo.getByRole("button", { name: "Toggle availability" });
+  const toggle = demo.getByRole("switch", { name: "Unavailable" });
   const button = demo.getByRole("button", { name: "Continue" });
   const output = demo.locator("output").first();
   await demo.evaluate((element) => {
@@ -49,7 +49,7 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
   await expect(button).toHaveAttribute("aria-disabled", "true");
-  await expect(button).toHaveAccessibleDescription("Choose an option first.");
+  await expect(button).toHaveAccessibleDescription("Unavailable: Choose an option first.");
   await button.click({ force: true });
   await button.press("Enter");
   await button.press("Space");
@@ -63,7 +63,7 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   await expect(demo).toHaveAttribute("data-native-clicks", "3");
   await page.getByRole("switch", { name: "All busy" }).uncheck();
   await expect(button).toHaveAttribute("aria-disabled", "true");
-  await toggle.click();
+  await toggle.uncheck();
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await button.click();
   await expect(output).toHaveText("1");
@@ -102,9 +102,9 @@ test("kit-control-states preserves native structural controls and shared interac
 
   const demo = page.locator('[data-demo="focusable-disabled"]');
   for (const [actionName, comparisonName] of [
-    ["Continue", "Unavailable comparison"],
-    ["Outline action", "Outline comparison"],
-    ["Soft action", "Soft comparison"],
+    ["Continue", "Solid disabled"],
+    ["Outline action", "Outline disabled"],
+    ["Soft action", "Soft disabled"],
   ]) {
     const action = demo.getByRole("button", { name: actionName });
     const comparison = demo.getByRole("button", { name: comparisonName });
@@ -120,7 +120,7 @@ test("kit-control-states preserves native structural controls and shared interac
     }
   }
 
-  const disabled = page.getByRole("button", { name: "Disabled" });
+  const disabled = page.getByRole("button", { name: "Disabled", exact: true });
   await expect(disabled).toHaveCSS("cursor", "not-allowed");
   expect(
     Number(await disabled.evaluate((element) => getComputedStyle(element).opacity)),
