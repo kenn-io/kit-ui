@@ -3,6 +3,8 @@
     Checkbox,
     SearchByMeaningRow,
     SearchByMeaningHint,
+    SegmentedControl,
+    type ButtonSize,
     type SearchByMeaningState,
   } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
@@ -39,6 +41,7 @@
   let readonly = $state(false);
   let french = $state(false);
   let showKeywordHint = $state(true);
+  let actionSize = $state<ButtonSize>("sm");
   const locale = $derived(french ? "fr" : "en");
   const labels = $derived(
     french
@@ -75,6 +78,18 @@
   </div>
   <Checkbox bind:checked={french} label="French" />
   <Checkbox bind:checked={showKeywordHint} label="Show keyword-search hint" />
+  <div data-testid="meaning-action-size">
+    <SegmentedControl
+      options={[
+        { value: "sm", label: "sm" },
+        { value: "md", label: "md" },
+        { value: "lg", label: "lg" },
+      ]}
+      value={actionSize}
+      onchange={(v) => (actionSize = v as ButtonSize)}
+      ariaLabel="Action size"
+    />
+  </div>
   {#each examples as example (example.id)}
     <DemoSection title={example.title}>
       <div class="example" data-testid={`meaning-${example.id}`}>
@@ -83,6 +98,7 @@
           {locale}
           labels={rowLabels}
           {readonly}
+          {actionSize}
           itemNoun="messages"
           onturnon={() => (turnOnClicks[example.id] = (turnOnClicks[example.id] ?? 0) + 1)}
           onusebuiltin={() => (builtInClicks[example.id] = (builtInClicks[example.id] ?? 0) + 1)}

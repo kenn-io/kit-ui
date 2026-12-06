@@ -18,6 +18,18 @@
 
 Pass `readonly` to `SearchByMeaningRow` to show the chip and detail with no button, for viewers who can't change the setting.
 
+The action button is `sm` by default. Pass `actionSize` (`sm`, `md`, or `lg`) to match the surrounding controls:
+
+```svelte
+<SearchByMeaningRow
+  {state}
+  itemNoun="messages"
+  actionSize="md"
+  onturnon={turnOn}
+  onusebuiltin={useBuiltIn}
+/>
+```
+
 Each click invokes its callback once. Clicking Turn on is the confirmation. The app owns downloads, indexing, errors, and state updates.
 
 ## States

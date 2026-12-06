@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from "./Button.svelte";
+  import type { ButtonSize } from "./button.js";
   import Chip from "./Chip.svelte";
   import Spinner from "./Spinner.svelte";
   import {
@@ -18,6 +19,8 @@
     locale?: string | undefined;
     /** Show status only, with no button, for viewers who can't change it. */
     readonly?: boolean;
+    /** Size of the action button. */
+    actionSize?: ButtonSize;
     onturnon: () => void;
     onusebuiltin: () => void;
   }
@@ -28,6 +31,7 @@
     labels = {},
     locale,
     readonly = false,
+    actionSize = "sm",
     onturnon,
     onusebuiltin,
   }: Props = $props();
@@ -70,7 +74,7 @@
   {#if action}
     <div class="kit-search-by-meaning__action">
       <Button
-        size="sm"
+        size={actionSize}
         tone={action === "turn-on" ? "info" : "neutral"}
         surface={action === "turn-on" ? "soft" : "outline"}
         onclick={action === "turn-on" ? onturnon : onusebuiltin}

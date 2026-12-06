@@ -134,3 +134,19 @@ test("wraps actions within the row at the mobile breakpoint", async ({ page }) =
   expect(bounds.scroll).toBeLessThanOrEqual(bounds.width);
   expect(bounds.buttonRight).toBeLessThanOrEqual(bounds.hostRight);
 });
+
+test("action size control grows the action button from sm to md to lg", async ({ page }) => {
+  const sizes = page.getByRole("radiogroup", { name: "Action size" });
+  const button = page.getByTestId("meaning-off").getByRole("button");
+  await expect(sizes.getByRole("radio", { name: "sm" })).toHaveAttribute("aria-checked", "true");
+  const heights: number[] = [(await button.boundingBox())!.height];
+  for (const size of ["md", "lg"]) {
+    const option = sizes.getByRole("radio", { name: size });
+    await option.click();
+    await expect(option).toHaveAttribute("aria-checked", "true");
+    await expect
+      .poll(async () => (await button.boundingBox())!.height)
+      .toBeGreaterThan(heights.at(-1)!);
+    heights.push((await button.boundingBox())!.height);
+  }
+});
