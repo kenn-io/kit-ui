@@ -21,6 +21,13 @@ test("a focusable disabled button blocks native ancestor click listeners", async
   await button.press("Space");
   await expect(parent).toHaveAttribute("data-native-clicks", "0");
 
+  await page.getByRole("switch", { name: "All busy" }).check();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await button.click({ force: true });
+  await button.press("Enter");
+  await button.press("Space");
+  await expect(parent).toHaveAttribute("data-native-clicks", "0");
+  await page.getByRole("switch", { name: "All busy" }).uncheck();
   await demo.getByRole("button", { name: "Toggle availability" }).click();
   await button.click();
   await expect(parent).toHaveAttribute("data-native-clicks", "1");
@@ -34,6 +41,8 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
   const comparison = demo.getByRole("button", { name: "Unavailable comparison" });
   const outline = demo.getByRole("button", { name: "Outline action" });
   const outlineComparison = demo.getByRole("button", { name: "Outline comparison" });
+  const soft = demo.getByRole("button", { name: "Soft action" });
+  const softComparison = demo.getByRole("button", { name: "Soft comparison" });
   const output = demo.locator("output").first();
   const parentClicks = page.getByTestId("parent-clicks");
 
@@ -56,6 +65,14 @@ test("a focusable disabled button exposes its reason and blocks activation", asy
       await outline.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
     ).toBe(
       await outlineComparison.evaluate(
+        (el, prop) => getComputedStyle(el).getPropertyValue(prop),
+        property,
+      ),
+    );
+    expect(
+      await soft.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property),
+    ).toBe(
+      await softComparison.evaluate(
         (el, prop) => getComputedStyle(el).getPropertyValue(prop),
         property,
       ),

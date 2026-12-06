@@ -36,7 +36,8 @@ variants. Extracted from Forge's `ActionButton`.
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
 an explanation, such as text referenced by `ariaDescribedby`. The button uses
 `aria-disabled`, keeps its disabled appearance, and blocks clicks and form
-submission. When `busy` is set, the busy state still takes precedence.
+submission. Clicks do not propagate to ancestors. When `busy` is set, the busy
+state still takes precedence.
 
 ## Busy state
 
@@ -59,8 +60,8 @@ Set `busy` while the button's action runs:
 - `busy` takes precedence over `disabled`. While both are set the button
   renders as busy and stays focusable; when `busy` clears it becomes disabled.
 - It sets `aria-busy` and `aria-disabled` and ignores clicks, including the
-  form submission of a `type="submit"` button. It stays focusable, so keyboard
-  focus is not lost.
+  form submission of a `type="submit"` button. Clicks do not propagate to
+  ancestors. It stays focusable, so keyboard focus is not lost.
 - Its accessible name while busy is `busyLabel`, falling back to `ariaLabel`,
   then `label`.
 

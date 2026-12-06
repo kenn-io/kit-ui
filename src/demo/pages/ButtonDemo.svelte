@@ -118,6 +118,8 @@
     <Button label="Unavailable comparison" tone="info" surface="solid" disabled />
     <Button label="Outline action" disabled focusableWhenDisabled />
     <Button label="Outline comparison" disabled />
+    <Button label="Soft action" surface="soft" disabled focusableWhenDisabled />
+    <Button label="Soft comparison" surface="soft" disabled />
     <p id="unavailable-reason">Choose an option first.</p>
     <output>{submissions}</output>
     <output data-testid="parent-clicks">{parentClicks}</output>
