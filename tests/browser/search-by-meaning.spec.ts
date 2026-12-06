@@ -38,6 +38,16 @@ test("shows setup states and keyword-only hint", async ({ page }) => {
   }
 });
 
+test("omits the keyword-search hint and keeps empty-total progress visible", async ({ page }) => {
+  await page.getByRole("checkbox", { name: "Show keyword-search hint" }).uncheck();
+
+  await expect(
+    page.getByTestId("meaning-downloading").locator(".kit-search-by-meaning__line"),
+  ).toHaveText("Downloading 120 MB of 290 MB");
+  const scanning = page.getByTestId("meaning-scanning");
+  await expect(scanning.getByRole("status", { name: "Search by meaning setup" })).toBeVisible();
+});
+
 test("each action fires once per click", async ({ page }) => {
   for (const [id, turnOn, useBuiltIn] of [
     ["off", "1", "0"],

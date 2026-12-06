@@ -107,17 +107,25 @@ export function describeSearchByMeaning(
       };
     case "on":
       return { chip: labels.on, tone: "success" };
-    case "downloading":
+    case "downloading": {
+      // A total of 0 is unknown and shows no count.
+      const parts: string[] =
+        state.totalBytes > 0
+          ? [
+              fill(labels.downloading, {
+                done: formatSize(state.doneBytes, locale),
+                total: formatSize(state.totalBytes, locale),
+              }),
+            ]
+          : [];
+      if (labels.meanwhile) parts.push(labels.meanwhile);
       return {
         chip: labels.turningOn,
         tone: "info",
-        // A total of 0 is unknown and shows no count.
-        line:
-          state.totalBytes > 0
-            ? `${fill(labels.downloading, { done: formatSize(state.doneBytes, locale), total: formatSize(state.totalBytes, locale) })} · ${labels.meanwhile}`
-            : labels.meanwhile,
+        line: parts.join(" · ") || undefined,
         progress: { value: state.doneBytes, max: state.totalBytes },
       };
+    }
     case "indexing": {
       const parts: string[] =
         state.total > 0
@@ -131,11 +139,11 @@ export function describeSearchByMeaning(
           : [];
       if (state.etaMs !== undefined)
         parts.push(fill(labels.timeLeft, { time: formatRoughTime(state.etaMs, labels, locale) }));
-      parts.push(labels.meanwhile);
+      if (labels.meanwhile) parts.push(labels.meanwhile);
       return {
         chip: labels.turningOn,
         tone: "info",
-        line: parts.join(" · "),
+        line: parts.join(" · ") || undefined,
         progress: { value: state.done, max: state.total },
       };
     }

@@ -60,7 +60,7 @@
       <div class="kit-search-by-meaning__fill" style:width={`${percent}%`}></div>
     </div>
   {/if}
-  {#if description.line}
+  {#if description.line || (description.progress && !bar)}
     <p class="kit-search-by-meaning__line">
       {#if description.progress && !bar}<span class="kit-search-by-meaning__spinner"
           ><Spinner size={10} label={words.progress} /></span
