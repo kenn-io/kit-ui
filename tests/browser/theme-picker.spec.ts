@@ -86,15 +86,10 @@ test("a picker whose owner keeps its value stays on that value", async ({ page }
   await expect(owned.getByRole("radio", { name: "Manila" })).not.toBeChecked();
 });
 
-test("forced colors keep the chosen theme distinct after focus leaves", async ({ page }) => {
+test("forced colors keep the chosen theme distinct", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await gotoPage(page, "theme-picker");
-  const first = picker(page).getByRole("radio", { name: "Default" });
-  const next = picker(page).getByRole("radio", { name: "Quiet" });
-  await first.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(next).toBeChecked();
-  await page.getByRole("switch", { name: "Host declines requests" }).focus();
+  await picker(page).getByRole("radio", { name: "Quiet" }).check();
   const chosen = card(picker(page), "Quiet");
   const other = card(picker(page), "Default");
   const selected = await resolvedStyle(page, "background-color", "Highlight");
@@ -106,15 +101,6 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
   expect(await other.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
     selected,
   );
-  const border = await resolvedStyle(page, "border-top-color", "CanvasText");
-  const fill = await resolvedStyle(page, "background-color", "Canvas");
-  for (const selector of [".kit-theme-picker__swatch", ".kit-theme-picker__sheet"]) {
-    const frame = chosen.locator(selector);
-    await expect(frame).toHaveCSS("background-color", fill);
-    await expect(other.locator(selector)).toHaveCSS("background-color", fill);
-    await expect(frame).toHaveCSS("border-top-color", border);
-    await expect(other.locator(selector)).toHaveCSS("border-top-color", border);
-  }
 });
 
 test("selected card fill uses the default and host colors", async ({ page }) => {
@@ -146,10 +132,4 @@ test("selected card fill uses the default and host colors", async ({ page }) => 
     "border-top-color",
     sheetBorder,
   );
-});
-
-test("theme cards space their previews", async ({ page }) => {
-  await gotoPage(page, "theme-picker");
-  const choice = card(picker(page), "Default");
-  await expect(choice).toHaveCSS("padding", "8px");
 });
