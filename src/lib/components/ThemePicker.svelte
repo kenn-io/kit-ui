@@ -191,7 +191,7 @@
     box-sizing: border-box;
     overflow: hidden;
     background: var(--kit-theme-picker-canvas);
-    border: 1px solid var(--border-default);
+    border: 1px solid color-mix(in srgb, var(--kit-theme-picker-ink) 16%, transparent);
     border-radius: var(--radius-sm);
   }
 
@@ -244,7 +244,6 @@
 
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
       forced-color-adjust: none;
-      background: transparent;
       color: HighlightText;
     }
 
