@@ -64,7 +64,11 @@ export {
   type HarnessIconInfo,
 } from "./components/harness-icon.js";
 export { default as IconButton } from "./components/IconButton.svelte";
-export type { IconButtonSize, IconButtonTone } from "./components/icon-button.js";
+export type {
+  IconButtonSize,
+  IconButtonSurface,
+  IconButtonTone,
+} from "./components/icon-button.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";

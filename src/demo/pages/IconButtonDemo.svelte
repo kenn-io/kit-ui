@@ -1,13 +1,23 @@
 <script lang="ts">
   import BellIcon from "@lucide/svelte/icons/bell";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import MoreHorizontalIcon from "@lucide/svelte/icons/more-horizontal";
+  import PlayIcon from "@lucide/svelte/icons/play";
   import MoonIcon from "@lucide/svelte/icons/moon";
   import PinIcon from "@lucide/svelte/icons/pin";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import XIcon from "@lucide/svelte/icons/x";
-  import { IconButton, showFlash } from "../../lib/index.js";
+  import {
+    IconButton,
+    Menu,
+    MenuContent,
+    MenuItem,
+    MenuTrigger,
+    Toggle,
+    showFlash,
+  } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   let pinned = $state(false);
@@ -41,6 +51,36 @@
     <IconButton size="sm" ariaLabel="Dismiss">
       <XIcon size="13" strokeWidth="2" aria-hidden="true" />
     </IconButton>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Row actions"
+  code={`<IconButton surface="outline" ariaLabel="Start"><PlayIcon size={14} /></IconButton>`}
+>
+  <div class="row">
+    <Toggle ariaLabel="Enable app" checked />
+    <IconButton surface="outline" ariaLabel="Start"
+      ><PlayIcon size="14" aria-hidden="true" /></IconButton
+    >
+    <Menu>
+      <MenuTrigger ariaLabel="App actions">
+        {#snippet child({ attachment })}
+          <IconButton surface="outline" ariaLabel="App actions" {@attach attachment}>
+            <MoreHorizontalIcon size="14" aria-hidden="true" />
+          </IconButton>
+        {/snippet}
+      </MenuTrigger>
+      <MenuContent ariaLabel="App actions"
+        ><MenuItem onselect={() => showFlash("Settings")}>Settings</MenuItem></MenuContent
+      >
+    </Menu>
+    <IconButton surface="outline" ariaLabel="Unavailable" disabled
+      ><Trash2Icon size="14" aria-hidden="true" /></IconButton
+    >
+    <IconButton surface="outline" ariaLabel="Pinned" ariaPressed
+      ><PinIcon size="14" aria-hidden="true" /></IconButton
+    >
   </div>
 </DemoSection>
 

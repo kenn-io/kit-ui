@@ -1421,3 +1421,18 @@ test("an end group that is the only group still sits at the bottom", async ({ pa
   expect(preferences.y - (brand.y + brand.height)).toBeGreaterThan(400);
   expect(footer.y - (preferences.y + preferences.height)).toBeLessThan(40);
 });
+
+test("sidebar footer aligns with navigation in full and rail layouts", async ({ page }) => {
+  await open(page, "home", 1440);
+  const row = (await sectionLink(page, "Home").boundingBox())!;
+  const panel = (await sidebar(page).boundingBox())!;
+  const footer = (await page.locator(".kit-app-sidebar__footer").boundingBox())!;
+  expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - 1 - row.x - row.width, 0);
+  expect(footer.x).toBe(row.x);
+  expect(footer.width).toBe(row.width);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const railRow = (await sectionLink(page, "Home").boundingBox())!;
+  const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
+  expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
+  expect(pin.height).toBe(railRow.height);
+});

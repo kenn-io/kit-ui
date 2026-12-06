@@ -727,6 +727,7 @@
   /* The resize handle is the sidebar's right edge, so the sidebar draws no
    * border there. No transition: the width follows the pointer. */
   .kit-app-sidebar {
+    --kit-app-sidebar-edge: calc(var(--split-handle-size) - 1px);
     position: sticky;
     top: 0;
     z-index: calc(var(--z-overlay) - 1);
@@ -809,6 +810,10 @@
     padding: 0 var(--space-4) var(--space-5);
   }
 
+  .kit-app-sidebar__scroll .kit-app-sidebar__panel {
+    padding-inline-end: calc(var(--space-4) - var(--kit-app-sidebar-edge));
+  }
+
   /* As tall as a TopBar and flush with the top, so a brand lines up with a
    * TopBar beside the sidebar. A taller brand grows the row. */
   .kit-app-sidebar__brand {
@@ -850,7 +855,7 @@
   }
 
   .kit-app-sidebar__group-label {
-    padding: 0 var(--space-3) var(--space-2);
+    padding: 0 var(--space-5) var(--space-2);
   }
 
   .kit-app-sidebar__sections,
@@ -938,12 +943,12 @@
     justify-content: space-between;
     gap: var(--space-4);
     margin-top: auto;
-    padding: var(--space-4) var(--space-2) 0;
+    padding: var(--space-5) 0 0;
     border-top: 1px solid var(--border-muted);
   }
 
-  .kit-app-sidebar__panel--rail {
-    padding-inline: 0;
+  .kit-app-sidebar__scroll .kit-app-sidebar__panel--rail {
+    padding-inline: var(--kit-app-sidebar-edge) 0;
   }
 
   .kit-app-sidebar__panel--rail .kit-app-sidebar__brand {
@@ -960,7 +965,13 @@
 
   .kit-app-sidebar__panel--rail .kit-app-sidebar__footer {
     flex-direction: column;
-    padding-inline: 0;
+    gap: var(--space-1);
+    margin-inline: calc(var(--space-4) - var(--kit-app-sidebar-edge));
+  }
+
+  .kit-app-sidebar__panel--rail .kit-app-sidebar__footer :global(.kit-icon-button) {
+    width: 2.25rem;
+    height: var(--nav-item-height, 2.25rem);
   }
 
   /* The height leaves FLYOUT_MARGIN (8px) above and below. */
@@ -1006,6 +1017,7 @@
     }
 
     .kit-app-sidebar__bar :global(.kit-app-sidebar__menu),
+    .kit-app-sidebar__panel--rail .kit-app-sidebar__footer :global(.kit-icon-button),
     .kit-app-sidebar__footer :global(.kit-app-sidebar__pin) {
       width: 44px;
       height: 44px;

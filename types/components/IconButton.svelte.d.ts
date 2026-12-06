@@ -1,5 +1,5 @@
-import type { IconButtonSize, IconButtonTone } from "./icon-button.js";
-export type { IconButtonSize, IconButtonTone };
+import type { IconButtonSize, IconButtonSurface, IconButtonTone } from "./icon-button.js";
+export type { IconButtonSize, IconButtonSurface, IconButtonTone };
 import type { Snippet } from "svelte";
 import type { Attachment } from "svelte/attachments";
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
     size?: IconButtonSize;
     /** Accent applied on hover (and to the pressed state). */
     tone?: IconButtonTone;
+    /** Outline row actions; ghost is suited to toolbars. */
+    surface?: IconButtonSurface;
     disabled?: boolean;
     /** Keep the button focusable while exposing and enforcing an unavailable state. */
     ariaDisabled?: boolean;

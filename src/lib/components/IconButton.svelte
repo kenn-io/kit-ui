@@ -1,7 +1,7 @@
 <script module lang="ts">
-  import type { IconButtonSize, IconButtonTone } from "./icon-button.js";
+  import type { IconButtonSize, IconButtonSurface, IconButtonTone } from "./icon-button.js";
 
-  export type { IconButtonSize, IconButtonTone };
+  export type { IconButtonSize, IconButtonSurface, IconButtonTone };
 </script>
 
 <script lang="ts">
@@ -17,6 +17,8 @@
     size?: IconButtonSize;
     /** Accent applied on hover (and to the pressed state). */
     tone?: IconButtonTone;
+    /** Outline row actions; ghost is suited to toolbars. */
+    surface?: IconButtonSurface;
     disabled?: boolean;
     /** Keep the button focusable while exposing and enforcing an unavailable state. */
     ariaDisabled?: boolean;
@@ -47,6 +49,7 @@
     title = undefined,
     size = "md",
     tone = "neutral",
+    surface = "ghost",
     disabled = false,
     ariaDisabled = false,
     ariaExpanded = undefined,
@@ -70,6 +73,7 @@
     "kit-control-states",
     `kit-icon-button--${size}`,
     `kit-icon-button--${tone}`,
+    `kit-icon-button--${surface}`,
     className,
   ]}
   {disabled}
@@ -112,6 +116,11 @@
       box-shadow var(--transition-fast) var(--transition-ease, ease);
   }
 
+  .kit-icon-button--outline {
+    box-shadow: inset 0 0 0 var(--border-width, 1px) var(--border-default);
+    color: var(--text-secondary);
+  }
+
   .kit-icon-button--sm {
     width: 24px;
     height: 24px;
@@ -133,6 +142,16 @@
     :active:not(:disabled):not([aria-disabled="true"])
   ) {
     box-shadow: var(--shadow-sunken, none);
+  }
+
+  .kit-icon-button--outline:where(
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    :active:not(:disabled):not([aria-disabled="true"])
+  ) {
+    box-shadow:
+      inset 0 0 0 var(--border-width, 1px) var(--border-default),
+      var(--shadow-sunken, 0 0 0 transparent);
   }
 
   .kit-icon-button[aria-pressed="true"] {

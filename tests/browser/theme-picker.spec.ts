@@ -85,3 +85,17 @@ test("a picker whose owner keeps its value stays on that value", async ({ page }
   await expect(owned.getByRole("radio", { name: "Slate" })).toBeChecked();
   await expect(owned.getByRole("radio", { name: "Manila" })).not.toBeChecked();
 });
+
+test("keyboard selection keeps cards aligned", async ({ page }) => {
+  await gotoPage(page, "theme-picker");
+  const first = picker(page).getByRole("radio", { name: "Default" });
+  const next = picker(page).getByRole("radio", { name: "Quiet" });
+  const before = await card(picker(page), "Quiet").boundingBox();
+  await first.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(next).toBeChecked();
+  const after = await card(picker(page), "Quiet").boundingBox();
+  expect(after).toEqual(before);
+  const left = await card(picker(page), "Default").boundingBox();
+  expect(after!.x - left!.x - left!.width).toBe(8);
+});
