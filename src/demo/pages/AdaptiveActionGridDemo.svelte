@@ -336,7 +336,10 @@
       />
     </div>
     <div class="parameter-control">
-      <Button label="Toggle unavailable first action" onclick={() => (unavailableFirst = !unavailableFirst)} />
+      <Button
+        label="Toggle unavailable first action"
+        onclick={() => (unavailableFirst = !unavailableFirst)}
+      />
     </div>
     <div class="parameter-control">
       <span>Item order</span>
