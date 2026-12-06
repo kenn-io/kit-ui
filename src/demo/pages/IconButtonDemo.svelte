@@ -57,10 +57,10 @@
 <DemoSection
   title="Row actions"
   description="Use the outlined surface for row actions. The switch is a separate toggle."
-  code={`<IconButton surface="outline" ariaLabel="Start" class="play-action"><PlayIcon size={12} fill="currentColor" /></IconButton>`}
+  code={`<IconButton surface="outline" ariaLabel="Start"><PlayIcon size={12} fill="currentColor" /></IconButton>`}
 >
   <div class="row row-actions">
-    <IconButton surface="outline" ariaLabel="Start" class="play-action"
+    <IconButton surface="outline" ariaLabel="Start"
       ><PlayIcon size="12" fill="currentColor" aria-hidden="true" /></IconButton
     >
     <Menu>
@@ -138,10 +138,6 @@
 
   .row-actions {
     gap: var(--space-3);
-  }
-
-  .row :global(.play-action) {
-    border-radius: 50%;
   }
 
   .sep {

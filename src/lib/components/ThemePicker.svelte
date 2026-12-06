@@ -238,14 +238,14 @@
 
   @media (forced-colors: active) {
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) {
-      background: SelectedItem;
-      color: SelectedItemText;
+      background: Highlight;
+      color: HighlightText;
     }
 
     .kit-theme-picker__option:has(.kit-theme-picker__input:checked) .kit-theme-picker__label {
       forced-color-adjust: none;
-      background: SelectedItem;
-      color: SelectedItemText;
+      background: transparent;
+      color: HighlightText;
     }
 
     .kit-theme-picker__swatch,

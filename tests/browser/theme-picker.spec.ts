@@ -115,13 +115,16 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
   await page.getByRole("switch", { name: "Host declines requests" }).focus();
   const chosen = card(picker(page), "Quiet");
   const other = card(picker(page), "Default");
-  const selected = await resolvedStyle(page, "background-color", "SelectedItem");
+  const selected = await resolvedStyle(page, "background-color", "Highlight");
   await expect(chosen).toHaveCSS("background-color", selected);
   await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
     "color",
-    await resolvedStyle(page, "color", "SelectedItemText"),
+    await resolvedStyle(page, "color", "HighlightText"),
   );
-  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS("background-color", selected);
+  await expect(chosen.locator(".kit-theme-picker__label")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
   expect(
     await chosen
       .locator(".kit-theme-picker__swatch")

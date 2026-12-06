@@ -22,14 +22,17 @@ test("outlined row actions retain their edge when the menu opens", async ({ page
     await expect(action).toHaveCSS("border-style", "solid");
     await expect(action).toHaveCSS("border-width", "1px");
   }
-  await expect(start).toHaveCSS("border-radius", "50%");
-  expect(await menu.evaluate((element) => getComputedStyle(element).borderRadius)).not.toBe("50%");
+  await expect(start).toHaveCSS(
+    "border-radius",
+    await menu.evaluate((element) => getComputedStyle(element).borderRadius),
+  );
   const row = page.locator(".row-actions");
   expect(
     await row
       .locator("button, input")
       .evaluateAll((elements) => elements.map((el) => el.getAttribute("aria-label"))),
   ).toEqual(["Start", "App actions", "Enable app"]);
+  await expect(page.getByRole("switch", { name: "Enable app" })).toBeVisible();
   await menu.click();
   await expect(menu).toHaveAttribute("aria-expanded", "true");
   await expect(menu).toHaveCSS("border-style", "solid");
