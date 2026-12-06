@@ -142,6 +142,7 @@ test("forced colors keep the chosen theme distinct after focus leaves", async ({
   for (const selector of [".kit-theme-picker__swatch", ".kit-theme-picker__sheet"]) {
     const frame = chosen.locator(selector);
     await expect(frame).toHaveCSS("background-color", fill);
+    await expect(other.locator(selector)).toHaveCSS("background-color", fill);
     await expect(frame).toHaveCSS("border-top-color", border);
   }
 });
