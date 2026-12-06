@@ -99,9 +99,7 @@ test("keyboard selection keeps cards aligned", async ({ page }) => {
   await page.keyboard.press("ArrowRight");
   await expect(next).toBeChecked();
   const after = await chosen.boundingBox();
-  expect(await chosen.evaluate((element) => getComputedStyle(element).borderColor)).not.toBe(
-    unselectedBorder,
-  );
+  await expect(chosen).not.toHaveCSS("border-color", unselectedBorder);
   await expect(chosen).not.toHaveCSS("box-shadow", "none");
   expect(after).toEqual(before);
   const left = await card(picker(page), "Default").boundingBox();
