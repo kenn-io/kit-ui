@@ -246,6 +246,11 @@
       background: Canvas;
       color: CanvasText;
     }
+
+    .kit-theme-picker__swatch,
+    .kit-theme-picker__sheet {
+      border-color: CanvasText;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

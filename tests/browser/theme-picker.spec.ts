@@ -176,3 +176,18 @@ test("the selected card keeps the default light tint", async ({ page }) => {
     ),
   );
 });
+
+test("forced colors keep the selected preview frame borders visible", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await gotoPage(page, "theme-picker");
+  await picker(page).getByRole("radio", { name: "Quiet" }).check();
+  const chosen = card(picker(page), "Quiet");
+  const border = await resolvedStyle(page, "border-top-color", "CanvasText");
+  const fill = await resolvedStyle(page, "background-color", "Canvas");
+  expect(border).not.toBe(fill);
+  for (const selector of [".kit-theme-picker__swatch", ".kit-theme-picker__sheet"]) {
+    const frame = chosen.locator(selector);
+    await expect(frame).toHaveCSS("background-color", fill);
+    await expect(frame).toHaveCSS("border-top-color", border);
+  }
+});
