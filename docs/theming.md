@@ -671,7 +671,6 @@ two CSS blocks (after importing `theme.css`):
 ```css
 /* mode-independent structure + the light palette */
 :root[data-kit-theme="acme"] {
-  --kit-theme-name: acme; /* lets a host page choose this theme */
   --radius-sm: 2px; /* ... shape, motion, focus, type */
   --bg-primary: #f4f6f4; /* ... full light palette */
 }
@@ -788,10 +787,9 @@ globalThis.__KIT_UI_HOST_THEME_CHOICE__ = {
 
 The choice store calls its subscriber immediately with a theme name or `null`,
 then on each change, and returns an unsubscribe function. The theme store uses
-the choice when the page's loaded CSS defines it: with that name on
-`data-kit-theme`, `--kit-theme-name` on `<html>` must equal the name. Every
-built-in theme declares it; a custom theme declares it in its light block, as
-in the example above. Otherwise the store uses the fallback. When a stylesheet
+the choice when the page's loaded CSS defines it, meaning that name on
+`data-kit-theme` changes `--bg-primary` on `<html>`. Otherwise the store uses
+the fallback. When a stylesheet
 is added to `<head>` or finishes loading, the store checks the current choice
 again.
 

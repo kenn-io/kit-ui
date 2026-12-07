@@ -43,8 +43,7 @@ async function addStyle(page: Page, css: string): Promise<void> {
   }, css);
 }
 
-const palette = (name: string) =>
-  `:root[data-kit-theme="${name}"] { --kit-theme-name: ${name}; --bg-primary: rgb(1, 2, 3) }`;
+const palette = (name: string) => `:root[data-kit-theme="${name}"] { --bg-primary: rgb(1, 2, 3) }`;
 
 const root = (page: Page) => page.locator("html");
 
@@ -85,7 +84,7 @@ test("a live host wins over the app's theme until cleanup", async ({ page }) => 
   expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
 });
 
-test("only active, marked palettes count as loaded", async ({ page }) => {
+test("only active palettes count as loaded", async ({ page }) => {
   await hostChoice(page, "ocean");
   await gotoPage(page, "chip");
   await addStyle(page, `@supports (not-a-property: 1) { ${palette("ocean")} }`);
@@ -93,7 +92,7 @@ test("only active, marked palettes count as loaded", async ({ page }) => {
   await addStyle(page, ':root[data-kit-theme="ocean"] .card { color: red }');
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
 
-  await addStyle(page, `:root { &[data-kit-theme="nested"] { --kit-theme-name: nested } }`);
+  await addStyle(page, `:root { &[data-kit-theme="nested"] { --bg-primary: rgb(4, 5, 6) } }`);
   await setHostChoice(page, "nested");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "nested");
   await page.evaluate((css) => {

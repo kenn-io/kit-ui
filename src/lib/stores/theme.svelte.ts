@@ -200,16 +200,19 @@ export function getHostThemeName(): string | null {
   return hostChoice ?? (typeof value === "string" && value !== "" ? value : null);
 }
 
-/** Whether a loaded stylesheet defines `name`: its palette declares the
- * matching `--kit-theme-name` once the attribute is applied. */
+/** Whether a loaded stylesheet defines `name`: applying it changes
+ * `--bg-primary`, which every theme's palette sets. */
 function themeLoaded(name: string): boolean {
   const root = document.documentElement;
   const saved = root.getAttribute("data-kit-theme");
+  const read = (): string => getComputedStyle(root).getPropertyValue("--bg-primary").trim();
+  root.removeAttribute("data-kit-theme");
+  const base = read();
   root.setAttribute("data-kit-theme", name);
-  const marker = getComputedStyle(root).getPropertyValue("--kit-theme-name").trim();
+  const themed = read();
   if (saved === null) root.removeAttribute("data-kit-theme");
   else root.setAttribute("data-kit-theme", saved);
-  return marker === name;
+  return themed !== base;
 }
 
 function applyClasses(): void {

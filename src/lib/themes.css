@@ -26,8 +26,6 @@
  *    or the light value would leak into dark mode. Mode-independent tokens
  *    (radii, fonts, motion, focus style) are declared once in the light
  *    block and inherited by both modes.
- *  - Each light block declares `--kit-theme-name` with its own name, which
- *    tells the theme store that a host's chosen theme is loaded.
  *  - `color-scheme` is never declared here; theme.css owns it.
  *  - `--focus-ring` referencing var(--accent-blue) resolves live, so ring
  *    color follows each theme/mode automatically; themes only override the
@@ -44,7 +42,6 @@
  * a faint phosphor rim on floating surfaces.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="control-room"] {
-  --kit-theme-name: control-room;
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 6px;
@@ -117,7 +114,6 @@
  * with a CRT glow instead of a drop shadow. Dashed focus ring, 0.06s snap.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="terminal"] {
-  --kit-theme-name: terminal;
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
@@ -196,7 +192,6 @@
  * cream stock; dark is neon inks on black paper.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="zine"] {
-  --kit-theme-name: zine;
   --radius-sm: 0px;
   --radius-md: 0px;
   --radius-lg: 0px;
@@ -282,7 +277,6 @@
  * rounded system face (SF Rounded where available) softens the type too.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="pebble"] {
-  --kit-theme-name: pebble;
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -362,7 +356,6 @@
  * and slate accents. Unhurried 0.15s transitions.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="gallery"] {
-  --kit-theme-name: gallery;
   --radius-sm: 2px;
   --radius-md: 3px;
   --radius-lg: 5px;
@@ -437,7 +430,6 @@
  * bright glacial accents.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="arctic"] {
-  --kit-theme-name: arctic;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -513,7 +505,6 @@
  * and a faint ember glow under floating surfaces.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="ember"] {
-  --kit-theme-name: ember;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -585,7 +576,6 @@
  * way it's used on machinery.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="graphite"] {
-  --kit-theme-name: graphite;
   --radius-sm: 2px;
   --radius-md: 3px;
   --radius-lg: 4px;
@@ -714,7 +704,6 @@
 /* Quiet — "the tool disappears into the task". Neutral grays and one blue
  * accent. */
 :root[data-kit-theme="quiet"] {
-  --kit-theme-name: quiet;
   --bg-primary: #f7f8fa;
   --bg-surface: #ffffff;
   --bg-surface-hover: #f2f4f7;
@@ -784,7 +773,6 @@
  * a steel-blue accent. The dark ground is a mid blue-gray rather than a
  * near-black, for people who find dark themes too stark. */
 :root[data-kit-theme="slate"] {
-  --kit-theme-name: slate;
   --bg-primary: #e8eeee;
   --bg-surface: #f6f9f9;
   --bg-surface-hover: #dfe8ea;
@@ -840,7 +828,6 @@
 /* Manila — "ledger paper". Warm paper by day and warm charcoal by night,
  * with an ink-blue accent. The lowest-glare pair in the family. */
 :root[data-kit-theme="manila"] {
-  --kit-theme-name: manila;
   --bg-primary: #ebe6da;
   --bg-surface: #f8f5ed;
   --bg-surface-hover: #ede7d8;
@@ -896,7 +883,6 @@
 /* Evergreen — "the map and the forest". An old map by day and deep woods
  * by night: parchment ink, a luminous teal accent, and gold for warnings. */
 :root[data-kit-theme="evergreen"] {
-  --kit-theme-name: evergreen;
   --bg-primary: #e7dfc6;
   --bg-surface: #f6f0dc;
   --bg-surface-hover: #e4e8cf;
