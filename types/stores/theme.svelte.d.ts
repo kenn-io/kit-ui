@@ -52,16 +52,18 @@ export declare const KIT_DEFAULT_THEME: Omit<KitThemeInfo, "name">;
  */
 export declare const KIT_THEMES: readonly KitThemeInfo[];
 /**
- * The host's chosen theme, when the page's stylesheets define it, or its
- * fallback from `globalThis.__KIT_UI_HOST_THEME__`. The host can supply its
- * choice and later changes through `globalThis.__KIT_UI_HOST_THEME_CHOICE__`.
+ * The fallback theme name from `globalThis.__KIT_UI_HOST_THEME__`, which a
+ * host page that embeds an app sets before the app's scripts run. The host's
+ * live choice comes through `__KIT_UI_HOST_THEME_CHOICE__` and applies only
+ * when the page's CSS sets a matching `--kit-theme-name`.
  */
 export declare function getHostThemeName(): string | null;
 /** Restores the persisted preferences and applies the `dark` /
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */
 export declare function initTheme(options?: ThemeOptions): void;
-/** Tears down host and system-preference listeners and restores the app's saved appearance. */
+/** Removes the host and system-preference listeners, then reapplies the
+ * app's saved theme, or the host fallback when the app has none. */
 export declare function cleanupTheme(): void;
 export declare function getThemeMode(): ThemeMode;
 export declare function setThemeMode(next: ThemeMode): void;

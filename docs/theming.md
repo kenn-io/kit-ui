@@ -682,7 +682,8 @@ two CSS blocks (after importing `theme.css`):
 }
 ```
 
-The marker must match the theme name so an embedding host can detect the theme.
+The marker must match the theme name, or a host page that embeds the app
+can't select the theme.
 
 Two cascade rules to respect (see the comment atop `themes.css`):
 
@@ -775,34 +776,45 @@ iframes) degrade gracefully — the choice holds for the session in memory.
 
 ### Host theme
 
-A host page that embeds an app can choose its theme without changing how the
-app looks on its own. The host defines these globals before the app's scripts run:
+A host page that embeds an app can set the app's theme without changing how
+the app looks on its own. The host defines two globals before the app's
+scripts run:
 
 ```ts
-globalThis.__KIT_UI_HOST_THEME__ = "quiet";
+globalThis.__KIT_UI_HOST_THEME__ = "quiet"; // fallback
 globalThis.__KIT_UI_HOST_THEME_CHOICE__ = {
+  // live choice
   subscribe(run) {
-    run(currentTheme);
-    return onThemeChange(run);
+    run(currentTheme); // a theme name or null
+    return onThemeChange(run); // returns an unsubscribe function
   },
 };
 ```
 
-The choice store calls its subscriber immediately with a theme name or `null`,
-then on each change, and returns an unsubscribe function. The theme store uses
-the choice when its CSS sets `--kit-theme-name` to that name on `<html>`.
-Otherwise the store uses the fallback. The store checks again when the host
-choice, mode, or contrast changes, when styles in `<head>` change, or when a
-stylesheet finishes loading. The store does not poll adopted stylesheets. An
-edit inside one takes effect on the next recheck, such as a host choice, mode,
-or contrast change.
+Both are optional. `subscribe(run)` calls `run` at once, then on each change.
+A theme counts as loaded only when the page's CSS sets `--kit-theme-name` on
+`<html>` to that theme's name, so a custom theme needs a matching marker to be
+selected.
 
-The theme store sets the resulting name as `data-kit-theme` and keeps it through
-mode and high-contrast changes. A live host choice takes precedence over the
-app's saved name. With only the fallback global, the app's name still wins.
-`getThemeName()` reports only the app's own choice, and
-`getHostThemeName()` reads the host's. The app must import the theme's CSS
-(`themes.css` for the built-in pack) for the name to change anything.
+The store picks the theme in this order:
+
+- A live choice whose marker matches wins.
+- When the live choice is `null` or its theme isn't loaded, the fallback wins
+  if the host set one; otherwise the app's saved theme applies.
+- With only the fallback global and no live subscription, the app's saved
+  theme wins and the fallback applies only when the app has none.
+
+The host's theme never overwrites the app's saved choice in storage. The store
+checks the live choice again when it changes, when mode or contrast changes,
+when a `<style>` or `<link>` in `<head>` is added, removed, or edited, and
+when a stylesheet finishes loading. It doesn't poll, so an edit inside an
+adopted stylesheet takes effect on the next of those checks.
+
+The store sets the result as `data-kit-theme` on `<html>` and keeps it through
+mode and high-contrast changes. `getThemeName()` reports only the app's own
+choice, and `getHostThemeName()` reads the fallback. The app must import the
+theme's CSS (`themes.css` for the built-in pack) for the name to change
+anything.
 
 A host that lets people choose the theme owns that choice for every app it
 shows. An app with its own `ThemePicker` should hide it while

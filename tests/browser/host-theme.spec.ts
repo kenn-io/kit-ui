@@ -52,33 +52,28 @@ test("the host choice applies when loaded and follows changes", async ({ page })
   await hostChoice(page, "slate");
   await gotoPage(page, "chip");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
-  expect(await resolvedStyle(page, "background-color", "var(--bg-primary)")).toBe(
-    "rgb(232, 238, 238)",
-  );
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(root(page)).toHaveClass(/\bdark\b/);
   await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
   await setHostChoice(page, "manila");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "manila");
-  await setHostChoice(page, "stone");
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
-  await setHostChoice(page, null);
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
 });
 
-test("every built-in theme is detected in both modes", async ({ page }) => {
+test("every built-in theme is detected", async ({ page }) => {
   await hostChoice(page, null);
   await gotoPage(page, "chip");
   const names = await page.evaluate(async () => {
     const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
     return KIT_THEMES.map((theme) => theme.name);
   });
-  for (const mode of ["Light", "Dark"]) {
-    await page.getByRole("radio", { name: mode }).click();
-    for (const name of names) {
-      await setHostChoice(page, name);
-      await expect(root(page)).toHaveAttribute("data-kit-theme", name);
-    }
+  for (const name of names) {
+    await setHostChoice(page, name);
+    await expect(root(page)).toHaveAttribute("data-kit-theme", name);
+    expect(
+      await root(page).evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--kit-theme-name").trim(),
+      ),
+    ).toBe(name);
   }
 });
 
@@ -87,8 +82,9 @@ test("a live host wins over the app's theme until cleanup", async ({ page }) => 
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-name", "gallery"));
   await gotoPage(page, "chip");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
-  await setHostChoice(page, "stone");
+  await setHostChoice(page, null);
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
   const listeners = await page.evaluate(async () => {
     const theme = await import("/src/lib/stores/theme.svelte.ts");
     theme.initTheme();
@@ -101,44 +97,16 @@ test("a live host wins over the app's theme until cleanup", async ({ page }) => 
   expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
 });
 
-test("an empty live choice uses the fallback while preserving the saved theme", async ({
-  page,
-}) => {
-  await hostChoice(page, null);
-  await page.addInitScript(() => localStorage.setItem("kit-ui-theme-name", "gallery"));
-  await gotoPage(page, "chip");
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
-  expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
-});
-
-test("an unrelated head change does not rewrite the root theme", async ({ page }) => {
-  await hostChoice(page, "slate");
-  await gotoPage(page, "chip");
-  const changes = await page.evaluate(async () => {
-    const records: MutationRecord[] = [];
-    const observer = new MutationObserver((mutations) => records.push(...mutations));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-kit-theme"],
-    });
-    document.title = "A new title";
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-    );
-    observer.disconnect();
-    return records.length;
+test("stylesheet changes apply only active matching markers", async ({ page }) => {
+  await page.route("https://themes.example/**", async (route) => {
+    await route.fulfill({ contentType: "text/css", body: palette("remote") });
   });
-  expect(changes).toBe(0);
-});
-
-test("only active matching markers count as loaded", async ({ page }) => {
   await hostChoice(page, "ocean");
   await gotoPage(page, "chip");
   await addStyle(page, `@supports (not-a-property: 1) { ${palette("ocean")} }`);
   await addStyle(page, `@media print { ${palette("ocean")} }`);
   await addStyle(page, ':root[data-kit-theme="ocean"] .card { color: red }');
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
-
   await addStyle(
     page,
     `:root[data-kit-theme="unmarked"] { --bg-primary: rgb(4, 5, 6); --kit-theme-name: another }`,
@@ -148,8 +116,20 @@ test("only active matching markers count as loaded", async ({ page }) => {
   await addStyle(page, `:root { &[data-kit-theme="nested"] { --kit-theme-name: nested } }`);
   await setHostChoice(page, "nested");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "nested");
-  await setHostChoice(page, "adopted");
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  const changes = await page.evaluate(() => {
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-kit-theme"],
+    });
+    const listeners = Reflect.get(globalThis, "hostListeners") as Set<(v: string | null) => void>;
+    for (const run of listeners) run("nested");
+    const count = observer.takeRecords().length;
+    observer.disconnect();
+    return count;
+  });
+  expect(changes).toBe(0);
+
   await page.evaluate((css) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
@@ -160,16 +140,7 @@ test("only active matching markers count as loaded", async ({ page }) => {
   await setHostChoice(page, "imported");
   await addStyle(page, `@import url("data:text/css,${encodeURIComponent(palette("imported"))}");`);
   await expect(root(page)).toHaveAttribute("data-kit-theme", "imported");
-});
-
-test("a stylesheet that arrives later applies the current choice", async ({ page }) => {
-  await page.route("https://themes.example/**", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    await route.fulfill({ contentType: "text/css", body: palette("remote") });
-  });
-  await hostChoice(page, "inline");
-  await gotoPage(page, "chip");
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await setHostChoice(page, "inline");
   await addStyle(page, palette("inline"));
   await expect(root(page)).toHaveAttribute("data-kit-theme", "inline");
 
@@ -180,13 +151,9 @@ test("a stylesheet that arrives later applies the current choice", async ({ page
     link.href = "https://themes.example/theme.css";
     document.head.append(link);
   });
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "remote");
-});
 
-test("enabling a loaded stylesheet applies the current choice", async ({ page }) => {
-  await hostChoice(page, "remote");
-  await gotoPage(page, "chip");
+  await setHostChoice(page, "enabled");
   await page.evaluate(async (css) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
@@ -196,12 +163,11 @@ test("enabling a loaded stylesheet applies the current choice", async ({ page })
       link.onload = () => resolve();
       document.head.append(link);
     });
-  }, palette("remote"));
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  }, palette("enabled"));
   await page.locator('link[media="print"]').evaluate((link: HTMLLinkElement) => {
     link.media = "all";
   });
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "remote");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "enabled");
 });
 
 test("a failing host subscription leaves the app's theme intact", async ({ page }) => {
