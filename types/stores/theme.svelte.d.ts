@@ -21,6 +21,23 @@ export interface KitThemeSwatches {
     light: KitThemeSwatch;
     dark: KitThemeSwatch;
 }
+/** Token values for one mode: custom property names (`--bg-primary`) to
+ * CSS values. */
+export type KitThemeTokens = Readonly<Record<string, string>>;
+/**
+ * A theme a host page defines in kit-ui's tokens, for apps that do not ship
+ * a theme of that name. The host passes it through
+ * `__KIT_UI_HOST_THEME_CHOICE__`; see docs/theming.md.
+ */
+export interface KitHostTheme {
+    /** The `data-kit-theme` name: letters, digits, `-` and `_`. */
+    name: string;
+    /** The tokens for each mode. A mode's map applies only in that mode. */
+    tokens: {
+        light: KitThemeTokens;
+        dark: KitThemeTokens;
+    };
+}
 /** Descriptor for a pluggable theme, as listed in `KIT_THEMES`. */
 export interface KitThemeInfo {
     /** The `data-kit-theme` attribute value. */
@@ -54,8 +71,10 @@ export declare const KIT_THEMES: readonly KitThemeInfo[];
 /**
  * The fallback theme name from `globalThis.__KIT_UI_HOST_THEME__`, which a
  * host page that embeds an app sets before the app's scripts run. The host's
- * live choice comes through `__KIT_UI_HOST_THEME_CHOICE__` and applies only
- * when the page's CSS sets a matching `--kit-theme-name`.
+ * live choice comes through `__KIT_UI_HOST_THEME_CHOICE__`. A name applies
+ * when the page's CSS sets a matching `--kit-theme-name`; a `KitHostTheme`
+ * also applies, in the host's tokens, when the page has no theme of that
+ * name.
  */
 export declare function getHostThemeName(): string | null;
 /** Restores the persisted preferences and applies the `dark` /

@@ -1,3 +1,8 @@
+/* Cascade layers: kit-ui's base tokens, then an app's own retuning, then a
+ * host page's theme (see docs/theming.md). Unlayered rules beat every layer,
+ * so named themes, high contrast and component styles keep their order. */
+@layer kit.tokens, kit.app, kit.host;
+
 @import "./brand.css";
 
 /*
@@ -16,21 +21,25 @@
 /* Google's current sign-in mark is designed for a white action surface.
  * These fixed brand defaults remain white in dark mode; ProviderButton's
  * public surface variables allow deliberate caller overrides. */
-:root {
-  --provider-google-button-background: #ffffff;
-  --provider-google-button-hover-background: #ffffff;
-  --provider-google-button-border: var(--border-default);
-  --provider-google-button-color: #1f1f1f;
-  --provider-google-button-disabled-border: var(--border-muted);
-  --provider-google-button-disabled-color: rgba(31, 31, 31, 0.38);
+@layer kit.tokens {
+  :root {
+    --provider-google-button-background: #ffffff;
+    --provider-google-button-hover-background: #ffffff;
+    --provider-google-button-border: var(--border-default);
+    --provider-google-button-color: #1f1f1f;
+    --provider-google-button-disabled-border: var(--border-muted);
+    --provider-google-button-disabled-color: rgba(31, 31, 31, 0.38);
+  }
 }
 
 /* Depth shadows stay unset by default. The default dark palette sets
  * --bg-table-header, --bg-raised, and --bg-card-raised. --edge-highlight is
  * declared because themes use it inside shadow values, where an unset
  * reference would void the whole shadow. */
-:root {
-  --edge-highlight: transparent;
+@layer kit.tokens {
+  :root {
+    --edge-highlight: transparent;
+  }
 }
 
 /* Selected state. One idiom marks the chosen option of a choice group
@@ -42,49 +51,55 @@
  * the current row of a list that already sits on the surface (the
  * SettingsLayout nav). Themes that set --shadow-raised keep their own
  * edge on the pill. */
-:root {
-  --selected-strong-bg: var(--bg-surface);
-  --selected-strong-edge:
-    0 0 0 1px color-mix(in srgb, var(--text-primary) 9%, transparent),
-    0 1px 2px color-mix(in srgb, var(--text-primary) 14%, transparent);
-  --selected-strong-weight: var(--font-weight-medium, 500);
-  --selected-bg: var(--bg-surface);
-  --selected-edge: inset 0 0 0 1px var(--border-default);
+@layer kit.tokens {
+  :root {
+    --selected-strong-bg: var(--bg-surface);
+    --selected-strong-edge:
+      0 0 0 1px color-mix(in srgb, var(--text-primary) 9%, transparent),
+      0 1px 2px color-mix(in srgb, var(--text-primary) 14%, transparent);
+    --selected-strong-weight: var(--font-weight-medium, 500);
+    --selected-bg: var(--bg-surface);
+    --selected-edge: inset 0 0 0 1px var(--border-default);
+  }
 }
 
-:root.dark {
-  --selected-strong-bg: color-mix(in srgb, var(--text-primary) 15%, var(--bg-surface));
-  --selected-strong-edge:
-    inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent),
-    0 1px 2px color-mix(in srgb, #000 35%, transparent);
-  --selected-bg: var(--bg-surface-hover);
+@layer kit.tokens {
+  :root.dark {
+    --selected-strong-bg: color-mix(in srgb, var(--text-primary) 15%, var(--bg-surface));
+    --selected-strong-edge:
+      inset 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent),
+      0 1px 2px color-mix(in srgb, #000 35%, transparent);
+    --selected-bg: var(--bg-surface-hover);
+  }
 }
 
 /* Default dark fills the gaps when no built-in theme matches, including a
  * stale persisted name. Keep built-in themes on their own palette. */
-:root.dark:not(
-    :where(
-      [data-kit-theme="control-room"],
-      [data-kit-theme="terminal"],
-      [data-kit-theme="zine"],
-      [data-kit-theme="pebble"],
-      [data-kit-theme="gallery"],
-      [data-kit-theme="arctic"],
-      [data-kit-theme="ember"],
-      [data-kit-theme="graphite"],
-      [data-kit-theme="quiet"],
-      [data-kit-theme="slate"],
-      [data-kit-theme="manila"],
-      [data-kit-theme="evergreen"]
-    )
-  ) {
-  --bg-raised: var(--bg-surface-hover);
-  --bg-table-header: #181a20;
-  --bg-card-raised: var(--bg-table-header);
-  --selected-list-bg: #1d1f28;
-  --bg-sidebar: var(--bg-primary);
-  --shadow-sidebar: none;
-  --selected-nav-ring: 1px;
+@layer kit.tokens {
+  :root.dark:not(
+      :where(
+        [data-kit-theme="control-room"],
+        [data-kit-theme="terminal"],
+        [data-kit-theme="zine"],
+        [data-kit-theme="pebble"],
+        [data-kit-theme="gallery"],
+        [data-kit-theme="arctic"],
+        [data-kit-theme="ember"],
+        [data-kit-theme="graphite"],
+        [data-kit-theme="quiet"],
+        [data-kit-theme="slate"],
+        [data-kit-theme="manila"],
+        [data-kit-theme="evergreen"]
+      )
+    ) {
+    --bg-raised: var(--bg-surface-hover);
+    --bg-table-header: #181a20;
+    --bg-card-raised: var(--bg-table-header);
+    --selected-list-bg: #1d1f28;
+    --bg-sidebar: var(--bg-primary);
+    --shadow-sidebar: none;
+    --selected-nav-ring: 1px;
+  }
 }
 
 :root.high-contrast :focus-visible {
@@ -193,22 +208,26 @@
 /* Overlay scrollbars (utils/overlay-scrollbars.ts). Zero layout gutter: the
  * scrolling viewport suppresses its native scrollbar and floating tracks render
  * over its edges. Every token can be overridden per theme or container. */
-:root {
-  --scrollbar-size: 6px;
-  --scrollbar-track-size: 10px;
-  --scrollbar-inset: 2px;
-  --scrollbar-min-thumb: 28px;
-  --scrollbar-radius: 9999px;
-  --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 42%, transparent);
-  --scrollbar-thumb-hover: color-mix(in srgb, var(--text-muted) 68%, transparent);
-  --scrollbar-thumb-active: color-mix(in srgb, var(--text-secondary) 82%, transparent);
-  --scrollbar-track: transparent;
+@layer kit.tokens {
+  :root {
+    --scrollbar-size: 6px;
+    --scrollbar-track-size: 10px;
+    --scrollbar-inset: 2px;
+    --scrollbar-min-thumb: 28px;
+    --scrollbar-radius: 9999px;
+    --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 42%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--text-muted) 68%, transparent);
+    --scrollbar-thumb-active: color-mix(in srgb, var(--text-secondary) 82%, transparent);
+    --scrollbar-track: transparent;
+  }
 }
 
-:root.dark {
-  --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 46%, transparent);
-  --scrollbar-thumb-hover: color-mix(in srgb, var(--text-muted) 72%, transparent);
-  --scrollbar-thumb-active: color-mix(in srgb, var(--text-secondary) 86%, transparent);
+@layer kit.tokens {
+  :root.dark {
+    --scrollbar-thumb: color-mix(in srgb, var(--text-muted) 46%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--text-muted) 72%, transparent);
+    --scrollbar-thumb-active: color-mix(in srgb, var(--text-secondary) 86%, transparent);
+  }
 }
 
 :root.high-contrast {
@@ -333,14 +352,18 @@
  * preset, a mode tab) takes a stronger fill and edge. High contrast keeps
  * its strong default edge. A modal panel takes the popover edge and the
  * rules scoped to the popover card below, but fills with --bg-modal. */
-:root {
-  --bg-popover: var(--bg-surface);
-  --border-popover: var(--border-default);
+@layer kit.tokens {
+  :root {
+    --bg-popover: var(--bg-surface);
+    --border-popover: var(--border-default);
+  }
 }
 
-:root.dark {
-  --bg-popover: color-mix(in srgb, var(--text-primary) 9%, var(--bg-surface));
-  --border-popover: color-mix(in srgb, var(--text-primary) 20%, var(--bg-surface));
+@layer kit.tokens {
+  :root.dark {
+    --bg-popover: color-mix(in srgb, var(--text-primary) 9%, var(--bg-surface));
+    --border-popover: color-mix(in srgb, var(--text-primary) 20%, var(--bg-surface));
+  }
 }
 
 :root.dark.high-contrast {
@@ -351,12 +374,16 @@
  * Against that dimmed page the lighter popover fill glares, so in dark a
  * Modal panel keeps the plain surface. Popovers keep the lighter fill: they
  * sit over a page that is not dimmed and would sink into a dense one. */
-:root {
-  --bg-modal: var(--bg-popover);
+@layer kit.tokens {
+  :root {
+    --bg-modal: var(--bg-popover);
+  }
 }
 
-:root.dark {
-  --bg-modal: var(--bg-surface);
+@layer kit.tokens {
+  :root.dark {
+    --bg-modal: var(--bg-surface);
+  }
 }
 
 :root.dark :is(.kit-popover-card, .kit-modal-panel) {
@@ -383,8 +410,10 @@
  * there, under the 3:1 a control's edge needs. Inside a dark popover the
  * edge mixes halfway to the primary ink: above 3:1 on the popover and on a
  * hovered row. */
-:root {
-  --border-control: var(--border-default);
+@layer kit.tokens {
+  :root {
+    --border-control: var(--border-default);
+  }
 }
 
 :root.dark .kit-popover-card {
@@ -398,9 +427,11 @@
  * popover, with default still the stronger of the two. The mixes resolve on
  * the root, where the borders are still the theme's own. High contrast
  * keeps its borders, which are already strong. */
-:root.dark {
-  --border-muted-popover: color-mix(in srgb, var(--text-primary) 20%, var(--border-muted));
-  --border-default-popover: color-mix(in srgb, var(--text-primary) 25%, var(--border-default));
+@layer kit.tokens {
+  :root.dark {
+    --border-muted-popover: color-mix(in srgb, var(--text-primary) 20%, var(--border-muted));
+    --border-default-popover: color-mix(in srgb, var(--text-primary) 25%, var(--border-default));
+  }
 }
 
 :root.dark:not(.high-contrast) .kit-popover-card {
@@ -421,8 +452,10 @@
  * the hover fill. It stays quieter than secondary ink. The mix is resolved
  * on the root, where --text-muted is still the theme's own value, because a
  * property cannot be defined from itself. */
-:root.dark {
-  --text-muted-popover: color-mix(in srgb, var(--text-primary) 25%, var(--text-muted));
+@layer kit.tokens {
+  :root.dark {
+    --text-muted-popover: color-mix(in srgb, var(--text-primary) 25%, var(--text-muted));
+  }
 }
 
 :root.dark :is(.kit-popover-card, .kit-modal-panel) {
@@ -434,12 +467,16 @@
  * midway between the muted and default borders: visible, but a step under
  * the raised card, which keeps the full default border. Dark keeps the
  * muted one. */
-:root {
-  --card-border: color-mix(in srgb, var(--border-default) 50%, var(--border-muted));
+@layer kit.tokens {
+  :root {
+    --card-border: color-mix(in srgb, var(--border-default) 50%, var(--border-muted));
+  }
 }
 
-:root.dark {
-  --card-border: var(--border-muted);
+@layer kit.tokens {
+  :root.dark {
+    --card-border: var(--border-muted);
+  }
 }
 
 /* Orange: a warning that is not an error, such as a session that ended
@@ -448,8 +485,10 @@
  * its palette. An app can set --accent-orange to a fixed color instead.
  * Declared on :root, the same element themes set their accents on, so the
  * mix uses the active theme's amber and red. */
-:root {
-  --accent-orange: color-mix(in srgb, var(--accent-amber) 55%, var(--accent-red));
+@layer kit.tokens {
+  :root {
+    --accent-orange: color-mix(in srgb, var(--accent-amber) 55%, var(--accent-red));
+  }
 }
 
 /* Disabled controls. A disabled secondary uses faded muted ink and a faint
@@ -458,13 +497,17 @@
  * secondary, so the two read as equally unavailable side by side. Dark
  * takes more muted ink so the label stays readable on the near-black
  * surface. */
-:root {
-  --disabled-ink: color-mix(in srgb, var(--text-muted) 58%, var(--bg-surface));
-  --disabled-edge: var(--border-muted);
+@layer kit.tokens {
+  :root {
+    --disabled-ink: color-mix(in srgb, var(--text-muted) 58%, var(--bg-surface));
+    --disabled-edge: var(--border-muted);
+  }
 }
 
-:root.dark {
-  --disabled-ink: color-mix(in srgb, var(--text-muted) 68%, var(--bg-surface));
+@layer kit.tokens {
+  :root.dark {
+    --disabled-ink: color-mix(in srgb, var(--text-muted) 68%, var(--bg-surface));
+  }
 }
 
 /* Icon line weight. Lucide scales its stroke with the icon, so one

@@ -11,13 +11,16 @@ async function hostTheme(page: Page, name: string): Promise<void> {
   }, name);
 }
 
-async function hostChoice(page: Page, choice: string | null): Promise<void> {
+// The host's live value: a theme name, or a theme defined in kit-ui tokens.
+type HostValue = string | null | { name: string; tokens: unknown };
+
+async function hostChoice(page: Page, choice: HostValue): Promise<void> {
   await page.addInitScript((initial) => {
-    const listeners = new Set<(value: string | null) => void>();
+    const listeners = new Set<(value: unknown) => void>();
     Object.assign(globalThis, {
       __KIT_UI_HOST_THEME__: "quiet",
       __KIT_UI_HOST_THEME_CHOICE__: {
-        subscribe(run: (value: string | null) => void) {
+        subscribe(run: (value: unknown) => void) {
           listeners.add(run);
           run(initial);
           return () => listeners.delete(run);
@@ -28,9 +31,9 @@ async function hostChoice(page: Page, choice: string | null): Promise<void> {
   }, choice);
 }
 
-async function setHostChoice(page: Page, value: string | null): Promise<void> {
+async function setHostChoice(page: Page, value: HostValue): Promise<void> {
   await page.evaluate((next) => {
-    const listeners = Reflect.get(globalThis, "hostListeners") as Set<(v: string | null) => void>;
+    const listeners = Reflect.get(globalThis, "hostListeners") as Set<(v: unknown) => void>;
     for (const run of listeners) run(next);
   }, value);
 }
@@ -292,4 +295,126 @@ test("a blank host theme is ignored", async ({ page }) => {
   });
   await gotoPage(page, "chip");
   await expect(root(page)).not.toHaveAttribute("data-kit-theme");
+});
+
+// A host theme kit-ui does not ship, defined in kit-ui's tokens.
+const harbor = {
+  name: "harbor",
+  tokens: {
+    light: { "--bg-primary": "#e9eef2", "--text-primary": "#17191c" },
+    dark: { "--bg-primary": "#1a2128", "--text-primary": "#eef1f4" },
+  },
+};
+
+const token = (page: Page, name: string) =>
+  root(page).evaluate((element, property) => {
+    return getComputedStyle(element).getPropertyValue(property).trim();
+  }, name);
+
+test("a host theme in tokens applies when the app has no theme of that name", async ({ page }) => {
+  await hostChoice(page, harbor);
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  await expect.poll(() => token(page, "--bg-primary")).toBe("#e9eef2");
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect.poll(() => token(page, "--bg-primary")).toBe("#1a2128");
+  // Clearing the choice drops the host's tokens and returns to the fallback.
+  await setHostChoice(page, null);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  expect(await token(page, "--bg-primary")).not.toBe("#1a2128");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+});
+
+test("the app's own theme of the same name wins over the host's tokens", async ({ page }) => {
+  await hostChoice(page, { ...harbor, name: "slate" });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
+  // themes.css ships Slate, so the page keeps Slate's own ground.
+  expect(await token(page, "--bg-primary")).toBe("#e8eeee");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+});
+
+test("an app theme that loads later replaces the host's tokens", async ({ page }) => {
+  await hostChoice(page, harbor);
+  await gotoPage(page, "chip");
+  await expect.poll(() => token(page, "--bg-primary")).toBe("#e9eef2");
+  await addStyle(page, palette("harbor"));
+  await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(1, 2, 3)");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+});
+
+test("host tokens beat kit-ui's tokens and the app's kit.app layer, not unlayered rules", async ({
+  page,
+}) => {
+  await hostChoice(page, harbor);
+  await gotoPage(page, "chip");
+  await addStyle(page, "@layer kit.app { :root { --bg-primary: rgb(9, 9, 9) } }");
+  await expect.poll(() => token(page, "--bg-primary")).toBe("#e9eef2");
+  await addStyle(page, ":root { --bg-primary: rgb(4, 5, 6) }");
+  await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(4, 5, 6)");
+});
+
+test("high contrast beats the host's tokens", async ({ page }) => {
+  await hostChoice(page, harbor);
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  expect(await token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await token(page, "--text-primary")).toBe("#000000");
+});
+
+test("a host token value cannot add CSS rules or set standard properties", async ({ page }) => {
+  await hostChoice(page, {
+    name: "harbor",
+    tokens: {
+      light: { "--bg-primary": "red } body { display: none", display: "none" },
+      dark: {},
+    },
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  await expect(page.locator("body")).toBeVisible();
+  const rules = await page.evaluate(() =>
+    document.adoptedStyleSheets.flatMap((sheet) => Array.from(sheet.cssRules, (r) => r.cssText)),
+  );
+  expect(rules.join("\n")).not.toContain("display: none");
+});
+
+test("a host theme with an unsafe name is ignored", async ({ page }) => {
+  await hostChoice(page, { ...harbor, name: 'harbor"] body' });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+});
+
+test("a host theme marker token does not evict the host's own tokens", async ({ page }) => {
+  await hostChoice(page, {
+    name: "harbor",
+    tokens: {
+      light: { "--kit-theme-name": "harbor", ...harbor.tokens.light },
+      dark: { "--kit-theme-name": "harbor", ...harbor.tokens.dark },
+    },
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  expect(await token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await token(page, "--kit-theme-name")).toBe("");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  expect(await token(page, "--bg-primary")).toBe("#1a2128");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  await page.getByRole("radio", { name: "Light" }).click();
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  expect(await token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  // An independent app stylesheet with the marker still takes over.
+  await addStyle(page, palette("harbor"));
+  await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(1, 2, 3)");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 });
