@@ -169,8 +169,8 @@
   }
 
   .kit-icon-button--info:hover:not(:disabled):not([aria-disabled="true"]) {
-    color: var(--accent-info, var(--accent-blue));
-    background: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 10%, transparent);
+    color: var(--accent-blue);
+    background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
   }
 
   .kit-icon-button--workflow:hover:not(:disabled):not([aria-disabled="true"]) {
@@ -187,7 +187,7 @@
   }
 
   .kit-icon-button--info[aria-pressed="true"] {
-    color: var(--accent-info, var(--accent-blue));
+    color: var(--accent-blue);
   }
 
   .kit-icon-button--workflow[aria-pressed="true"] {

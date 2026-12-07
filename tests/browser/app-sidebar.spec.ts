@@ -1372,7 +1372,6 @@ test("dark default sidebars sit on the page and ring the current section", async
     [null, true, true],
     ["quiet", false, false],
     ["quiet", true, false],
-    ["default", true, true],
     ["slate", true, false],
   ] as const) {
     const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
@@ -1404,7 +1403,7 @@ test("dark default sidebars sit on the page and ring the current section", async
   // A current view takes the approved fill and ring and keeps its accent bar.
   await open(page, "reports/overview", 1440);
   const view = sectionLink(page, "Overview");
-  for (const theme of [null, "default"] as const) {
+  for (const theme of [null] as const) {
     await useTheme(page, theme);
     await setTheme(page, { dark: true });
     await sidebar(page).evaluate((element: HTMLElement) => {

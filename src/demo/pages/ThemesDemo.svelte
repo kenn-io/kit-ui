@@ -30,8 +30,8 @@
   const pickerCards = [
     {
       name: "",
-      label: "Workbench",
-      description: "The untouched base light/dark pair",
+      label: "Default",
+      description: "The Workbench: the untouched base light/dark pair",
     },
     ...KIT_THEMES,
   ];
@@ -39,7 +39,7 @@
 
 <DemoSection
   title="Pluggable themes"
-  description="The first eight themes are full identities — shape, elevation, border presence, hover feel, motion speed, focus treatment, and type. Quiet, Slate, Manila, Evergreen, Default, and Stone share one workspace structure. Every theme has light and dark variants. Pick one; the whole gallery (and every component in it) follows. The dark-mode toggle in the top bar composes with any theme."
+  description="The first eight themes are full identities — shape, elevation, border presence, hover feel, motion speed, focus treatment, and type. Quiet, Slate, Manila, and Evergreen are the workspace family: four palettes over one structure. Every theme has light and dark variants. Pick one; the whole gallery (and every component in it) follows. The dark-mode toggle in the top bar composes with any theme."
   code={`import "@kenn-io/kit-ui/theme.css";
 import "@kenn-io/kit-ui/themes.css"; // opt-in theme pack
 

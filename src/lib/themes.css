@@ -654,14 +654,14 @@
 }
 
 /* ────────────────────────────────────────────────────────────────────────
- * The workspace family — Quiet, Slate, Manila, Evergreen, Default, Stone
- * Six palettes over one structure, for apps people live in all day. The
+ * The workspace family — Quiet, Slate, Manila, Evergreen
+ * Four palettes over one structure, for apps people live in all day. The
  * family shares the platform's own system type, sentence-case labels
  * (--label-transform: none) instead of uppercase tracking, and the depth
  * tokens: controls stand raised, fields sit sunken, panels get a hairline
  * ring, and table headers are lit, all with short, crisp shadows. Because
  * shape, type, and depth never change inside the family, an app can let
- * people pick among these palettes without its layout moving. Each palette
+ * people pick among these four without its layout moving. Each palette
  * layers inset < page < surface in both modes, fills raised controls
  * lighter than the surfaces in dark mode, and keeps muted text at WCAG AA
  * on every surface. No canvas decor: the ground stays flat.
@@ -670,9 +670,7 @@
   [data-kit-theme="quiet"],
   [data-kit-theme="slate"],
   [data-kit-theme="manila"],
-  [data-kit-theme="evergreen"],
-  [data-kit-theme="default"],
-  [data-kit-theme="stone"]
+  [data-kit-theme="evergreen"]
 ) {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans",
@@ -707,9 +705,7 @@
     [data-kit-theme="quiet"],
     [data-kit-theme="slate"],
     [data-kit-theme="manila"],
-    [data-kit-theme="evergreen"],
-    [data-kit-theme="default"],
-    [data-kit-theme="stone"]
+    [data-kit-theme="evergreen"]
   ) {
   --edge-highlight: rgba(255, 255, 255, 0.06);
 }
@@ -775,89 +771,6 @@
    * the outline. */
   --shadow-panel: var(--shadow-sm);
   --table-outline: 1px solid var(--border-muted);
-}
-
-:root[data-kit-theme="default"] {
-  --kit-theme-name: default;
-  --bg-primary: #f0f0ee;
-  --bg-surface: #fafaf8;
-  --bg-surface-hover: #eaf2f1;
-  --bg-inset: #ebebe8;
-  --border-default: #d2d2ce;
-  --border-muted: #e4e4e0;
-  --text-primary: #17191c;
-  --text-secondary: #41444a;
-  --text-muted: #5c5f65;
-  --accent-blue: #2e5c63;
-  --accent-teal: #2e5c63;
-  --accent-amber: #874507;
-  --accent-green: #126d34;
-  --accent-red: #b42318;
-  --bg-sidebar: #ecece9;
-  --bg-table-header: linear-gradient(var(--bg-surface), #f2f2ef);
-}
-
-:root.dark[data-kit-theme="default"] {
-  --bg-primary: #0c0d10;
-  --bg-surface: #14151a;
-  --bg-surface-hover: #1d1f26;
-  --bg-inset: #08090b;
-  --border-default: #2a2c35;
-  --border-muted: #1f2128;
-  --text-primary: #f2f2f4;
-  --text-secondary: #a1a1aa;
-  --text-muted: #8c909c;
-  --accent-blue: #8ec0c5;
-  --accent-info: #82b4ff;
-  --accent-teal: #8ec0c5;
-  --accent-amber: #feea65;
-  --accent-green: #34d399;
-  --accent-red: #f87171;
-  --bg-sidebar: var(--bg-primary);
-  --bg-table-header: #181a20;
-  --shadow-panel: var(--shadow-sm);
-  --table-outline: 1px solid var(--border-muted);
-}
-
-:root[data-kit-theme="stone"] {
-  --kit-theme-name: stone;
-  --bg-primary: #eeeff1;
-  --bg-surface: #fbfbfc;
-  --bg-surface-hover: #e4edef;
-  --bg-inset: #e9eaed;
-  --border-default: #cfd1d6;
-  --border-muted: #e3e4e8;
-  --text-primary: #17191c;
-  --text-secondary: #41454c;
-  --text-muted: #5a5e67;
-  --accent-blue: #2b5a62;
-  --accent-teal: #2b5a62;
-  --accent-amber: #874507;
-  --accent-green: #126d34;
-  --accent-red: #b42318;
-  --bg-sidebar: #e8e9ec;
-  --bg-table-header: linear-gradient(var(--bg-surface), #f2f3f5);
-}
-
-:root.dark[data-kit-theme="stone"] {
-  --bg-primary: #1c1e22;
-  --bg-surface: #25282d;
-  --bg-surface-hover: #30343b;
-  --bg-inset: #181a1d;
-  --border-default: #3d4149;
-  --border-muted: #2f3239;
-  --text-primary: #ededeb;
-  --text-secondary: #b7b9be;
-  --text-muted: #a0a3ab;
-  --accent-blue: #9dcacd;
-  --accent-info: #82b4ff;
-  --accent-teal: #9dcacd;
-  --accent-amber: #feea65;
-  --accent-green: #4ad6a0;
-  --accent-red: #f98585;
-  --bg-sidebar: #17191c;
-  --bg-table-header: linear-gradient(#2c2f35, #272a30);
-  --bg-raised: #2d3036;
 }
 
 /* Slate — "dim, not dark". A cool mist by day and blue-gray by night, with
@@ -1281,7 +1194,6 @@
   --border-default: var(--kit-brand-hc-light-border-default);
   --border-muted: var(--kit-brand-hc-light-border-muted);
   --accent-blue: var(--kit-brand-hc-light-accent-blue);
-  --accent-info: var(--accent-blue);
   --focus-ring: 2px solid var(--accent-blue);
   /* Graphite's 0.5px hairline is the one identity border that can drop
    * below visibility thresholds; high contrast restores full-width edges

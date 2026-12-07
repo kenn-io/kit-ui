@@ -23,7 +23,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Backgrounds | `--bg-primary`, `--bg-surface`, `--bg-surface-hover`, `--bg-inset`                                                                                                                                                                         |
 | Borders     | `--border-default`, `--border-muted`                                                                                                                                                                                                       |
 | Text        | `--text-primary`, `--text-secondary`, `--text-muted`                                                                                                                                                                                       |
-| Accents     | `--accent-blue`, `--accent-info`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`                                                                                                |
+| Accents     | `--accent-blue`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`                                                                                                                 |
 | Status      | `--status-waiting` (StatusDot "your turn" bubble)                                                                                                                                                                                          |
 | Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                |
 | Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
@@ -39,7 +39,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 
 Semantic accent usage: blue = info/primary, green = success, red = danger,
 amber = warning, orange = a warning that is not a failure (StatusDot
-`unclean`), purple = merged/workflow, teal = workspace. `--accent-info` sets info states independently of the primary action and falls back to `--accent-blue`. `--accent-orange`
+`unclean`), purple = merged/workflow, teal = workspace. `--accent-orange`
 defaults to a mix of the theme's amber and red; set it to pin a color.
 
 Disabled controls read `--disabled-ink` and `--disabled-edge`. A disabled
@@ -70,9 +70,9 @@ navigation list (the SettingsLayout nav and AppSidebar). It is unset by
 default, so each component falls back to its own fill: SettingsLayout to
 `--bg-inset` in light and `--bg-surface-hover` in dark, and AppSidebar to the
 hover fill, so a sidebar-level `--bg-surface-hover` override reaches it.
-Default dark, and the named `default` theme in dark, set it to `#1d1f28`,
-and set `--selected-nav-ring: 1px` to ring AppSidebar's current rows in
-`--border-default`, resolved on the row. Both set `--bg-sidebar`
+Default dark sets it to `#1d1f28`, and sets
+`--selected-nav-ring: 1px` to ring AppSidebar's current rows in
+`--border-default`, resolved on the row. Default dark sets `--bg-sidebar`
 and `--shadow-sidebar` so the sidebar sits on the page without a shadow; they
 fall back to `--bg-surface` and `--shadow-raised`.
 
@@ -587,17 +587,14 @@ built-in themes:
 | `slate`        | Workspace family: dim, not dark. A cool mist by day and a mid blue-gray by night, steel-blue accent                                                                                                                                                                                           |
 | `manila`       | Workspace family: ledger paper. Warm paper by day and warm charcoal by night, ink-blue accent; the lowest-glare pair                                                                                                                                                                          |
 | `evergreen`    | Workspace family: the map and the forest. Parchment by day and deep woods by night, a luminous teal accent, gold warnings                                                                                                                                                                     |
-| `default`      | Workspace family: blue-gray surfaces and seafoam accents                                                                                                                                                                                                                                      |
-| `stone`        | Workspace family: cool stone surfaces and seafoam accents                                                                                                                                                                                                                                     |
 
 ### The workspace family
 
-`quiet`, `slate`, `manila`, `evergreen`, `default`, and `stone` are one
-structure with six palettes. They share quiet's system type, sentence-case
-labels, and depth tokens, and differ only in color, so an app can let people
-choose among them without its layout, type, or control shapes moving. The first
-four are exported as `KIT_WORKSPACE_THEMES`, which is what `ThemePicker` offers
-by default.
+`quiet`, `slate`, `manila`, and `evergreen` are one structure with four
+palettes. They share quiet's system type, sentence-case labels, and depth
+tokens, and differ only in color, so an app can let people choose among them
+without its layout, type, or control shapes moving. They are exported as
+`KIT_WORKSPACE_THEMES`, which is what `ThemePicker` offers by default.
 
 Every palette in the family keeps the same promises, checked in
 `tests/browser/quiet-theme.spec.ts`: surfaces layer inset < page < surface in
@@ -733,9 +730,8 @@ Depth is optional. The nine depth tokens (`--edge-highlight`,
 no effect until a theme sets them, so components keep today's look. The default
 dark palette applies when `data-kit-theme` is absent or names an unknown saved
 theme. It sets `--bg-table-header`, `--bg-raised`, and `--bg-card-raised`, plus
-the sidebar and selection tokens in Selected state. The named `default` theme
-takes the same dark fills. Other themes keep the surface fill for raised Cards,
-even when they set `--bg-raised` for controls.
+the sidebar and selection tokens in Selected state. Other themes keep the surface fill
+for raised Cards, even when they set `--bg-raised` for controls.
 `--table-outline` draws a Table's edge, for themes whose `--shadow-panel` has
 no ring. A theme that sets them can declare the composites
 once in its light block, because each `var()` inside them resolves against the

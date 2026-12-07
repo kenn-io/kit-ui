@@ -159,8 +159,6 @@ export const KIT_THEMES: readonly KitThemeInfo[] = [
     description: "Machined steel: strong borders, tight radii, safety orange",
   },
   ...KIT_WORKSPACE_THEMES,
-  { name: "default", label: "Default", description: "Blue-gray surfaces and seafoam accents" },
-  { name: "stone", label: "Stone", description: "Cool stone surfaces and seafoam accents" },
 ];
 
 const DEFAULT_STORAGE_KEY = "kit-ui-theme";

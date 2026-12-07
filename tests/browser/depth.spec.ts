@@ -451,24 +451,25 @@ test("quiet dark: the table host owns the frame edge", async ({ page }) => {
   await expect(table).toHaveCSS("border-top-width", "0px");
 });
 
-test("slate dark: raised cards keep the surface fill", async ({ page }) => {
-  await gotoPage(page, "card");
-  await useTheme(page, "slate");
-  await setTheme(page, { dark: true });
+for (const theme of ["slate", "quiet"])
+  test(`${theme} dark: raised cards keep the surface fill`, async ({ page }) => {
+    await gotoPage(page, "card");
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
 
-  const raised = page.locator(body(".kit-card--raised")).first();
-  const surfaceFill = await resolvedStyle(page, "background-color", "var(--bg-surface)");
-  const controlFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
-  expect(surfaceFill).not.toBe(controlFill);
-  await expect(raised).toHaveCSS("background-color", surfaceFill);
-});
+    const raised = page.locator(body(".kit-card--raised")).first();
+    const surfaceFill = await resolvedStyle(page, "background-color", "var(--bg-surface)");
+    const controlFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
+    expect(surfaceFill).not.toBe(controlFill);
+    await expect(raised).toHaveCSS("background-color", surfaceFill);
+  });
 
 test("default dark: raised cards use their card surface", async ({ page }) => {
   await gotoPage(page, "card");
   const ordinary = page.locator(body(".kit-card--default")).first();
   const raised = page.locator(body(".kit-card--raised")).first();
 
-  for (const theme of [null, "default"] as const) {
+  for (const theme of [null] as const) {
     await useTheme(page, theme);
     await setTheme(page, { dark: true });
     const raisedFill = await resolvedStyle(page, "background-color", "var(--bg-card-raised)");

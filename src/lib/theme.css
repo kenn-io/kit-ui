@@ -74,7 +74,7 @@
 }
 
 /* Default dark fills the gaps when no built-in theme matches, including a
- * stale persisted name. The named default theme takes these fills too. */
+ * stale persisted name. Keep built-in themes on their own palette. */
 @layer kit.tokens {
   :root.dark:not(
       :where(
@@ -89,8 +89,7 @@
         [data-kit-theme="quiet"],
         [data-kit-theme="slate"],
         [data-kit-theme="manila"],
-        [data-kit-theme="evergreen"],
-        [data-kit-theme="stone"]
+        [data-kit-theme="evergreen"]
       )
     ) {
     --bg-raised: var(--bg-surface-hover);
@@ -595,7 +594,7 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 }
 
 [data-kit-tone="info"] {
-  --kit-tone: var(--accent-info, var(--accent-blue));
+  --kit-tone: var(--accent-blue);
 }
 [data-kit-tone="success"] {
   --kit-tone: var(--accent-green);

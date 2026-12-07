@@ -31,7 +31,6 @@ test("the current settings category keeps each theme's list fill", async ({ page
     ["slate", true, "var(--bg-surface-hover)"],
     [null, true, "var(--selected-list-bg)"],
     ["quiet", true, "var(--bg-surface-hover)"],
-    ["default", true, "var(--selected-list-bg)"],
   ] as const) {
     const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
     await useTheme(page, theme);

@@ -226,7 +226,7 @@
 
   /* Eyebrow tones — the chip ink recipe (65% accent toward text). */
   .kit-card__eyebrow--tone-info {
-    color: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 65%, var(--text-primary));
+    color: color-mix(in srgb, var(--accent-blue) 65%, var(--text-primary));
   }
   .kit-card__eyebrow--tone-success {
     color: color-mix(in srgb, var(--accent-green) 65%, var(--text-primary));

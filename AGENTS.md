@@ -103,6 +103,8 @@ bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
   BEM-ish modifiers (`kit-button--solid`, `kit-chip__dot`). Components read
   only the CSS variables defined in `src/lib/theme.css` — no hard-coded
   palette colors (fallbacks like `var(--accent-green, #22c55e)` are fine).
+- **Themes keep their palettes**: to make apps match a new look, add it as a
+  named theme, rather than repainting an existing theme to stand in for it.
 - **No app coupling**: components take data via props (e.g. StatusDot takes a
   `status` string, not a session object). i18n-able strings are props with
   English defaults.

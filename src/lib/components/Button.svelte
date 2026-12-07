@@ -523,13 +523,12 @@
 
   /* Info soft — ready for review */
   .kit-button--soft.kit-button--info {
-    background: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 10%, transparent);
-    color: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 72%, var(--text-primary));
-    border: var(--border-width) solid
-      color-mix(in srgb, var(--accent-info, var(--accent-blue)) 30%, transparent);
+    background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
+    color: color-mix(in srgb, var(--accent-blue) 72%, var(--text-primary));
+    border: var(--border-width) solid color-mix(in srgb, var(--accent-blue) 30%, transparent);
   }
   .kit-button--soft.kit-button--info:hover:not(:disabled, [aria-disabled="true"]) {
-    background: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 18%, transparent);
+    background: color-mix(in srgb, var(--accent-blue) 18%, transparent);
   }
 
   /* Workflow soft — purple emphasis */
@@ -565,12 +564,12 @@
 
   .kit-button--outline.kit-button--info {
     background: var(--bg-surface);
-    color: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 72%, var(--text-primary));
+    color: color-mix(in srgb, var(--accent-blue) 72%, var(--text-primary));
     border: var(--border-width) solid
-      color-mix(in srgb, var(--accent-info, var(--accent-blue)) 40%, var(--border-default));
+      color-mix(in srgb, var(--accent-blue) 40%, var(--border-default));
   }
   .kit-button--outline.kit-button--info:hover:not(:disabled, [aria-disabled="true"]) {
-    background: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 8%, var(--bg-surface));
+    background: color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface));
   }
 
   .kit-button--outline.kit-button--workflow {

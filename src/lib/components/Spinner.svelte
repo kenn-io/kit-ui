@@ -21,7 +21,7 @@
     display: inline-block;
     box-sizing: border-box;
     border: 2px solid var(--border-default);
-    border-top-color: var(--accent-info, var(--accent-blue));
+    border-top-color: var(--accent-blue);
     border-radius: 50%;
     /* kit-spin comes from theme.css (shared with RefreshControl). */
     animation: kit-spin 0.8s linear infinite;
