@@ -156,9 +156,12 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
   await page.setViewportSize({ width: 390, height: 844 });
   const read = await clipboardReader(page, context);
   await gotoPage(page, "copy-value");
+  await page.getByTestId("wrapped-value").evaluate((host) => document.body.append(host));
+  expect((await page.getByTestId("wrapped-value").boundingBox())!.width).toBe(260);
   const value = page.getByTestId("wrapped-value").getByRole("button", { name: /Copy hash:/ });
   const text = value.locator(".kit-copy-value__value");
   await expect(text).toHaveCSS("white-space", "pre-wrap");
+  expect((await text.boundingBox())!.width).toBeGreaterThan(100);
   const lines = await text.evaluate((el) => {
     const node = el.firstChild!;
     const first = document.createRange();
