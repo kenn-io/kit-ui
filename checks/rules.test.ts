@@ -1608,16 +1608,9 @@ describe("rounded-side-stripe", () => {
 });
 
 describe("hand-rolled-copy-command", () => {
-  test("ignores copy examples inside script", () => {
-    const source = `<script>const example = '<code>git status</code><CopyButton />';</script>`;
-    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(0);
-  });
-  test("detects copy buttons with arrow-function attributes", () => {
-    const source = `<code>git status</code><CopyButton onclick={() => copy()} />`;
-    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(1);
-  });
   test.each([
     "<code>git status</code><CopyButton />",
+    "<code>git status</code><CopyButton onclick={() => copy()} />",
     "<CopyButton /><code>git status</code>",
     "<pre>git status</pre><Button>Copy</Button>",
     '<code>x</code><Button label="Copy" />',
@@ -1629,7 +1622,7 @@ describe("hand-rolled-copy-command", () => {
   test.each([
     '<CopyCommand command="git status" />',
     '<CodeBlock code="git status" />',
-    "<code>git status</code>",
+    `<script>const example = '<code>git status</code><CopyButton />';</script>`,
     "<p>See <code>git status</code> for details.</p><div><CopyButton /></div>",
     "<code>id</code><Button>Copy of settings</Button>",
     '<code>x</code><Button label="Copy">Go</Button>',

@@ -8,7 +8,9 @@ test("copies an inline value and resets when it changes", async ({ page, context
   await expect(value).toHaveAttribute("title", "project-a");
   await value.click();
   expect(await read()).toBe("project-a");
-  await expect(value.locator("..").getByRole("status")).toHaveText("Copied");
+  const live = value.locator("..").getByRole("status");
+  await expect(live).toHaveText("Copied");
+  expect(await live.evaluate((el) => el.closest("button"))).toBeNull();
   await page.getByRole("button", { name: "Change value" }).click();
   await expect(value).toHaveAttribute("title", "project-b");
   await expect(value.locator("..").getByRole("status")).toBeEmpty();
@@ -36,6 +38,11 @@ test("stays inline in its sentence", async ({ page }) => {
   const b = (await path.boundingBox())!;
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   expect(a.x + a.width).toBeLessThan(b.x);
+  await project.click();
+  await expect(project.locator(".kit-copy-value__feedback")).toHaveText("Copied");
+  expect(Math.abs((await project.boundingBox())!.y - (await path.boundingBox())!.y)).toBeLessThan(
+    1,
+  );
 });
 
 test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => {
@@ -43,29 +50,14 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   await gotoPage(page, "copy-value");
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   const value = page.getByRole("button", { name: "Copy project" }).first();
-  const path = page.getByRole("button", { name: "Copy path" });
   await value.click();
   const status = value.locator("..").getByRole("status");
   await expect(status).toHaveText("Copied");
   const visible = value.locator(".kit-copy-value__feedback");
   await expect(visible).toBeVisible();
   expect((await visible.boundingBox())!.width).toBeGreaterThan(1);
-  expect(Math.abs((await value.boundingBox())!.y - (await path.boundingBox())!.y)).toBeLessThan(1);
   await page.clock.runFor(1499);
   await expect(status).toHaveText("Copied");
   await page.clock.runFor(1);
   await expect(status).toBeEmpty();
-});
-
-test("announces feedback from a live region outside the button", async ({ page }) => {
-  await gotoPage(page, "copy-value");
-  const value = page.getByRole("button", { name: "Copy project" }).first();
-  await value.click();
-  await expect(page.getByRole("status").filter({ hasText: "Copied" })).toHaveCount(1);
-  expect(
-    await page
-      .getByRole("status")
-      .filter({ hasText: "Copied" })
-      .evaluate((el) => el.closest("button")),
-  ).toBeNull();
 });
