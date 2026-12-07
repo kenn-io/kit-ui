@@ -467,10 +467,10 @@ test("quiet dark: raised cards stand above the surface", async ({ page }) => {
     "background-color",
     "rgb(28, 29, 32)",
   );
-  await expect(page.locator(body(".kit-card--raised")).first()).toHaveCSS(
-    "background-color",
-    "rgb(38, 40, 43)",
-  );
+  const raised = page.locator(body(".kit-card--raised")).first();
+  await expect(raised).toHaveCSS("background-color", "rgb(33, 34, 38)");
+  const controlFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
+  await expect(raised).not.toHaveCSS("background-color", controlFill);
 });
 
 test("default dark: raised cards use their card surface", async ({ page }) => {
