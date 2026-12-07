@@ -3,6 +3,7 @@ interface Props {
     label: string;
     ariaLabel?: string;
     mono?: boolean;
+    wrap?: boolean;
     copiedLabel?: string;
     failedLabel?: string;
 }

@@ -9,6 +9,7 @@
     label: string;
     ariaLabel?: string;
     mono?: boolean;
+    wrap?: boolean;
     copiedLabel?: string;
     failedLabel?: string;
   }
@@ -17,6 +18,7 @@
     label,
     ariaLabel = undefined,
     mono = true,
+    wrap = false,
     copiedLabel = "Copied",
     failedLabel = "Couldn't copy",
   }: Props = $props();
@@ -53,7 +55,7 @@
     title={value}
     onclick={() => void copy()}
   >
-    <span class="kit-copy-value__value">{value}</span>
+    <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
     <span
       class:visible={feedback !== null}
       class:ok={feedback?.ok}
@@ -110,6 +112,11 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .kit-copy-value__value--wrap {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .kit-copy-value__icon {
     display: none;
     flex: none;
@@ -129,6 +136,11 @@
     color: var(--text-muted);
   }
   @media (hover: none), (pointer: coarse) {
+    .kit-copy-value__value--wrap {
+      overflow: visible;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .kit-copy-value__icon {
       display: inline-flex;
     }

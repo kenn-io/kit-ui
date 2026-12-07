@@ -3,6 +3,7 @@
   import DemoSection from "../DemoSection.svelte";
 
   let value = $state("project-a");
+  const hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 </script>
 
 <DemoSection
@@ -31,4 +32,10 @@
   <p data-testid="muted-value" style="color: var(--text-muted)">
     Project <CopyValue value="project-a" label="project" /> is ready.
   </p>
+</DemoSection>
+
+<DemoSection title="Long value" code={'<CopyValue value={hash} label="hash" wrap />'}>
+  <div data-testid="wrapped-value" style="max-width: 260px">
+    <CopyValue value={hash} label="hash" wrap />
+  </div>
 </DemoSection>

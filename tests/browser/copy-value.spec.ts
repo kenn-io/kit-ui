@@ -150,3 +150,33 @@ test("value text stays primary inside a muted parent", async ({ page }) => {
     expect(colors.actual).not.toBe(colors.parent);
   }
 });
+
+test("wraps a long value with its icon inside the box", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const read = await clipboardReader(page, context);
+  await gotoPage(page, "copy-value");
+  const value = page.getByTestId("wrapped-value").getByRole("button", { name: /Copy hash:/ });
+  const text = value.locator(".kit-copy-value__value");
+  await expect(text).toHaveCSS("white-space", "pre-wrap");
+  const lines = await text.evaluate((el) => {
+    const node = el.firstChild!;
+    const first = document.createRange();
+    const last = document.createRange();
+    first.setStart(node, 0);
+    first.setEnd(node, 1);
+    last.setStart(node, node.textContent!.length - 1);
+    last.setEnd(node, node.textContent!.length);
+    return { first: first.getBoundingClientRect().top, last: last.getBoundingClientRect().top };
+  });
+  expect(lines.last).toBeGreaterThan(lines.first);
+  await value.hover();
+  const box = (await value.boundingBox())!;
+  const icon = (await value.locator(".kit-copy-value__icon").boundingBox())!;
+  expect(icon.x).toBeGreaterThanOrEqual(box.x);
+  expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
+  await value.click();
+  await expect.poll(read).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+  await expect(
+    page.getByRole("button", { name: "Copy path: /tmp/example" }).locator(".kit-copy-value__value"),
+  ).toHaveCSS("white-space", "nowrap");
+});

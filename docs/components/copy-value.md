@@ -11,5 +11,6 @@ Project <CopyValue value="project-a" label="project" /> is ready.
 | `value`                       | `string`  | required                       | Shown and copied                         |
 | `label`                       | `string`  | required                       | Accessible name: "Copy {label}: {value}" |
 | `ariaLabel`                   | `string`  | generated name                 | Replaces the accessible name             |
+| `wrap`                        | `boolean` | `false`                        | Wrap long values anywhere                |
 | `mono`                        | `boolean` | `true`                         | Monospace text                           |
 | `copiedLabel` / `failedLabel` | `string`  | `"Copied"` / `"Couldn't copy"` |                                          |
