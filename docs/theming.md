@@ -671,6 +671,7 @@ two CSS blocks (after importing `theme.css`):
 ```css
 /* mode-independent structure + the light palette */
 :root[data-kit-theme="acme"] {
+  --kit-theme-name: acme;
   --radius-sm: 2px; /* ... shape, motion, focus, type */
   --bg-primary: #f4f6f4; /* ... full light palette */
 }
@@ -680,6 +681,8 @@ two CSS blocks (after importing `theme.css`):
   --bg-primary: #101410; /* ... */
 }
 ```
+
+The marker must match the theme name so an embedding host can detect the theme.
 
 Two cascade rules to respect (see the comment atop `themes.css`):
 
@@ -787,11 +790,10 @@ globalThis.__KIT_UI_HOST_THEME_CHOICE__ = {
 
 The choice store calls its subscriber immediately with a theme name or `null`,
 then on each change, and returns an unsubscribe function. The theme store uses
-the choice when the page's loaded CSS defines it, meaning that name on
-`data-kit-theme` changes `--bg-primary` on `<html>`. Otherwise the store uses
-the fallback. When a stylesheet
-is added to `<head>`, finishes loading, or joins `document.adoptedStyleSheets`,
-the store checks the current choice again.
+the choice when its CSS sets `--kit-theme-name` to that name on `<html>`.
+Otherwise the store uses the fallback. The store checks again when the host
+choice, mode, or contrast changes, when styles in `<head>` change, or when a
+stylesheet finishes loading.
 
 The theme store sets the resulting name as `data-kit-theme` and keeps it through
 mode and high-contrast changes. A live host choice takes precedence over the

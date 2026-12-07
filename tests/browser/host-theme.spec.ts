@@ -43,7 +43,8 @@ async function addStyle(page: Page, css: string): Promise<void> {
   }, css);
 }
 
-const palette = (name: string) => `:root[data-kit-theme="${name}"] { --bg-primary: rgb(1, 2, 3) }`;
+const palette = (name: string) =>
+  `:root[data-kit-theme="${name}"] { --kit-theme-name: ${name}; --bg-primary: rgb(1, 2, 3) }`;
 
 const root = (page: Page) => page.locator("html");
 
@@ -65,6 +66,22 @@ test("the host choice applies when loaded and follows changes", async ({ page })
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
 });
 
+test("every built-in theme is detected in both modes", async ({ page }) => {
+  await hostChoice(page, null);
+  await gotoPage(page, "chip");
+  const names = await page.evaluate(async () => {
+    const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
+    return KIT_THEMES.map((theme) => theme.name);
+  });
+  for (const mode of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: mode }).click();
+    for (const name of names) {
+      await setHostChoice(page, name);
+      await expect(root(page)).toHaveAttribute("data-kit-theme", name);
+    }
+  }
+});
+
 test("a live host wins over the app's theme until cleanup", async ({ page }) => {
   await hostChoice(page, "slate");
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-name", "gallery"));
@@ -84,7 +101,7 @@ test("a live host wins over the app's theme until cleanup", async ({ page }) => 
   expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
 });
 
-test("only active palettes count as loaded", async ({ page }) => {
+test("only active matching markers count as loaded", async ({ page }) => {
   await hostChoice(page, "ocean");
   await gotoPage(page, "chip");
   await addStyle(page, `@supports (not-a-property: 1) { ${palette("ocean")} }`);
@@ -92,7 +109,13 @@ test("only active palettes count as loaded", async ({ page }) => {
   await addStyle(page, ':root[data-kit-theme="ocean"] .card { color: red }');
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
 
-  await addStyle(page, `:root { &[data-kit-theme="nested"] { --bg-primary: rgb(4, 5, 6) } }`);
+  await addStyle(
+    page,
+    `:root[data-kit-theme="unmarked"] { --bg-primary: rgb(4, 5, 6); --kit-theme-name: another }`,
+  );
+  await setHostChoice(page, "unmarked");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await addStyle(page, `:root { &[data-kit-theme="nested"] { --kit-theme-name: nested } }`);
   await setHostChoice(page, "nested");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "nested");
   await setHostChoice(page, "adopted");
@@ -102,6 +125,7 @@ test("only active palettes count as loaded", async ({ page }) => {
     sheet.replaceSync(css);
     document.adoptedStyleSheets.push(sheet);
   }, palette("adopted"));
+  await setHostChoice(page, "adopted");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "adopted");
   await setHostChoice(page, "imported");
   await addStyle(page, `@import url("data:text/css,${encodeURIComponent(palette("imported"))}");`);

@@ -157,8 +157,6 @@ let hostRequest: string | null = null;
 let hostActive = false;
 let mediaCleanup: (() => void) | null = null;
 let hostCleanup: (() => void) | null = null;
-let adoptedFrame = 0;
-let adoptedSeen: readonly CSSStyleSheet[] = [];
 
 function hasDOM(): boolean {
   return typeof window !== "undefined" && typeof document !== "undefined";
@@ -202,31 +200,16 @@ export function getHostThemeName(): string | null {
   return hostChoice ?? (typeof value === "string" && value !== "" ? value : null);
 }
 
-/** Whether a loaded stylesheet defines `name`: applying it changes
- * `--bg-primary`, which every theme's palette sets. */
+/** Whether the active stylesheets identify this theme on the root. */
 function themeLoaded(name: string): boolean {
   const root = document.documentElement;
   const saved = root.getAttribute("data-kit-theme");
-  const read = (): string => getComputedStyle(root).getPropertyValue("--bg-primary").trim();
-  root.removeAttribute("data-kit-theme");
-  const base = read();
-  root.setAttribute("data-kit-theme", name);
-  const themed = read();
-  if (saved === null) root.removeAttribute("data-kit-theme");
-  else root.setAttribute("data-kit-theme", saved);
-  return themed !== base;
-}
-
-/** Adopting a stylesheet fires no event, so while the host's choice is
- * missing, compare the adopted list each frame and recheck when it changes. */
-function watchAdopted(): void {
-  adoptedFrame = 0;
-  const sheets = document.adoptedStyleSheets ?? [];
-  if (sheets.length !== adoptedSeen.length || sheets.some((s, i) => s !== adoptedSeen[i])) {
-    adoptedSeen = [...sheets];
-    applyClasses();
-  } else if (hostActive && hostRequest && hostChoice !== hostRequest) {
-    adoptedFrame = requestAnimationFrame(watchAdopted);
+  try {
+    root.setAttribute("data-kit-theme", name);
+    return getComputedStyle(root).getPropertyValue("--kit-theme-name").trim() === name;
+  } finally {
+    if (saved === null) root.removeAttribute("data-kit-theme");
+    else root.setAttribute("data-kit-theme", saved);
   }
 }
 
@@ -238,10 +221,6 @@ function applyClasses(): void {
   // app's choice wins.
   if (hostActive) {
     hostChoice = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
-    if (hostRequest && !hostChoice && !adoptedFrame) {
-      adoptedSeen = [...(document.adoptedStyleSheets ?? [])];
-      adoptedFrame = requestAnimationFrame(watchAdopted);
-    }
   }
   const name = hostActive ? (getHostThemeName() ?? themeName) : (themeName ?? getHostThemeName());
   if (name) {
@@ -280,8 +259,6 @@ function resolveDark(): void {
 function releaseHost(): void {
   hostCleanup?.();
   hostCleanup = null;
-  if (adoptedFrame) cancelAnimationFrame(adoptedFrame);
-  adoptedFrame = 0;
   hostActive = false;
   hostRequest = null;
   hostChoice = null;
