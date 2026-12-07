@@ -136,11 +136,6 @@
     color: var(--text-muted);
   }
   @media (hover: none), (pointer: coarse) {
-    .kit-copy-value__value--wrap {
-      overflow: visible;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
     .kit-copy-value__icon {
       display: inline-flex;
     }
