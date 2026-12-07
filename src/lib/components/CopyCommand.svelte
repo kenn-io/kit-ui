@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { tick } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -42,23 +42,9 @@
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const clicks = new Map<string, Set<ReturnType<typeof setTimeout>>>();
   let announcement = $state("");
-  let announcementGeneration = 0;
-  $effect(() => {
-    const keys = new Set(rows.map((row) => row.key));
-    untrack(() => {
-      for (const key of copied.keys()) if (!keys.has(key)) copied.delete(key);
-      for (const key of flashes.keys())
-        if (!keys.has(key)) {
-          flashes.delete(key);
-          clearTimeout(timers.get(key));
-          timers.delete(key);
-        }
-    });
-  });
   $effect(() => () => {
     for (const timer of timers.values()) clearTimeout(timer);
     for (const pending of clicks.values()) for (const timer of pending) clearTimeout(timer);
-    announcementGeneration++;
   });
   function clearFlash(key: string) {
     flashes.delete(key);
@@ -74,10 +60,9 @@
     );
   }
   async function announce(message: string) {
-    const generation = ++announcementGeneration;
     announcement = "";
     await tick();
-    if (generation === announcementGeneration) announcement = message;
+    announcement = message;
   }
   async function copy(text: string, key: string, row: HTMLElement) {
     const ok = await copyToClipboard(text);
@@ -162,9 +147,6 @@
           class="kit-copy-command__status"
           aria-hidden="true"
         >
-          <span class="kit-copy-command__reserve">{copiedLabel}</span><span
-            class="kit-copy-command__reserve">{failedLabel}</span
-          >
           <span class="kit-copy-command__status-content"
             >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key) === text}<CheckIcon
                 size={14}
@@ -231,8 +213,8 @@
     text-indent: 0;
   }
   .kit-copy-command__status {
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr);
+    display: flex;
+    justify-content: flex-end;
     width: 64px;
     gap: var(--space-1);
     align-items: center;
@@ -243,15 +225,9 @@
     font-family: var(--font-sans);
     font-size: var(--font-size-xs);
   }
-  .kit-copy-command__reserve {
-    grid-column: 2;
-    grid-row: 1;
-    visibility: hidden;
-  }
   .kit-copy-command__status-content {
-    grid-column: 1 / -1;
-    grid-row: 1;
     display: flex;
+    min-width: 0;
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-1);
