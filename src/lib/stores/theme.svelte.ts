@@ -228,14 +228,6 @@ function applyClasses(): void {
 const isStylesheet = (node: unknown): boolean =>
   node instanceof HTMLStyleElement || node instanceof HTMLLinkElement;
 
-function stylesheetChanged(record: MutationRecord): boolean {
-  return (
-    isStylesheet(record.target) ||
-    isStylesheet(record.target.parentNode) ||
-    [...record.addedNodes, ...record.removedNodes].some(isStylesheet)
-  );
-}
-
 /** Recomputes `dark` from the current mode, (re)arming the OS-preference
  * listener when in system mode, and syncs the root classes. */
 function resolveDark(): void {
@@ -296,10 +288,8 @@ export function initTheme(options?: ThemeOptions): void {
         hostRequest = typeof value === "string" && value !== "" ? value : null;
         applyClasses();
       });
-      // Recheck the choice when a stylesheet arrives, changes, or finishes loading.
-      const observer = new MutationObserver((records) => {
-        if (records.some(stylesheetChanged)) applyClasses();
-      });
+      // Recheck when the head changes or a stylesheet finishes loading.
+      const observer = new MutationObserver(() => applyClasses());
       observer.observe(document.head, {
         childList: true,
         subtree: true,

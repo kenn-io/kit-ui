@@ -179,7 +179,7 @@ const MERMAID_THEME_TOKENS = {
   labelBoxBorderColor: "--mermaid-node-border",
 } satisfies Record<string, string>;
 let mermaidPromise: Promise<MarkdownMermaidAPI> | null = null;
-const initializedMermaidTheme = new WeakMap<MarkdownMermaidAPI, MermaidThemeName>();
+const initializedMermaidTheme = new WeakMap<MarkdownMermaidAPI, string>();
 const diagramSources = new WeakMap<HTMLElement, string>();
 const failedDiagramSources = new WeakMap<HTMLElement, string>();
 const infrastructureFailureHolds = new WeakMap<HTMLElement, string>();
@@ -525,7 +525,8 @@ function clearMermaidMeasurementFont(node: HTMLElement): void {
 
 function initializeMermaidForCurrentTheme(mermaid: MarkdownMermaidAPI): void {
   const theme = currentMermaidTheme();
-  if (initializedMermaidTheme.get(mermaid) === theme) return;
+  const themeKey = currentMermaidThemeKey();
+  if (initializedMermaidTheme.get(mermaid) === themeKey) return;
   const themeVariables = mermaidThemeVariables(theme);
   const fontFamily = String(themeVariables["fontFamily"]);
 
@@ -547,11 +548,18 @@ function initializeMermaidForCurrentTheme(mermaid: MarkdownMermaidAPI): void {
     theme: "base",
     themeVariables,
   });
-  initializedMermaidTheme.set(mermaid, theme);
+  initializedMermaidTheme.set(mermaid, themeKey);
 }
 
 function currentMermaidTheme(): MermaidThemeName {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+function currentMermaidThemeKey(): string {
+  return JSON.stringify([
+    currentMermaidTheme(),
+    document.documentElement.getAttribute("data-kit-theme"),
+  ]);
 }
 
 function mermaidThemeVariables(theme: MermaidThemeName): MermaidThemeVariables {
@@ -691,7 +699,7 @@ export function initMarkdownMermaidRendering(
   let rendering = false;
   let renderAfterCurrent = false;
   let themeResetAfterCurrent = false;
-  let renderedTheme = currentMermaidTheme();
+  let renderedTheme = currentMermaidThemeKey();
   let closeOwnedViewer: (() => void) | null = null;
   // The initial pass and renderNow() are explicit — they may retry
   // infrastructure-held diagrams. Observer-triggered passes are not.
@@ -724,7 +732,7 @@ export function initMarkdownMermaidRendering(
       rendering = true;
       renderOptions.retryHeldInfrastructureFailures = retryHeldFailures;
       retryHeldFailures = false;
-      const themeAtStart = currentMermaidTheme();
+      const themeAtStart = currentMermaidThemeKey();
       try {
         await renderMarkdownMermaidDiagrams(observedRoot, renderOptions);
       } catch (error: unknown) {
@@ -734,7 +742,7 @@ export function initMarkdownMermaidRendering(
       }
       if (disconnected) return;
 
-      const themeAtEnd = currentMermaidTheme();
+      const themeAtEnd = currentMermaidThemeKey();
       if (themeResetAfterCurrent || themeAtEnd !== themeAtStart) {
         themeResetAfterCurrent = false;
         renderAfterCurrent = false;
@@ -770,7 +778,7 @@ export function initMarkdownMermaidRendering(
     typeof MutationObserver === "undefined"
       ? null
       : new MutationObserver(() => {
-          const nextTheme = currentMermaidTheme();
+          const nextTheme = currentMermaidThemeKey();
           if (nextTheme === renderedTheme) return;
           renderedTheme = nextTheme;
           if (rendering) {
@@ -781,7 +789,7 @@ export function initMarkdownMermaidRendering(
           render();
         });
   themeObserver?.observe(document.documentElement, {
-    attributeFilter: ["class"],
+    attributeFilter: ["class", "data-kit-theme"],
     attributes: true,
   });
   render();

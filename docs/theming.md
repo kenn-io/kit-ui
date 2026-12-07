@@ -806,8 +806,8 @@ The store picks the theme in this order:
 
 The host's theme never overwrites the app's saved choice in storage. The store
 checks the live choice again when it changes, when mode or contrast changes,
-when a `<style>` or `<link>` in `<head>` is added, removed, or edited, and
-when a stylesheet finishes loading. It doesn't poll, so an edit inside an
+when `<head>` changes, and when a stylesheet finishes loading. It doesn't poll,
+so an edit inside an
 adopted stylesheet takes effect on the next of those checks.
 
 The store sets the result as `data-kit-theme` on `<html>` and keeps it through
@@ -817,6 +817,7 @@ theme's CSS (`themes.css` for the built-in pack) for the name to change
 anything.
 
 A host that lets people choose the theme owns that choice for every app it
-shows. An app with its own `ThemePicker` should hide it while
+shows. An app with its own `ThemePicker` should hide it when
+`globalThis.__KIT_UI_HOST_THEME_CHOICE__` supplies a subscription or
 `getHostThemeName()` returns a name, so one window never offers two pickers
 that disagree.

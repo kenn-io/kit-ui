@@ -48,6 +48,38 @@ const palette = (name: string) =>
 
 const root = (page: Page) => page.locator("html");
 
+test("a host theme change updates open Mermaid diagrams", async ({ page }) => {
+  await hostChoice(page, "quiet");
+  await gotoPage(page, "mermaid");
+  const svg = page
+    .locator("pre.mermaid.kit-mermaid-viewer .kit-mermaid-viewer__viewport svg")
+    .first();
+  await svg.waitFor({ timeout: 15_000 });
+  await addStyle(
+    page,
+    ':root[data-kit-theme="special"] { --kit-theme-name: special; --mermaid-node-bg: #ff0000; }',
+  );
+  await setHostChoice(page, "special");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "special");
+  await expect(svg.locator("style")).toContainText("#ff0000");
+});
+
+test("head mutations recheck the host theme", async ({ page }) => {
+  await hostChoice(page, "special");
+  await gotoPage(page, "chip");
+  await addStyle(
+    page,
+    ':root[data-kit-theme="special"]:has(head meta[name="palette-enabled"]) { --kit-theme-name: special; }',
+  );
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await page.evaluate(() => {
+    const meta = document.createElement("meta");
+    meta.name = "palette-enabled";
+    document.head.append(meta);
+  });
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "special");
+});
+
 test("the host choice applies when loaded and follows changes", async ({ page }) => {
   await hostChoice(page, "slate");
   await gotoPage(page, "chip");
