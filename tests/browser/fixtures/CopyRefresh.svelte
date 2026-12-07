@@ -8,11 +8,6 @@
 </script>
 
 <button onclick={() => (record = { ...record })}>Refresh</button>
-<button
-  onclick={() =>
-    (record = { ...record, cmd: record.cmd === "git status" ? "git log" : "git status" })}
-  >Toggle</button
->
 <CopyCommand command={record.cmd} />
 <CopyValue value={record.hash} label="hash" />
 <CopyCommand

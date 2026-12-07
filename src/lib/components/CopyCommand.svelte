@@ -68,7 +68,6 @@
     timers.delete(key);
   }
   function showFlash(key: string, ok: boolean) {
-    flashes.delete(key);
     flashes.set(key, ok);
     clearTimeout(timers.get(key));
     timers.set(

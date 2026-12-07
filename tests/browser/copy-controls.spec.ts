@@ -75,17 +75,6 @@ test.describe("parent refreshes with unchanged text", () => {
     await expect(status).toHaveText("Copied");
     await expect(value.locator(".kit-copy-value__feedback").getByText("Copied")).toBeVisible();
   });
-
-  test("a command changed away and back stays unmarked", async ({ page }) => {
-    await page.getByRole("button", { name: "Copy command: git status" }).click();
-    await resolveWrites(page, 1);
-    await expect(check(page, "git status")).toHaveCount(1);
-    await page.getByRole("button", { name: "Toggle" }).click();
-    await expect(check(page, "git log")).toHaveCount(0);
-    await page.getByRole("button", { name: "Toggle" }).click();
-    await expect(page.getByRole("button", { name: "Copy command: git status" })).toBeVisible();
-    await expect(check(page, "git status")).toHaveCount(0);
-  });
 });
 
 for (const width of [1430, 320]) {

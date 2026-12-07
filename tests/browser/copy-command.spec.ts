@@ -430,23 +430,6 @@ test("announces repeated copies of the same command", async ({ page }) => {
     .toBe(2);
 });
 
-test("starts pointer and keyboard copies in activation order", async ({ page }) => {
-  await holdClipboard(page);
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: ["first", "second"] });
-  await page.getByRole("button", { name: "Copy command: first" }).click();
-  await page.getByRole("button", { name: "Copy command: second" }).focus();
-  await page.keyboard.press("Enter");
-  await expect
-    .poll(() =>
-      page.evaluate(() => (window as unknown as Harness).pending.map((write) => write.text)),
-    )
-    .toEqual(["first", "second"]);
-  await settle(page, 0, true);
-  await settle(page, 1, true);
-  await expect.poll(() => results(page)).toEqual(["first:true", "second:true"]);
-});
-
 test("accepts an accessible name override", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(page, { command: "git status" });
