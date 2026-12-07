@@ -23,6 +23,8 @@
   const hostChoice = hostParam === null ? null : hostParam === "collapsed";
   const hostWidthParam = params.get("app-sidebar-host-width");
   const hostWidth = hostWidthParam === null ? null : Number(hostWidthParam);
+  const drawerWidthParam = params.get("app-sidebar-drawer-width");
+  const drawerWidth = drawerWidthParam === null ? undefined : Number(drawerWidthParam);
   const sidebarChanges: boolean[] = [];
   const sidebarWidths: number[] = [];
   Object.assign(window, { sidebarChanges, sidebarWidths });
@@ -132,6 +134,7 @@
     width={hostWidth}
     onwidthchange={(width) => sidebarWidths.push(width)}
     footer={withFooter ? themeFooter : undefined}
+    {...drawerWidth === undefined ? {} : { drawerWidth }}
   >
     {#snippet brand({ rail })}
       <a class="frame__brand" href={link("home")} aria-label="Acme">{rail ? "A" : "Acme"}</a>
@@ -142,7 +145,8 @@
     {/snippet}
   </AppSidebar>
   <div class="frame__column">
-    <!-- The narrow bar takes over from the top bar at 900px and narrower. -->
+    <!-- The narrow bar takes over from the top bar whenever the sidebar
+         draws it, at 900px and narrower or at its drawerWidth. -->
     <div class="frame__top-bar">
       <TopBar>
         {#snippet left()}<span class="frame__where">{sectionLabel}</span>{/snippet}
@@ -195,13 +199,13 @@
     font-size: var(--font-size-xl);
   }
 
-  @media (max-width: 900px) {
-    .frame {
-      flex-direction: column;
-    }
+  /* Follow the sidebar's own layout, not the window: the bar appears at the
+     drawer width the frame passes, which a media query cannot know. */
+  .frame:has(> :global(.kit-app-sidebar__bar)) {
+    flex-direction: column;
+  }
 
-    .frame__top-bar {
-      display: none;
-    }
+  .frame:has(> :global(.kit-app-sidebar__bar)) .frame__top-bar {
+    display: none;
   }
 </style>

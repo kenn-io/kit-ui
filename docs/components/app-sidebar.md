@@ -8,6 +8,8 @@ A responsive application sidebar. `CollapsibleSidebar` is a layout for any sideb
 | 901–1439px         | A 3.5rem icon rail. Hovering or focusing an icon opens a flyout with the section's title and views. |
 | 1440px and wider   | The full 15rem sidebar. The current section shows its views inline.                                 |
 
+`drawerWidth` moves the first edge. A host with little room beside the sidebar, such as a page that shares its window with other panels, can set it lower, for example `600`, so the rail stays on screen down to 601px and the top bar and drawer take over only below that. The other widths on this page assume the default 900px.
+
 ```svelte
 <script lang="ts">
   import FileTextIcon from "@lucide/svelte/icons/file-text";
@@ -99,6 +101,7 @@ Sections and views are plain links. The component does not route: update `locati
 | `collapseLabel`      | `string`                                        | `"Collapse sidebar"` | Accessible name of the collapse button while expanded                                                                                                                                                                 |
 | `resizeLabel`        | `string`                                        | `"Resize sidebar"`   | Accessible name of the sidebar's resizable edge                                                                                                                                                                       |
 | `collapsedValueText` | `string`                                        | `"Collapsed"`        | What the resizable edge reads as its value in the rail                                                                                                                                                                |
+| `drawerWidth`        | `number`                                        | `900`                | The parent width, in pixels, at and below which the sidebar becomes the top bar and drawer                                                                                                                            |
 
 ## Types
 
@@ -129,7 +132,7 @@ Sections and views are plain links. The component does not route: update `locati
 
 The full sidebar and the rail are `position: sticky` and `100dvh` tall, and scroll their contents inside `.kit-app-sidebar__scroll` using zero-gutter overlay scrollbars, so the resizable edge, collapse button, and rail icons stay put whether or not the panel scrolls. The edge is the sidebar's divider; draw no border beside it. Give their parent a flex row and let the main column take the remaining width (`min-width: 0`). When the sidebar sits below other window chrome, such as a tab strip, set `--kit-app-sidebar-height` to the height it has, for example `100%` inside a parent of fixed height. At 900px and narrower the component renders a sticky top bar instead, so stack the bar above the main column (`flex-direction: column`), as in the example.
 
-The widths in the table are the width of the sidebar's parent element, so a parent that shares the window, such as a page beside a chat panel, gets the layout its own width calls for. The window width stands in until the first measurement, which arrives before the first paint. Give the parent a box of its own: a `display: contents` parent has no width. When the parent is narrower than the window, a media query cannot tell when to stack the bar, so select the parent with `:has(> .kit-app-sidebar__bar)` instead.
+The widths in the table are the width of the sidebar's parent element, so a parent that shares the window, such as a page beside a chat panel, gets the layout its own width calls for. The window width stands in until the first measurement, which arrives before the first paint. Give the parent a box of its own: a `display: contents` parent has no width. When the parent is narrower than the window, or the host sets `drawerWidth`, a media query cannot tell when to stack the bar, so select the parent with `:has(> .kit-app-sidebar__bar)` instead.
 
 The brand row at the top of the panel is `--header-height` tall and centers the brand, so the brand lines up with a `TopBar` at the top of the main column. A brand taller than the row makes the row taller.
 
