@@ -159,7 +159,12 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
-  expect(await results(page)).toEqual(["second:true", "first:false", "fourth:true", "fourth:false"]);
+  expect(await results(page)).toEqual([
+    "second:true",
+    "first:false",
+    "fourth:true",
+    "fourth:false",
+  ]);
 
   await row.click();
   await page.evaluate(() => (window as unknown as Harness).update({ command: ["replacement"] }));
