@@ -49,7 +49,11 @@
 </DemoSection>
 
 <DemoSection title="Muted parent" code={'<CopyCommand command="git status" />'}>
-  <div data-testid="muted-command" style="color: var(--text-muted)">
+  <div
+    data-testid="muted-command"
+    style="display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted)"
+  >
+    <span>Terminal</span>
     <CopyCommand command="git status" />
   </div>
 </DemoSection>
