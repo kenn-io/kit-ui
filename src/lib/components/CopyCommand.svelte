@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -29,6 +29,7 @@
   let rows = $derived.by(() => {
     const counts = new Map<string, number>();
     return commands
+      .map((text) => text.replace(/[\r\n]+$/, ""))
       .filter((text) => text.trim().length > 0)
       .map((text) => {
         const count = counts.get(text) ?? 0;
@@ -39,7 +40,9 @@
   const copied = new SvelteMap<string, string>();
   const flashes = new SvelteMap<string, { text: string; ok: boolean }>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  let flash = $derived([...flashes.values()].at(-1) ?? null);
+  const clicks = new Map<string, Set<ReturnType<typeof setTimeout>>>();
+  let announcement = $state("");
+  let announcementGeneration = 0;
   $effect(() => {
     const keys = new Set(rows.map((row) => row.key));
     untrack(() => {
@@ -54,6 +57,8 @@
   });
   $effect(() => () => {
     for (const timer of timers.values()) clearTimeout(timer);
+    for (const pending of clicks.values()) for (const timer of pending) clearTimeout(timer);
+    announcementGeneration++;
   });
   function clearFlash(key: string) {
     flashes.delete(key);
@@ -68,6 +73,12 @@
       setTimeout(() => clearFlash(key), 1500),
     );
   }
+  async function announce(message: string) {
+    const generation = ++announcementGeneration;
+    announcement = "";
+    await tick();
+    if (generation === announcementGeneration) announcement = message;
+  }
   async function copy(text: string, key: string, row: HTMLElement) {
     const ok = await copyToClipboard(text);
     if (!row.isConnected || !rows.some((row) => row.key === key)) {
@@ -81,10 +92,16 @@
       if (selection && content) selection.selectAllChildren(content);
     }
     showFlash(key, text, ok);
+    void announce(ok ? copiedLabel : failedLabel);
     oncopy?.(text, ok);
   }
   function click(event: MouseEvent, text: string, key: string) {
     const row = event.currentTarget as HTMLElement;
+    if (event.detail > 1) {
+      for (const timer of clicks.get(key) ?? []) clearTimeout(timer);
+      clicks.delete(key);
+      return;
+    }
     const selection = window.getSelection();
     if (
       selection &&
@@ -93,7 +110,27 @@
       row.contains(selection.anchorNode)
     )
       return;
-    void copy(text, key, row);
+    if (event.detail === 0) {
+      void copy(text, key, row);
+      return;
+    }
+    const pending = clicks.get(key) ?? new Set();
+    clicks.set(key, pending);
+    const timer = setTimeout(() => {
+      pending.delete(timer);
+      if (pending.size === 0) clicks.delete(key);
+      const selection = window.getSelection();
+      if (
+        row.isConnected &&
+        rows.some((item) => item.key === key) &&
+        (!selection ||
+          selection.isCollapsed ||
+          !selection.anchorNode ||
+          !row.contains(selection.anchorNode))
+      )
+        void copy(text, key, row);
+    }, 250);
+    pending.add(timer);
   }
   function keydown(event: KeyboardEvent, text: string, key: string) {
     if (event.key === "Enter" || event.key === " ") {
@@ -138,9 +175,7 @@
         </span>
       </div>
     {/each}
-    <span class="kit-sr-only" role="status"
-      >{flash ? (flash.ok ? copiedLabel : failedLabel) : ""}</span
-    >
+    <span class="kit-sr-only" role="status">{announcement}</span>
   </div>
 {/if}
 
