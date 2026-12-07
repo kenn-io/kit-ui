@@ -27,7 +27,7 @@ async function mountCommand(page: Page, props: Record<string, unknown>, width?: 
       } as never);
       harness.update = (next) => view.update(next as never);
       harness.updateCommandAt = (index, value) => {
-        view.mutate((current) => ((current.command as string[])[index] = value));
+        view.mutate((current) => ((current["command"] as string[])[index] = value));
       };
     },
     { props, width },
