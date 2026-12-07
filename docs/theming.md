@@ -843,8 +843,9 @@ mode's map applies only in that mode. The host tokens beat kit-ui's base
 tokens and the app's `kit.app` retuning, and lose to unlayered rules: high
 contrast and the app's unlayered overrides still win. A token the host leaves
 out keeps kit-ui's value. The store sets each value through the CSSOM and
-drops names that are not custom properties, so a value cannot add rules. If
-the app's theme of that name loads later, the store drops the host's sheet.
+drops `--kit-theme-name` and names that are not custom properties, so a value
+cannot add rules or forge a theme marker. If the app's theme of that name
+loads later, the store drops the host's sheet.
 The browser must support adopted stylesheets; without them a `KitHostTheme`
 falls back like an unloaded name.
 

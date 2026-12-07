@@ -389,3 +389,33 @@ test("a host theme with an unsafe name is ignored", async ({ page }) => {
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
   expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 });
+
+test("a host theme marker token does not evict the host's own tokens", async ({ page }) => {
+  await hostChoice(page, {
+    name: "harbor",
+    tokens: {
+      light: { "--kit-theme-name": "harbor", ...harbor.tokens.light },
+      dark: { "--kit-theme-name": "harbor", ...harbor.tokens.dark },
+    },
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  expect(await token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await token(page, "--kit-theme-name")).toBe("");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  expect(await token(page, "--bg-primary")).toBe("#1a2128");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  await page.getByRole("radio", { name: "Light" }).click();
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  expect(await token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+
+  // An independent app stylesheet with the marker still takes over.
+  await addStyle(page, palette("harbor"));
+  await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(1, 2, 3)");
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+});

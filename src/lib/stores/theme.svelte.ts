@@ -222,22 +222,25 @@ export function getHostThemeName(): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
+const THEME_NAME = /^[A-Za-z0-9_-]+$/;
+const TOKEN_NAME = /^--[A-Za-z0-9_-]+$/;
+const THEME_MARKER = "--kit-theme-name";
+
 /** Whether the active stylesheets mark this theme; leaves it on the root for
  * `applyClasses` to replace. */
 function themeLoaded(name: string): boolean {
   const root = document.documentElement;
   if (root.getAttribute("data-kit-theme") !== name) root.setAttribute("data-kit-theme", name);
-  return getComputedStyle(root).getPropertyValue("--kit-theme-name").trim() === name;
+  return getComputedStyle(root).getPropertyValue(THEME_MARKER).trim() === name;
 }
-
-const THEME_NAME = /^[A-Za-z0-9_-]+$/;
-const TOKEN_NAME = /^--[A-Za-z0-9_-]+$/;
 
 function tokenMap(value: unknown): Record<string, string> | null {
   if (typeof value !== "object" || value === null) return null;
   const tokens: Record<string, string> = {};
   for (const [name, token] of Object.entries(value)) {
-    if (TOKEN_NAME.test(name) && typeof token === "string") tokens[name] = token;
+    if (name !== THEME_MARKER && TOKEN_NAME.test(name) && typeof token === "string") {
+      tokens[name] = token;
+    }
   }
   return tokens;
 }
