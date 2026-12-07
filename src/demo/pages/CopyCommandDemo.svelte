@@ -3,6 +3,8 @@
   import DemoSection from "../DemoSection.svelte";
 
   const longCommand = "git fetch --long-option abcdefghijklmnopqrstuvwxyzabcdefghijklmn";
+  const fourLineCommand =
+    "git fetch origin --prune --tags --force --verbose --update-head-ok --refetch --no-recurse-submodules";
 </script>
 
 <DemoSection
@@ -28,6 +30,12 @@
 >
   <div style="max-width: 380px">
     <CopyCommand command={longCommand} />
+  </div>
+</DemoSection>
+
+<DemoSection title="Four lines" code={"<CopyCommand command={fourLineCommand} />"}>
+  <div style="max-width: 300px">
+    <CopyCommand command={fourLineCommand} />
   </div>
 </DemoSection>
 

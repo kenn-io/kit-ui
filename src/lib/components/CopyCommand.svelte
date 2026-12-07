@@ -39,7 +39,8 @@
         return { text, key: JSON.stringify([text, count]) };
       });
   });
-  const copied = new SvelteMap<string, string>();
+  const copied = new SvelteMap<string, { text: string; attempt: number }>();
+  let nextAttempt = 0;
   const flashes = new SvelteMap<string, { text: string; ok: boolean }>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let announcement = $state("");
@@ -65,13 +66,16 @@
     announcement = message;
   }
   async function copy(text: string, key: string, row: HTMLElement) {
+    const attempt = ++nextAttempt;
     const ok = await copyToClipboard(text);
     if (!row.isConnected || !rows.some((row) => row.key === key)) {
       oncopy?.(text, ok);
       return;
     }
-    if (ok) copied.set(key, text);
-    else {
+    if (ok) {
+      if ((copied.get(key)?.attempt ?? 0) < attempt) copied.set(key, { text, attempt });
+    } else {
+      if ((copied.get(key)?.attempt ?? 0) < attempt) copied.delete(key);
       const selection = window.getSelection();
       const content = row.querySelector(".kit-copy-command__text");
       if (selection && content) selection.selectAllChildren(content);
@@ -117,13 +121,13 @@
                 >{/if}{/each}{:else}{text}{/if}</code
         >
         <span
-          class:active={flashes.get(key)?.text === text || copied.get(key) === text}
+          class:active={flashes.get(key)?.text === text || copied.get(key)?.text === text}
           class:done={flashes.get(key)?.text === text && flashes.get(key)?.ok}
           class="kit-copy-command__status"
           aria-hidden="true"
         >
           <span class="kit-copy-command__status-content"
-            >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key) === text}<CheckIcon
+            >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key)?.text === text}<CheckIcon
                 size={14}
               />{#if flashes.get(key)?.text === text}{copiedLabel}{/if}{:else}<CopyIcon
                 size={14}
@@ -194,6 +198,7 @@
     width: 64px;
     gap: var(--space-1);
     align-items: center;
+    align-self: start;
     justify-self: end;
     min-height: calc(var(--font-size-sm) * 1.5);
     color: var(--text-muted);

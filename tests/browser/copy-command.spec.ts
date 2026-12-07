@@ -154,6 +154,30 @@ test("copies that finish late keep their marks", async ({ page }) => {
   expect(await results(page)).toEqual(["second:true", "first:true", "fourth:true", "fourth:false"]);
 });
 
+test("clears the copied mark when a later attempt fails after copying another item", async ({
+  page,
+}) => {
+  await holdClipboard(page);
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "copy-command");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  await mountCommand(page, { command: ["first", "second"] });
+  const first = page.getByRole("button", { name: "Copy command: first" });
+  const second = page.getByRole("button", { name: "Copy command: second" });
+  await first.click();
+  await settle(page, 0, true);
+  await second.click();
+  await settle(page, 1, true);
+  await expect(status(page, "first").locator("svg.lucide-check")).toBeVisible();
+  await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
+  await first.click();
+  await settle(page, 2, false);
+  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await page.clock.runFor(1500);
+  await expect(status(page, "first").locator("svg.lucide-check")).toHaveCount(0);
+  await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
+});
+
 test("marks follow commands, distinguish duplicates, and clear for changed text", async ({
   page,
 }) => {
@@ -245,6 +269,20 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   const box = (await text.boundingBox())!;
   const cell = (await page.locator(".kit-copy-command__status").boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(cell.x);
+  const firstWord = (await words.first().boundingBox())!;
+  expect(Math.abs(cell.y + cell.height / 2 - (firstWord.y + firstWord.height / 2))).toBeLessThan(2);
+});
+
+test("four-line demo wraps one command", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const text = page
+    .getByRole("button", { name: /Copy command: git fetch origin --prune/ })
+    .locator(".kit-copy-command__text");
+  const lines = await text
+    .locator("span")
+    .evaluateAll((words) => [...new Set(words.map((word) => word.getBoundingClientRect().top))]);
+  expect(await text.textContent()).not.toContain("\n");
+  expect(lines).toHaveLength(4);
 });
 
 test("hides the icon at rest and shows it on hover", async ({ page }) => {
