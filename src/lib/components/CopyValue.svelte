@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Button from "./Button.svelte";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { copyToClipboard } from "../utils/clipboard.js";
@@ -44,16 +43,34 @@
     clearTimeout(timer);
     timer = setTimeout(() => (feedback = null), 1500);
   }
+  function click(event: MouseEvent) {
+    const selection = window.getSelection();
+    if (
+      selection &&
+      !selection.isCollapsed &&
+      selection.anchorNode &&
+      (event.currentTarget as HTMLElement).contains(selection.anchorNode)
+    )
+      return;
+    void copy();
+  }
+  function keydown(event: KeyboardEvent) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      void copy();
+    }
+  }
 </script>
 
 <span class="kit-copy-value-wrap">
-  <Button
-    size="sm"
-    surface="soft"
-    class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
-    ariaLabel={ariaLabel ?? `Copy ${label}: ${value}`}
+  <span
+    class={["kit-copy-value", { "kit-copy-value--mono": mono }]}
+    role="button"
+    tabindex="0"
+    aria-label={ariaLabel ?? `Copy ${label}: ${value}`}
     title={value}
-    onclick={() => void copy()}
+    onclick={click}
+    onkeydown={keydown}
   >
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
     <span
@@ -64,10 +81,11 @@
     >
       {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
     </span>
-    <span class={["kit-copy-value__feedback", { "kit-sr-only": !feedback }]} aria-hidden="true"
-      >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
-    >
-  </Button>
+    <span class="kit-copy-value__feedback" aria-hidden="true">
+      <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
+      <span class:visible={feedback?.ok === false}>{failedLabel}</span>
+    </span>
+  </span>
   <span class="kit-sr-only" role="status"
     >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
   >
@@ -79,29 +97,24 @@
     max-width: 100%;
     vertical-align: baseline;
   }
-  :global(.kit-copy-value.kit-button.kit-button--soft.kit-button--neutral) {
+  .kit-copy-value {
+    box-sizing: border-box;
     display: inline-flex;
+    align-items: center;
     max-width: 100%;
     min-width: 0;
     min-height: 24px;
-    vertical-align: baseline;
     gap: var(--space-1);
     padding: 2px var(--space-2);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--bg-inset);
-    box-shadow: none;
-    color: inherit;
-    font-size: inherit;
-    font-weight: inherit;
-    text-align: left;
+    cursor: pointer;
   }
-  :global(.kit-copy-value.kit-button.kit-button--soft.kit-button--neutral:hover:not(:disabled)) {
-    border-color: var(--border-default);
+  .kit-copy-value:hover {
     background: var(--bg-surface-hover);
-    box-shadow: none;
   }
-  :global(.kit-copy-value--mono) .kit-copy-value__value {
+  .kit-copy-value--mono .kit-copy-value__value {
     font-family: var(--font-mono);
     font-size: var(--font-size-xs);
   }
@@ -118,26 +131,37 @@
     overflow-wrap: anywhere;
   }
   .kit-copy-value__icon {
-    display: none;
+    display: inline-flex;
     flex: none;
     color: var(--text-muted);
+    visibility: hidden;
   }
   .kit-copy-value__icon.visible,
-  :global(.kit-copy-value:hover) .kit-copy-value__icon,
-  :global(.kit-copy-value:focus-visible) .kit-copy-value__icon {
-    display: inline-flex;
+  .kit-copy-value:hover .kit-copy-value__icon,
+  .kit-copy-value:focus-visible .kit-copy-value__icon {
+    visibility: visible;
   }
   .kit-copy-value__icon.ok {
     color: var(--accent-green);
   }
   .kit-copy-value__feedback {
+    display: inline-grid;
+    flex: none;
     font-family: var(--font-sans);
     font-size: var(--font-size-xs);
     color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .kit-copy-value__feedback > span {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .kit-copy-value__feedback > span.visible {
+    visibility: visible;
   }
   @media (hover: none), (pointer: coarse) {
     .kit-copy-value__icon {
-      display: inline-flex;
+      visibility: visible;
     }
   }
 </style>

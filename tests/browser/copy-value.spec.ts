@@ -44,7 +44,7 @@ test("stays inline in its sentence", async ({ page }) => {
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   expect(a.x + a.width).toBeLessThan(b.x);
   await project.click();
-  await expect(project.locator(".kit-copy-value__feedback")).toHaveText("Copied");
+  await expect(project.locator(".kit-copy-value__feedback").getByText("Copied")).toBeVisible();
   expect(Math.abs((await project.boundingBox())!.y - (await path.boundingBox())!.y)).toBeLessThan(
     1,
   );
@@ -58,8 +58,9 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   await value.click();
   const status = value.locator("..").getByRole("status");
   await expect(status).toHaveText("Copied");
-  const visible = value.locator(".kit-copy-value__feedback");
+  const visible = value.locator(".kit-copy-value__feedback").getByText("Copied");
   await expect(visible).toBeVisible();
+  await expect(value.locator(".kit-copy-value__feedback").getByText("Couldn't copy")).toBeHidden();
   expect((await visible.boundingBox())!.width).toBeGreaterThan(1);
   await page.clock.runFor(1499);
   await expect(status).toHaveText("Copied");
@@ -180,3 +181,56 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
     page.getByRole("button", { name: "Copy path: /tmp/example" }).locator(".kit-copy-value__value"),
   ).toHaveCSS("white-space", "nowrap");
 });
+
+test("dragging across the value selects it without copying, and keys still copy", async ({
+  page,
+  context,
+}) => {
+  const read = await clipboardReader(page, context);
+  await gotoPage(page, "copy-value");
+  await page.evaluate(() => navigator.clipboard.writeText("before"));
+  const value = page.getByRole("button", { name: "Copy path: /tmp/example" });
+  await expect(value).toHaveJSProperty("tagName", "SPAN");
+  const text = (await value.locator(".kit-copy-value__value").boundingBox())!;
+  await page.mouse.move(text.x + 1, text.y + text.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(text.x + text.width - 1, text.y + text.height / 2, { steps: 5 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("/tmp/example");
+  await expect(value.locator("..").getByRole("status")).toBeEmpty();
+  expect(await read()).toBe("before");
+  await value.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(read).toBe("/tmp/example");
+  await page.evaluate(() => navigator.clipboard.writeText("before"));
+  await page.keyboard.press(" ");
+  await expect.poll(read).toBe("/tmp/example");
+});
+
+for (const ok of [true, false]) {
+  test(`keeps its size when ${ok ? "a copy succeeds" : "a copy fails"}`, async ({ page }) => {
+    if (!ok)
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: () => Promise.reject(new Error("denied")) },
+        });
+        document.execCommand = () => false;
+      });
+    await gotoPage(page, "copy-value");
+    const value = page.getByRole("button", { name: "Copy path: /tmp/example" });
+    const text = value.locator(".kit-copy-value__value");
+    const rest = { box: (await value.boundingBox())!, text: (await text.boundingBox())! };
+    await value.hover();
+    expect(await value.boundingBox()).toEqual(rest.box);
+    await value.click();
+    const label = value
+      .locator(".kit-copy-value__feedback")
+      .getByText(ok ? "Copied" : "Couldn't copy");
+    await expect(label).toBeVisible();
+    expect(await value.boundingBox()).toEqual(rest.box);
+    expect(await text.boundingBox()).toEqual(rest.text);
+    const shown = (await label.boundingBox())!;
+    expect(shown.x).toBeGreaterThanOrEqual(rest.text.x + rest.text.width);
+    expect(shown.x + shown.width).toBeLessThanOrEqual(rest.box.x + rest.box.width);
+  });
+}
