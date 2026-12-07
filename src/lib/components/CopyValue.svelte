@@ -59,9 +59,8 @@
   >
     {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
   </span>
-  <span
-    class={["kit-copy-value__feedback", { "kit-sr-only": !feedback || feedback.ok }]}
-    role="status">{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
+  <span class={["kit-copy-value__feedback", { "kit-sr-only": !feedback }]} role="status"
+    >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
   >
 </Button>
 

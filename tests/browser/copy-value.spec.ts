@@ -37,3 +37,21 @@ test("stays inline in its sentence", async ({ page }) => {
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   expect(a.x + a.width).toBeLessThan(b.x);
 });
+
+test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "copy-value");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  const value = page.getByRole("button", { name: "Copy project" }).first();
+  const path = page.getByRole("button", { name: "Copy path" });
+  await value.click();
+  const status = value.getByRole("status");
+  await expect(status).toHaveText("Copied");
+  await expect(status).toBeVisible();
+  expect((await status.boundingBox())!.width).toBeGreaterThan(1);
+  expect(Math.abs((await value.boundingBox())!.y - (await path.boundingBox())!.y)).toBeLessThan(1);
+  await page.clock.runFor(1499);
+  await expect(status).toHaveText("Copied");
+  await page.clock.runFor(1);
+  await expect(status).toBeEmpty();
+});
