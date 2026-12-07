@@ -1,103 +1,118 @@
 /* Generated from brand.json by scripts/generate-brand.mjs. Do not edit. */
-:root {
-  --bg-primary: #f0f0ee;
-  --bg-surface: #fafaf8;
-  --bg-surface-hover: #ecece8;
-  --bg-inset: #e7e7e3;
-  --border-default: #d0d0ca;
-  --border-muted: #e2e2dc;
-  --text-primary: #17191c;
-  --text-secondary: #42454c;
-  --text-muted: #5a5d64;
-  --accent-blue: #1d4ed8;
-  --accent-amber: #a64b08;
-  --accent-purple: #7c3aed;
-  --accent-green: #047454;
-  --accent-red: #b91c1c;
-  --accent-teal: #0d6d87;
-  --status-waiting: #a48a55;
-  --kit-brand-hc-light-border-default: #6b7080;
-  --kit-brand-hc-light-border-muted: #7d8290;
-  --kit-brand-hc-light-text-primary: #000000;
-  --kit-brand-hc-light-text-secondary: #2a2f3a;
-  --kit-brand-hc-light-text-muted: #44495a;
-  --kit-brand-hc-light-accent-blue: #0a47c2;
-  --kit-brand-hc-dark-border-default: #8a8f9e;
-  --kit-brand-hc-dark-border-muted: #6e7282;
-  --kit-brand-hc-dark-text-primary: #ffffff;
-  --kit-brand-hc-dark-text-secondary: #d4d8e0;
-  --kit-brand-hc-dark-text-muted: #b8bdc9;
-  --kit-brand-hc-dark-accent-blue: #8ab8ff;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08);
-  --overlay-bg: rgba(0, 0, 0, 0.42);
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --focus-ring: 2px solid var(--accent-blue);
-  --transition-fast: 0.12s;
-  --opacity-disabled: 0.5;
-  --border-width: 1px;
-  --press-transform: translateY(1px);
-  --font-weight-medium: 500;
-  --font-weight-semibold: 600;
-  --font-weight-bold: 700;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
-  --font-size-2xs: 0.625rem;
-  --font-size-xs: 0.6875rem;
-  --font-size-sm: 0.75rem;
-  --font-size-md: 0.8125rem;
-  --font-size-lg: 0.875rem;
-  --font-size-xl: 1.125rem;
-  --font-size-2xl: 1.5rem;
-  --font-size-root: var(--font-size-md);
-  --space-1: 2px;
-  --space-2: 4px;
-  --space-3: 6px;
-  --space-4: 8px;
-  --space-5: 12px;
-  --space-6: 16px;
-  --space-7: 24px;
-  --space-8: 32px;
-  --header-height: 44px;
-  --nav-item-height: 34px;
-  --nav-subitem-height: 26px;
-  --status-bar-height: 24px;
-  --split-handle-size: 4px;
-  --z-popover: 1000;
-  --z-overlay: 1000;
-  --z-tooltip: 1100;
-  color-scheme: light;
-}
+@layer kit.tokens, kit.app, kit.host;
 
-:root.dark {
-  --bg-primary: #0c0d10;
-  --bg-surface: #14151a;
-  --bg-surface-hover: #1d1f26;
-  --bg-inset: #08090b;
-  --border-default: #2a2c35;
-  --border-muted: #1f2128;
-  --text-primary: #f2f2f4;
-  --text-secondary: #b2b7c4;
-  --text-muted: #9095a3;
-  --accent-blue: #6cb0ff;
-  --accent-amber: #fbbf24;
-  --accent-purple: #a78bfa;
-  --accent-green: #34d399;
-  --accent-red: #f87171;
-  --accent-teal: #2dd4bf;
-  --status-waiting: #c4a76a;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.55);
-  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.55);
-  --overlay-bg: rgba(0, 0, 0, 0.72);
-  color-scheme: dark;
-}
-
-@media (hover: none) and (pointer: coarse) {
+@layer kit.tokens {
   :root {
+    --bg-primary: #f0f0ee;
+    --bg-surface: #fafaf8;
+    --bg-surface-hover: #ecece8;
+    --bg-inset: #e7e7e3;
+    --border-default: #d0d0ca;
+    --border-muted: #e2e2dc;
+    --text-primary: #17191c;
+    --text-secondary: #42454c;
+    --text-muted: #5a5d64;
+    --accent-blue: #1d4ed8;
+    --accent-amber: #a64b08;
+    --accent-purple: #7c3aed;
+    --accent-green: #047454;
+    --accent-red: #b91c1c;
+    --accent-teal: #0d6d87;
+    --status-waiting: #a48a55;
+    --kit-brand-hc-light-border-default: #6b7080;
+    --kit-brand-hc-light-border-muted: #7d8290;
+    --kit-brand-hc-light-text-primary: #000000;
+    --kit-brand-hc-light-text-secondary: #2a2f3a;
+    --kit-brand-hc-light-text-muted: #44495a;
+    --kit-brand-hc-light-accent-blue: #0a47c2;
+    --kit-brand-hc-dark-border-default: #8a8f9e;
+    --kit-brand-hc-dark-border-muted: #6e7282;
+    --kit-brand-hc-dark-text-primary: #ffffff;
+    --kit-brand-hc-dark-text-secondary: #d4d8e0;
+    --kit-brand-hc-dark-text-muted: #b8bdc9;
+    --kit-brand-hc-dark-accent-blue: #8ab8ff;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.14), 0 2px 6px rgba(16, 24, 40, 0.08);
+    --overlay-bg: rgba(0, 0, 0, 0.42);
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --focus-ring: 2px solid var(--accent-blue);
+    --transition-fast: 0.12s;
+    --opacity-disabled: 0.5;
+    --border-width: 1px;
+    --press-transform: translateY(1px);
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --font-sans:
+      "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --font-size-2xs: 0.625rem;
+    --font-size-xs: 0.6875rem;
+    --font-size-sm: 0.75rem;
+    --font-size-md: 0.8125rem;
+    --font-size-lg: 0.875rem;
+    --font-size-xl: 1.125rem;
+    --font-size-2xl: 1.5rem;
+    --font-size-root: var(--font-size-md);
+    --space-1: 2px;
+    --space-2: 4px;
+    --space-3: 6px;
+    --space-4: 8px;
+    --space-5: 12px;
+    --space-6: 16px;
+    --space-7: 24px;
+    --space-8: 32px;
+    --header-height: 44px;
+    --nav-item-height: 34px;
+    --nav-subitem-height: 26px;
+    --status-bar-height: 24px;
+    --split-handle-size: 4px;
+    --z-popover: 1000;
+    --z-overlay: 1000;
+    --z-tooltip: 1100;
+    color-scheme: light;
+  }
+
+  :root.dark {
+    --bg-primary: #0c0d10;
+    --bg-surface: #14151a;
+    --bg-surface-hover: #1d1f26;
+    --bg-inset: #08090b;
+    --border-default: #2a2c35;
+    --border-muted: #1f2128;
+    --text-primary: #f2f2f4;
+    --text-secondary: #b2b7c4;
+    --text-muted: #9095a3;
+    --accent-blue: #6cb0ff;
+    --accent-amber: #fbbf24;
+    --accent-purple: #a78bfa;
+    --accent-green: #34d399;
+    --accent-red: #f87171;
+    --accent-teal: #2dd4bf;
+    --status-waiting: #c4a76a;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.55);
+    --overlay-bg: rgba(0, 0, 0, 0.72);
+    color-scheme: dark;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    :root {
+      --font-size-2xs: 0.75rem;
+      --font-size-xs: 0.875rem;
+      --font-size-sm: 0.9375rem;
+      --font-size-md: 1rem;
+      --font-size-lg: 1.0625rem;
+      --font-size-xl: 1.25rem;
+      --font-size-2xl: 1.75rem;
+    }
+  }
+
+  :root.kit-type-touch {
     --font-size-2xs: 0.75rem;
     --font-size-xs: 0.875rem;
     --font-size-sm: 0.9375rem;
@@ -106,16 +121,6 @@
     --font-size-xl: 1.25rem;
     --font-size-2xl: 1.75rem;
   }
-}
-
-:root.kit-type-touch {
-  --font-size-2xs: 0.75rem;
-  --font-size-xs: 0.875rem;
-  --font-size-sm: 0.9375rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.0625rem;
-  --font-size-xl: 1.25rem;
-  --font-size-2xl: 1.75rem;
 }
 
 :root.high-contrast {

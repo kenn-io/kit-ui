@@ -465,14 +465,41 @@ coarse pointers.
 
 ## Overriding
 
-Any variable can be overridden after the import — globally, per theme class, or
-scoped to a subtree:
+kit-ui's base tokens sit in CSS cascade layers, declared at the top of
+`theme.css` (and `brand.css`):
 
 ```css
-:root {
-  --accent-blue: #0a66c2; /* rebrand the primary accent */
-}
+@layer kit.tokens, kit.app, kit.host;
+```
 
+- `kit.tokens` holds the base light, dark and touch-type tokens.
+- `kit.app` is where an app retunes those base tokens.
+- `kit.host` holds a host page's theme ([Host theme](#host-theme)).
+
+A later layer beats an earlier one whatever the selectors, and an unlayered
+rule beats every layer. Named themes (`themes.css`), high contrast, and
+component styles stay unlayered, so they keep their usual order.
+
+Retune the base palette in `kit.app`, so a host's theme can still replace it:
+
+```css
+@layer kit.app {
+  :root:not(.dark) {
+    --accent-blue: #0a66c2; /* rebrand the primary accent */
+  }
+}
+```
+
+Scope each retuned token to its mode. Selector specificity no longer orders
+your rule against kit-ui's, so a token set on plain `:root` applies in dark
+mode too, over kit-ui's dark value. If your CSS can load before `theme.css`,
+repeat the `@layer kit.tokens, kit.app, kit.host;` statement at its top: the
+first file to name a layer fixes the order.
+
+An unlayered override wins over every layer, including a host's theme. Use
+one for a value the app must keep in every theme, or to retheme a subtree:
+
+```css
 .sidebar {
   --bg-surface: var(--bg-inset); /* retheme one region */
 }
@@ -785,7 +812,7 @@ globalThis.__KIT_UI_HOST_THEME__ = "quiet"; // fallback
 globalThis.__KIT_UI_HOST_THEME_CHOICE__ = {
   // live choice
   subscribe(run) {
-    run(currentTheme); // a theme name or null
+    run(currentTheme); // a theme name, a KitHostTheme, or null
     return onThemeChange(run); // returns an unsubscribe function
   },
 };
@@ -796,9 +823,36 @@ A theme counts as loaded only when the page's CSS sets `--kit-theme-name` on
 `<html>` to that theme's name, so a custom theme needs a matching marker to be
 selected.
 
+The live choice can also define a theme the app does not ship, in kit-ui's
+tokens (`KitHostTheme`):
+
+```ts
+run({
+  name: "harbor", // letters, digits, - and _
+  tokens: {
+    light: { "--bg-primary": "#e9eef2", "--text-primary": "#17191c" },
+    dark: { "--bg-primary": "#1a2128", "--text-primary": "#eef1f4" },
+  },
+});
+```
+
+If the page's CSS marks a theme of that name, the app's own theme applies and
+the tokens are ignored. Otherwise the store adopts a stylesheet that sets the
+tokens in the `kit.host` layer under `data-kit-theme` set to that name. Each
+mode's map applies only in that mode. The host tokens beat kit-ui's base
+tokens and the app's `kit.app` retuning, and lose to unlayered rules: high
+contrast and the app's unlayered overrides still win. A token the host leaves
+out keeps kit-ui's value. The store sets each value through the CSSOM and
+drops `--kit-theme-name` and names that are not custom properties, so a value
+cannot add rules or forge a theme marker. If the app's theme of that name
+loads later, the store drops the host's sheet.
+The browser must support adopted stylesheets; without them a `KitHostTheme`
+falls back like an unloaded name.
+
 The store picks the theme in this order:
 
 - A live choice whose marker matches wins.
+- Otherwise a live `KitHostTheme` applies in its own tokens.
 - When the live choice is `null` or its theme isn't loaded, the fallback wins
   if the host set one; otherwise the app's saved theme applies.
 - With only the fallback global and no live subscription, the app's saved
