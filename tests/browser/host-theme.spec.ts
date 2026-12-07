@@ -313,13 +313,17 @@ const token = (page: Page, name: string) =>
 
 for (const [name, description] of [
   ["harbor", "a host theme in tokens applies when the app has no theme of that name"],
-  ["kenn", "host-supplied kenn tokens apply instead of a same-name built-in"],
+  ["kenn", "host-supplied kenn tokens apply when no same-name built-in exists"],
 ] as const)
   test(description, async ({ page }) => {
     await hostChoice(page, { ...harbor, name });
     await gotoPage(page, "chip");
     await expect(root(page)).toHaveAttribute("data-kit-theme", name);
     await expect.poll(() => token(page, "--bg-primary")).toBe("#e9eef2");
+    if (name === "kenn") {
+      expect(await token(page, "--kit-theme-name")).toBe("");
+      expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+    }
     await page.getByRole("radio", { name: "Dark" }).click();
     await expect(root(page)).toHaveClass(/\bdark\b/);
     await expect.poll(() => token(page, "--bg-primary")).toBe("#1a2128");
