@@ -26,41 +26,64 @@
     class: className = "",
   }: Props = $props();
   let commands = $derived(typeof command === "string" ? [command] : command);
-  let rows = $derived(
-    commands.map((text, index) => ({ text, index })).filter(({ text }) => text.trim().length > 0),
-  );
-  const copied = new SvelteMap<number, string>();
-  let flash = $state<{ index: number; text: string; ok: boolean } | null>(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let rows = $derived.by(() => {
+    const counts = new Map<string, number>();
+    return commands
+      .filter((text) => text.trim().length > 0)
+      .map((text) => {
+        const count = counts.get(text) ?? 0;
+        counts.set(text, count + 1);
+        return { text, key: JSON.stringify([text, count]) };
+      });
+  });
+  const copied = new SvelteMap<string, string>();
+  const flashes = new SvelteMap<string, { text: string; ok: boolean }>();
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  let flash = $derived([...flashes.values()].at(-1) ?? null);
   $effect(() => {
-    const current = [...commands];
+    const keys = new Set(rows.map((row) => row.key));
     untrack(() => {
-      for (const [index, text] of copied) if (current[index] !== text) copied.delete(index);
-      if (flash && current[flash.index] !== flash.text) {
-        flash = null;
-        clearTimeout(timer);
-      }
+      for (const key of copied.keys()) if (!keys.has(key)) copied.delete(key);
+      for (const key of flashes.keys())
+        if (!keys.has(key)) {
+          flashes.delete(key);
+          clearTimeout(timers.get(key));
+          timers.delete(key);
+        }
     });
   });
-  $effect(() => () => clearTimeout(timer));
-  async function copy(text: string, index: number, row: HTMLElement) {
+  $effect(() => () => {
+    for (const timer of timers.values()) clearTimeout(timer);
+  });
+  function clearFlash(key: string) {
+    flashes.delete(key);
+    timers.delete(key);
+  }
+  function showFlash(key: string, text: string, ok: boolean) {
+    flashes.delete(key);
+    flashes.set(key, { text, ok });
+    clearTimeout(timers.get(key));
+    timers.set(
+      key,
+      setTimeout(() => clearFlash(key), 1500),
+    );
+  }
+  async function copy(text: string, key: string, row: HTMLElement) {
     const ok = await copyToClipboard(text);
-    if (!row.isConnected || commands[index] !== text) {
+    if (!row.isConnected || !rows.some((row) => row.key === key)) {
       oncopy?.(text, ok);
       return;
     }
-    if (ok) copied.set(index, text);
+    if (ok) copied.set(key, text);
     else {
       const selection = window.getSelection();
       const content = row.querySelector(".kit-copy-command__text");
       if (selection && content) selection.selectAllChildren(content);
     }
-    flash = { index, text, ok };
-    clearTimeout(timer);
-    timer = setTimeout(() => (flash = null), 1500);
+    showFlash(key, text, ok);
     oncopy?.(text, ok);
   }
-  function click(event: MouseEvent, text: string, index: number) {
+  function click(event: MouseEvent, text: string, key: string) {
     const row = event.currentTarget as HTMLElement;
     const selection = window.getSelection();
     if (
@@ -70,26 +93,26 @@
       row.contains(selection.anchorNode)
     )
       return;
-    void copy(text, index, row);
+    void copy(text, key, row);
   }
-  function keydown(event: KeyboardEvent, text: string, index: number) {
+  function keydown(event: KeyboardEvent, text: string, key: string) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      void copy(text, index, event.currentTarget as HTMLElement);
+      void copy(text, key, event.currentTarget as HTMLElement);
     }
   }
 </script>
 
 {#if rows.length > 0}
   <div class={["kit-copy-command", { "kit-copy-command--fill": width === "fill" }, className]}>
-    {#each rows as { text, index } (index)}
+    {#each rows as { text, key } (key)}
       <div
         class="kit-copy-command__row"
         role="button"
         tabindex="0"
         aria-label={`Copy ${label}: ${text}`}
-        onclick={(event) => click(event, text, index)}
-        onkeydown={(event) => keydown(event, text, index)}
+        onclick={(event) => click(event, text, key)}
+        onkeydown={(event) => keydown(event, text, key)}
       >
         <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}
           >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else}<span
@@ -97,9 +120,8 @@
                 >{/if}{/each}{:else}{text}{/if}</code
         >
         <span
-          class:active={(flash?.index === index && flash.text === text) ||
-            copied.get(index) === text}
-          class:done={flash?.index === index && flash.text === text && flash.ok}
+          class:active={flashes.get(key)?.text === text || copied.get(key) === text}
+          class:done={flashes.get(key)?.text === text && flashes.get(key)?.ok}
           class="kit-copy-command__status"
           aria-hidden="true"
         >
@@ -107,9 +129,9 @@
             class="kit-copy-command__reserve">{failedLabel}</span
           >
           <span class="kit-copy-command__status-content"
-            >{#if flash?.index === index && flash.text === text && !flash.ok}{failedLabel}{:else if copied.get(index) === text}<CheckIcon
+            >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key) === text}<CheckIcon
                 size={14}
-              />{#if flash?.index === index && flash.text === text}{copiedLabel}{/if}{:else}<CopyIcon
+              />{#if flashes.get(key)?.text === text}{copiedLabel}{/if}{:else}<CopyIcon
                 size={14}
               />{/if}</span
           >
@@ -175,11 +197,12 @@
   }
   .kit-copy-command__status {
     display: grid;
-    grid-template-columns: 14px auto;
+    grid-template-columns: 14px minmax(0, 1fr);
+    width: 64px;
     gap: var(--space-1);
     align-items: center;
     justify-self: end;
-    height: calc(var(--font-size-sm) * 1.5);
+    min-height: calc(var(--font-size-sm) * 1.5);
     color: var(--text-muted);
     opacity: 0;
     font-family: var(--font-sans);
@@ -197,6 +220,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-1);
+    overflow-wrap: anywhere;
   }
   .kit-copy-command__status.done {
     color: var(--accent-green);

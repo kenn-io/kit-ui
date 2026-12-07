@@ -566,17 +566,22 @@ export function checkHandRolledCodeBlock(source) {
 }
 
 /** Commands beside copy controls can use the shared row. */
-const COPY_CODE = String.raw`<(?<tag>code|pre)\b[^>]*>[\s\S]*?<\/\k<tag>\s*>`;
-const COPY_CONTROL = String.raw`(?:<CopyButton\b[^>]*\/>|<(?<btn>Button|button)\b(?=[^>]*(?:label|aria-label|ariaLabel)=["']Copy\b|[^>]*>\s*Copy\b)[^>]*(?:\/>|>[\s\S]*?<\/\k<btn>\s*>))`;
+const COPY_CODE = String.raw`<(?<tag>code|pre)\b[^>]*>(?:(?!<(?:code|pre)\b|<\/\k<tag>\s*>)[\s\S])*<\/\k<tag>\s*>`;
+const COPY_ATTRS = String.raw`(?:[^>{]|\{[^{}]*\})*`;
+const COPY_CONTROL = String.raw`(?:<CopyButton\b${COPY_ATTRS}\/>|<(?<btn>Button|button)\b${COPY_ATTRS}(?:\blabel=["']Copy["']${COPY_ATTRS}\/>|\b(?:aria-label|ariaLabel)=["']Copy[^"']*["']${COPY_ATTRS}\/>|>\s*Copy\s*<\/\k<btn>\s*>))`;
 const COPY_PATTERNS = [
   new RegExp(String.raw`${COPY_CODE}\s*${COPY_CONTROL}`, "g"),
   new RegExp(String.raw`${COPY_CONTROL}\s*${COPY_CODE}`, "g"),
 ];
 
+const withoutScripts = (source) =>
+  source.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/g, (block) => block.replace(/[^\n]/g, " "));
+
 export function checkHandRolledCopyCommand(source) {
   const lines = new Set();
   for (const pattern of COPY_PATTERNS) {
-    for (const match of source.matchAll(pattern)) lines.add(lineOfIndex(source, match.index));
+    for (const match of withoutScripts(source).matchAll(pattern))
+      lines.add(lineOfIndex(source, match.index));
   }
   return [...lines].map((line) => ({
     rule: "hand-rolled-copy-command",

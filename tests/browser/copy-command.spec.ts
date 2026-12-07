@@ -110,6 +110,11 @@ test("failure says so and selects the command", async ({ page }) => {
   await row.click();
   await expect(row).toContainText("Couldn't copy");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("git add .");
+  const feedback = row.locator(".kit-copy-command__status-content");
+  expect(await feedback.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const feedbackBox = (await feedback.boundingBox())!;
+  const rowBox = (await row.boundingBox())!;
+  expect(feedbackBox.y + feedbackBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
 });
 
 test("copies that finish late keep their marks", async ({ page }) => {
@@ -271,4 +276,40 @@ test("a failed copy does not select a replacement command", async ({ page }) => 
   await expect.poll(() => results(page)).toEqual(["first:false"]);
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await expect(status(page, "replacement")).not.toHaveClass(/active/);
+});
+
+test("each row keeps its copied label for its own 1.5 seconds", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "copy-command");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  const first = page.getByRole("button", { name: "Copy command: git add ." });
+  const second = page.getByRole("button", { name: "Copy command: git commit" });
+  await first.click();
+  await page.clock.runFor(1000);
+  await second.click();
+  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await page.clock.runFor(500);
+  await expect(first.locator(".kit-copy-command__status-content")).toBeEmpty();
+  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+});
+
+test("marks follow a command when another row is prepended", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: ["first", "second"] });
+  await page.getByRole("button", { name: "Copy command: first" }).click();
+  await expect(status(page, "first")).toHaveClass(/active/);
+  await page.evaluate(() =>
+    (window as unknown as Harness).update({ command: ["new", "first", "second"] }),
+  );
+  await expect(status(page, "first")).toHaveClass(/active/);
+  await expect(status(page, "new")).not.toHaveClass(/active/);
+});
+
+test("reserves at most 64 pixels for feedback at rest", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" });
+  expect(
+    (await page.locator(".kit-copy-command__status").boundingBox())!.width,
+  ).toBeLessThanOrEqual(64);
 });

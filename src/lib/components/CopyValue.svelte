@@ -42,29 +42,39 @@
   }
 </script>
 
-<Button
-  size="sm"
-  surface="soft"
-  class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
-  ariaLabel={`Copy ${label}`}
-  title={value}
-  onclick={() => void copy()}
->
-  <span class="kit-copy-value__value">{value}</span>
-  <span
-    class:visible={feedback !== null}
-    class:ok={feedback?.ok}
-    class="kit-copy-value__icon"
-    aria-hidden="true"
+<span class="kit-copy-value-wrap">
+  <Button
+    size="sm"
+    surface="soft"
+    class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
+    ariaLabel={`Copy ${label}`}
+    title={value}
+    onclick={() => void copy()}
   >
-    {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
-  </span>
-  <span class={["kit-copy-value__feedback", { "kit-sr-only": !feedback }]} role="status"
+    <span class="kit-copy-value__value">{value}</span>
+    <span
+      class:visible={feedback !== null}
+      class:ok={feedback?.ok}
+      class="kit-copy-value__icon"
+      aria-hidden="true"
+    >
+      {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+    </span>
+    <span class={["kit-copy-value__feedback", { "kit-sr-only": !feedback }]} aria-hidden="true"
+      >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
+    >
+  </Button>
+  <span class="kit-sr-only" role="status"
     >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
   >
-</Button>
+</span>
 
 <style>
+  .kit-copy-value-wrap {
+    display: inline-flex;
+    max-width: 100%;
+    vertical-align: baseline;
+  }
   :global(.kit-copy-value.kit-button.kit-button--soft.kit-button--neutral) {
     display: inline-flex;
     max-width: 100%;
