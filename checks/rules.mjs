@@ -574,14 +574,10 @@ const COPY_PATTERNS = [
   new RegExp(String.raw`${COPY_CONTROL}\s*${COPY_CODE}`, "g"),
 ];
 
-const withoutScripts = (source) =>
-  source.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/g, (block) => block.replace(/[^\n]/g, " "));
-
 export function checkHandRolledCopyCommand(source) {
   const lines = new Set();
   for (const pattern of COPY_PATTERNS) {
-    for (const match of withoutScripts(source).matchAll(pattern))
-      lines.add(lineOfIndex(source, match.index));
+    for (const match of source.matchAll(pattern)) lines.add(lineOfIndex(source, match.index));
   }
   return [...lines].map((line) => ({
     rule: "hand-rolled-copy-command",

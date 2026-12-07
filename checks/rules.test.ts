@@ -1622,7 +1622,6 @@ describe("hand-rolled-copy-command", () => {
   test.each([
     '<CopyCommand command="git status" />',
     '<CodeBlock code="git status" />',
-    `<script>const example = '<code>git status</code><CopyButton />';</script>`,
     "<p>See <code>git status</code> for details.</p><div><CopyButton /></div>",
     "<code>id</code><Button>Copy of settings</Button>",
     '<code>x</code><Button label="Copy">Go</Button>',

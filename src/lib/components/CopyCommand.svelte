@@ -31,7 +31,11 @@
   let rows = $derived.by(() => {
     const counts = new Map<string, number>();
     return commands
-      .map((text) => text.trimEnd())
+      .map((text) => {
+        const trimmed = text.trimEnd();
+        const backslashes = trimmed.match(/\\+$/)?.[0].length ?? 0;
+        return backslashes % 2 === 1 && text[trimmed.length] === " " ? `${trimmed} ` : trimmed;
+      })
       .filter((text) => text.trim().length > 0)
       .map((text) => {
         const count = counts.get(text) ?? 0;
@@ -39,11 +43,22 @@
         return { text, key: JSON.stringify([text, count]) };
       });
   });
-  const copied = new SvelteMap<string, { text: string; attempt: number }>();
+  const copied = new SvelteMap<string, string>();
   let nextAttempt = 0;
+  const latestAttempts = new Map<string, number>();
   const flashes = new SvelteMap<string, { text: string; ok: boolean }>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let announcement = $state("");
+  $effect(() => {
+    void command;
+    copied.clear();
+    flashes.clear();
+    latestAttempts.clear();
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+    nextAttempt++;
+    announcement = "";
+  });
   $effect(() => () => {
     for (const timer of timers.values()) clearTimeout(timer);
   });
@@ -60,28 +75,31 @@
       setTimeout(() => clearFlash(key), 1500),
     );
   }
-  async function announce(message: string) {
+  async function announce(message: string, attempt: number) {
     announcement = "";
     await tick();
-    announcement = message;
+    if (attempt === nextAttempt) announcement = message;
   }
   async function copy(text: string, key: string, row: HTMLElement) {
     const attempt = ++nextAttempt;
+    latestAttempts.set(key, attempt);
     const ok = await copyToClipboard(text);
-    if (!row.isConnected || !rows.some((row) => row.key === key)) {
+    if (!row.isConnected || latestAttempts.get(key) !== attempt) {
       oncopy?.(text, ok);
       return;
     }
     if (ok) {
-      if ((copied.get(key)?.attempt ?? 0) < attempt) copied.set(key, { text, attempt });
+      copied.set(key, text);
     } else {
-      if ((copied.get(key)?.attempt ?? 0) < attempt) copied.delete(key);
-      const selection = window.getSelection();
-      const content = row.querySelector(".kit-copy-command__text");
-      if (selection && content) selection.selectAllChildren(content);
+      copied.delete(key);
+      if (attempt === nextAttempt) {
+        const selection = window.getSelection();
+        const content = row.querySelector(".kit-copy-command__text");
+        if (selection && content) selection.selectAllChildren(content);
+      }
     }
     showFlash(key, text, ok);
-    void announce(ok ? copiedLabel : failedLabel);
+    if (attempt === nextAttempt) void announce(ok ? copiedLabel : failedLabel, attempt);
     oncopy?.(text, ok);
   }
   function click(event: MouseEvent, text: string, key: string) {
@@ -121,13 +139,13 @@
                 >{/if}{/each}{:else}{text}{/if}</code
         >
         <span
-          class:active={flashes.get(key)?.text === text || copied.get(key)?.text === text}
+          class:active={flashes.get(key)?.text === text || copied.get(key) === text}
           class:done={flashes.get(key)?.text === text && flashes.get(key)?.ok}
           class="kit-copy-command__status"
           aria-hidden="true"
         >
           <span class="kit-copy-command__status-content"
-            >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key)?.text === text}<CheckIcon
+            >{#if flashes.get(key)?.text === text && !flashes.get(key)?.ok}{failedLabel}{:else if copied.get(key) === text}<CheckIcon
                 size={14}
               />{#if flashes.get(key)?.text === text}{copiedLabel}{/if}{:else}<CopyIcon
                 size={14}

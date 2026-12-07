@@ -148,10 +148,27 @@ test("copies that finish late keep their marks", async ({ page }) => {
   await row.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Couldn't copy");
+  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
   expect(await results(page)).toEqual(["second:true", "first:true", "fourth:true", "fourth:false"]);
+});
+
+test("an older row failure leaves the latest row's announcement and selection alone", async ({
+  page,
+}) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: ["first", "second"] });
+  await page.getByRole("button", { name: "Copy command: first" }).click();
+  await page.getByRole("button", { name: "Copy command: second" }).click();
+  await settle(page, 1, true);
+  await settle(page, 0, false);
+  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
 });
 
 test("clears the copied mark when a later attempt fails after copying another item", async ({
@@ -178,9 +195,7 @@ test("clears the copied mark when a later attempt fails after copying another it
   await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
 });
 
-test("marks follow commands, distinguish duplicates, and clear for changed text", async ({
-  page,
-}) => {
+test("marks distinguish duplicates and clear when commands change", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(page, { command: ["git status", "git status"] });
   const rows = page.getByRole("button", { name: "Copy command: git status" });
@@ -191,11 +206,34 @@ test("marks follow commands, distinguish duplicates, and clear for changed text"
   await page.evaluate(() =>
     (window as unknown as Harness).update({ command: ["new", "git status", "git status"] }),
   );
-  await expect(rows.first().locator(".kit-copy-command__status")).toHaveClass(/active/);
+  await expect(rows.first().locator(".kit-copy-command__status")).not.toHaveClass(/active/);
   await expect(rows.nth(1).locator(".kit-copy-command__status")).not.toHaveClass(/active/);
   await expect(status(page, "new")).not.toHaveClass(/active/);
   await page.evaluate(() => (window as unknown as Harness).update({ command: "git log" }));
   await expect(status(page, "git log")).not.toHaveClass(/active/);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: "git status" }));
+  await expect(status(page, "git status")).not.toHaveClass(/active/);
+});
+
+test("preserves an escaped trailing space when copying", async ({ page }) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "acp-agent --name beta\\ " });
+  await page.locator(".kit-copy-command__row").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as Harness).pending[0]?.text))
+    .toBe("acp-agent --name beta\\ ");
+  for (const [input, expected] of [
+    ["echo foo\\  \n", "echo foo\\ "],
+    ["echo foo\\\\  ", "echo foo\\\\"],
+    ["echo foo  \n", "echo foo"],
+  ]) {
+    await page.evaluate((command) => (window as unknown as Harness).update({ command }), input);
+    await page.locator(".kit-copy-command__row").click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as Harness).pending.at(-1)?.text))
+      .toBe(expected);
+  }
 });
 
 test("legacy copy keeps keyboard focus on the row", async ({ page }) => {
