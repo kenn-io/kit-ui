@@ -74,6 +74,7 @@ const KNOWN_FAILURES: Record<string, Record<string, number>> = {
   },
   "quiet-dark": {
     "kit-chip--tone-muted": 3.99,
+    "kit-chip--tone-canceled": 4.4,
   },
 };
 

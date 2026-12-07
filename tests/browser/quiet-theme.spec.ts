@@ -1,10 +1,27 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { contrastOf, gotoPage, resolvedStyle, setTheme, useTheme } from "./helpers.js";
 
-// The workspace family (quiet, slate, manila, evergreen) drops uppercase
+// The workspace family (quiet, slate, manila, evergreen, default, stone) drops uppercase
 // label styling through the --label-transform token; the default Workbench
 // pair must keep it. Every palette in the family keeps the same promises.
-const WORKSPACE_THEMES = ["quiet", "slate", "manila", "evergreen"];
+const WORKSPACE_THEMES = ["quiet", "slate", "manila", "evergreen", "default", "stone"];
+
+for (const [theme, dark, primary, surface, accent] of [
+  ["quiet", true, "rgb(21, 22, 24)", "rgb(28, 29, 32)", "rgb(77, 156, 255)"],
+  ["default", false, "rgb(240, 240, 238)", "rgb(250, 250, 248)", "rgb(46, 92, 99)"],
+  ["default", true, "rgb(12, 13, 16)", "rgb(20, 21, 26)", "rgb(142, 192, 197)"],
+  ["stone", false, "rgb(238, 239, 241)", "rgb(251, 251, 252)", "rgb(43, 90, 98)"],
+  ["stone", true, "rgb(28, 30, 34)", "rgb(37, 40, 45)", "rgb(157, 202, 205)"],
+] as const) {
+  test(`${theme} palette in ${dark ? "dark" : "light"} mode`, async ({ page }) => {
+    await gotoPage(page, "chip");
+    await useTheme(page, theme);
+    await setTheme(page, { dark });
+    expect(await resolvedStyle(page, "background-color", "var(--bg-primary)")).toBe(primary);
+    expect(await resolvedStyle(page, "background-color", "var(--bg-surface)")).toBe(surface);
+    expect(await resolvedStyle(page, "color", "var(--accent-blue)")).toBe(accent);
+  });
+}
 
 /** Contrast of `color` text on a `background` fill under the current theme. */
 async function tokenContrast(page: Page, color: string, background: string): Promise<number> {

@@ -74,7 +74,7 @@
 }
 
 /* Default dark fills the gaps when no built-in theme matches, including a
- * stale persisted name. Keep built-in themes on their own palette. */
+ * stale persisted name. The named default theme takes these fills too. */
 @layer kit.tokens {
   :root.dark:not(
       :where(
@@ -89,7 +89,8 @@
         [data-kit-theme="quiet"],
         [data-kit-theme="slate"],
         [data-kit-theme="manila"],
-        [data-kit-theme="evergreen"]
+        [data-kit-theme="evergreen"],
+        [data-kit-theme="stone"]
       )
     ) {
     --bg-raised: var(--bg-surface-hover);

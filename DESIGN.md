@@ -100,9 +100,9 @@ light/dark pair. Eight alternate identities — Control Room, Terminal, Zine,
 Pebble, Gallery, Arctic, Ember, Graphite — ship as opt-in theme packs in
 `themes.css`, each retuning the full token surface (shape, elevation,
 borders, motion, type, palette) while components stay byte-identical. The
-same file ships the workspace family — Quiet, Slate, Manila, Evergreen —
-four palettes over one shape, type, and depth, so an app can offer them as
-a choice without its layout moving.
+same file ships the workspace family — Quiet, Slate, Manila, Evergreen, Default, Stone —
+six palettes over one shape, type, and depth, so an app can offer them as
+a choice without its layout moving. The default picker offers the first four.
 
 **Key Characteristics:**
 

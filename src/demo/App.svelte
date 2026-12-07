@@ -288,7 +288,7 @@
           <SelectDropdown
             value={getThemeName() ?? ""}
             options={[
-              { value: "", label: "Default theme" },
+              { value: "", label: "Workbench" },
               ...KIT_THEMES.map((t) => ({ value: t.name, label: t.label })),
             ]}
             onchange={(v) => setThemeName(v || null)}

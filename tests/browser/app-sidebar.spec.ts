@@ -1365,15 +1365,14 @@ test("forced colors mark the current rows with the system selection colors", asy
   }
 });
 
-test("dark default and Quiet sidebars sit on the page and ring the current section", async ({
-  page,
-}) => {
+test("dark default sidebars sit on the page and ring the current section", async ({ page }) => {
   await open(page, "home", 1440);
   for (const [theme, dark, approved] of [
     [null, false, false],
     [null, true, true],
     ["quiet", false, false],
-    ["quiet", true, true],
+    ["quiet", true, false],
+    ["default", true, true],
     ["slate", true, false],
   ] as const) {
     const label = `${theme ?? "default"} ${dark ? "dark" : "light"}`;
@@ -1405,7 +1404,7 @@ test("dark default and Quiet sidebars sit on the page and ring the current secti
   // A current view takes the approved fill and ring and keeps its accent bar.
   await open(page, "reports/overview", 1440);
   const view = sectionLink(page, "Overview");
-  for (const theme of [null, "quiet"] as const) {
+  for (const theme of [null, "default"] as const) {
     await useTheme(page, theme);
     await setTheme(page, { dark: true });
     await sidebar(page).evaluate((element: HTMLElement) => {

@@ -385,8 +385,10 @@ test("table headers keep today's background until a theme lights them", async ({
   expect(lit).toContain("linear-gradient");
   await expect(header).toHaveCSS("background-image", lit);
   await setTheme(page, { dark: true });
-  await expect(header).toHaveCSS("background-image", "none");
-  await expect(header).toHaveCSS("background-color", "rgb(24, 26, 32)");
+  await expect(header).toHaveCSS(
+    "background-image",
+    await resolvedStyle(page, "background-image", "var(--bg-table-header)"),
+  );
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
@@ -461,12 +463,12 @@ test("slate dark: raised cards keep the surface fill", async ({ page }) => {
   await expect(raised).toHaveCSS("background-color", surfaceFill);
 });
 
-test("default and quiet dark: raised cards use their card surface", async ({ page }) => {
+test("default dark: raised cards use their card surface", async ({ page }) => {
   await gotoPage(page, "card");
   const ordinary = page.locator(body(".kit-card--default")).first();
   const raised = page.locator(body(".kit-card--raised")).first();
 
-  for (const theme of [null, "quiet"] as const) {
+  for (const theme of [null, "default"] as const) {
     await useTheme(page, theme);
     await setTheme(page, { dark: true });
     const raisedFill = await resolvedStyle(page, "background-color", "var(--bg-card-raised)");
