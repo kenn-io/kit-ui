@@ -808,7 +808,8 @@
   --text-secondary: #a1a1aa;
   --text-muted: #8c909c;
   --accent-blue: #8ec0c5;
-  --accent-teal: #8ec0c5;
+  --accent-info: #82b4ff;
+  --accent-teal: #82b4ff;
   --accent-amber: #feea65;
   --accent-green: #34d399;
   --accent-red: #f87171;
@@ -849,7 +850,8 @@
   --text-secondary: #b7b9be;
   --text-muted: #a0a3ab;
   --accent-blue: #9dcacd;
-  --accent-teal: #9dcacd;
+  --accent-info: #82b4ff;
+  --accent-teal: #82b4ff;
   --accent-amber: #feea65;
   --accent-green: #4ad6a0;
   --accent-red: #f98585;
@@ -1279,6 +1281,7 @@
   --border-default: var(--kit-brand-hc-light-border-default);
   --border-muted: var(--kit-brand-hc-light-border-muted);
   --accent-blue: var(--kit-brand-hc-light-accent-blue);
+  --accent-info: var(--accent-blue);
   --focus-ring: 2px solid var(--accent-blue);
   /* Graphite's 0.5px hairline is the one identity border that can drop
    * below visibility thresholds; high contrast restores full-width edges

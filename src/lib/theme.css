@@ -595,7 +595,7 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 }
 
 [data-kit-tone="info"] {
-  --kit-tone: var(--accent-blue);
+  --kit-tone: var(--accent-info, var(--accent-blue));
 }
 [data-kit-tone="success"] {
   --kit-tone: var(--accent-green);

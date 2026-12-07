@@ -23,6 +23,47 @@ for (const [theme, dark, primary, surface, accent] of [
   });
 }
 
+for (const theme of ["default", "stone"]) {
+  test(`${theme} dark info states use a distinct info accent`, async ({ page }) => {
+    await gotoPage(page, "themes");
+    await useTheme(page, theme);
+    await setTheme(page, { dark: true });
+    const accent = await resolvedStyle(page, "border-top-color", "var(--accent-info)");
+    expect(accent).toBe("rgb(130, 180, 255)");
+    expect(accent).not.toBe(await resolvedStyle(page, "border-top-color", "var(--accent-blue)"));
+    await expect(page.locator(".kit-spinner").first()).toHaveCSS("border-top-color", accent);
+    const ink = await resolvedStyle(
+      page,
+      "color",
+      "color-mix(in srgb, var(--accent-info) 72%, var(--text-primary))",
+    );
+    await expect(page.getByRole("button", { name: "Review", exact: true })).toHaveCSS("color", ink);
+    await expect(page.locator('.tone-band[data-kit-tone="info"]')).toHaveCSS("color", ink);
+    const chipInk = await resolvedStyle(
+      page,
+      "color",
+      "color-mix(in srgb, var(--accent-info) 65%, var(--text-primary))",
+    );
+    await expect(page.locator(".kit-chip--tone-info")).toHaveCSS("color", chipInk);
+    await expect(page.locator(".kit-chip--tone-workspace")).toHaveCSS("color", chipInk);
+    for (const selector of [
+      ".kit-button--soft.kit-button--info",
+      ".kit-chip--tone-info",
+      ".kit-chip--tone-workspace",
+      ".tone-band[data-kit-tone=info]",
+    ]) {
+      expect(await contrastOf(page.locator(selector).first()), selector).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+    await setTheme(page, { dark: true, highContrast: true });
+    await expect(page.locator(".kit-spinner").first()).toHaveCSS(
+      "border-top-color",
+      "rgb(138, 184, 255)",
+    );
+  });
+}
+
 /** Contrast of `color` text on a `background` fill under the current theme. */
 async function tokenContrast(page: Page, color: string, background: string): Promise<number> {
   const probe = await page.evaluate(

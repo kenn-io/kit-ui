@@ -224,8 +224,8 @@
   }
 
   .kit-chip--tone-info {
-    background: color-mix(in srgb, var(--accent-blue) 15%, transparent);
-    color: color-mix(in srgb, var(--accent-blue) 65%, var(--text-primary));
+    background: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 15%, transparent);
+    color: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 65%, var(--text-primary));
   }
 
   /* Muted/canceled are DELIBERATELY low-contrast — de-emphasis is their
