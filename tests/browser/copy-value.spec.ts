@@ -357,7 +357,9 @@ test("announces repeated copies of the same value", async ({ page }) => {
   await expect.poll(copied).toBe(2);
 });
 
-test("keeps a wrapped value and following row in place after copying at 390px", async ({ page }) => {
+test("keeps a wrapped value and following row in place after copying at 390px", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoPage(page, "copy-value");
   const host = page.getByTestId("wrapped-value");
