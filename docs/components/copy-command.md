@@ -1,7 +1,8 @@
 # CopyCommand
 
-Shell commands, one per row. Trailing whitespace is removed before display and copy. Clicking a row copies its command; a check stays
-on that row until the command changes. Selecting text in a row copies nothing,
+Shell commands, one per row. Trailing whitespace is removed before display and
+copy. Clicking a row copies its command; a check stays on that row until the
+command changes. Selecting text in a row copies nothing,
 so the user can copy part of a command by hand. If copying fails, the row
 selects its text for a manual copy.
 
