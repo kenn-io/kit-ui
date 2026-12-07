@@ -170,6 +170,7 @@
     outline-offset: -2px;
   }
   .kit-copy-command__text {
+    color: var(--text-primary);
     min-width: 0;
     white-space: pre-wrap;
     padding-left: 2ch;

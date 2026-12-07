@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clipboardReader, gotoPage } from "./helpers.js";
+import { clipboardReader, gotoPage, setTheme } from "./helpers.js";
 
 type Harness = {
   update: (props: Record<string, unknown>) => void;
@@ -356,4 +356,27 @@ test("accepts an accessible name override", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Copiar estado", exact: true })).toBeVisible();
   await page.evaluate(() => (window as unknown as Harness).update({ ariaLabel: undefined }));
   await expect(page.getByRole("button", { name: "Copy command: git status" })).toBeVisible();
+});
+
+test("command text stays primary inside a muted parent", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const parent = page.getByTestId("muted-command");
+  const command = parent.locator(".kit-copy-command__text");
+  for (const dark of [false, true]) {
+    await setTheme(page, { dark });
+    const colors = await command.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--text-primary)";
+      el.appendChild(probe);
+      const result = {
+        actual: getComputedStyle(el).color,
+        primary: getComputedStyle(probe).color,
+        parent: getComputedStyle(el.closest('[data-testid="muted-command"]')!).color,
+      };
+      probe.remove();
+      return result;
+    });
+    expect(colors.actual).toBe(colors.primary);
+    expect(colors.actual).not.toBe(colors.parent);
+  }
 });

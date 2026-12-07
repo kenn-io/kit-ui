@@ -104,6 +104,7 @@
     font-size: var(--font-size-xs);
   }
   .kit-copy-value__value {
+    color: var(--text-primary);
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;

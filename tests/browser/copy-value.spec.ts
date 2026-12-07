@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clipboardReader, gotoPage } from "./helpers.js";
+import { clipboardReader, gotoPage, setTheme } from "./helpers.js";
 
 test("copies an inline value and resets when it changes", async ({ page, context }) => {
   const read = await clipboardReader(page, context);
@@ -123,4 +123,27 @@ test("accepts an accessible name override", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Copy project: project-a", exact: true }),
   ).toBeVisible();
+});
+
+test("value text stays primary inside a muted parent", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  const parent = page.getByTestId("muted-value");
+  const value = parent.locator(".kit-copy-value__value");
+  for (const dark of [false, true]) {
+    await setTheme(page, { dark });
+    const colors = await value.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--text-primary)";
+      el.appendChild(probe);
+      const result = {
+        actual: getComputedStyle(el).color,
+        primary: getComputedStyle(probe).color,
+        parent: getComputedStyle(el.closest('[data-testid="muted-value"]')!).color,
+      };
+      probe.remove();
+      return result;
+    });
+    expect(colors.actual).toBe(colors.primary);
+    expect(colors.actual).not.toBe(colors.parent);
+  }
 });

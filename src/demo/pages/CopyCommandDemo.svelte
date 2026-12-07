@@ -47,3 +47,9 @@
 >
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />
 </DemoSection>
+
+<DemoSection title="Muted parent" code={'<CopyCommand command="git status" />'}>
+  <div data-testid="muted-command" style="color: var(--text-muted)">
+    <CopyCommand command="git status" />
+  </div>
+</DemoSection>

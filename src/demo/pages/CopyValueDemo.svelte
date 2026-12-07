@@ -26,3 +26,9 @@
     >Change value</Button
   >
 </DemoSection>
+
+<DemoSection title="Muted parent" code={'<CopyValue value="project-a" label="project" />'}>
+  <p data-testid="muted-value" style="color: var(--text-muted)">
+    Project <CopyValue value="project-a" label="project" /> is ready.
+  </p>
+</DemoSection>
