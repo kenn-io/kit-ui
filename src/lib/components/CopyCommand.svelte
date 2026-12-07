@@ -46,6 +46,7 @@
   });
   const copied = new SvelteSet<string>();
   let nextAttempt = 0;
+  const latestAttempts = new Map<string, number>();
   const flashes = new SvelteMap<string, boolean>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let announcement = $state("");
@@ -55,6 +56,7 @@
     void identity;
     copied.clear();
     flashes.clear();
+    latestAttempts.clear();
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
     nextAttempt++;
@@ -82,8 +84,9 @@
   }
   async function copy(text: string, key: string, row: HTMLElement) {
     const attempt = ++nextAttempt;
+    latestAttempts.set(key, attempt);
     const ok = await copyToClipboard(text);
-    if (!row.isConnected || attempt !== nextAttempt) {
+    if (!row.isConnected || latestAttempts.get(key) !== attempt) {
       oncopy?.(text, ok);
       return;
     }
@@ -91,12 +94,14 @@
       copied.add(key);
     } else {
       copied.delete(key);
-      const selection = window.getSelection();
-      const content = row.querySelector(".kit-copy-command__text");
-      if (selection && content) selection.selectAllChildren(content);
+      if (attempt === nextAttempt) {
+        const selection = window.getSelection();
+        const content = row.querySelector(".kit-copy-command__text");
+        if (selection && content) selection.selectAllChildren(content);
+      }
     }
     showFlash(key, ok);
-    void announce(ok ? copiedLabel : failedLabel, attempt);
+    if (attempt === nextAttempt) void announce(ok ? copiedLabel : failedLabel, attempt);
     oncopy?.(text, ok);
   }
   function click(event: MouseEvent, text: string, key: string) {

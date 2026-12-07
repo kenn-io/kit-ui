@@ -143,7 +143,7 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await settle(page, 0, false);
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
-  await expect(status(page, "first")).not.toHaveClass(/active/);
+  await expect(status(page, "first")).toHaveText("Couldn't copy");
   await expect(status(page, "second")).toHaveClass(/active/);
   expect(await results(page)).toEqual(["second:true", "first:false"]);
 
@@ -193,11 +193,32 @@ test("clears the copied mark when a later attempt fails after copying another it
   await expect(status(page, "first").locator("svg.lucide-check")).toBeVisible();
   await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
   await first.click();
+  await second.click();
+  await settle(page, 3, true);
   await settle(page, 2, false);
   await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
   await expect(status(page, "first").locator("svg.lucide-check")).toHaveCount(0);
   await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
+});
+
+test("keeps each row's success when copies finish out of order", async ({ page }) => {
+  await holdClipboard(page);
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "copy-command");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  await mountCommand(page, { command: ["first", "second"] });
+  await page.getByRole("button", { name: "Copy command: first" }).click();
+  await page.getByRole("button", { name: "Copy command: second" }).click();
+  await settle(page, 1, true);
+  await settle(page, 0, true);
+  await expect(status(page, "first").locator("svg.lucide-check")).toBeVisible();
+  await expect(status(page, "second").locator("svg.lucide-check")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  await page.clock.runFor(1500);
+  await expect(status(page, "first").locator("svg.lucide-check")).toBeVisible();
 });
 
 test("marks distinguish duplicates and clear when commands change", async ({ page }) => {
