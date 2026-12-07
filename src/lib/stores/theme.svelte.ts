@@ -152,7 +152,11 @@ let mode = $state<ThemeMode>("system");
 let dark = $state(false);
 let highContrast = $state(false);
 let themeName = $state<string | null>(null);
+let hostChoice = $state<string | null>(null);
+let hostRequest: string | null = null;
+let hostActive = false;
 let mediaCleanup: (() => void) | null = null;
+let hostCleanup: (() => void) | null = null;
 
 function hasDOM(): boolean {
   return typeof window !== "undefined" && typeof document !== "undefined";
@@ -187,24 +191,35 @@ function removeStored(key: string): void {
 }
 
 /**
- * The named theme an embedding host picked for the apps it shows, read from
- * `globalThis.__KIT_UI_HOST_THEME__`. A host that shows several kit-ui apps
- * side by side (a desktop shell with app tabs) defines it before the app's
- * scripts run, such as from a preload, so the apps share one look without
- * changing how each app looks on its own.
+ * The host's chosen theme, when the page's stylesheets define it, or its
+ * fallback from `globalThis.__KIT_UI_HOST_THEME__`. The host can supply its
+ * choice and later changes through `globalThis.__KIT_UI_HOST_THEME_CHOICE__`.
  */
 export function getHostThemeName(): string | null {
   const value: unknown = (globalThis as { __KIT_UI_HOST_THEME__?: unknown }).__KIT_UI_HOST_THEME__;
-  return typeof value === "string" && value !== "" ? value : null;
+  return hostChoice ?? (typeof value === "string" && value !== "" ? value : null);
+}
+
+/** Whether a loaded stylesheet defines `name`: its palette declares the
+ * matching `--kit-theme-name` once the attribute is applied. */
+function themeLoaded(name: string): boolean {
+  const root = document.documentElement;
+  const saved = root.getAttribute("data-kit-theme");
+  root.setAttribute("data-kit-theme", name);
+  const marker = getComputedStyle(root).getPropertyValue("--kit-theme-name").trim();
+  if (saved === null) root.removeAttribute("data-kit-theme");
+  else root.setAttribute("data-kit-theme", saved);
+  return marker === name;
 }
 
 function applyClasses(): void {
   if (!hasDOM()) return;
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("high-contrast", highContrast);
-  // The app's own choice wins; the host's theme fills in only when the app
-  // has none.
-  const name = themeName ?? getHostThemeName();
+  // A live host's theme wins over the app's own; with only a fallback, the
+  // app's choice wins.
+  if (hostActive) hostChoice = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
+  const name = hostActive ? (getHostThemeName() ?? themeName) : (themeName ?? getHostThemeName());
   if (name) {
     document.documentElement.setAttribute("data-kit-theme", name);
   } else {
@@ -238,6 +253,14 @@ function resolveDark(): void {
   applyClasses();
 }
 
+function releaseHost(): void {
+  hostCleanup?.();
+  hostCleanup = null;
+  hostActive = false;
+  hostRequest = null;
+  hostChoice = null;
+}
+
 /** Restores the persisted preferences and applies the `dark` /
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */
@@ -252,13 +275,48 @@ export function initTheme(options?: ThemeOptions): void {
   highContrast = readStored(`${storageKey}-high-contrast`) === "true";
   themeName = readStored(`${storageKey}-name`);
 
+  releaseHost();
+  const host = (
+    globalThis as {
+      __KIT_UI_HOST_THEME_CHOICE__?: { subscribe?: (run: (value: unknown) => void) => () => void };
+    }
+  ).__KIT_UI_HOST_THEME_CHOICE__;
+  if (typeof host?.subscribe === "function") {
+    try {
+      hostActive = true;
+      const unsubscribe = host.subscribe((value) => {
+        hostRequest = typeof value === "string" && value !== "" ? value : null;
+        applyClasses();
+      });
+      hostCleanup = unsubscribe;
+      if (hasDOM()) {
+        // Recheck the choice when a stylesheet arrives or finishes loading.
+        const observer = new MutationObserver(applyClasses);
+        observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+        const onLoad = (event: Event): void => {
+          if (event.target instanceof HTMLStyleElement || event.target instanceof HTMLLinkElement)
+            applyClasses();
+        };
+        document.addEventListener("load", onLoad, true);
+        hostCleanup = () => {
+          unsubscribe();
+          observer.disconnect();
+          document.removeEventListener("load", onLoad, true);
+        };
+      }
+    } catch {
+      releaseHost();
+    }
+  }
   resolveDark();
 }
 
-/** Tears down the system-preference listener (tests, HMR, embeds). */
+/** Tears down host and system-preference listeners (tests, HMR, embeds). */
 export function cleanupTheme(): void {
+  releaseHost();
   mediaCleanup?.();
   mediaCleanup = null;
+  applyClasses();
 }
 
 export function getThemeMode(): ThemeMode {

@@ -671,6 +671,7 @@ two CSS blocks (after importing `theme.css`):
 ```css
 /* mode-independent structure + the light palette */
 :root[data-kit-theme="acme"] {
+  --kit-theme-name: acme; /* lets a host page choose this theme */
   --radius-sm: 2px; /* ... shape, motion, focus, type */
   --bg-primary: #f4f6f4; /* ... full light palette */
 }
@@ -772,19 +773,32 @@ iframes) degrade gracefully — the choice holds for the session in memory.
 
 ### Host theme
 
-A host that shows several kit-ui apps side by side, such as a desktop shell
-with one tab per app, can give them one look without changing how each app
-looks on its own. The host defines `globalThis.__KIT_UI_HOST_THEME__` before
-the app's scripts run, for example from an Electron preload:
+A host page that embeds an app can choose its theme without changing how the
+app looks on its own. The host defines these globals before the app's scripts run:
 
 ```ts
-contextBridge.exposeInMainWorld("__KIT_UI_HOST_THEME__", "quiet");
+globalThis.__KIT_UI_HOST_THEME__ = "quiet";
+globalThis.__KIT_UI_HOST_THEME_CHOICE__ = {
+  subscribe(run) {
+    run(currentTheme);
+    return onThemeChange(run);
+  },
+};
 ```
 
-The theme store sets that name as `data-kit-theme` whenever the app has no
-named theme of its own, and keeps it through mode and high-contrast changes.
-A name the app sets with `setThemeName`, or one it restores from storage,
-wins. `getThemeName()` still reports only the app's own choice, and
+The choice store calls its subscriber immediately with a theme name or `null`,
+then on each change, and returns an unsubscribe function. The theme store uses
+the choice when the page's loaded CSS defines it: with that name on
+`data-kit-theme`, `--kit-theme-name` on `<html>` must equal the name. Every
+built-in theme declares it; a custom theme declares it in its light block, as
+in the example above. Otherwise the store uses the fallback. When a stylesheet
+is added to `<head>` or finishes loading, the store checks the current choice
+again.
+
+The theme store sets the resulting name as `data-kit-theme` and keeps it through
+mode and high-contrast changes. A live host choice takes precedence over the
+app's saved name. With only the fallback global, the app's name still wins.
+`getThemeName()` reports only the app's own choice, and
 `getHostThemeName()` reads the host's. The app must import the theme's CSS
 (`themes.css` for the built-in pack) for the name to change anything.
 
