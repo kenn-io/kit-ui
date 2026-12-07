@@ -282,9 +282,18 @@ for (const ok of [true, false]) {
     await gotoPage(page, "copy-value");
     const value = page.getByRole("button", { name: "Copy path: /tmp/example" });
     const text = value.locator(".kit-copy-value__value");
+    await value.evaluate((el) => {
+      const next = document.createElement("span");
+      next.dataset["testid"] = "next-inline";
+      next.textContent = "next";
+      el.parentElement!.after(next);
+    });
+    const neighbor = page.getByTestId("next-inline");
+    const neighborBefore = await neighbor.boundingBox();
     const rest = { box: (await value.boundingBox())!, text: (await text.boundingBox())! };
     await value.hover();
     expect(await value.boundingBox()).toEqual(rest.box);
+    expect(await neighbor.boundingBox()).toEqual(neighborBefore);
     await value.click();
     const label = value
       .locator(".kit-copy-value__feedback")
@@ -346,4 +355,43 @@ test("announces repeated copies of the same value", async ({ page }) => {
   await expect.poll(copied).toBe(1);
   await page.keyboard.press("Enter");
   await expect.poll(copied).toBe(2);
+});
+
+test("keeps a wrapped value and following row in place after copying at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoPage(page, "copy-value");
+  const host = page.getByTestId("wrapped-value");
+  await host.evaluate((el) => {
+    document.body.replaceChildren(el);
+    const next = document.createElement("div");
+    next.textContent = "Next row";
+    el.append(next);
+  });
+  const value = host.getByRole("button");
+  const next = host.getByText("Next row");
+  const before = { value: await value.boundingBox(), next: await next.boundingBox() };
+  await value.click();
+  await expect(value.locator("..").getByRole("status")).toHaveText("Copied");
+  const after = { value: await value.boundingBox(), next: await next.boundingBox() };
+  expect(after).toEqual(before);
+});
+
+test("keeps a long value and its neighbor in place after copying at 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoPage(page, "copy-value");
+  const grid = page.getByTestId("value-grid");
+  await grid.evaluate((el) => {
+    el.style.maxWidth = "none";
+    el.style.width = "500px";
+    el.style.gridTemplateColumns = "minmax(0, 383px) minmax(0, 1fr)";
+    el.style.alignItems = "start";
+    document.body.replaceChildren(el);
+  });
+  const value = grid.getByRole("button", { name: /Copy path:/ });
+  const neighbor = grid.getByRole("button", { name: /Copy hash:/ });
+  const before = { value: await value.boundingBox(), neighbor: await neighbor.boundingBox() };
+  await value.click();
+  await expect(value.locator("..").getByRole("status")).toHaveText("Copied");
+  const after = { value: await value.boundingBox(), neighbor: await neighbor.boundingBox() };
+  expect(after).toEqual(before);
 });
