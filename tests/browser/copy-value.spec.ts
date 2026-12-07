@@ -176,6 +176,20 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
   expect(icon.x).toBeGreaterThanOrEqual(box.x);
   expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
   await value.click();
+  const label = value.locator(".kit-copy-value__feedback").getByText("Copied");
+  await expect(label).toBeVisible();
+  const firstLine = await text.evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild!, 0);
+    range.setEnd(el.firstChild!, 1);
+    const rect = range.getBoundingClientRect();
+    return rect.top + rect.height / 2;
+  });
+  for (const box of [
+    (await value.locator(".kit-copy-value__icon").boundingBox())!,
+    (await label.boundingBox())!,
+  ])
+    expect(Math.abs(box.y + box.height / 2 - firstLine)).toBeLessThan(2);
   await expect.poll(read).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
   await expect(
     page.getByRole("button", { name: "Copy path: /tmp/example" }).locator(".kit-copy-value__value"),

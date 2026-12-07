@@ -64,7 +64,7 @@
 
 <span class="kit-copy-value-wrap">
   <span
-    class={["kit-copy-value", { "kit-copy-value--mono": mono }]}
+    class={["kit-copy-value", { "kit-copy-value--mono": mono, "kit-copy-value--wrap": wrap }]}
     role="button"
     tabindex="0"
     aria-label={ariaLabel ?? `Copy ${label}: ${value}`}
@@ -73,17 +73,14 @@
     onkeydown={keydown}
   >
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
-    <span
-      class:visible={feedback !== null}
-      class:ok={feedback?.ok}
-      class="kit-copy-value__icon"
-      aria-hidden="true"
-    >
-      {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
-    </span>
-    <span class="kit-copy-value__feedback" aria-hidden="true">
-      <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
-      <span class:visible={feedback?.ok === false}>{failedLabel}</span>
+    <span class="kit-copy-value__status" aria-hidden="true">
+      <span class:visible={feedback !== null} class:ok={feedback?.ok} class="kit-copy-value__icon">
+        {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+      </span>
+      <span class="kit-copy-value__feedback">
+        <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
+        <span class:visible={feedback?.ok === false}>{failedLabel}</span>
+      </span>
     </span>
   </span>
   <span class="kit-sr-only" role="status"
@@ -114,9 +111,15 @@
   .kit-copy-value:hover {
     background: var(--bg-surface-hover);
   }
+  .kit-copy-value--mono {
+    font-size: var(--font-size-xs);
+  }
   .kit-copy-value--mono .kit-copy-value__value {
     font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
+  }
+  .kit-copy-value--wrap {
+    align-items: flex-start;
+    line-height: 1.5;
   }
   .kit-copy-value__value {
     color: var(--text-primary);
@@ -129,6 +132,15 @@
     overflow: visible;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .kit-copy-value__status {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .kit-copy-value--wrap .kit-copy-value__status {
+    height: 1.5em;
   }
   .kit-copy-value__icon {
     display: inline-flex;
