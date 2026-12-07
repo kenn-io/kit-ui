@@ -47,7 +47,7 @@
     size="sm"
     surface="soft"
     class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
-    ariaLabel={`Copy ${label}`}
+    ariaLabel={`Copy ${label}: ${value}`}
     title={value}
     onclick={() => void copy()}
   >

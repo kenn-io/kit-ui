@@ -40,11 +40,9 @@
   const copied = new SvelteMap<string, string>();
   const flashes = new SvelteMap<string, { text: string; ok: boolean }>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const clicks = new Map<string, Set<ReturnType<typeof setTimeout>>>();
   let announcement = $state("");
   $effect(() => () => {
     for (const timer of timers.values()) clearTimeout(timer);
-    for (const pending of clicks.values()) for (const timer of pending) clearTimeout(timer);
   });
   function clearFlash(key: string) {
     flashes.delete(key);
@@ -82,11 +80,6 @@
   }
   function click(event: MouseEvent, text: string, key: string) {
     const row = event.currentTarget as HTMLElement;
-    if (event.detail > 1) {
-      for (const timer of clicks.get(key) ?? []) clearTimeout(timer);
-      clicks.delete(key);
-      return;
-    }
     const selection = window.getSelection();
     if (
       selection &&
@@ -95,27 +88,7 @@
       row.contains(selection.anchorNode)
     )
       return;
-    if (event.detail === 0) {
-      void copy(text, key, row);
-      return;
-    }
-    const pending = clicks.get(key) ?? new Set();
-    clicks.set(key, pending);
-    const timer = setTimeout(() => {
-      pending.delete(timer);
-      if (pending.size === 0) clicks.delete(key);
-      const selection = window.getSelection();
-      if (
-        row.isConnected &&
-        rows.some((item) => item.key === key) &&
-        (!selection ||
-          selection.isCollapsed ||
-          !selection.anchorNode ||
-          !row.contains(selection.anchorNode))
-      )
-        void copy(text, key, row);
-    }, 250);
-    pending.add(timer);
+    void copy(text, key, row);
   }
   function keydown(event: KeyboardEvent, text: string, key: string) {
     if (event.key === "Enter" || event.key === " ") {

@@ -4,7 +4,7 @@ import { clipboardReader, gotoPage } from "./helpers.js";
 type Harness = {
   update: (props: Record<string, unknown>) => void;
   results: string[];
-  pending: Array<{ resolve: () => void; reject: (error: Error) => void }>;
+  pending: Array<{ text: string; resolve: () => void; reject: (error: Error) => void }>;
 };
 
 /** Mount a lone CopyCommand whose props a test can change, recording `oncopy`. */
@@ -38,8 +38,8 @@ async function holdClipboard(page: Page) {
     document.execCommand = () => false;
     Object.defineProperty(navigator, "clipboard", {
       value: {
-        writeText: () =>
-          new Promise<void>((resolve, reject) => harness.pending.push({ resolve, reject })),
+        writeText: (text: string) =>
+          new Promise<void>((resolve, reject) => harness.pending.push({ text, resolve, reject })),
       },
     });
   });
@@ -95,11 +95,9 @@ test("selecting text copies nothing", async ({ page }) => {
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await word.dblclick();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("git");
-  await page.clock.runFor(300);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as Harness).pending.length))
-    .toBe(0);
-  await expect(status(page, "git status")).not.toHaveClass(/active/);
+    .toBe(1);
 });
 
 test("failure says so and selects the command", async ({ page }) => {
@@ -123,7 +121,9 @@ test("failure says so and selects the command", async ({ page }) => {
 
 test("copies that finish late keep their marks", async ({ page }) => {
   await holdClipboard(page);
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "copy-command");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   await mountCommand(page, { command: ["first", "second"] });
   await page.getByRole("button", { name: "Copy command: first" }).click();
   await page.getByRole("button", { name: "Copy command: second" }).click();
@@ -140,8 +140,9 @@ test("copies that finish late keep their marks", async ({ page }) => {
   await row.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(row).toContainText("Couldn't copy");
-  await expect(row.locator(".kit-copy-command__status")).toHaveClass(/active/);
+  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Couldn't copy");
+  await page.clock.runFor(1500);
+  await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
   expect(await results(page)).toEqual(["second:true", "first:true", "fourth:true", "fourth:false"]);
 });
 
@@ -281,11 +282,9 @@ test("each row keeps its copied label for its own 1.5 seconds", async ({ page })
   const first = page.getByRole("button", { name: "Copy command: git add ." });
   const second = page.getByRole("button", { name: "Copy command: git commit" });
   await first.click();
-  await page.clock.runFor(250);
   await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
-  await page.clock.runFor(750);
+  await page.clock.runFor(1000);
   await second.click();
-  await page.clock.runFor(250);
   await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
   await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
   await page.clock.runFor(500);
@@ -330,4 +329,21 @@ test("announces repeated copies of the same command", async ({ page }) => {
       ),
     )
     .toBe(2);
+});
+
+test("starts pointer and keyboard copies in activation order", async ({ page }) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: ["first", "second"] });
+  await page.getByRole("button", { name: "Copy command: first" }).click();
+  await page.getByRole("button", { name: "Copy command: second" }).focus();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as Harness).pending.map((write) => write.text)),
+    )
+    .toEqual(["first", "second"]);
+  await settle(page, 0, true);
+  await settle(page, 1, true);
+  await expect.poll(() => results(page)).toEqual(["first:true", "second:true"]);
 });

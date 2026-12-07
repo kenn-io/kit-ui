@@ -4,8 +4,9 @@ import { clipboardReader, gotoPage } from "./helpers.js";
 test("copies an inline value and resets when it changes", async ({ page, context }) => {
   const read = await clipboardReader(page, context);
   await gotoPage(page, "copy-value");
-  const value = page.getByRole("button", { name: "Copy project" }).last();
+  const value = page.getByRole("button", { name: /Copy project:/ }).last();
   await expect(value).toHaveAttribute("title", "project-a");
+  await expect(value).toHaveAccessibleName("Copy project: project-a");
   await value.click();
   expect(await read()).toBe("project-a");
   const live = value.locator("..").getByRole("status");
@@ -13,6 +14,7 @@ test("copies an inline value and resets when it changes", async ({ page, context
   expect(await live.evaluate((el) => el.closest("button"))).toBeNull();
   await page.getByRole("button", { name: "Change value" }).click();
   await expect(value).toHaveAttribute("title", "project-b");
+  await expect(value).toHaveAccessibleName("Copy project: project-b");
   await expect(value.locator("..").getByRole("status")).toBeEmpty();
 });
 
@@ -24,15 +26,15 @@ test("announces copy failure", async ({ page }) => {
     document.execCommand = () => false;
   });
   await gotoPage(page, "copy-value");
-  const value = page.getByRole("button", { name: "Copy project" }).last();
+  const value = page.getByRole("button", { name: /Copy project:/ }).last();
   await value.click();
   await expect(value.locator("..").getByRole("status")).toHaveText("Couldn't copy");
 });
 
 test("stays inline in its sentence", async ({ page }) => {
   await gotoPage(page, "copy-value");
-  const project = page.getByRole("button", { name: "Copy project" }).first();
-  const path = page.getByRole("button", { name: "Copy path" });
+  const project = page.getByRole("button", { name: /Copy project:/ }).first();
+  const path = page.getByRole("button", { name: "Copy path: /tmp/example" });
   await expect(project.locator("..")).toHaveCSS("display", "inline-flex");
   const a = (await project.boundingBox())!;
   const b = (await path.boundingBox())!;
@@ -49,7 +51,7 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "copy-value");
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
-  const value = page.getByRole("button", { name: "Copy project" }).first();
+  const value = page.getByRole("button", { name: /Copy project:/ }).first();
   await value.click();
   const status = value.locator("..").getByRole("status");
   await expect(status).toHaveText("Copied");
@@ -64,7 +66,7 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
 
 test("outlines inline values without a gap before punctuation", async ({ page }) => {
   await gotoPage(page, "copy-value");
-  const value = page.getByRole("button", { name: "Copy path" });
+  const value = page.getByRole("button", { name: "Copy path: /tmp/example" });
   const icon = value.locator(".kit-copy-value__icon");
   await expect(value).toHaveCSS("border-top-width", "1px");
   const colors = await value.evaluate((el) => {
