@@ -234,6 +234,8 @@ test("preserves an escaped trailing space when copying", async ({ page }) => {
     ["echo foo\\  \n", "echo foo\\ "],
     ["echo foo\\\\  ", "echo foo\\\\"],
     ["echo foo  \n", "echo foo"],
+    ["git status\r\n\n", "git status"],
+    ["git status\n    ", "git status"],
   ]) {
     await page.evaluate((command) => (window as unknown as Harness).update({ command }), input);
     await page.locator(".kit-copy-command__row").click();

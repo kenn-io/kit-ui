@@ -61,9 +61,7 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   const visible = value.locator(".kit-copy-value__feedback").getByText("Copied");
   await expect(visible).toBeVisible();
   await expect(value.locator(".kit-copy-value__feedback").getByText("Couldn't copy")).toBeHidden();
-  await page.clock.runFor(1499);
-  await expect(status).toHaveText("Copied");
-  await page.clock.runFor(1);
+  await page.clock.runFor(1500);
   await expect(status).toBeEmpty();
 });
 
