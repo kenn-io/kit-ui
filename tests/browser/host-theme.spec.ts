@@ -11,7 +11,214 @@ async function hostTheme(page: Page, name: string): Promise<void> {
   }, name);
 }
 
+async function hostChoice(page: Page, choice: string | null): Promise<void> {
+  await page.addInitScript((initial) => {
+    const listeners = new Set<(value: string | null) => void>();
+    Object.assign(globalThis, {
+      __KIT_UI_HOST_THEME__: "quiet",
+      __KIT_UI_HOST_THEME_CHOICE__: {
+        subscribe(run: (value: string | null) => void) {
+          listeners.add(run);
+          run(initial);
+          return () => listeners.delete(run);
+        },
+      },
+      hostListeners: listeners,
+    });
+  }, choice);
+}
+
+async function setHostChoice(page: Page, value: string | null): Promise<void> {
+  await page.evaluate((next) => {
+    const listeners = Reflect.get(globalThis, "hostListeners") as Set<(v: string | null) => void>;
+    for (const run of listeners) run(next);
+  }, value);
+}
+
+async function addStyle(page: Page, css: string): Promise<void> {
+  await page.evaluate((text) => {
+    const style = document.createElement("style");
+    style.textContent = text;
+    document.head.append(style);
+  }, css);
+}
+
+const palette = (name: string) =>
+  `:root[data-kit-theme="${name}"] { --kit-theme-name: ${name}; --bg-primary: rgb(1, 2, 3) }`;
+
 const root = (page: Page) => page.locator("html");
+
+test("a host theme change updates open Mermaid diagrams", async ({ page }) => {
+  await hostChoice(page, "quiet");
+  await gotoPage(page, "mermaid");
+  const svg = page
+    .locator("pre.mermaid.kit-mermaid-viewer .kit-mermaid-viewer__viewport svg")
+    .first();
+  await svg.waitFor({ timeout: 15_000 });
+  await addStyle(
+    page,
+    ':root[data-kit-theme="special"] { --kit-theme-name: special; --mermaid-node-bg: #ff0000; }',
+  );
+  await setHostChoice(page, "special");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "special");
+  await expect(svg.locator("style")).toContainText("#ff0000");
+});
+
+test("head mutations recheck the host theme", async ({ page }) => {
+  await hostChoice(page, "special");
+  await gotoPage(page, "chip");
+  await addStyle(
+    page,
+    ':root[data-kit-theme="special"]:has(head meta[name="palette-enabled"]) { --kit-theme-name: special; }',
+  );
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await page.evaluate(() => {
+    const meta = document.createElement("meta");
+    meta.name = "palette-enabled";
+    document.head.append(meta);
+  });
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "special");
+});
+
+test("the host choice applies when loaded and follows changes", async ({ page }) => {
+  await hostChoice(page, "slate");
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
+  await setHostChoice(page, "manila");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "manila");
+});
+
+test("every built-in theme is detected", async ({ page }) => {
+  await hostChoice(page, null);
+  await gotoPage(page, "chip");
+  const names = await page.evaluate(async () => {
+    const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
+    return KIT_THEMES.map((theme) => theme.name);
+  });
+  for (const name of names) {
+    await setHostChoice(page, name);
+    await expect(root(page)).toHaveAttribute("data-kit-theme", name);
+    expect(
+      await root(page).evaluate((element) =>
+        getComputedStyle(element).getPropertyValue("--kit-theme-name").trim(),
+      ),
+    ).toBe(name);
+  }
+});
+
+test("a live host wins over the app's theme until cleanup", async ({ page }) => {
+  await hostChoice(page, "slate");
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme-name", "gallery"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "slate");
+  await setHostChoice(page, null);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
+  const listeners = await page.evaluate(async () => {
+    const theme = await import("/src/lib/stores/theme.svelte.ts");
+    theme.initTheme();
+    const count = (Reflect.get(globalThis, "hostListeners") as Set<unknown>).size;
+    theme.cleanupTheme();
+    return [count, (Reflect.get(globalThis, "hostListeners") as Set<unknown>).size];
+  });
+  expect(listeners).toEqual([1, 0]);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "gallery");
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
+});
+
+test("stylesheet changes apply only active matching markers", async ({ page }) => {
+  await page.route("https://themes.example/**", async (route) => {
+    await route.fulfill({ contentType: "text/css", body: palette("remote") });
+  });
+  await hostChoice(page, "ocean");
+  await gotoPage(page, "chip");
+  await addStyle(page, `@supports (not-a-property: 1) { ${palette("ocean")} }`);
+  await addStyle(page, `@media print { ${palette("ocean")} }`);
+  await addStyle(page, ':root[data-kit-theme="ocean"] .card { color: red }');
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await addStyle(
+    page,
+    `:root[data-kit-theme="unmarked"] { --bg-primary: rgb(4, 5, 6); --kit-theme-name: another }`,
+  );
+  await setHostChoice(page, "unmarked");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await addStyle(page, `:root { &[data-kit-theme="nested"] { --kit-theme-name: nested } }`);
+  await setHostChoice(page, "nested");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "nested");
+  const changes = await page.evaluate(() => {
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-kit-theme"],
+    });
+    const listeners = Reflect.get(globalThis, "hostListeners") as Set<(v: string | null) => void>;
+    for (const run of listeners) run("nested");
+    const count = observer.takeRecords().length;
+    observer.disconnect();
+    return count;
+  });
+  expect(changes).toBe(0);
+
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets.push(sheet);
+  }, palette("adopted"));
+  await setHostChoice(page, "adopted");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "adopted");
+  await setHostChoice(page, "imported");
+  await addStyle(page, `@import url("data:text/css,${encodeURIComponent(palette("imported"))}");`);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "imported");
+  await setHostChoice(page, "inline");
+  await addStyle(page, palette("inline"));
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "inline");
+
+  await setHostChoice(page, "remote");
+  await page.evaluate(() => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://themes.example/theme.css";
+    document.head.append(link);
+  });
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "remote");
+
+  await setHostChoice(page, "enabled");
+  await page.evaluate(async (css) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.media = "print";
+    link.href = `data:text/css,${encodeURIComponent(css)}`;
+    await new Promise<void>((resolve) => {
+      link.onload = () => resolve();
+      document.head.append(link);
+    });
+  }, palette("enabled"));
+  await page.locator('link[media="print"]').evaluate((link: HTMLLinkElement) => {
+    link.media = "all";
+  });
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "enabled");
+});
+
+test("a failing host subscription leaves the app's theme intact", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kit-ui-theme", "dark");
+    localStorage.setItem("kit-ui-theme-name", "gallery");
+    Object.assign(globalThis, {
+      __KIT_UI_HOST_THEME__: "quiet",
+      __KIT_UI_HOST_THEME_CHOICE__: {
+        subscribe() {
+          throw new Error("unavailable");
+        },
+      },
+    });
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "gallery");
+});
 
 test("without a host theme the default pair stays unthemed", async ({ page }) => {
   await gotoPage(page, "chip");
