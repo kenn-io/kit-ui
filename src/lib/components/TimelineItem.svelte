@@ -85,7 +85,7 @@
 
   /* Dot tones — same accent map as Chip. */
   .kit-timeline-item--tone-info {
-    --kit-timeline-dot: var(--accent-blue);
+    --kit-timeline-dot: var(--accent-info, var(--accent-blue));
   }
   .kit-timeline-item--tone-success {
     --kit-timeline-dot: var(--accent-green);

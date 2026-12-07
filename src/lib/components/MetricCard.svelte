@@ -81,7 +81,7 @@
   }
 
   .kit-metric-card__label--tone-info {
-    color: color-mix(in srgb, var(--accent-blue) 65%, var(--text-primary));
+    color: color-mix(in srgb, var(--accent-info, var(--accent-blue)) 65%, var(--text-primary));
   }
 
   .kit-metric-card__label--tone-success {

@@ -1039,7 +1039,7 @@
   }
 
   .kit-day-lane__item--tone-info {
-    --kit-day-lane-accent: var(--accent-blue);
+    --kit-day-lane-accent: var(--accent-info, var(--accent-blue));
   }
   .kit-day-lane__item--tone-success {
     --kit-day-lane-accent: var(--accent-green);

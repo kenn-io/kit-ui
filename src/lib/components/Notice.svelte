@@ -87,7 +87,7 @@
 
 <style>
   .kit-notice {
-    --kit-notice-accent: var(--accent-blue);
+    --kit-notice-accent: var(--accent-info, var(--accent-blue));
 
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;

@@ -45,7 +45,13 @@ for (const theme of ["default", "stone"]) {
       "color-mix(in srgb, var(--accent-info) 65%, var(--text-primary))",
     );
     await expect(page.locator(".kit-chip--tone-info")).toHaveCSS("color", chipInk);
-    await expect(page.locator(".kit-chip--tone-workspace")).toHaveCSS("color", chipInk);
+    const workspaceInk = await resolvedStyle(
+      page,
+      "color",
+      "color-mix(in srgb, var(--accent-teal) 65%, var(--text-primary))",
+    );
+    expect(workspaceInk).not.toBe(chipInk);
+    await expect(page.locator(".kit-chip--tone-workspace")).toHaveCSS("color", workspaceInk);
     for (const selector of [
       ".kit-button--soft.kit-button--info",
       ".kit-chip--tone-info",
@@ -63,6 +69,65 @@ for (const theme of ["default", "stone"]) {
     );
   });
 }
+
+test("info accents reach component labels, marks, and controls", async ({ page }) => {
+  await gotoPage(page, "card");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Card }, { default: MetricCard }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/Card.svelte"),
+      import("/src/lib/components/MetricCard.svelte"),
+    ]);
+    mount(Card, { target: document.body, props: { eyebrow: "Info", eyebrowTone: "info" } });
+    mount(MetricCard, {
+      target: document.body,
+      props: { label: "Info", value: "1", tone: "info" },
+    });
+  });
+  await useTheme(page, "default");
+  await setTheme(page, { dark: true });
+  const ink = await resolvedStyle(
+    page,
+    "color",
+    "color-mix(in srgb, var(--accent-info) 65%, var(--text-primary))",
+  );
+  await expect(page.locator(".kit-card__eyebrow--tone-info")).toHaveCSS("color", ink);
+  await expect(page.locator(".kit-metric-card__label--tone-info")).toHaveCSS("color", ink);
+
+  await gotoPage(page, "timeline");
+  await useTheme(page, "default");
+  await setTheme(page, { dark: true });
+  await expect(
+    page.locator(".kit-timeline-item--tone-info .kit-timeline-item__dot").first(),
+  ).toHaveCSS("background-color", "rgb(130, 180, 255)");
+  await expect(page.locator(".kit-card__eyebrow--tone-info").first()).toHaveCSS("color", ink);
+
+  await gotoPage(page, "day-lane");
+  await useTheme(page, "default");
+  await setTheme(page, { dark: true });
+  const item = page.locator(".kit-day-lane__item--tone-info").first();
+  await expect(item).toBeVisible();
+  expect(
+    await item.evaluate((el) =>
+      getComputedStyle(el).getPropertyValue("--kit-day-lane-accent").trim(),
+    ),
+  ).toBe("#82b4ff");
+
+  await gotoPage(page, "notice");
+  await useTheme(page, "default");
+  await setTheme(page, { dark: true });
+  await expect(page.locator('.kit-notice[data-tone="info"] .kit-notice__mark').first()).toHaveCSS(
+    "background-color",
+    "rgb(130, 180, 255)",
+  );
+
+  await gotoPage(page, "icon-button");
+  await useTheme(page, "default");
+  await setTheme(page, { dark: true });
+  const button = page.getByRole("button", { name: "Refresh", exact: true }).first();
+  await button.hover();
+  await expect(button).toHaveCSS("color", "rgb(130, 180, 255)");
+});
 
 /** Contrast of `color` text on a `background` fill under the current theme. */
 async function tokenContrast(page: Page, color: string, background: string): Promise<number> {
