@@ -365,11 +365,11 @@ test("high contrast beats the host's tokens", async ({ page }) => {
   expect(await token(page, "--text-primary")).toBe("#000000");
 });
 
-test("a host token value cannot add CSS rules", async ({ page }) => {
+test("a host token value cannot add CSS rules or set standard properties", async ({ page }) => {
   await hostChoice(page, {
     name: "harbor",
     tokens: {
-      light: { "--bg-primary": "red } body { display: none", "not-a-token": "red" },
+      light: { "--bg-primary": "red } body { display: none", display: "none" },
       dark: {},
     },
   });
@@ -380,7 +380,6 @@ test("a host token value cannot add CSS rules", async ({ page }) => {
     document.adoptedStyleSheets.flatMap((sheet) => Array.from(sheet.cssRules, (r) => r.cssText)),
   );
   expect(rules.join("\n")).not.toContain("display: none");
-  expect(rules.join("\n")).not.toContain("not-a-token");
 });
 
 test("a host theme with an unsafe name is ignored", async ({ page }) => {
