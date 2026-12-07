@@ -181,6 +181,19 @@ test("fits its text by default and fills its container on request", async ({ pag
   expect((await page.locator(".kit-copy-command").boundingBox())!.width).toBe(600);
 });
 
+test("fill keeps its outline inside a content-box parent", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await page.addStyleTag({ content: "*, *::before, *::after { box-sizing: content-box; }" });
+  await mountCommand(page, { command: "git status", width: "fill" }, "600px");
+  const box = page.locator(".kit-copy-command");
+  const parent = box.locator("..");
+  await expect(parent).toHaveCSS("box-sizing", "content-box");
+  const bounds = (await box.boundingBox())!;
+  const parentBounds = (await parent.boundingBox())!;
+  expect(bounds.x).toBe(parentBounds.x);
+  expect(bounds.width).toBe(parentBounds.width);
+});
+
 test("renders nothing for no commands and skips blank ones", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(page, { command: [] });

@@ -124,6 +124,7 @@
 
 <style>
   .kit-copy-command {
+    box-sizing: border-box;
     width: fit-content;
     max-width: 100%;
     border: 1px solid var(--border-default);
