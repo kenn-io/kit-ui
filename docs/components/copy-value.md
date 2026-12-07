@@ -1,6 +1,6 @@
 # CopyValue
 
-A value inside a sentence that copies when clicked. After each attempt, it shows the copied or failed label for 1.5 seconds.
+An outlined value inside a sentence that copies when clicked. The copy icon appears on hover or focus. After each attempt, it shows the copied or failed label for 1.5 seconds.
 
 ```svelte
 Project <CopyValue value="project-a" label="project" /> is ready.

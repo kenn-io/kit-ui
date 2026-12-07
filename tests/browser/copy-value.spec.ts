@@ -61,3 +61,41 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   await page.clock.runFor(1);
   await expect(status).toBeEmpty();
 });
+
+test("outlines inline values without a gap before punctuation", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  const value = page.getByRole("button", { name: "Copy path" });
+  const icon = value.locator(".kit-copy-value__icon");
+  await expect(value).toHaveCSS("border-top-width", "1px");
+  const colors = await value.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--bg-inset)";
+    el.appendChild(probe);
+    const expected = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { actual: getComputedStyle(el).backgroundColor, expected };
+  });
+  expect(colors.actual).toBe(colors.expected);
+  await expect(icon).toBeHidden();
+  const spacing = await value.evaluate((el) => {
+    const wrapper = el.parentElement!;
+    let punctuation = wrapper.nextSibling;
+    while (punctuation && !punctuation.textContent?.includes("."))
+      punctuation = punctuation.nextSibling;
+    if (!punctuation) throw new Error("Missing punctuation");
+    const range = document.createRange();
+    const offset = punctuation.textContent!.indexOf(".");
+    range.setStart(punctuation, offset);
+    range.setEnd(punctuation, offset + 1);
+    return range.getBoundingClientRect().left - wrapper.getBoundingClientRect().right;
+  });
+  expect(Math.abs(spacing)).toBeLessThan(1);
+  await value.hover();
+  await expect(icon).toBeVisible();
+  const iconBox = (await icon.boundingBox())!;
+  const valueBox = (await value.boundingBox())!;
+  expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(valueBox.x + valueBox.width);
+  await page.mouse.move(0, 0);
+  await value.focus();
+  await expect(icon).toBeVisible();
+});
