@@ -31,7 +31,7 @@
     {
       name: "",
       label: "Workbench",
-      description: "The Workbench: the untouched base light/dark pair",
+      description: "The untouched base light/dark pair",
     },
     ...KIT_THEMES,
   ];
