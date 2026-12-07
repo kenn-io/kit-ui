@@ -5,12 +5,17 @@
   // Parents often pass a field of a record they replace on every fetch.
   let record = $state.raw({ cmd: "git status", hash: "abc123" });
   let steps = $state.raw([{ cmd: "make build" }, { cmd: "make test" }]);
+  let rebuilds = $state(0);
 </script>
 
 <button onclick={() => (record = { ...record })}>Refresh</button>
 <CopyCommand command={record.cmd} />
 <CopyValue value={record.hash} label="hash" />
+<span data-testid="rebuilds">{rebuilds}</span>
 <CopyCommand
   command={steps.map((step) => step.cmd)}
-  oncopy={() => (steps = steps.map((step) => ({ ...step })))}
+  oncopy={() => {
+    steps = steps.map((step) => ({ ...step }));
+    rebuilds++;
+  }}
 />

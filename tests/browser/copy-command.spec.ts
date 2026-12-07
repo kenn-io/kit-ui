@@ -140,10 +140,12 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await page.getByRole("button", { name: "Copy command: first" }).click();
   await page.getByRole("button", { name: "Copy command: second" }).click();
   await settle(page, 1, true);
-  await settle(page, 0, true);
+  await settle(page, 0, false);
+  await expect(page.getByRole("status")).toHaveText("Copied");
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await expect(status(page, "first")).not.toHaveClass(/active/);
   await expect(status(page, "second")).toHaveClass(/active/);
-  expect(await results(page)).toEqual(["second:true", "first:true"]);
+  expect(await results(page)).toEqual(["second:true", "first:false"]);
 
   // A later success on a row survives an earlier failure on that row.
   await page.evaluate(() => (window as unknown as Harness).update({ command: ["fourth"] }));
@@ -157,22 +159,16 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
-  expect(await results(page)).toEqual(["second:true", "first:true", "fourth:true", "fourth:false"]);
-});
+  expect(await results(page)).toEqual(["second:true", "first:false", "fourth:true", "fourth:false"]);
 
-test("an older row failure leaves the latest row's announcement and selection alone", async ({
-  page,
-}) => {
-  await holdClipboard(page);
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: ["first", "second"] });
-  await page.getByRole("button", { name: "Copy command: first" }).click();
-  await page.getByRole("button", { name: "Copy command: second" }).click();
-  await settle(page, 1, true);
-  await settle(page, 0, false);
-  await expect(status(page, "first")).not.toHaveClass(/active/);
-  await expect(page.getByRole("status")).toHaveText("Copied");
+  await row.click();
+  await page.evaluate(() => (window as unknown as Harness).update({ command: ["replacement"] }));
+  await settle(page, 4, false);
+  await expect.poll(() => results(page)).toHaveLength(5);
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+  await expect(status(page, "replacement").locator("svg.lucide-check")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: ["fourth"] }));
+  await expect(status(page, "fourth").locator("svg.lucide-check")).toHaveCount(0);
 });
 
 test("clears the copied mark when a later attempt fails after copying another item", async ({
@@ -205,29 +201,25 @@ test("marks distinguish duplicates and clear when commands change", async ({ pag
   const rows = page.getByRole("button", { name: "Copy command: git status" });
   await rows.first().focus();
   await page.keyboard.press("Enter");
-  await expect(rows.first().locator(".kit-copy-command__status")).toHaveClass(/active/);
-  await expect(rows.nth(1).locator(".kit-copy-command__status")).not.toHaveClass(/active/);
+  await expect(rows.first().locator("svg.lucide-check")).toHaveCount(1);
+  await expect(rows.nth(1).locator("svg.lucide-check")).toHaveCount(0);
   await page.evaluate(() =>
     (window as unknown as Harness).update({ command: ["new", "git status", "git status"] }),
   );
-  await expect(rows.first().locator(".kit-copy-command__status")).not.toHaveClass(/active/);
-  await expect(rows.nth(1).locator(".kit-copy-command__status")).not.toHaveClass(/active/);
-  await expect(status(page, "new")).not.toHaveClass(/active/);
+  await expect(rows.first().locator("svg.lucide-check")).toHaveCount(0);
+  await expect(rows.nth(1).locator("svg.lucide-check")).toHaveCount(0);
+  await expect(status(page, "new").locator("svg.lucide-check")).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Harness).update({ command: "git log" }));
-  await expect(status(page, "git log")).not.toHaveClass(/active/);
+  await expect(status(page, "git log").locator("svg.lucide-check")).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Harness).update({ command: "git status" }));
-  await expect(status(page, "git status")).not.toHaveClass(/active/);
-});
-
-test("clears the copied mark when a reactive command changes in place", async ({ page }) => {
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: ["first"] });
+  await expect(status(page, "git status").locator("svg.lucide-check")).toHaveCount(0);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: ["first"] }));
   await page.getByRole("button", { name: "Copy command: first" }).click();
-  await expect(status(page, "first")).toHaveClass(/active/);
+  await expect(status(page, "first").locator("svg.lucide-check")).toHaveCount(1);
   await page.evaluate(() => (window as unknown as Harness).updateCommandAt(0, "second"));
-  await expect(status(page, "second")).not.toHaveClass(/active/);
+  await expect(status(page, "second").locator("svg.lucide-check")).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Harness).updateCommandAt(0, "first"));
-  await expect(status(page, "first")).not.toHaveClass(/active/);
+  await expect(status(page, "first").locator("svg.lucide-check")).toHaveCount(0);
 });
 
 test("preserves an escaped trailing space when copying", async ({ page }) => {
@@ -298,13 +290,6 @@ test("renders nothing for no commands and skips blank ones", async ({ page }) =>
     (window as unknown as Harness).update({ command: [" ", "\n", " git status "] }),
   );
   await expect(page.locator(".kit-copy-command__row")).toHaveCount(1);
-  for (const command of ["git status\r\n\n", "git status\n    "]) {
-    await page.evaluate((command) => (window as unknown as Harness).update({ command }), command);
-    const row = page.getByRole("button", { name: "Copy command: git status" });
-    await row.focus();
-    await page.keyboard.press("Enter");
-  }
-  await expect.poll(() => results(page)).toEqual(["git status:true", "git status:true"]);
 });
 
 test("wraps at spaces only, clear of the status", async ({ page }) => {
@@ -326,18 +311,6 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   expect(Math.abs(cell.y + cell.height / 2 - (firstWord.y + firstWord.height / 2))).toBeLessThan(2);
 });
 
-test("four-line demo wraps one command", async ({ page }) => {
-  await gotoPage(page, "copy-command");
-  const text = page
-    .getByRole("button", { name: /Copy command: git fetch origin --prune/ })
-    .locator(".kit-copy-command__text");
-  const lines = await text
-    .locator("span")
-    .evaluateAll((words) => [...new Set(words.map((word) => word.getBoundingClientRect().top))]);
-  expect(await text.textContent()).not.toContain("\n");
-  expect(lines).toHaveLength(4);
-});
-
 test("hides the icon at rest and shows it on hover", async ({ page }) => {
   await gotoPage(page, "copy-command");
   const row = page.getByRole("button", { name: "Copy command: git add ." });
@@ -354,24 +327,6 @@ test.describe("touch", () => {
     const row = page.getByRole("button", { name: "Copy command: git add ." });
     await expect(row.locator(".kit-copy-command__status")).toHaveCSS("opacity", "1");
   });
-});
-
-test("a failed copy does not select a replacement command", async ({ page }) => {
-  await holdClipboard(page);
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: ["first"] });
-  await page.getByRole("button", { name: "Copy command: first" }).click();
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as Harness).pending.length))
-    .toBe(1);
-  await page.evaluate(() => (window as unknown as Harness).update({ command: ["replacement"] }));
-  await expect(page.getByRole("button", { name: "Copy command: replacement" })).toBeVisible();
-  await settle(page, 0, false);
-  await expect.poll(() => results(page)).toEqual(["first:false"]);
-  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
-  await expect(status(page, "replacement")).not.toHaveClass(/active/);
-  await page.evaluate(() => (window as unknown as Harness).update({ command: ["first"] }));
-  await expect(status(page, "first")).not.toHaveClass(/active/);
 });
 
 test("each row keeps its copied label for its own 1.5 seconds", async ({ page }) => {

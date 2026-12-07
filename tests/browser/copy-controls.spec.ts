@@ -60,7 +60,7 @@ test.describe("parent refreshes with unchanged text", () => {
     await page.getByRole("button", { name: "Copy command: make build" }).click();
     await resolveWrites(page, 1);
     await expect(check(page, "make build")).toHaveCount(1);
-    await page.waitForTimeout(100);
+    await expect(page.getByTestId("rebuilds")).toHaveText("1");
     await expect(check(page, "make build")).toHaveCount(1);
   });
 
