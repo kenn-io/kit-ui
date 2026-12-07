@@ -170,6 +170,19 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
     return { first: first.getBoundingClientRect().top, last: last.getBoundingClientRect().top };
   });
   expect(lines.last).toBeGreaterThan(lines.first);
+  const charactersPerLine = await text.evaluate((el) => {
+    const node = el.firstChild!;
+    const range = document.createRange();
+    const counts = new Map<number, number>();
+    for (let i = 0; i < node.textContent!.length; i++) {
+      range.setStart(node, i);
+      range.setEnd(node, i + 1);
+      const top = range.getBoundingClientRect().top;
+      counts.set(top, (counts.get(top) ?? 0) + 1);
+    }
+    return [...counts.values()];
+  });
+  expect(Math.max(...charactersPerLine.slice(1))).toBeGreaterThan(charactersPerLine[0]!);
   await value.hover();
   const box = (await value.boundingBox())!;
   const icon = (await value.locator(".kit-copy-value__icon").boundingBox())!;
