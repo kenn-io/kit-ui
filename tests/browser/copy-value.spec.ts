@@ -199,6 +199,42 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
   ).toHaveCSS("white-space", "nowrap");
 });
 
+test("fits truncated and wrapped values in grid columns at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await gotoPage(page, "copy-value");
+  const grid = page.getByTestId("value-grid");
+  await grid.evaluate((el) => {
+    document.body.style.margin = "0";
+    document.body.append(el);
+  });
+  const gridBox = (await grid.boundingBox())!;
+  expect(gridBox.width).toBe(320);
+  const path = grid.getByRole("button", { name: /Copy path:/ });
+  const hash = grid.getByRole("button", { name: /Copy hash:/ });
+  for (const value of [path, hash]) {
+    const bounds = (await value.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(gridBox.x);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(gridBox.x + gridBox.width);
+  }
+  const pathBox = (await path.boundingBox())!;
+  const hashBox = (await hash.boundingBox())!;
+  expect(pathBox.x + pathBox.width).toBeLessThanOrEqual(hashBox.x);
+  const pathText = path.locator(".kit-copy-value__value");
+  expect(await pathText.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const hashText = hash.locator(".kit-copy-value__value");
+  expect(
+    await hashText.evaluate(
+      (el) => el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5,
+    ),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("dragging across the value selects it without copying, and keys still copy", async ({
   page,
   context,

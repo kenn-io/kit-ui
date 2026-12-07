@@ -39,3 +39,16 @@
     <CopyValue value={hash} label="hash" wrap />
   </div>
 </DemoSection>
+
+<DemoSection title="Grid" code={'<CopyValue value={hash} label="hash" wrap />'}>
+  <div
+    data-testid="value-grid"
+    style="display: grid; grid-template-columns: 1fr 1fr; max-width: 320px; gap: var(--space-2)"
+  >
+    <CopyValue
+      value="/projects/example/long-directory-name/configuration/settings.toml"
+      label="path"
+    />
+    <CopyValue value={hash} label="hash" wrap />
+  </div>
+</DemoSection>

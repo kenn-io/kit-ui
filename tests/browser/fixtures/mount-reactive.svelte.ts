@@ -11,5 +11,6 @@ export function mountReactive<Props extends object>(
     host,
     component: mounted,
     update: (next: Partial<Props>) => Object.assign(props, next),
+    mutate: (change: (props: Props) => void) => change(props),
   };
 }

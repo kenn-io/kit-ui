@@ -2,6 +2,7 @@
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { copyToClipboard } from "../utils/clipboard.js";
+  import { hasTextSelection } from "./copy-selection.js";
 
   interface Props {
     value: string;
@@ -44,14 +45,7 @@
     timer = setTimeout(() => (feedback = null), 1500);
   }
   function click(event: MouseEvent) {
-    const selection = window.getSelection();
-    if (
-      selection &&
-      !selection.isCollapsed &&
-      selection.anchorNode &&
-      (event.currentTarget as HTMLElement).contains(selection.anchorNode)
-    )
-      return;
+    if (hasTextSelection(event.currentTarget as HTMLElement)) return;
     void copy();
   }
   function keydown(event: KeyboardEvent) {
@@ -91,6 +85,7 @@
 <style>
   .kit-copy-value-wrap {
     display: inline-flex;
+    min-width: 0;
     max-width: 100%;
     vertical-align: baseline;
   }
