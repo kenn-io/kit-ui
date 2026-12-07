@@ -793,7 +793,9 @@ then on each change, and returns an unsubscribe function. The theme store uses
 the choice when its CSS sets `--kit-theme-name` to that name on `<html>`.
 Otherwise the store uses the fallback. The store checks again when the host
 choice, mode, or contrast changes, when styles in `<head>` change, or when a
-stylesheet finishes loading.
+stylesheet finishes loading. The store does not poll adopted stylesheets. An
+edit inside one takes effect on the next recheck, such as a host choice, mode,
+or contrast change.
 
 The theme store sets the resulting name as `data-kit-theme` and keeps it through
 mode and high-contrast changes. A live host choice takes precedence over the

@@ -295,7 +295,12 @@ export function initTheme(options?: ThemeOptions): void {
       if (hasDOM()) {
         // Recheck the choice when a stylesheet arrives or finishes loading.
         const observer = new MutationObserver(applyClasses);
-        observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+        observer.observe(document.head, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+        });
         const onLoad = (event: Event): void => {
           if (event.target instanceof HTMLStyleElement || event.target instanceof HTMLLinkElement)
             applyClasses();

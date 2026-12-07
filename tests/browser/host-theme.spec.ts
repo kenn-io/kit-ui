@@ -154,6 +154,26 @@ test("a stylesheet that arrives later applies the current choice", async ({ page
   await expect(root(page)).toHaveAttribute("data-kit-theme", "remote");
 });
 
+test("enabling a loaded stylesheet applies the current choice", async ({ page }) => {
+  await hostChoice(page, "remote");
+  await gotoPage(page, "chip");
+  await page.evaluate(async (css) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.media = "print";
+    link.href = `data:text/css,${encodeURIComponent(css)}`;
+    await new Promise<void>((resolve) => {
+      link.onload = () => resolve();
+      document.head.append(link);
+    });
+  }, palette("remote"));
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  await page.locator('link[media="print"]').evaluate((link: HTMLLinkElement) => {
+    link.media = "all";
+  });
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "remote");
+});
+
 test("a failing host subscription leaves the app's theme intact", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("kit-ui-theme", "dark");
