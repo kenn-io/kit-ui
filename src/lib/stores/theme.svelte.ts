@@ -157,6 +157,8 @@ let hostRequest: string | null = null;
 let hostActive = false;
 let mediaCleanup: (() => void) | null = null;
 let hostCleanup: (() => void) | null = null;
+let adoptedFrame = 0;
+let adoptedSeen: readonly CSSStyleSheet[] = [];
 
 function hasDOM(): boolean {
   return typeof window !== "undefined" && typeof document !== "undefined";
@@ -215,13 +217,32 @@ function themeLoaded(name: string): boolean {
   return themed !== base;
 }
 
+/** Adopting a stylesheet fires no event, so while the host's choice is
+ * missing, compare the adopted list each frame and recheck when it changes. */
+function watchAdopted(): void {
+  adoptedFrame = 0;
+  const sheets = document.adoptedStyleSheets ?? [];
+  if (sheets.length !== adoptedSeen.length || sheets.some((s, i) => s !== adoptedSeen[i])) {
+    adoptedSeen = [...sheets];
+    applyClasses();
+  } else if (hostActive && hostRequest && hostChoice !== hostRequest) {
+    adoptedFrame = requestAnimationFrame(watchAdopted);
+  }
+}
+
 function applyClasses(): void {
   if (!hasDOM()) return;
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("high-contrast", highContrast);
   // A live host's theme wins over the app's own; with only a fallback, the
   // app's choice wins.
-  if (hostActive) hostChoice = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
+  if (hostActive) {
+    hostChoice = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
+    if (hostRequest && !hostChoice && !adoptedFrame) {
+      adoptedSeen = [...(document.adoptedStyleSheets ?? [])];
+      adoptedFrame = requestAnimationFrame(watchAdopted);
+    }
+  }
   const name = hostActive ? (getHostThemeName() ?? themeName) : (themeName ?? getHostThemeName());
   if (name) {
     document.documentElement.setAttribute("data-kit-theme", name);
@@ -259,6 +280,8 @@ function resolveDark(): void {
 function releaseHost(): void {
   hostCleanup?.();
   hostCleanup = null;
+  if (adoptedFrame) cancelAnimationFrame(adoptedFrame);
+  adoptedFrame = 0;
   hostActive = false;
   hostRequest = null;
   hostChoice = null;

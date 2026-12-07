@@ -790,8 +790,8 @@ then on each change, and returns an unsubscribe function. The theme store uses
 the choice when the page's loaded CSS defines it, meaning that name on
 `data-kit-theme` changes `--bg-primary` on `<html>`. Otherwise the store uses
 the fallback. When a stylesheet
-is added to `<head>` or finishes loading, the store checks the current choice
-again.
+is added to `<head>`, finishes loading, or joins `document.adoptedStyleSheets`,
+the store checks the current choice again.
 
 The theme store sets the resulting name as `data-kit-theme` and keeps it through
 mode and high-contrast changes. A live host choice takes precedence over the

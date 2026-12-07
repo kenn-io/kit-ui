@@ -95,12 +95,13 @@ test("only active palettes count as loaded", async ({ page }) => {
   await addStyle(page, `:root { &[data-kit-theme="nested"] { --bg-primary: rgb(4, 5, 6) } }`);
   await setHostChoice(page, "nested");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "nested");
+  await setHostChoice(page, "adopted");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
   await page.evaluate((css) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(css);
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    document.adoptedStyleSheets.push(sheet);
   }, palette("adopted"));
-  await setHostChoice(page, "adopted");
   await expect(root(page)).toHaveAttribute("data-kit-theme", "adopted");
   await setHostChoice(page, "imported");
   await addStyle(page, `@import url("data:text/css,${encodeURIComponent(palette("imported"))}");`);
