@@ -227,3 +227,35 @@ test.describe("touch", () => {
     await expect(row.locator(".kit-copy-command__status")).toHaveCSS("opacity", "1");
   });
 });
+
+test("duplicate commands show feedback only on the copied row", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "copy-command");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  await mountCommand(page, { command: ["git status", "git status"] });
+  const rows = page.getByRole("button", { name: "Copy command: git status" });
+  const first = rows.nth(0).locator(".kit-copy-command__status");
+  const second = rows.nth(1).locator(".kit-copy-command__status");
+  await rows.first().click();
+  await expect(first).toHaveClass(/active/);
+  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(second).not.toHaveClass(/active/);
+  await expect(second.locator(".kit-copy-command__status-content")).toBeEmpty();
+  await page.clock.runFor(1500);
+  await expect(first).toHaveClass(/active/);
+  await expect(second).not.toHaveClass(/active/);
+  expect(await results(page)).toEqual(["git status:true"]);
+});
+
+test("a failed copy does not select a replacement command", async ({ page }) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: ["first"] });
+  await page.getByRole("button", { name: "Copy command: first" }).click();
+  await page.evaluate(() => (window as unknown as Harness).update({ command: ["replacement"] }));
+  await expect(page.getByRole("button", { name: "Copy command: replacement" })).toBeVisible();
+  await settle(page, 0, false);
+  await expect.poll(() => results(page)).toEqual(["first:false"]);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+  await expect(status(page, "replacement")).not.toHaveClass(/active/);
+});

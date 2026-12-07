@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
+  import { untrack } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { copyToClipboard } from "../utils/clipboard.js";
@@ -28,24 +29,38 @@
   let rows = $derived(
     commands.map((text, index) => ({ text, index })).filter(({ text }) => text.trim().length > 0),
   );
-  const copied = new SvelteSet<string>();
-  let flash = $state<{ text: string; ok: boolean } | null>(null);
+  const copied = new SvelteMap<number, string>();
+  let flash = $state<{ index: number; text: string; ok: boolean } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const current = [...commands];
+    untrack(() => {
+      for (const [index, text] of copied) if (current[index] !== text) copied.delete(index);
+      if (flash && current[flash.index] !== flash.text) {
+        flash = null;
+        clearTimeout(timer);
+      }
+    });
+  });
   $effect(() => () => clearTimeout(timer));
-  async function copy(text: string, row: HTMLElement) {
+  async function copy(text: string, index: number, row: HTMLElement) {
     const ok = await copyToClipboard(text);
-    if (ok) copied.add(text);
+    if (!row.isConnected || commands[index] !== text) {
+      oncopy?.(text, ok);
+      return;
+    }
+    if (ok) copied.set(index, text);
     else {
       const selection = window.getSelection();
       const content = row.querySelector(".kit-copy-command__text");
       if (selection && content) selection.selectAllChildren(content);
     }
-    flash = { text, ok };
+    flash = { index, text, ok };
     clearTimeout(timer);
     timer = setTimeout(() => (flash = null), 1500);
     oncopy?.(text, ok);
   }
-  function click(event: MouseEvent, text: string) {
+  function click(event: MouseEvent, text: string, index: number) {
     const row = event.currentTarget as HTMLElement;
     const selection = window.getSelection();
     if (
@@ -55,12 +70,12 @@
       row.contains(selection.anchorNode)
     )
       return;
-    void copy(text, row);
+    void copy(text, index, row);
   }
-  function keydown(event: KeyboardEvent, text: string) {
+  function keydown(event: KeyboardEvent, text: string, index: number) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      void copy(text, event.currentTarget as HTMLElement);
+      void copy(text, index, event.currentTarget as HTMLElement);
     }
   }
 </script>
@@ -73,8 +88,8 @@
         role="button"
         tabindex="0"
         aria-label={`Copy ${label}: ${text}`}
-        onclick={(event) => click(event, text)}
-        onkeydown={(event) => keydown(event, text)}
+        onclick={(event) => click(event, text, index)}
+        onkeydown={(event) => keydown(event, text, index)}
       >
         <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}
           >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else}<span
@@ -82,8 +97,9 @@
                 >{/if}{/each}{:else}{text}{/if}</code
         >
         <span
-          class:active={flash?.text === text || copied.has(text)}
-          class:done={flash?.text === text && flash.ok}
+          class:active={(flash?.index === index && flash.text === text) ||
+            copied.get(index) === text}
+          class:done={flash?.index === index && flash.text === text && flash.ok}
           class="kit-copy-command__status"
           aria-hidden="true"
         >
@@ -91,9 +107,11 @@
             class="kit-copy-command__reserve">{failedLabel}</span
           >
           <span class="kit-copy-command__status-content"
-            >{#if flash?.text === text && !flash.ok}{failedLabel}{:else if copied.has(text)}<CheckIcon
+            >{#if flash?.index === index && flash.text === text && !flash.ok}{failedLabel}{:else if copied.get(index) === text}<CheckIcon
                 size={14}
-              />{#if flash?.text === text}{copiedLabel}{/if}{:else}<CopyIcon size={14} />{/if}</span
+              />{#if flash?.index === index && flash.text === text}{copiedLabel}{/if}{:else}<CopyIcon
+                size={14}
+              />{/if}</span
           >
         </span>
       </div>
