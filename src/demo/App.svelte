@@ -30,6 +30,8 @@
   import ColorLabelDemo from "./pages/ColorLabelDemo.svelte";
   import PaletteDemo from "./pages/PaletteDemo.svelte";
   import CommandPaletteDemo from "./pages/CommandPaletteDemo.svelte";
+  import CopyCommandDemo from "./pages/CopyCommandDemo.svelte";
+  import CopyValueDemo from "./pages/CopyValueDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
   import DetailDrawerDemo from "./pages/DetailDrawerDemo.svelte";
   import DisclosureDemo from "./pages/DisclosureDemo.svelte";
@@ -130,6 +132,8 @@
     { id: "color-input", label: "ColorInput", component: ColorInputDemo },
     { id: "color-label", label: "ColorLabel", component: ColorLabelDemo },
     { id: "command-palette", label: "CommandPalette", component: CommandPaletteDemo },
+    { id: "copy-command", label: "CopyCommand", component: CopyCommandDemo },
+    { id: "copy-value", label: "CopyValue", component: CopyValueDemo },
     { id: "copy-button", label: "CopyButton", component: CopyButtonDemo },
     { id: "detail-drawer", label: "DetailDrawer", component: DetailDrawerDemo },
     { id: "disclosure", label: "Disclosure", component: DisclosureDemo },

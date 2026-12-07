@@ -1606,3 +1606,21 @@ describe("rounded-side-stripe", () => {
     expect(checkSource(src, "app.css", rule)).toHaveLength(1);
   });
 });
+
+describe("hand-rolled-copy-command", () => {
+  test.each([
+    "<code>git status</code><CopyButton />",
+    "<CopyButton /><code>git status</code>",
+    "<pre>git status</pre><Button>Copy</Button>",
+  ])("flags %s", (source) => {
+    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(1);
+  });
+  test.each([
+    '<CopyCommand command="git status" />',
+    '<CodeBlock code="git status" />',
+    "<code>git status</code>",
+    "<p>See <code>git status</code> for details.</p><div><CopyButton /></div>",
+  ])("allows %s", (source) => {
+    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(0);
+  });
+});

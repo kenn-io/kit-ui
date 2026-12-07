@@ -17,10 +17,10 @@
 <DemoSection
   title="Self-managed"
   description="Pass text and the button copies it and flashes a check mark on its own."
-  code={`<CopyButton text="bun add @kenn-io/kit-ui" />`}
+  code={`<CopyButton text="example-id-123" />`}
 >
-  <code>bun add @kenn-io/kit-ui</code>
-  <CopyButton text="bun add @kenn-io/kit-ui" />
+  <span>example-id-123</span>
+  <CopyButton text="example-id-123" />
 </DemoSection>
 
 <DemoSection
@@ -29,5 +29,5 @@
   code={`<CopyButton {copied} onclick={controlledCopy} />`}
 >
   <CopyButton {copied} onclick={controlledCopy} />
-  <span>copied: <code>{copied}</code></span>
+  <span>copied: {copied}</span>
 </DemoSection>

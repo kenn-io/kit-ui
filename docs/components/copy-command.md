@@ -1,0 +1,23 @@
+# CopyCommand
+
+Shell commands, one per row. Clicking a row copies its command; a check stays
+on that row until the command changes. Selecting text in a row copies nothing,
+so the user can copy part of a command by hand. If copying fails, the row
+selects its text for a manual copy.
+
+```svelte
+<CopyCommand command={["git status", "git log"]} />
+```
+
+| Prop                          | Type                                  | Default                        | Notes                                         |
+| ----------------------------- | ------------------------------------- | ------------------------------ | --------------------------------------------- |
+| `command`                     | `string \| string[]`                  | required                       | One row per string                            |
+| `label`                       | `string`                              | `"command"`                    | Screen readers hear "Copy {label}: {command}" |
+| `wrap`                        | `boolean`                             | `true`                         | `false` scrolls long commands sideways        |
+| `width`                       | `"fit" \| "fill"`                     | `"fit"`                        | `"fill"` stretches the box to its container   |
+| `copiedLabel` / `failedLabel` | `string`                              | `"Copied"` / `"Couldn't copy"` |                                               |
+| `oncopy`                      | `(text: string, ok: boolean) => void` | —                              | Runs after each copy attempt                  |
+| `class`                       | `string`                              | `""`                           |                                               |
+
+Use [CopyValue](copy-value.md) for a value inside a sentence and
+[CodeBlock](code-block.md) for a file excerpt.

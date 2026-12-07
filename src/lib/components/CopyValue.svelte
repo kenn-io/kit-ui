@@ -1,0 +1,123 @@
+<script lang="ts">
+  import Button from "./Button.svelte";
+  import CopyIcon from "@lucide/svelte/icons/copy";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import { copyToClipboard } from "../utils/clipboard.js";
+
+  interface Props {
+    value: string;
+    label: string;
+    mono?: boolean;
+    copiedLabel?: string;
+    failedLabel?: string;
+  }
+  let {
+    value,
+    label,
+    mono = true,
+    copiedLabel = "Copied",
+    failedLabel = "Couldn't copy",
+  }: Props = $props();
+  let feedback = $state<{ ok: boolean } | null>(null);
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  $effect(() => {
+    void value;
+    generation++;
+    feedback = null;
+    return () => {
+      generation++;
+      clearTimeout(timer);
+    };
+  });
+
+  async function copy() {
+    const request = ++generation;
+    const ok = await copyToClipboard(value);
+    if (request !== generation) return;
+    feedback = { ok };
+    clearTimeout(timer);
+    timer = setTimeout(() => (feedback = null), 1500);
+  }
+</script>
+
+<Button
+  size="sm"
+  surface="soft"
+  class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
+  ariaLabel={`Copy ${label}`}
+  title={value}
+  onclick={() => void copy()}
+>
+  <span class="kit-copy-value__value">{value}</span>
+  <span
+    class:visible={feedback !== null}
+    class:ok={feedback?.ok}
+    class="kit-copy-value__icon"
+    aria-hidden="true"
+  >
+    {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+  </span>
+  <span
+    class={["kit-copy-value__feedback", { "kit-sr-only": !feedback || feedback.ok }]}
+    role="status">{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
+  >
+</Button>
+
+<style>
+  :global(.kit-copy-value.kit-button.kit-button--soft.kit-button--neutral) {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 24px;
+    vertical-align: baseline;
+    gap: var(--space-2);
+    padding: 2px 4px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    text-align: left;
+  }
+  :global(.kit-copy-value.kit-button.kit-button--soft.kit-button--neutral:hover:not(:disabled)) {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :global(.kit-copy-value--mono) .kit-copy-value__value {
+    font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
+  }
+  .kit-copy-value__value {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .kit-copy-value__icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--text-muted);
+    opacity: 0;
+  }
+  .kit-copy-value__icon.visible,
+  :global(.kit-copy-value:hover) .kit-copy-value__icon,
+  :global(.kit-copy-value:focus-visible) .kit-copy-value__icon {
+    opacity: 1;
+  }
+  .kit-copy-value__icon.ok {
+    color: var(--accent-green);
+  }
+  .kit-copy-value__feedback {
+    font-family: var(--font-sans);
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+  }
+  @media (hover: none), (pointer: coarse) {
+    .kit-copy-value__icon {
+      opacity: 1;
+    }
+  }
+</style>

@@ -31,3 +31,6 @@ Omit `text` and drive the state yourself:
 | `revealOnHover`                 | `boolean`                                      | `false`               | Start invisible; the parent reveals `.kit-copy-btn` on hover (`.parent:hover .kit-copy-btn { opacity: 1; }`). Always visible on touch and when focused |
 | `onclick`                       | `(event: MouseEvent) => void \| Promise<void>` | —                     | Runs after the self-managed copy, if any                                                                                                               |
 | `class`                         | `string`                                       | `""`                  |                                                                                                                                                        |
+
+Use [CopyCommand](copy-command.md) for shell commands and
+[CopyValue](copy-value.md) for a value inside a sentence.
