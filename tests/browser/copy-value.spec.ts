@@ -4,7 +4,10 @@ import { clipboardReader, gotoPage, setTheme } from "./helpers.js";
 test("copies an inline value and resets when it changes", async ({ page, context }) => {
   const read = await clipboardReader(page, context);
   await gotoPage(page, "copy-value");
-  const value = page.getByRole("button", { name: /Copy project:/ }).last();
+  const section = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Changing value" }) });
+  const value = section.getByRole("button", { name: /Copy project:/ });
   await expect(value).toHaveAttribute("title", "project-a");
   await expect(value).toHaveAccessibleName("Copy project: project-a");
   await value.click();
