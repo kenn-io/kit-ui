@@ -287,3 +287,58 @@ for (const ok of [true, false]) {
     expect(shown.x + shown.width).toBeLessThanOrEqual(rest.box.x + rest.box.width);
   });
 }
+
+test("leaves usable text width in a narrow fixed-width parent", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.dataset["testid"] = "narrow";
+    host.style.width = "100px";
+    const value = document.querySelector('[aria-label^="Copy path: /projects/"]')!.parentElement!;
+    host.append(value);
+    document.body.replaceChildren(host);
+  });
+  const value = page.getByTestId("narrow").getByRole("button");
+  const host = (await page.getByTestId("narrow").boundingBox())!;
+  const box = (await value.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(host.x + host.width);
+  const text = value.locator(".kit-copy-value__value");
+  expect(await text.evaluate((el) => el.clientWidth)).toBeGreaterThanOrEqual(24);
+  await value.hover();
+  expect(await value.boundingBox()).toEqual(box);
+  await value.click();
+  await expect(value.locator("..").getByRole("status")).not.toBeEmpty();
+  expect(await value.boundingBox()).toEqual(box);
+});
+
+test("announces repeated copies of the same value", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  const value = page.getByRole("button", { name: "Copy path: /tmp/example" });
+  await value
+    .locator("..")
+    .getByRole("status")
+    .evaluate((status) => {
+      const state = window as unknown as { announcements: string[] };
+      state.announcements = [];
+      new MutationObserver(() => state.announcements.push(status.textContent ?? "")).observe(
+        status,
+        {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        },
+      );
+    });
+  const copied = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { announcements: string[] }).announcements.filter(
+          (text) => text === "Copied",
+        ).length,
+    );
+  await value.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(copied).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect.poll(copied).toBe(2);
+});

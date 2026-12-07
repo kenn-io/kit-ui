@@ -1628,4 +1628,15 @@ describe("hand-rolled-copy-command", () => {
   ])("allows %s", (source) => {
     expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(0);
   });
+  test("ignores commented-out markup and reports active markup on its line", () => {
+    const source = [
+      "<!-- <code>git status</code><CopyButton /> -->",
+      "<!--",
+      "  <pre>git log</pre><Button>Copy</Button>",
+      "-->",
+      "<code>git diff</code><CopyButton />",
+    ].join("\n");
+    const findings = checkSource(source, "Example.svelte", ["hand-rolled-copy-command"]);
+    expect(findings.map((finding) => finding.line)).toEqual([5]);
+  });
 });

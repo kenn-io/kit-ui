@@ -49,9 +49,10 @@
   const flashes = new SvelteMap<string, boolean>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let announcement = $state("");
+  // Parents often rebuild the same commands; reset only when the text changes.
+  const identity = $derived(JSON.stringify(commands));
   $effect(() => {
-    void command;
-    void rows;
+    void identity;
     copied.clear();
     flashes.clear();
     for (const timer of timers.values()) clearTimeout(timer);

@@ -575,9 +575,10 @@ const COPY_PATTERNS = [
 ];
 
 export function checkHandRolledCopyCommand(source) {
+  const code = blankComments(source);
   const lines = new Set();
   for (const pattern of COPY_PATTERNS) {
-    for (const match of source.matchAll(pattern)) lines.add(lineOfIndex(source, match.index));
+    for (const match of code.matchAll(pattern)) lines.add(lineOfIndex(source, match.index));
   }
   return [...lines].map((line) => ({
     rule: "hand-rolled-copy-command",

@@ -17,7 +17,7 @@
 
 <DemoSection
   title="Steps"
-  description="Each row copies one command, so pasting never runs the next step early. A copied row keeps a check until the page closes."
+  description="Each row copies one command, so pasting never runs the next step early. A copied row keeps a check until its command changes or a later copy of it fails."
   code={'<CopyCommand command={["git status", "git add .", "git commit"]} />'}
 >
   <CopyCommand command={["git status", "git add .", "git commit"]} />

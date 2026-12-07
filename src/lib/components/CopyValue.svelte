@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { copyToClipboard } from "../utils/clipboard.js";
@@ -23,13 +24,17 @@
     failedLabel = "Couldn't copy",
   }: Props = $props();
   let feedback = $state<{ ok: boolean } | null>(null);
+  let announcement = $state("");
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Parents often pass a field of a record they replace; reset only when the text changes.
+  const identity = $derived(value);
 
   $effect(() => {
-    void value;
+    void identity;
     generation++;
     feedback = null;
+    announcement = "";
     return () => {
       generation++;
       clearTimeout(timer);
@@ -42,7 +47,14 @@
     if (request !== generation) return;
     feedback = { ok };
     clearTimeout(timer);
-    timer = setTimeout(() => (feedback = null), 1500);
+    timer = setTimeout(() => {
+      feedback = null;
+      announcement = "";
+    }, 1500);
+    // Clear first so a repeated message is a new announcement.
+    announcement = "";
+    await tick();
+    if (request === generation) announcement = ok ? copiedLabel : failedLabel;
   }
   function click(event: MouseEvent) {
     if (hasTextSelection(event.currentTarget as HTMLElement)) return;
@@ -67,19 +79,20 @@
     onkeydown={keydown}
   >
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
-    <span class="kit-copy-value__status" aria-hidden="true">
-      <span class:visible={feedback !== null} class:ok={feedback?.ok} class="kit-copy-value__icon">
-        {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
-      </span>
-      <span class="kit-copy-value__feedback">
-        <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
-        <span class:visible={feedback?.ok === false}>{failedLabel}</span>
-      </span>
+    <span
+      class:visible={feedback !== null}
+      class:ok={feedback?.ok}
+      class="kit-copy-value__icon"
+      aria-hidden="true"
+    >
+      {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+    </span>
+    <span class="kit-copy-value__feedback" aria-hidden="true">
+      <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
+      <span class:visible={feedback?.ok === false}>{failedLabel}</span>
     </span>
   </span>
-  <span class="kit-sr-only" role="status"
-    >{feedback ? (feedback.ok ? copiedLabel : failedLabel) : ""}</span
-  >
+  <span class="kit-sr-only" role="status">{announcement}</span>
 </span>
 
 <style>
@@ -89,14 +102,18 @@
     max-width: 100%;
     vertical-align: baseline;
   }
+  /* Value and label tracks grow equally toward their content and shrink to
+   * zero, so the control never forces its parent wider and a narrow parent
+   * splits the space between text and the reserved label. */
   .kit-copy-value {
     box-sizing: border-box;
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
     align-items: center;
     max-width: 100%;
     min-width: 0;
     min-height: 24px;
-    gap: var(--space-1);
+    column-gap: var(--space-1);
     padding: 2px var(--space-2);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
@@ -113,7 +130,7 @@
     font-family: var(--font-mono);
   }
   .kit-copy-value--wrap {
-    align-items: flex-start;
+    align-items: start;
     line-height: 1.5;
   }
   .kit-copy-value__value {
@@ -128,18 +145,13 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .kit-copy-value__status {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: var(--space-1);
-  }
-  .kit-copy-value--wrap .kit-copy-value__status {
+  .kit-copy-value--wrap .kit-copy-value__icon,
+  .kit-copy-value--wrap .kit-copy-value__feedback {
     height: 1.5em;
+    align-items: center;
   }
   .kit-copy-value__icon {
     display: inline-flex;
-    flex: none;
     color: var(--text-muted);
     visibility: hidden;
   }
@@ -153,7 +165,8 @@
   }
   .kit-copy-value__feedback {
     display: inline-grid;
-    flex: none;
+    min-width: 0;
+    overflow: hidden;
     font-family: var(--font-sans);
     font-size: var(--font-size-xs);
     color: var(--text-muted);
@@ -161,6 +174,8 @@
   }
   .kit-copy-value__feedback > span {
     grid-area: 1 / 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
     visibility: hidden;
   }
   .kit-copy-value__feedback > span.visible {
