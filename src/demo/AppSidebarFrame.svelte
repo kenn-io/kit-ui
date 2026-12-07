@@ -145,7 +145,8 @@
     {/snippet}
   </AppSidebar>
   <div class="frame__column">
-    <!-- The narrow bar takes over from the top bar at 900px and narrower. -->
+    <!-- The narrow bar takes over from the top bar whenever the sidebar
+         draws it, at 900px and narrower or at its drawerWidth. -->
     <div class="frame__top-bar">
       <TopBar>
         {#snippet left()}<span class="frame__where">{sectionLabel}</span>{/snippet}
@@ -198,13 +199,13 @@
     font-size: var(--font-size-xl);
   }
 
-  @media (max-width: 900px) {
-    .frame {
-      flex-direction: column;
-    }
+  /* Follow the sidebar's own layout, not the window: the bar appears at the
+     drawer width the frame passes, which a media query cannot know. */
+  .frame:has(> :global(.kit-app-sidebar__bar)) {
+    flex-direction: column;
+  }
 
-    .frame__top-bar {
-      display: none;
-    }
+  .frame:has(> :global(.kit-app-sidebar__bar)) .frame__top-bar {
+    display: none;
   }
 </style>
