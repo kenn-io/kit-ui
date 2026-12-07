@@ -14,6 +14,7 @@ fails, the row selects its text for a manual copy.
 | ----------------------------- | ------------------------------------- | ------------------------------ | --------------------------------------------- |
 | `command`                     | `string \| string[]`                  | required                       | One row per string                            |
 | `label`                       | `string`                              | `"command"`                    | Screen readers hear "Copy {label}: {command}" |
+| `ariaLabel`                   | `string`                              | generated name                 | Replaces each row’s accessible name           |
 | `wrap`                        | `boolean`                             | `true`                         | `false` scrolls long commands sideways        |
 | `width`                       | `"fit" \| "fill"`                     | `"fit"`                        | `"fill"` stretches the box to its container   |
 | `copiedLabel` / `failedLabel` | `string`                              | `"Copied"` / `"Couldn't copy"` |                                               |

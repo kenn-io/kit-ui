@@ -1,6 +1,7 @@
 interface Props {
     value: string;
     label: string;
+    ariaLabel?: string;
     mono?: boolean;
     copiedLabel?: string;
     failedLabel?: string;

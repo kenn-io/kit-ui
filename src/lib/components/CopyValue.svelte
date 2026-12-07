@@ -7,6 +7,7 @@
   interface Props {
     value: string;
     label: string;
+    ariaLabel?: string;
     mono?: boolean;
     copiedLabel?: string;
     failedLabel?: string;
@@ -14,6 +15,7 @@
   let {
     value,
     label,
+    ariaLabel = undefined,
     mono = true,
     copiedLabel = "Copied",
     failedLabel = "Couldn't copy",
@@ -47,7 +49,7 @@
     size="sm"
     surface="soft"
     class={`kit-copy-value ${mono ? "kit-copy-value--mono" : ""}`}
-    ariaLabel={`Copy ${label}: ${value}`}
+    ariaLabel={ariaLabel ?? `Copy ${label}: ${value}`}
     title={value}
     onclick={() => void copy()}
   >

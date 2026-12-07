@@ -347,3 +347,13 @@ test("starts pointer and keyboard copies in activation order", async ({ page }) 
   await settle(page, 1, true);
   await expect.poll(() => results(page)).toEqual(["first:true", "second:true"]);
 });
+
+test("accepts an accessible name override", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" });
+  await expect(page.getByRole("button", { name: "Copy command: git status" })).toBeVisible();
+  await page.evaluate(() => (window as unknown as Harness).update({ ariaLabel: "Copiar estado" }));
+  await expect(page.getByRole("button", { name: "Copiar estado", exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as Harness).update({ ariaLabel: undefined }));
+  await expect(page.getByRole("button", { name: "Copy command: git status" })).toBeVisible();
+});

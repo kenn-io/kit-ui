@@ -8,6 +8,7 @@
   interface Props {
     command: string | string[];
     label?: string;
+    ariaLabel?: string;
     wrap?: boolean;
     width?: "fit" | "fill";
     copiedLabel?: string;
@@ -18,6 +19,7 @@
   let {
     command,
     label = "command",
+    ariaLabel = undefined,
     wrap = true,
     width = "fit",
     copiedLabel = "Copied",
@@ -105,7 +107,7 @@
         class="kit-copy-command__row"
         role="button"
         tabindex="0"
-        aria-label={`Copy ${label}: ${text}`}
+        aria-label={ariaLabel ?? `Copy ${label}: ${text}`}
         onclick={(event) => click(event, text, key)}
         onkeydown={(event) => keydown(event, text, key)}
       >

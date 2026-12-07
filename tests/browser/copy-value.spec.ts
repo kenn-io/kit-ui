@@ -101,3 +101,26 @@ test("outlines inline values without a gap before punctuation", async ({ page })
   await value.focus();
   await expect(icon).toBeVisible();
 });
+
+test("accepts an accessible name override", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/CopyValue.svelte"),
+    ]);
+    document.body.replaceChildren();
+    const view = mountReactive(CopyValue, document.body, {
+      value: "project-a",
+      label: "project",
+      ariaLabel: "Copiar proyecto",
+    });
+    (window as unknown as { resetName: () => void }).resetName = () =>
+      view.update({ ariaLabel: undefined });
+  });
+  await expect(page.getByRole("button", { name: "Copiar proyecto", exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { resetName: () => void }).resetName());
+  await expect(
+    page.getByRole("button", { name: "Copy project: project-a", exact: true }),
+  ).toBeVisible();
+});

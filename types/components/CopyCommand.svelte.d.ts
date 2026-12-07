@@ -1,6 +1,7 @@
 interface Props {
     command: string | string[];
     label?: string;
+    ariaLabel?: string;
     wrap?: boolean;
     width?: "fit" | "fill";
     copiedLabel?: string;
