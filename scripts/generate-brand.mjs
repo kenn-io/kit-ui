@@ -363,24 +363,37 @@ const COLOR_VARIABLES = [
 ];
 const CONTRAST_VARIABLES = COLOR_VARIABLES.filter(([key]) => CONTRAST_COLOR_KEYS.includes(key));
 
+// The formatter's line width. A longer declaration moves its value to the
+// next line, as the formatter does, so the committed file stays formatted.
+const PRINT_WIDTH = 100;
+
 function declarations(entries, indent = "  ") {
-  return entries.map(([name, value]) => `${indent}${name}: ${value};`).join("\n");
+  return entries
+    .map(([name, value]) => {
+      const line = `${indent}${name}: ${value};`;
+      return line.length > PRINT_WIDTH ? `${indent}${name}:\n${indent}  ${value};` : line;
+    })
+    .join("\n");
 }
 
-function colorDeclarations(colors) {
-  return declarations(COLOR_VARIABLES.map(([key, variable]) => [variable, colors[key]]));
+function colorDeclarations(colors, indent = "  ") {
+  return declarations(
+    COLOR_VARIABLES.map(([key, variable]) => [variable, colors[key]]),
+    indent,
+  );
 }
 
 function contrastSourceVariable(mode, variable) {
   return `--kit-brand-hc-${mode}-${variable.slice(2)}`;
 }
 
-function contrastSourceDeclarations(mode, colors) {
+function contrastSourceDeclarations(mode, colors, indent = "  ") {
   return declarations(
     CONTRAST_VARIABLES.map(([key, variable]) => [
       contrastSourceVariable(mode, variable),
       colors[key],
     ]),
+    indent,
   );
 }
 
@@ -435,34 +448,44 @@ export function generateBrandCss(contract) {
     ["--z-tooltip", layout.zTooltip],
   );
 
+  // The base tokens sit in the kit.tokens cascade layer, under the app's
+  // own retuning (kit.app) and a host page's theme (kit.host). High contrast
+  // stays unlayered so it still beats every layer and app override.
   return `/* Generated from brand.json by scripts/generate-brand.mjs. Do not edit. */
-:root {
-${colorDeclarations(colors.light)}
-${contrastSourceDeclarations("light", colors.highContrastLight)}
-${contrastSourceDeclarations("dark", colors.highContrastDark)}
-${declarations(lightExtras)}
-  color-scheme: light;
-}
+@layer kit.tokens, kit.app, kit.host;
 
-:root.dark {
-${colorDeclarations(colors.dark)}
-${declarations([
-  ["--shadow-sm", effects.dark.shadowSm],
-  ["--shadow-md", effects.dark.shadowMd],
-  ["--shadow-lg", effects.dark.shadowLg],
-  ["--overlay-bg", effects.dark.overlay],
-])}
-  color-scheme: dark;
-}
-
-@media (hover: none) and (pointer: coarse) {
+@layer kit.tokens {
   :root {
+${colorDeclarations(colors.light, "    ")}
+${contrastSourceDeclarations("light", colors.highContrastLight, "    ")}
+${contrastSourceDeclarations("dark", colors.highContrastDark, "    ")}
+${declarations(lightExtras, "    ")}
+    color-scheme: light;
+  }
+
+  :root.dark {
+${colorDeclarations(colors.dark, "    ")}
+${declarations(
+  [
+    ["--shadow-sm", effects.dark.shadowSm],
+    ["--shadow-md", effects.dark.shadowMd],
+    ["--shadow-lg", effects.dark.shadowLg],
+    ["--overlay-bg", effects.dark.overlay],
+  ],
+  "    ",
+)}
+    color-scheme: dark;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    :root {
+${sizeDeclarations(typography.touch, "      ")}
+    }
+  }
+
+  :root.kit-type-touch {
 ${sizeDeclarations(typography.touch, "    ")}
   }
-}
-
-:root.kit-type-touch {
-${sizeDeclarations(typography.touch)}
 }
 
 :root.high-contrast {

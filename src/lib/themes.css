@@ -19,11 +19,12 @@
  * existing dark-mode toggle keeps working under any theme.
  *
  * Cascade contract (why the blocks look the way they do):
- *  - `:root[data-kit-theme="x"]` (0,2,0) beats base `:root` on specificity
- *    and — because this file loads after theme.css — beats base `:root.dark`
- *    on order. So every mode-dependent token a theme's light block sets MUST
- *    be re-overridden in its `:root.dark[data-kit-theme="x"]` (0,3,0) block,
- *    or the light value would leak into dark mode. Mode-independent tokens
+ *  - theme.css puts the base tokens in the `kit.tokens` cascade layer, and
+ *    this file is unlayered, so `:root[data-kit-theme="x"]` beats base
+ *    `:root` and base `:root.dark` alike. So every mode-dependent token a
+ *    theme's light block sets MUST be re-overridden in its
+ *    `:root.dark[data-kit-theme="x"]` (0,3,0) block, or the light value
+ *    would leak into dark mode. Mode-independent tokens
  *    (radii, fonts, motion, focus style) are declared once in the light
  *    block and inherited by both modes.
  *  - `color-scheme` is never declared here; theme.css owns it.

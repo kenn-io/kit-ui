@@ -25,6 +25,22 @@ export interface KitThemeSwatches {
   dark: KitThemeSwatch;
 }
 
+/** Token values for one mode: custom property names (`--bg-primary`) to
+ * CSS values. */
+export type KitThemeTokens = Readonly<Record<string, string>>;
+
+/**
+ * A theme a host page defines in kit-ui's tokens, for apps that do not ship
+ * a theme of that name. The host passes it through
+ * `__KIT_UI_HOST_THEME_CHOICE__`; see docs/theming.md.
+ */
+export interface KitHostTheme {
+  /** The `data-kit-theme` name: letters, digits, `-` and `_`. */
+  name: string;
+  /** The tokens for each mode. A mode's map applies only in that mode. */
+  tokens: { light: KitThemeTokens; dark: KitThemeTokens };
+}
+
 /** Descriptor for a pluggable theme, as listed in `KIT_THEMES`. */
 export interface KitThemeInfo {
   /** The `data-kit-theme` attribute value. */
@@ -153,6 +169,10 @@ let dark = $state(false);
 let highContrast = $state(false);
 let themeName = $state<string | null>(null);
 let hostRequest: string | null = null;
+// Tokens the host sent with its choice, and the sheet built from them once
+// the app turns out not to ship that theme.
+let hostTokens: KitHostTheme["tokens"] | null = null;
+let hostSheet: CSSStyleSheet | null = null;
 let hostActive = false;
 let mediaCleanup: (() => void) | null = null;
 let hostCleanup: (() => void) | null = null;
@@ -192,8 +212,10 @@ function removeStored(key: string): void {
 /**
  * The fallback theme name from `globalThis.__KIT_UI_HOST_THEME__`, which a
  * host page that embeds an app sets before the app's scripts run. The host's
- * live choice comes through `__KIT_UI_HOST_THEME_CHOICE__` and applies only
- * when the page's CSS sets a matching `--kit-theme-name`.
+ * live choice comes through `__KIT_UI_HOST_THEME_CHOICE__`. A name applies
+ * when the page's CSS sets a matching `--kit-theme-name`; a `KitHostTheme`
+ * also applies, in the host's tokens, when the page has no theme of that
+ * name.
  */
 export function getHostThemeName(): string | null {
   const value: unknown = (globalThis as { __KIT_UI_HOST_THEME__?: unknown }).__KIT_UI_HOST_THEME__;
@@ -208,13 +230,97 @@ function themeLoaded(name: string): boolean {
   return getComputedStyle(root).getPropertyValue("--kit-theme-name").trim() === name;
 }
 
+const THEME_NAME = /^[A-Za-z0-9_-]+$/;
+const TOKEN_NAME = /^--[A-Za-z0-9_-]+$/;
+
+function tokenMap(value: unknown): Record<string, string> | null {
+  if (typeof value !== "object" || value === null) return null;
+  const tokens: Record<string, string> = {};
+  for (const [name, token] of Object.entries(value)) {
+    if (TOKEN_NAME.test(name) && typeof token === "string") tokens[name] = token;
+  }
+  return tokens;
+}
+
+/** Reads the host's live value: a theme name, a `KitHostTheme`, or nothing. */
+function readHostChoice(value: unknown): {
+  name: string | null;
+  tokens: KitHostTheme["tokens"] | null;
+} {
+  if (typeof value === "string") return { name: value !== "" ? value : null, tokens: null };
+  if (typeof value !== "object" || value === null) return { name: null, tokens: null };
+  const { name, tokens } = value as {
+    name?: unknown;
+    tokens?: { light?: unknown; dark?: unknown };
+  };
+  if (typeof name !== "string" || !THEME_NAME.test(name)) return { name: null, tokens: null };
+  const light = tokenMap(tokens?.light);
+  const dark = tokenMap(tokens?.dark);
+  return { name, tokens: light && dark ? { light, dark } : null };
+}
+
+function canAdoptSheets(): boolean {
+  return (
+    "adoptedStyleSheets" in document &&
+    typeof CSSStyleSheet === "function" &&
+    "replaceSync" in CSSStyleSheet.prototype
+  );
+}
+
+/** Builds the host's tokens as a `kit.host` layer for the chosen name, so
+ * they beat kit-ui's base tokens and an app's `kit.app` retuning, and lose
+ * to unlayered rules such as high contrast. The CSSOM sets each value, so a
+ * value cannot add rules. */
+function buildHostSheet(name: string, tokens: KitHostTheme["tokens"]): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `@layer kit.tokens, kit.app, kit.host;
+@layer kit.host {
+  :root[data-kit-theme="${name}"]:not(.dark) {}
+  :root.dark[data-kit-theme="${name}"] {}
+}`,
+  );
+  const layer = sheet.cssRules[1] as CSSLayerBlockRule;
+  const modes = [tokens.light, tokens.dark];
+  modes.forEach((values, index) => {
+    const rule = layer.cssRules[index] as CSSStyleRule;
+    for (const [token, value] of Object.entries(values)) rule.style.setProperty(token, value);
+  });
+  return sheet;
+}
+
+/** Adopts `sheet` as the host's token sheet, replacing the previous one;
+ * `null` removes it. */
+function adoptHostSheet(sheet: CSSStyleSheet | null): void {
+  if (sheet === hostSheet) return;
+  if (canAdoptSheets()) {
+    const others = document.adoptedStyleSheets.filter((other) => other !== hostSheet);
+    document.adoptedStyleSheets = sheet ? [...others, sheet] : others;
+  }
+  hostSheet = sheet;
+}
+
+/** The host's choice when the app ships it, else when the host defined it in
+ * tokens; null otherwise. The app's own theme of that name always wins. */
+function hostChoice(): string | null {
+  if (!hostRequest) return null;
+  if (themeLoaded(hostRequest)) {
+    adoptHostSheet(null);
+    return hostRequest;
+  }
+  if (!hostTokens || !canAdoptSheets()) return null;
+  adoptHostSheet(hostSheet ?? buildHostSheet(hostRequest, hostTokens));
+  return hostRequest;
+}
+
 function applyClasses(): void {
   if (!hasDOM()) return;
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("high-contrast", highContrast);
-  // A live host's loaded choice, then its fallback, wins over the app's own;
-  // with only a fallback, the app's choice wins.
-  const chosen = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
+  // A live host's choice, then its fallback, wins over the app's own; with
+  // only a fallback, the app's choice wins.
+  const chosen = hostChoice();
+  if (!chosen) adoptHostSheet(null);
   const name = hostActive
     ? (chosen ?? getHostThemeName() ?? themeName)
     : (themeName ?? getHostThemeName());
@@ -259,6 +365,8 @@ function releaseHost(): void {
   hostCleanup = null;
   hostActive = false;
   hostRequest = null;
+  hostTokens = null;
+  if (hasDOM()) adoptHostSheet(null);
 }
 
 /** Restores the persisted preferences and applies the `dark` /
@@ -285,7 +393,12 @@ export function initTheme(options?: ThemeOptions): void {
     try {
       hostActive = true;
       const unsubscribe = host.subscribe((value) => {
-        hostRequest = typeof value === "string" && value !== "" ? value : null;
+        const next = readHostChoice(value);
+        hostRequest = next.name;
+        hostTokens = next.tokens;
+        // New tokens need a new sheet; applyClasses builds it if the app
+        // does not ship the theme.
+        adoptHostSheet(null);
         applyClasses();
       });
       // Recheck when the head changes or a stylesheet finishes loading.
