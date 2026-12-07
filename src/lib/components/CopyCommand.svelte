@@ -29,7 +29,7 @@
   let rows = $derived.by(() => {
     const counts = new Map<string, number>();
     return commands
-      .map((text) => text.replace(/[\r\n]+$/, ""))
+      .map((text) => text.trimEnd())
       .filter((text) => text.trim().length > 0)
       .map((text) => {
         const count = counts.get(text) ?? 0;

@@ -330,20 +330,22 @@ test("reserves at most 64 pixels for feedback at rest", async ({ page }) => {
   ).toBeLessThanOrEqual(64);
 });
 
-test("removes trailing newlines before showing and copying a command", async ({
-  page,
-  context,
-}) => {
-  const read = await clipboardReader(page, context);
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: "git status\r\n\n" });
-  const row = page.getByRole("button", { name: "Copy command: git status" });
-  await expect(row.locator(".kit-copy-command__text")).toHaveText("git status");
-  await row.focus();
-  await page.keyboard.press("Enter");
-  await expect.poll(read).toBe("git status");
-  expect(await results(page)).toEqual(["git status:true"]);
-});
+for (const command of ["git status\r\n\n", "git status\n    "]) {
+  test(`removes trailing whitespace from ${JSON.stringify(command)} before display and copy`, async ({
+    page,
+    context,
+  }) => {
+    const read = await clipboardReader(page, context);
+    await gotoPage(page, "copy-command");
+    await mountCommand(page, { command });
+    const row = page.getByRole("button", { name: "Copy command: git status" });
+    await expect(row.locator(".kit-copy-command__text")).toHaveText("git status");
+    await row.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(read).toBe("git status");
+    expect(await results(page)).toEqual(["git status:true"]);
+  });
+}
 
 test("double-click selects a word without copying", async ({ page }) => {
   await holdClipboard(page);
