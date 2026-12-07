@@ -311,10 +311,11 @@ const token = (page: Page, name: string) =>
     return getComputedStyle(element).getPropertyValue(property).trim();
   }, name);
 
-for (const name of ["harbor", "kenn"])
-  test(`${name}: a host theme in tokens applies when the app has no theme of that name`, async ({
-    page,
-  }) => {
+for (const [name, description] of [
+  ["harbor", "a host theme in tokens applies when the app has no theme of that name"],
+  ["kenn", "host-supplied kenn tokens apply instead of a same-name built-in"],
+] as const)
+  test(description, async ({ page }) => {
     await hostChoice(page, { ...harbor, name });
     await gotoPage(page, "chip");
     await expect(root(page)).toHaveAttribute("data-kit-theme", name);

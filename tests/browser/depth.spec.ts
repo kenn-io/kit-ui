@@ -385,10 +385,7 @@ test("table headers keep today's background until a theme lights them", async ({
   expect(lit).toContain("linear-gradient");
   await expect(header).toHaveCSS("background-image", lit);
   await setTheme(page, { dark: true });
-  await expect(header).toHaveCSS(
-    "background-image",
-    await resolvedStyle(page, "background-image", "var(--bg-table-header)"),
-  );
+  await expect(header).toHaveCSS("background-image", /linear-gradient\(.*rgb\(28, 29, 32\)/);
 });
 
 // Quiet dark keeps one line on every panel edge: a raised card shows its
@@ -451,18 +448,30 @@ test("quiet dark: the table host owns the frame edge", async ({ page }) => {
   await expect(table).toHaveCSS("border-top-width", "0px");
 });
 
-for (const theme of ["slate", "quiet"])
-  test(`${theme} dark: raised cards keep the surface fill`, async ({ page }) => {
-    await gotoPage(page, "card");
-    await useTheme(page, theme);
-    await setTheme(page, { dark: true });
+test("slate dark: raised cards keep the surface fill", async ({ page }) => {
+  await gotoPage(page, "card");
+  await useTheme(page, "slate");
+  await setTheme(page, { dark: true });
+  const raised = page.locator(body(".kit-card--raised")).first();
+  const surfaceFill = await resolvedStyle(page, "background-color", "var(--bg-surface)");
+  const controlFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
+  expect(surfaceFill).not.toBe(controlFill);
+  await expect(raised).toHaveCSS("background-color", surfaceFill);
+});
 
-    const raised = page.locator(body(".kit-card--raised")).first();
-    const surfaceFill = await resolvedStyle(page, "background-color", "var(--bg-surface)");
-    const controlFill = await resolvedStyle(page, "background-color", "var(--bg-raised)");
-    expect(surfaceFill).not.toBe(controlFill);
-    await expect(raised).toHaveCSS("background-color", surfaceFill);
-  });
+test("quiet dark: raised cards stand above the surface", async ({ page }) => {
+  await gotoPage(page, "card");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+  await expect(page.locator(body(".kit-card--default")).first()).toHaveCSS(
+    "background-color",
+    "rgb(28, 29, 32)",
+  );
+  await expect(page.locator(body(".kit-card--raised")).first()).toHaveCSS(
+    "background-color",
+    "rgb(38, 40, 43)",
+  );
+});
 
 test("default dark: raised cards use their card surface", async ({ page }) => {
   await gotoPage(page, "card");

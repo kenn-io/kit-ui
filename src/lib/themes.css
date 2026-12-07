@@ -767,6 +767,7 @@
    * lighter than the surfaces instead of reading as wells. Light leaves the
    * token unset, so they keep the inset fill there. */
   --bg-raised: var(--bg-surface-hover);
+  --bg-card-raised: var(--bg-surface-hover);
   /* One edge per panel: cards keep their border, and borderless tables take
    * the outline. */
   --shadow-panel: var(--shadow-sm);
