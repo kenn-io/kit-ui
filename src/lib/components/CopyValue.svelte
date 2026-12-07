@@ -78,19 +78,22 @@
     onclick={click}
     onkeydown={keydown}
   >
+    <!-- Precedes the value so a wrapped value can float it beside the first line. -->
+    <span class="kit-copy-value__status">
+      <span
+        class:visible={feedback !== null}
+        class:ok={feedback?.ok}
+        class="kit-copy-value__icon"
+        aria-hidden="true"
+      >
+        {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+      </span>
+      <span class="kit-copy-value__feedback" aria-hidden="true">
+        <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
+        <span class:visible={feedback?.ok === false}>{failedLabel}</span>
+      </span>
+    </span>
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
-    <span
-      class:visible={feedback !== null}
-      class:ok={feedback?.ok}
-      class="kit-copy-value__icon"
-      aria-hidden="true"
-    >
-      {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
-    </span>
-    <span class="kit-copy-value__feedback" aria-hidden="true">
-      <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
-      <span class:visible={feedback?.ok === false}>{failedLabel}</span>
-    </span>
   </span>
   <span class="kit-sr-only" role="status">{announcement}</span>
 </span>
@@ -129,11 +132,27 @@
   .kit-copy-value--mono .kit-copy-value__value {
     font-family: var(--font-mono);
   }
+  /* Later lines of a wrapped value use the full width; the status floats
+   * beside the first line, its width still reserved in every state. */
   .kit-copy-value--wrap {
-    align-items: start;
+    display: flow-root;
     line-height: 1.5;
   }
+  .kit-copy-value__status {
+    display: contents;
+  }
+  .kit-copy-value--wrap .kit-copy-value__status {
+    box-sizing: border-box;
+    display: flex;
+    float: right;
+    max-width: 100%;
+    height: 1.5em;
+    align-items: center;
+    column-gap: var(--space-1);
+    padding-left: var(--space-1);
+  }
   .kit-copy-value__value {
+    order: -1;
     color: var(--text-primary);
     min-width: 0;
     overflow: hidden;
@@ -141,14 +160,10 @@
     text-overflow: ellipsis;
   }
   .kit-copy-value__value--wrap {
+    display: block;
     overflow: visible;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-  }
-  .kit-copy-value--wrap .kit-copy-value__icon,
-  .kit-copy-value--wrap .kit-copy-value__feedback {
-    height: 1.5em;
-    align-items: center;
   }
   .kit-copy-value__icon {
     display: inline-flex;
