@@ -23,6 +23,8 @@
   const hostChoice = hostParam === null ? null : hostParam === "collapsed";
   const hostWidthParam = params.get("app-sidebar-host-width");
   const hostWidth = hostWidthParam === null ? null : Number(hostWidthParam);
+  const drawerWidthParam = params.get("app-sidebar-drawer-width");
+  const drawerWidth = drawerWidthParam === null ? undefined : Number(drawerWidthParam);
   const sidebarChanges: boolean[] = [];
   const sidebarWidths: number[] = [];
   Object.assign(window, { sidebarChanges, sidebarWidths });
@@ -132,6 +134,7 @@
     width={hostWidth}
     onwidthchange={(width) => sidebarWidths.push(width)}
     footer={withFooter ? themeFooter : undefined}
+    {...drawerWidth === undefined ? {} : { drawerWidth }}
   >
     {#snippet brand({ rail })}
       <a class="frame__brand" href={link("home")} aria-label="Acme">{rail ? "A" : "Acme"}</a>

@@ -8,6 +8,8 @@ A responsive application sidebar. `CollapsibleSidebar` is a layout for any sideb
 | 901–1439px         | A 3.5rem icon rail. Hovering or focusing an icon opens a flyout with the section's title and views. |
 | 1440px and wider   | The full 15rem sidebar. The current section shows its views inline.                                 |
 
+`drawerWidth` moves the first edge. A host with little room beside the sidebar, such as a page that shares its window with other panels, can set it lower, for example `600`, so the rail stays on screen down to 601px and the top bar and drawer take over only below that. The other widths on this page assume the default 900px.
+
 ```svelte
 <script lang="ts">
   import FileTextIcon from "@lucide/svelte/icons/file-text";
@@ -99,6 +101,7 @@ Sections and views are plain links. The component does not route: update `locati
 | `collapseLabel`      | `string`                                        | `"Collapse sidebar"` | Accessible name of the collapse button while expanded                                                                                                                                                                 |
 | `resizeLabel`        | `string`                                        | `"Resize sidebar"`   | Accessible name of the sidebar's resizable edge                                                                                                                                                                       |
 | `collapsedValueText` | `string`                                        | `"Collapsed"`        | What the resizable edge reads as its value in the rail                                                                                                                                                                |
+| `drawerWidth`        | `number`                                        | `900`                | The parent width, in pixels, at and below which the sidebar becomes the top bar and drawer                                                                                                                            |
 
 ## Types
 

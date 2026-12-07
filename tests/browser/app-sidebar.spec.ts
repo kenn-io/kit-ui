@@ -210,6 +210,21 @@ test("the width of the sidebar's parent picks its layout", async ({ page }) => {
   await expect.poll(() => sidebarWidth(page)).toBe(240);
 });
 
+// A host with little room beside the sidebar keeps the rail below 900px.
+test("a lower drawer width keeps the rail on narrower parents", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.goto("/?app-sidebar-frame=home&app-sidebar-drawer-width=600");
+  await page.locator(".frame__main").waitFor();
+  expect(await sidebarWidth(page)).toBe(56);
+  await expect(page.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
+
+  await page.locator(".frame").evaluate((frame) => {
+    (frame as HTMLElement).style.width = "600px";
+  });
+  await expect(sidebar(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
+});
+
 test("an overlay layer covers the sidebar and the narrow bar", async ({ page }) => {
   await open(page, "home", 1024);
   expect(await layersAt(page, 28, 120)).toEqual(["sidebar", "overlay"]);

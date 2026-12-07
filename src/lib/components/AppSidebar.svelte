@@ -88,6 +88,13 @@
     resizeLabel?: string;
     /** What the resizable edge reads as its value in the rail. Default "Collapsed". */
     collapsedValueText?: string;
+    /**
+     * The parent width, in pixels, at and below which the sidebar becomes the
+     * narrow top bar and drawer. Default 900 (`BREAKPOINTS.wide`). A host with
+     * little room beside the sidebar, such as a page that shares its window with
+     * other panels, can lower it to keep the rail on screen.
+     */
+    drawerWidth?: number;
   }
 
   let {
@@ -109,6 +116,7 @@
     collapseLabel = "Collapse sidebar",
     resizeLabel = "Resize sidebar",
     collapsedValueText = "Collapsed",
+    drawerWidth = BREAKPOINTS.wide,
   }: Props = $props();
 
   type SizedIcon = Component<{ size?: number; "aria-hidden"?: "true" }>;
@@ -118,11 +126,11 @@
     return section.icon;
   }
 
-  // kit-ui's CSS breakpoints stop at 900px, so the 1440px edge lives only
-  // here, in script. Range syntax starts the rail exactly where MEDIA.wide
-  // ends, so no fractional width (at some zoom levels) falls between them.
+  // kit-ui's CSS breakpoints stop at 900px, so the 1440px edge, and a
+  // drawer width the host sets, live only here, in script. Range syntax
+  // starts the rail exactly where the drawer ends, so no fractional width (at
+  // some zoom levels) falls between them.
   const RAIL_BELOW = 1440;
-  const RAIL_WIDTHS = `(${BREAKPOINTS.wide}px < width < ${RAIL_BELOW}px)`;
   const FLYOUT_MARGIN = 8;
   const TOGGLE_SHORTCUT = parseShortcut("mod+b");
   const isMac = isMacPlatform();
@@ -135,8 +143,8 @@
   const MAX_REM = 24;
 
   const uid = $props.id();
-  const narrowWindow = new MediaQuery(MEDIA.wide);
-  const railWindow = new MediaQuery(RAIL_WIDTHS);
+  const narrowWindow = $derived(new MediaQuery(`(width <= ${drawerWidth}px)`));
+  const railWindow = $derived(new MediaQuery(`(${drawerWidth}px < width < ${RAIL_BELOW}px)`));
   const touch = new MediaQuery(MEDIA.touch);
 
   function readChoice(key: string): boolean | null {
@@ -181,13 +189,11 @@
   // first measurement, which arrives before the first paint.
   let holderWidth = $state<number | null>(null);
   let inline = $state<HTMLElement | null>(null);
-  const narrow = $derived(
-    holderWidth === null ? narrowWindow.current : holderWidth <= BREAKPOINTS.wide,
-  );
+  const narrow = $derived(holderWidth === null ? narrowWindow.current : holderWidth <= drawerWidth);
   const railWidth = $derived(
     holderWidth === null
       ? railWindow.current
-      : holderWidth > BREAKPOINTS.wide && holderWidth < RAIL_BELOW,
+      : holderWidth > drawerWidth && holderWidth < RAIL_BELOW,
   );
 
   // Someone's choice to collapse (true) or expand (false); null until they

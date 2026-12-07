@@ -63,6 +63,13 @@ interface Props {
     resizeLabel?: string;
     /** What the resizable edge reads as its value in the rail. Default "Collapsed". */
     collapsedValueText?: string;
+    /**
+     * The parent width, in pixels, at and below which the sidebar becomes the
+     * narrow top bar and drawer. Default 900 (`BREAKPOINTS.wide`). A host with
+     * little room beside the sidebar, such as a page that shares its window with
+     * other panels, can lower it to keep the rail on screen.
+     */
+    drawerWidth?: number;
 }
 declare const AppSidebar: Component<Props, {}, "">;
 type AppSidebar = ReturnType<typeof AppSidebar>;
