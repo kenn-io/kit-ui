@@ -101,6 +101,36 @@ test("a live host wins over the app's theme until cleanup", async ({ page }) => 
   expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
 });
 
+test("an empty live choice uses the fallback while preserving the saved theme", async ({
+  page,
+}) => {
+  await hostChoice(page, null);
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme-name", "gallery"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-theme-name"))).toBe("gallery");
+});
+
+test("an unrelated head change does not rewrite the root theme", async ({ page }) => {
+  await hostChoice(page, "slate");
+  await gotoPage(page, "chip");
+  const changes = await page.evaluate(async () => {
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((mutations) => records.push(...mutations));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-kit-theme"],
+    });
+    document.title = "A new title";
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    observer.disconnect();
+    return records.length;
+  });
+  expect(changes).toBe(0);
+});
+
 test("only active matching markers count as loaded", async ({ page }) => {
   await hostChoice(page, "ocean");
   await gotoPage(page, "chip");

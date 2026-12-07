@@ -204,6 +204,8 @@ export function getHostThemeName(): string | null {
 function themeLoaded(name: string): boolean {
   const root = document.documentElement;
   const saved = root.getAttribute("data-kit-theme");
+  if (saved === name)
+    return getComputedStyle(root).getPropertyValue("--kit-theme-name").trim() === name;
   try {
     root.setAttribute("data-kit-theme", name);
     return getComputedStyle(root).getPropertyValue("--kit-theme-name").trim() === name;
@@ -223,11 +225,22 @@ function applyClasses(): void {
     hostChoice = hostRequest && themeLoaded(hostRequest) ? hostRequest : null;
   }
   const name = hostActive ? (getHostThemeName() ?? themeName) : (themeName ?? getHostThemeName());
-  if (name) {
+  if (name && document.documentElement.getAttribute("data-kit-theme") !== name) {
     document.documentElement.setAttribute("data-kit-theme", name);
-  } else {
+  } else if (!name && document.documentElement.hasAttribute("data-kit-theme")) {
     document.documentElement.removeAttribute("data-kit-theme");
   }
+}
+
+function stylesheetChanged(records: MutationRecord[]): boolean {
+  const containsStylesheet = (node: Node): boolean =>
+    node instanceof Element && (node.matches("style, link") || !!node.querySelector("style, link"));
+  return records.some(
+    (record) =>
+      (record.target instanceof Element && record.target.matches("style, link")) ||
+      record.target.parentElement?.closest("style") ||
+      [...record.addedNodes, ...record.removedNodes].some(containsStylesheet),
+  );
 }
 
 /** Recomputes `dark` from the current mode, (re)arming the OS-preference
@@ -294,7 +307,9 @@ export function initTheme(options?: ThemeOptions): void {
       hostCleanup = unsubscribe;
       if (hasDOM()) {
         // Recheck the choice when a stylesheet arrives or finishes loading.
-        const observer = new MutationObserver(applyClasses);
+        const observer = new MutationObserver((records) => {
+          if (stylesheetChanged(records)) applyClasses();
+        });
         observer.observe(document.head, {
           childList: true,
           subtree: true,
@@ -319,7 +334,7 @@ export function initTheme(options?: ThemeOptions): void {
   resolveDark();
 }
 
-/** Tears down host and system-preference listeners (tests, HMR, embeds). */
+/** Tears down host and system-preference listeners and restores the app's saved appearance. */
 export function cleanupTheme(): void {
   releaseHost();
   mediaCleanup?.();

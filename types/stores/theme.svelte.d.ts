@@ -61,7 +61,7 @@ export declare function getHostThemeName(): string | null;
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */
 export declare function initTheme(options?: ThemeOptions): void;
-/** Tears down host and system-preference listeners (tests, HMR, embeds). */
+/** Tears down host and system-preference listeners and restores the app's saved appearance. */
 export declare function cleanupTheme(): void;
 export declare function getThemeMode(): ThemeMode;
 export declare function setThemeMode(next: ThemeMode): void;
