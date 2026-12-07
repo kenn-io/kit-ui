@@ -379,16 +379,24 @@ test("keeps a wrapped value and following row in place after copying at 390px", 
 test("keeps a long value and its neighbor in place after copying at 1440px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoPage(page, "copy-value");
-  const grid = page.getByTestId("value-grid");
-  await grid.evaluate((el) => {
-    el.style.maxWidth = "none";
-    el.style.width = "500px";
-    el.style.gridTemplateColumns = "minmax(0, 383px) minmax(0, 1fr)";
-    el.style.alignItems = "start";
-    document.body.replaceChildren(el);
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/CopyValue.svelte"),
+    ]);
+    const row = document.createElement("div");
+    row.style.cssText = "display: flex; width: max-content; align-items: center";
+    document.body.replaceChildren(row);
+    mountReactive(CopyValue, row, {
+      value: "/projects/example/configuration/settings.toml",
+      label: "path",
+    });
+    const next = document.createElement("span");
+    next.textContent = "Next";
+    row.append(next);
   });
-  const value = grid.getByRole("button", { name: /Copy path:/ });
-  const neighbor = grid.getByRole("button", { name: /Copy hash:/ });
+  const value = page.getByRole("button", { name: /Copy path:/ });
+  const neighbor = page.getByText("Next", { exact: true });
   const before = { value: await value.boundingBox(), neighbor: await neighbor.boundingBox() };
   await value.click();
   await expect(value.locator("..").getByRole("status")).toHaveText("Copied");
