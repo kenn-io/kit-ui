@@ -1,9 +1,9 @@
 # CopyCommand
 
 Shell commands, one per row. Trailing whitespace is removed before display and
-copy. Clicking a row copies its command; a check stays on that row until the
+copy. Clicking a row copies its command immediately; a check stays on that row until the
 command changes. Dragging to select text copies nothing. A double-click copies
-the command on its first click and selects text on its second click. If copying
+the full command on its first click and selects a word on its second click. If copying
 fails, the row selects its text for a manual copy.
 
 ```svelte

@@ -75,13 +75,19 @@ test("copies on Enter and Space and shows a check", async ({ page, context }) =>
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
 });
 
-test("selecting text copies nothing", async ({ page }) => {
+test("click copies immediately, dragging selects without copying, and double-click copies the full command", async ({
+  page,
+}) => {
   await holdClipboard(page);
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "copy-command");
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   await mountCommand(page, { command: "git status" });
   const word = page.locator(".kit-copy-command__text span").first();
+  await word.click();
+  expect(
+    await page.evaluate(() => (window as unknown as Harness).pending.map((write) => write.text)),
+  ).toEqual(["git status"]);
   const bounds = (await word.boundingBox())!;
   await page.mouse.move(bounds.x + 1, bounds.y + bounds.height / 2);
   await page.mouse.down();
@@ -91,13 +97,15 @@ test("selecting text copies nothing", async ({ page }) => {
   await page.clock.runFor(300);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as Harness).pending.length))
-    .toBe(0);
+    .toBe(1);
   await page.evaluate(() => window.getSelection()?.removeAllRanges());
   await word.dblclick();
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("git");
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as Harness).pending.length))
-    .toBe(1);
+    .poll(() =>
+      page.evaluate(() => (window as unknown as Harness).pending.map((write) => write.text)),
+    )
+    .toEqual(["git status", "git status"]);
 });
 
 test("failure says so and selects the command", async ({ page }) => {
