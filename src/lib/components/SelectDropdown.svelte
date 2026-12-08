@@ -291,7 +291,7 @@
 
   .kit-select-dropdown__trigger {
     --kit-select-dropdown-px: 8px;
-    --kit-select-dropdown-height: var(--kit-control-height, 26px);
+    --kit-select-dropdown-height: var(--kit-control-height, var(--control-height));
     --kit-select-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-select-dropdown-half: calc(var(--kit-select-dropdown-height) / 2);
     --kit-select-dropdown-ratio: tan(
@@ -317,7 +317,7 @@
     height: var(--kit-select-dropdown-height);
     padding: 0 var(--kit-select-dropdown-px);
     background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--border-muted);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-select-dropdown-radius);
     color: var(--text-secondary);

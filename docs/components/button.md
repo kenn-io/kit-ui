@@ -15,23 +15,23 @@ variants. Extracted from Forge's `ActionButton`.
 
 ## Props
 
-| Prop                                                    | Type                                                         | Default     | Notes                                                                         |
-| ------------------------------------------------------- | ------------------------------------------------------------ | ----------- | ----------------------------------------------------------------------------- |
-| `tone`                                                  | `"neutral" \| "success" \| "danger" \| "info" \| "workflow"` | `"neutral"` | Semantic color                                                                |
-| `surface`                                               | `"outline" \| "soft" \| "solid"`                             | `"outline"` | Visual weight                                                                 |
-| `size`                                                  | `"sm" \| "md" \| "lg"`                                       | `"md"`      | 24px / 28px controls; 36px-minimum `lg` control                               |
-| `label`                                                 | `string`                                                     | —           | Button text                                                                   |
-| `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths)  |
-| `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                               |
-| `disabled`                                              | `boolean`                                                    | `false`     | Ignored while `busy` is set                                                   |
-| `focusableWhenDisabled`                                 | `boolean`                                                    | `false`     | Keep a disabled button focusable and block activation                         |
-| `busy`                                                  | `boolean`                                                    | `false`     | Spinner over the dimmed label; ignores clicks (see [Busy state](#busy-state)) |
-| `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`           |
-| `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                    |
-| `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                 |
-| `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                               |
-| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                       |
-| `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                       |
+| Prop                                                    | Type                                                         | Default     | Notes                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------- |
+| `tone`                                                  | `"neutral" \| "success" \| "danger" \| "info" \| "workflow"` | `"neutral"` | Semantic color                                                                                          |
+| `surface`                                               | `"outline" \| "soft" \| "solid"`                             | `"outline"` | Visual weight                                                                                           |
+| `size`                                                  | `"sm" \| "md" \| "lg"`                                       | `"md"`      | `--control-height-sm` / `--control-height` (24px / 28px); `--control-height-lg` (36px) minimum for `lg` |
+| `label`                                                 | `string`                                                     | —           | Button text                                                                                             |
+| `shortLabel`                                            | `string`                                                     | —           | Alternate compact label (hidden by default; reveal via CSS at narrow widths)                            |
+| `type`                                                  | `"button" \| "submit" \| "reset"`                            | `"button"`  |                                                                                                         |
+| `disabled`                                              | `boolean`                                                    | `false`     | Ignored while `busy` is set                                                                             |
+| `focusableWhenDisabled`                                 | `boolean`                                                    | `false`     | Keep a disabled button focusable and block activation                                                   |
+| `busy`                                                  | `boolean`                                                    | `false`     | Spinner over the dimmed label; ignores clicks (see [Busy state](#busy-state))                           |
+| `busyLabel`                                             | `string`                                                     | —           | Accessible name while busy; falls back to `ariaLabel`, then `label`                                     |
+| `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                                              |
+| `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                                           |
+| `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                                                         |
+| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                                                 |
+| `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                                                 |
 
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
 an explanation, such as text referenced by `ariaDescribedby`. The button uses

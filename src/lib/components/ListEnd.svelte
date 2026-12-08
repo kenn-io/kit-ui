@@ -79,6 +79,9 @@
   /* One height whether idle, loading or failed, so the rows above never move. */
   .kit-list-end td {
     height: 2.5rem;
+    /* A failed row's Retry button would otherwise drop its text for a
+       control row, growing it past the loading row's height. */
+    --row-text-offset: 0px;
     color: var(--text-muted);
   }
   /* An item grows with a long failure, as a table cell does. */

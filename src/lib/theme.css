@@ -42,6 +42,28 @@
   }
 }
 
+/* Layout roles. Colors resolve through role tokens; so do the sizes and
+ * edges every component shares, so a row, a card, and a control look the
+ * same in every view that draws one. An app sets its density here once
+ * instead of styling each table or sheet. */
+@layer kit.tokens {
+  :root {
+    /* Controls grow with the reader's text size, never below today's px. */
+    --control-height: max(28px, 1.75rem);
+    --control-height-sm: max(24px, 1.5rem);
+    --control-height-lg: max(36px, 2.25rem);
+    --card-pad-block: 12px;
+    --card-pad-inline: 16px;
+    --card-pad-compact: 8px 12px;
+    --row-pad-block: 6px;
+    --row-pad-inline: 10px;
+    --row-gap: 8px;
+    --field-gap: 4px;
+    --section-gap: 16px;
+    --group-gap: 24px;
+  }
+}
+
 /* Selected state. One idiom marks the chosen option of a choice group
  * (SegmentedControl, DateRangePicker's mode tabs, TopBar tabs): a raised pill.
  * In light it is the white surface lifted off the grey track by a hairline

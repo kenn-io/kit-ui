@@ -39,6 +39,23 @@ controls the visible message and accessibility links; `disabled` and `required`
 reach the native input. It composes the shared 36px-minimum `TextInput` form
 size rather than implementing a second input primitive.
 
+An `action` snippet puts a control that acts on the whole field, such as "Add
+argument", at the end of the label's line. A `children` snippet replaces the
+text input with the field's own controls, stacked `--row-gap` apart; the
+wrapper then becomes a `group` named by the label and described by the error,
+and the first control should take `field.id` so the label points at it.
+
+```svelte
+<FormField field={args}>
+  {#snippet action()}
+    <Button size="sm" label="Add argument" onclick={addArgument} />
+  {/snippet}
+  {#each values as value, index (index)}
+    <TextInput id={index === 0 ? args.id : undefined} {value} block ariaLabel="Argument" />
+  {/each}
+</FormField>
+```
+
 ```ts
 export interface FieldState {
   id: string;

@@ -232,11 +232,262 @@
     box-shadow: var(--shadow-raised, none);
   }
 
+  /* A text cell drops by --row-text-offset, which centers its first
+   * line on a control in the same row; a cell that starts with a control
+   * takes the plain row padding, and a small control drops by half the
+   * difference to center on the full-height ones. A text cell's bottom
+   * padding matches its top, so a wrapped cell isn't bottom-heavy and a
+   * one-line row stays the control's height plus two row pads. The offset
+   * resolves in the cell, so it follows a --control-height set anywhere
+   * above the table, and a row with a large control centers on that one. A
+   * row with no control sets it to 0, so it keeps the plain row padding. A
+   * cell that holds an app's own control marks its wrapper `kit-row-control`
+   * to count as one. */
   .kit-table :global(tbody td) {
-    padding: 6px 10px;
+    padding: calc(
+        var(--row-pad-block) +
+          var(
+            --row-text-offset,
+            max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+          )
+      )
+      var(--row-pad-inline);
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
-    border-bottom: 1px solid var(--border-muted);
+    border-bottom: 1px solid var(--edge-divider, var(--border-muted));
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker,
+              .kit-row-control
+            ),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker,
+              .kit-row-control
+            ),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker,
+              .kit-row-control
+            )
+        )
+    ) {
+    /* A full-height control drops by however far the row's text offset
+     * exceeds its own, so it centers on the text of a large-control row. */
+    padding-block: calc(
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) -
+            max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+        )
+    );
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg)
+        )
+    ) {
+    /* A large control anywhere in the cell's group sets its padding. */
+    padding-block: var(--row-pad-block);
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
+        ):not(
+          :has(
+            .kit-row-control,
+            :is(.kit-button, .kit-icon-button, .kit-text-input):not(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm
+            ),
+            .kit-select-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-menu__trigger,
+            .kit-date-range-picker,
+            .kit-date-picker
+          )
+        )
+    ) {
+    /* A small control drops by the row's text offset plus half the gap
+     * between one line and its own height, so it centers on the row's text
+     * in a large-control row or under a scoped control height too. A cell
+     * that also holds a taller control, or a full-height row control
+     * (kit-row-control) around the small one, pads for that one instead. */
+    padding-block: calc(
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) +
+            (1lh - var(--control-height-sm)) / 2
+        )
+    );
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child.kit-filter-dropdown,
+          > :first-child:not(.kit-button, .kit-icon-button) > :first-child.kit-filter-dropdown,
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child.kit-filter-dropdown
+        ):not(
+          :has(
+            .kit-row-control,
+            :is(.kit-button, .kit-icon-button, .kit-text-input):not(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm
+            ),
+            .kit-select-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-menu__trigger,
+            .kit-date-range-picker,
+            .kit-date-picker
+          )
+        )
+    ) {
+    /* A FilterDropdown is small by default but follows a group's
+     * --kit-control-height, so it drops by the row's text offset plus half
+     * the gap between one line and its own height. */
+    padding-block: calc(
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) +
+            (1lh - var(--kit-control-height, var(--control-height-sm))) / 2
+        )
+    );
+  }
+
+  .kit-table
+    :global(
+      tbody
+        > tr:not(
+          :has(
+            .kit-button,
+            .kit-icon-button,
+            .kit-select-dropdown,
+            .kit-text-input,
+            .kit-menu__trigger,
+            .kit-filter-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-date-range-picker,
+            .kit-date-picker,
+            .kit-row-control
+          )
+        )
+    ) {
+    --row-text-offset: 0px;
+  }
+
+  /* A copy button in a row takes the control height, so it centers on the
+   * row's text like the other controls. */
+  .kit-table :global(tbody .kit-copy-btn) {
+    width: var(--kit-control-height, var(--control-height));
+    height: var(--kit-control-height, var(--control-height));
+  }
+
+  /* In a row with controls, cells read from the top, so a cell that wraps
+   * starts on the row's first line, level with the controls. Rows without
+   * one keep the table's own alignment. */
+  .kit-table
+    :global(
+      tbody
+        > tr:where(
+          :has(
+            .kit-button,
+            .kit-icon-button,
+            .kit-select-dropdown,
+            .kit-text-input,
+            .kit-menu__trigger,
+            .kit-filter-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-date-range-picker,
+            .kit-date-picker,
+            .kit-row-control
+          )
+        )
+        > td
+    ) {
+    vertical-align: top;
+  }
+
+  .kit-table :global(tbody > tr:has(.kit-button--lg, .kit-text-input--lg)) {
+    --row-text-offset: max(0px, (var(--control-height-lg) - 1lh) / 2);
+  }
+
+  /* A lone checkbox centers its 16px box on the cell's first text line
+   * instead of riding the line's baseline. */
+  .kit-table :global(tbody td > .kit-checkbox:only-child) {
+    display: flex;
+    width: max-content;
+    margin-block: calc((1lh - 16px) / 2);
   }
 
   /* Stripes tint toward the text color, so they read as a faint band in

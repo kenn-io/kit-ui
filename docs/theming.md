@@ -29,6 +29,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
 | Popovers    | `--bg-popover`, `--border-popover` (popover fill and edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--border-modal` (Modal edges when an app sets it), `--text-muted-popover` (dark: their own muted ink)              |
 | Controls    | `--border-control` (checkbox, radio, text field, and calendar today edge; stronger in dark popovers)                                                                                                                                       |
+| Layout      | `--control-height`, `--row-pad-block`, `--edge-divider`, … (see Layout roles)                                                                                                                                                              |
 | Spacing     | `--space-1` … `--space-8` (see Spacing)                                                                                                                                                                                                    |
 | Radii       | `--radius-sm` (4px), `--radius-md` (6px), `--radius-lg` (8px)                                                                                                                                                                              |
 | Fonts       | `--font-sans`, `--font-mono`                                                                                                                                                                                                               |
@@ -197,6 +198,53 @@ Deliberately **px**, not rem: text scales with the user's font-size preference,
 but gaps and chrome shouldn't inflate with it (the same reasoning as borders
 and radii). `kit-ui-check` flags `gap` values off the ladder
 (`nonstandard-spacing`); 0/1px hairlines are exempt.
+
+## Layout roles
+
+Components read their sizes, padding, and edges through role tokens, the way
+they read colors, so a row, a card, and a control match in every view that
+draws one. An app sets its density once on `:root` instead of styling each
+table, sheet, or dialog.
+
+| Token                 | Default                                    | Used for                                                              |
+| --------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `--control-height`    | `max(28px, 1.75rem)`                       | Buttons, fields, selects, date triggers, and CopyButton in table rows |
+| `--control-height-sm` | `max(24px, 1.5rem)`                        | The `sm` size of those controls, and FilterDropdown                   |
+| `--control-height-lg` | `max(36px, 2.25rem)`                       | The `lg` minimum (form fields)                                        |
+| `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset            |
+| `--card-pad-inline`   | 16px                                       | Their inline inset, and the Modal header and body                     |
+| `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                                 |
+| `--row-pad-block`     | 6px                                        | A table cell's block padding, and a StructuredList row's              |
+| `--row-pad-inline`    | 10px                                       | A table cell's inline padding                                         |
+| `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row, worked out in the row                           |
+| `--row-gap`           | 8px                                        | Between controls in a row, Card parts, a Modal footer                 |
+| `--field-gap`         | 4px                                        | Between a FormField's label and its control                           |
+| `--section-gap`       | 16px                                       | Between sections of a page or sheet                                   |
+| `--group-gap`         | 24px                                       | Between groups of sections                                            |
+
+A table cell reads `--row-text-offset` to drop its text onto the row's
+controls; it defaults to half of `--control-height` minus one line, worked out
+in the cell (see [Table](components/table.md#rows-with-controls)).
+
+Control heights grow with the reader's text size, so a label stays inside its
+control at a larger font, and never drop below today's px.
+
+Edges take one strength per role. kit-ui leaves the roles unset: each
+component falls back to an existing border token where it reads the role, so
+a border token set on any ancestor (a popover, a dialog, a wrapper) still
+reaches it. An app sets a role to pick another source; CSS of its own that
+reads a role should give the same fallback.
+
+| Token            | Default            | Used for                                                                                                        |
+| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `--edge-box`     | `--card-border`    | A Card's outline and a SettingsSection's                                                                        |
+| `--edge-divider` | `--border-muted`   | Rules between rows and sections                                                                                 |
+| `--edge-field`   | `--border-control` | Text fields, selects, typeaheads, date triggers, checkboxes, radios, and a ColorInput's well                    |
+| `--edge-control` | `--border-default` | Buttons, outline icon buttons, menu triggers, FilterDropdown triggers, and borderless SegmentedControl segments |
+
+A component whose edge differed before the roles keeps its old color as its own
+fallback: SettingsSection and the ColorInput well fall back to `--border-default`,
+and FilterDropdown to `--border-muted` (`--border-default` on hover).
 
 ## Interaction conventions
 

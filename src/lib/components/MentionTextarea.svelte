@@ -378,7 +378,7 @@
     resize: vertical;
     padding: var(--space-2) var(--space-3);
     background: var(--bg-surface);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sunken, none);
     font-family: inherit;

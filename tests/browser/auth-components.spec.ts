@@ -150,3 +150,31 @@ test("keeps a visible form-control outline in forced-colors mode", async ({ page
   expect(outline.style).not.toBe("none");
   expect(outline.width).toBeGreaterThanOrEqual(2);
 });
+
+test("FormField puts its action on the label's line and labels its own controls", async ({
+  page,
+}) => {
+  await gotoPage(page, "form-field");
+  const demo = page.getByTestId("form-field-action-demo");
+  const group = demo.getByRole("group", { name: "Arguments" });
+  await expect(group.getByRole("textbox")).toHaveCount(2);
+  await expect(group.getByRole("textbox").first()).toHaveAttribute(
+    "id",
+    (await demo.locator("label").getAttribute("for"))!,
+  );
+
+  const add = demo.getByRole("button", { name: "Add argument" });
+  const [label, button, field] = await Promise.all([
+    demo.locator("label").boundingBox(),
+    add.boundingBox(),
+    group.locator(".kit-text-input").first().boundingBox(),
+  ]);
+  expect(Math.abs(label!.y + label!.height / 2 - (button!.y + button!.height / 2))).toBeLessThan(1);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(field!.y);
+  expect(button!.x + button!.width).toBeCloseTo(field!.x + field!.width, 0);
+
+  await expect(group).not.toHaveAttribute("aria-describedby");
+  await add.click();
+  // With its own controls, the field's error describes the group.
+  await expect(group).toHaveAccessibleDescription("Fill in or remove empty arguments.");
+});

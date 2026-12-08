@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { Chip, Table, TableHeaderCell, TableSort } from "../../lib/index.js";
+  import {
+    Button,
+    Chip,
+    CopyButton,
+    DateRangePicker,
+    FilterDropdown,
+    Table,
+    TableHeaderCell,
+    TableSort,
+    type RangeSelection,
+  } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   interface Job {
@@ -50,6 +60,25 @@
     },
     { name: "Americas", hosts: [{ name: "Ohio", load: 63 }] },
   ];
+
+  const runners = [
+    { name: "build-linux-01", status: "Online", tone: "success" },
+    {
+      name: "build-macos-arm64-runner",
+      detail: "Added by the release team",
+      status: "Waiting for approval",
+      tone: "warning",
+    },
+    { name: "gpu-02", status: "Offline", tone: "neutral" },
+    { name: "legacy-01", status: "Retired", tone: "neutral" },
+  ] as const;
+  const runnerSorter = new TableSort<(typeof runners)[number]>(
+    { name: (runner) => runner.name, status: (runner) => runner.status },
+    { key: "name" },
+  );
+
+  let retention = $state.raw<RangeSelection>({ mode: "relative", days: 30 });
+  let hideBots = $state(false);
 
   const longJobs: Job[] = Array.from({ length: 30 }, (_, i) => {
     const base = jobs[i % jobs.length]!;
@@ -102,6 +131,107 @@
           <td class="num">{job.cost === null ? "—" : `$${job.cost.toFixed(2)}`}</td>
         </tr>
       {/each}
+    </Table>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Rows with controls"
+  description="When a row holds buttons, each text cell's first line centers on them, a second line runs below, and a status in its own left-aligned column starts on one edge down the table, whatever the width of the buttons after it. A row without controls keeps the plain row padding."
+  code={`<Table ariaLabel="Runners">
+  {#snippet header()}
+    <TableHeaderCell label="Runner" sort={sorter} column="name" />
+    <TableHeaderCell label="Status" sort={sorter} column="status" />
+    <TableHeaderCell><span class="kit-sr-only">Actions</span></TableHeaderCell>
+  {/snippet}
+  {#each sorter.sort(runners) as runner (runner.name)}
+    <tr>
+      <td>{runner.name}</td>
+      <td><Chip tone={runner.tone} size="sm">{runner.status}</Chip></td>
+      <td class="actions"><Button label="Restart" /> <Button label="Remove" tone="danger" /></td>
+    </tr>
+  {/each}
+</Table>`}
+>
+  <div class="table-host">
+    <Table ariaLabel="Runners">
+      {#snippet header()}
+        <TableHeaderCell label="Runner" sort={runnerSorter} column="name" />
+        <TableHeaderCell label="Status" sort={runnerSorter} column="status" />
+        <TableHeaderCell><span class="kit-sr-only">Actions</span></TableHeaderCell>
+      {/snippet}
+      {#each runnerSorter.sort(runners) as runner (runner.name)}
+        <tr>
+          <td>
+            {runner.name}
+            {#if "detail" in runner}<div class="detail">{runner.detail}</div>{/if}
+          </td>
+          <td><Chip tone={runner.tone} size="sm">{runner.status}</Chip></td>
+          <td class="actions">
+            {#if runner.status !== "Retired"}
+              <span class="actions__row">
+                {#if runner.status === "Waiting for approval"}
+                  <Button label="Approve" tone="info" surface="solid" />
+                {/if}
+                <Button label="Restart" />
+                <Button label="Remove" tone="danger" />
+              </span>
+            {/if}
+          </td>
+        </tr>
+      {/each}
+    </Table>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Fields in rows"
+  description="Fields count as controls too: a label centers on the date range picker, copy button, or filter beside it."
+  code={`<Table ariaLabel="Retention" unsorted>
+  {#snippet header()}
+    <TableHeaderCell label="Setting" />
+    <TableHeaderCell label="Window" />
+  {/snippet}
+  <tr>
+    <td>Keep sessions from</td>
+    <td><DateRangePicker {selection} onSelect={(sel) => (selection = sel)} /></td>
+  </tr>
+</Table>`}
+>
+  <div class="table-host">
+    <Table ariaLabel="Retention" unsorted>
+      {#snippet header()}
+        <TableHeaderCell label="Setting" />
+        <TableHeaderCell label="Window" />
+      {/snippet}
+      <tr>
+        <td>Keep sessions from</td>
+        <td><DateRangePicker selection={retention} onSelect={(sel) => (retention = sel)} /></td>
+      </tr>
+      <tr>
+        <td>Retention policy ID</td>
+        <td><CopyButton text="retention-30d" /></td>
+      </tr>
+      <tr>
+        <td>Sessions shown</td>
+        <td>
+          <FilterDropdown
+            label="Authors"
+            sections={[
+              {
+                items: [
+                  {
+                    id: "bots",
+                    label: "Hide bots",
+                    active: hideBots,
+                    onSelect: () => (hideBots = !hideBots),
+                  },
+                ],
+              },
+            ]}
+          />
+        </td>
+      </tr>
     </Table>
   </div>
 </DemoSection>
@@ -224,6 +354,22 @@
   .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  .detail {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .actions {
+    width: 1%;
+  }
+
+  .actions__row {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--row-gap);
+    white-space: nowrap;
   }
 
   .nowrap {

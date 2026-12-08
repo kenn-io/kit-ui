@@ -106,7 +106,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 12px;
+    width: var(--menu-icon-width, 16px);
     color: var(--accent-blue);
     flex-shrink: 0;
   }

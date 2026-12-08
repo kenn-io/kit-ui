@@ -118,20 +118,20 @@
 
   .kit-icon-button--outline {
     box-sizing: border-box;
-    border: var(--border-width, 1px) solid var(--border-default);
+    border: var(--border-width, 1px) solid var(--edge-control, var(--border-default));
     /* The edge replaces the raised depth at rest. */
     box-shadow: none;
     color: var(--text-secondary);
   }
 
   .kit-icon-button--sm {
-    width: 24px;
-    height: 24px;
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
   }
 
   .kit-icon-button--md {
-    width: var(--kit-control-height, 28px);
-    height: var(--kit-control-height, 28px);
+    width: var(--kit-control-height, var(--control-height));
+    height: var(--kit-control-height, var(--control-height));
   }
 
   .kit-icon-button:hover:not(:disabled):not([aria-disabled="true"]) {

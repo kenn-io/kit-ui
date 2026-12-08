@@ -504,7 +504,7 @@
   .kit-filter-dropdown__btn {
     --kit-filter-dropdown-py: 3px;
     --kit-filter-dropdown-px: 10px;
-    --kit-filter-dropdown-min-height: var(--kit-control-height, 24px);
+    --kit-filter-dropdown-min-height: var(--kit-control-height, var(--control-height-sm));
     --kit-filter-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-filter-dropdown-half: calc(
       max(
@@ -539,7 +539,7 @@
     font-weight: var(--font-weight-medium, 500);
     color: var(--text-muted);
     background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--border-muted);
+    border: var(--border-width) solid var(--edge-control, var(--border-muted));
     box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-filter-dropdown-radius);
     cursor: pointer;
@@ -582,7 +582,7 @@
   }
 
   .kit-filter-dropdown__btn:hover:not(:disabled) {
-    border-color: var(--border-default);
+    border-color: var(--edge-control, var(--border-default));
     color: var(--text-secondary);
   }
 

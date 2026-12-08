@@ -3,6 +3,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
+  import ArrowUpDownIcon from "@lucide/svelte/icons/arrow-up-down";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import {
     Menu,
@@ -19,6 +20,8 @@
   let lastAction = $state("none");
   let visibleColumns = $state({ author: true, labels: false });
   let daemon = $state("local");
+  let branch = $state("");
+  let sortKey = $state("name");
   let contextMenuOpen = $state(false);
   let contextMenuAnchor = $state<{ x: number; y: number }>();
   let contextTarget = $state<HTMLElement>();
@@ -175,6 +178,49 @@
       </MenuContent>
     </Menu>
     <span data-testid="menu-daemon">selected: {daemon}</span>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Choices beside an action"
+  description="A plain item beside radio items keeps an empty slot as wide as the tick, so every label starts on one column, even before anything is chosen."
+  code={`<MenuContent ariaLabel="Base branch">
+  <MenuRadioGroup value={branch} onchange={(value) => (branch = value)}>
+    <MenuRadioItem value="main">main</MenuRadioItem>
+    <MenuRadioItem value="release">release</MenuRadioItem>
+  </MenuRadioGroup>
+  <MenuSeparator />
+  <MenuItem onselect={addBranch}>Add branch…</MenuItem>
+</MenuContent>`}
+>
+  <div class="menu-demo-row">
+    <Menu>
+      <MenuTrigger ariaLabel="Base branch">{branch || "Choose a branch"}</MenuTrigger>
+      <MenuContent ariaLabel="Base branch">
+        <MenuRadioGroup value={branch} onchange={(value) => (branch = value)}>
+          <MenuRadioItem value="main" textValue="main">main</MenuRadioItem>
+          <MenuRadioItem value="release" textValue="release">release</MenuRadioItem>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem textValue="Add branch" onselect={() => (lastAction = "add-branch")}>
+          Add branch…
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+    <Menu>
+      <MenuTrigger ariaLabel="Sort branches">Sort</MenuTrigger>
+      <MenuContent ariaLabel="Sort branches">
+        <MenuRadioGroup value={sortKey} onchange={(value) => (sortKey = value)}>
+          <MenuRadioItem value="name" textValue="Name">Name</MenuRadioItem>
+          <MenuRadioItem value="updated" textValue="Last updated">Last updated</MenuRadioItem>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem textValue="Reverse order" onselect={() => (lastAction = "reverse")}>
+          {#snippet icon()}<ArrowUpDownIcon size={14} />{/snippet}
+          Reverse order
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   </div>
 </DemoSection>
 

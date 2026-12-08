@@ -159,7 +159,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    padding: var(--space-3) var(--space-6);
+    padding: var(--space-3) var(--card-pad-inline);
     /* Distinct from the body surface by default so the header reads as a
      * separate band, not just bolder body text. */
     background: var(--bg-inset);
@@ -245,7 +245,7 @@
   }
 
   .kit-modal-body {
-    padding: 16px;
+    padding: var(--card-pad-inline);
     overflow-y: auto;
     color: var(--text-secondary);
     font-size: var(--font-size-md);
@@ -269,8 +269,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
-    padding: 12px 16px;
+    gap: var(--row-gap);
+    padding: var(--card-pad-block) var(--card-pad-inline);
     border-top: 1px solid var(--border-modal, var(--border-popover));
     flex-shrink: 0;
   }

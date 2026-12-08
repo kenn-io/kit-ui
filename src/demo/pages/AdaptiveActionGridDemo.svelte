@@ -200,6 +200,12 @@
   </IconButton>
 {/snippet}
 
+{#snippet smallSettingsAction()}
+  <IconButton size="sm" ariaLabel="Small settings" onclick={() => notify("Opened view settings")}>
+    <Settings2Icon size={13} strokeWidth={2} aria-hidden="true" />
+  </IconButton>
+{/snippet}
+
 {#snippet archiveAction()}
   <Button
     label="Archive selected results"
@@ -555,6 +561,36 @@
   </div>
 </DemoSection>
 
+<DemoSection
+  title="Small icon actions in a narrow strip"
+  description="Small icon buttons measure at the width they render, so a strip too narrow for them collapses instead of clipping its last action."
+  code={`<AdaptiveActionGrid
+  items={[{ id: "a", content: smallSettingsAction }, …]}
+  ariaLabel="Small actions"
+  itemRadius="none"
+  rowGap={0}
+  columnGap={0}
+  padding={0}
+/>`}
+>
+  <div class="narrow-pane">
+    <AdaptiveActionGrid
+      class="small-icon-action-grid"
+      items={[
+        { id: "a", content: smallSettingsAction },
+        { id: "b", content: smallSettingsAction },
+        { id: "c", content: smallSettingsAction },
+      ]}
+      ariaLabel="Small actions"
+      compactLabel="Small actions"
+      itemRadius="none"
+      rowGap={0}
+      columnGap={0}
+      padding={0}
+    />
+  </div>
+</DemoSection>
+
 <style>
   .demo-controls {
     display: grid;
@@ -631,5 +667,9 @@
 
   .icon-pane {
     width: min(100%, 198px);
+  }
+
+  .narrow-pane {
+    width: 100px;
   }
 </style>

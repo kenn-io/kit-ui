@@ -133,7 +133,7 @@
   .kit-menu__trigger {
     --kit-menu-trigger-py: 5px;
     --kit-menu-trigger-px: 8px;
-    --kit-menu-trigger-min-height: var(--kit-control-height, 28px);
+    --kit-menu-trigger-min-height: var(--kit-control-height, var(--control-height));
     --kit-menu-trigger-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-menu-trigger-half: calc(
       max(
@@ -160,7 +160,7 @@
     min-height: var(--kit-menu-trigger-min-height);
     padding: var(--kit-menu-trigger-py)
       calc(var(--kit-menu-trigger-px) + var(--kit-menu-trigger-curve));
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
     border-radius: var(--kit-menu-trigger-radius);
     background: var(--bg-raised, var(--bg-inset));
     box-shadow: var(--shadow-raised, none);

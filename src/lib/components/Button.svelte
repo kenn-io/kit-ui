@@ -146,7 +146,7 @@
     --kit-button-fill: var(--bg-raised, var(--bg-inset));
     --kit-button-py: 5px;
     --kit-button-px: 14px;
-    --kit-button-min-height: var(--kit-control-height, 28px);
+    --kit-button-min-height: var(--kit-control-height, var(--control-height));
     --kit-button-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-button-radius-start: var(--kit-button-radius);
     --kit-button-radius-end: var(--kit-button-radius);
@@ -209,7 +209,7 @@
      * with UA button chrome (black border, platform background). */
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
     box-shadow: var(--shadow-raised, none);
     transition:
       background-color var(--transition-fast) var(--transition-ease, ease),
@@ -232,7 +232,7 @@
   .kit-button--sm {
     /* The 24px floor contains the protected line box, a 14px icon, and both
      * borders. Touch type remains free to grow the auto block size above it. */
-    --kit-button-min-height: 24px;
+    --kit-button-min-height: var(--control-height-sm);
     --kit-button-py: 2px;
     --kit-button-px: 12px;
     --kit-button-radius: var(--kit-control-radius, var(--radius-md));
@@ -240,7 +240,7 @@
   }
 
   .kit-button--lg {
-    --kit-button-min-height: 36px;
+    --kit-button-min-height: var(--control-height-lg);
     --kit-button-px: var(--space-5);
   }
 
@@ -364,7 +364,7 @@
   .kit-button--outline.kit-button--neutral {
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
   }
   .kit-button--outline.kit-button--neutral:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--bg-surface-hover);
@@ -390,7 +390,7 @@
   .kit-button--outline.kit-button--danger {
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
   }
   .kit-button--outline.kit-button--danger:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in srgb, var(--accent-red) 9%, var(--bg-surface));

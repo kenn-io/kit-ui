@@ -51,6 +51,15 @@
     <Notice
       variant="inline"
       tone="error"
+      message="Sync stopped."
+      actionLabel="Resume"
+      onaction={() => (noticeCallbacks += 1)}
+    >
+      {#snippet icon()}<CircleAlertIcon />{/snippet}
+    </Notice>
+    <Notice
+      variant="inline"
+      tone="error"
       message="Couldn't load credentials. Check your connection and try again. If the problem continues, check the server settings before retrying."
       actionLabel="Retry"
       onaction={() => (noticeCallbacks += 1)}

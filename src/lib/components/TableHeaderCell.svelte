@@ -168,7 +168,7 @@
 
 <style>
   .kit-th {
-    padding: 6px 10px;
+    padding: var(--row-pad-block) var(--row-pad-inline);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold, 600);
     color: var(--text-muted);

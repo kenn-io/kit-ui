@@ -168,7 +168,8 @@
   }
 
   .kit-date-picker__trigger {
-    height: 28px;
+    box-sizing: border-box;
+    height: var(--kit-control-height, var(--control-height));
     /* Stable width so the label changing never shifts neighbors. */
     width: 168px;
     min-width: 168px;
@@ -176,7 +177,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     border-radius: var(--radius-md);
     background: var(--bg-surface);
     color: var(--text-primary);

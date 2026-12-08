@@ -240,6 +240,9 @@
 
   .kit-notice button {
     padding: var(--space-2) var(--space-4);
+    /* The padding keeps its hover fill, but the action takes one line's
+       height in layout, so the message line centers on it. */
+    margin-block: calc(-1 * var(--space-2));
     background: transparent;
     border: 0;
     border-radius: var(--radius-sm);

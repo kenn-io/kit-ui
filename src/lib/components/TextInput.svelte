@@ -170,7 +170,7 @@
     max-width: 100%;
     padding: 0 var(--space-3);
     background: var(--bg-surface);
-    border: var(--border-width) solid var(--border-control);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sunken, none);
     color: var(--text-primary);
@@ -178,17 +178,17 @@
   }
 
   .kit-text-input--sm {
-    height: 24px;
+    height: var(--control-height-sm);
     font-size: var(--font-size-xs);
   }
 
   .kit-text-input--md {
-    height: 28px;
+    height: var(--kit-control-height, var(--control-height));
     font-size: var(--font-size-sm);
   }
 
   .kit-text-input--lg {
-    min-height: 36px;
+    min-height: var(--control-height-lg);
     padding: 5px var(--space-5);
     font-size: var(--font-size-md);
   }

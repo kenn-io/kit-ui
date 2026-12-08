@@ -99,7 +99,10 @@
     flex: 0 0 var(--menu-icon-width, 16px);
   }
 
-  :global(.kit-menu__content:not(:has(.kit-menu__icon[data-filled]))) .kit-menu__icon {
+  /* The icon column shows when any item fills it, or beside radio items,
+     whose tick takes the same width, so every label starts on one column. */
+  :global(.kit-menu__content:not(:has(.kit-menu__icon[data-filled], .kit-menu__indicator)))
+    .kit-menu__icon {
     display: none;
   }
 

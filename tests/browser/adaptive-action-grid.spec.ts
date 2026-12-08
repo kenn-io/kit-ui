@@ -632,3 +632,19 @@ test.describe("filled layout", () => {
     await expectNoTruncation(page);
   });
 });
+
+// Measuring forced small icon buttons to 24px, so at a larger text size a
+// joined strip chose one row and clipped its last action.
+test("small icon actions collapse at a 200% root font size", async ({ page }) => {
+  await gotoPage(page, "adaptive-action-grid");
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  const grid = page.locator(".small-icon-action-grid");
+  await expect(grid).toHaveClass(/kit-adaptive-action-grid--joined/);
+  await expect(grid).not.toHaveClass(/kit-adaptive-action-grid--row/);
+  const items = grid.locator(".kit-adaptive-action-grid__items");
+  const geometry = await items.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth + 1);
+});

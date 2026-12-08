@@ -236,7 +236,7 @@
     position: relative;
     min-height: var(--kit-control-height, 24px);
     padding: 4px 10px;
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
     border-radius: 0;
   }
 

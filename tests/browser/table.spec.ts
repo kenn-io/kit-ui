@@ -95,3 +95,250 @@ test("a table keeps its width in a box that fits its content", async ({ page }) 
   expect(width.table).toBeGreaterThan(100);
   expect(width.wrapper).toBeCloseTo(width.table, 0);
 });
+
+type Page = import("@playwright/test").Page;
+
+/** How far each row's first label line sits from the center of `target` in
+ * that row, for the rows of `table` that hold `target` (and match `row`). */
+async function labelOffsets(
+  page: Page,
+  table: string,
+  target: string,
+  row?: RegExp,
+): Promise<number[]> {
+  let rows = page
+    .getByRole("table", { name: table })
+    .locator("tbody tr")
+    .filter({
+      has: page.locator(target),
+    });
+  if (row) rows = rows.filter({ hasText: row });
+  return rows.evaluateAll(
+    (trs, selector) =>
+      trs.map((tr) => {
+        const text = [...tr.querySelector("td")!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+        )!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        // The first line, in case the label wraps.
+        const line = range.getClientRects()[0]!;
+        const box = tr.querySelector(selector)!.getBoundingClientRect();
+        return line.top + line.height / 2 - (box.top + box.height / 2);
+      }),
+    target,
+  );
+}
+
+const runners = (page: Page) => page.getByRole("table", { name: "Runners" });
+const linuxRow = (page: Page) => runners(page).getByRole("row", { name: /build-linux-01/ });
+const retention = (page: Page) => page.getByRole("table", { name: "Retention" });
+
+/** Restyles the build-linux-01 row's buttons, then appends a cell holding a
+ * copy of its first button at `copySize`, taken before the restyle. */
+async function resizeLinuxRow(page: Page, sizes: string[], copySize?: string): Promise<void> {
+  await linuxRow(page).evaluate(
+    (tr, { sizes, copySize }) => {
+      const buttons = [...tr.querySelectorAll<HTMLElement>(".kit-button")];
+      if (copySize) {
+        const copy = buttons[0]!.cloneNode(true) as HTMLElement;
+        copy.classList.replace("kit-button--md", `kit-button--${copySize}`);
+        const cell = document.createElement("td");
+        cell.append(copy);
+        tr.append(cell);
+      }
+      buttons.forEach((button, index) => {
+        const size = sizes[Math.min(index, sizes.length - 1)];
+        if (size) button.classList.replace("kit-button--md", `kit-button--${size}`);
+      });
+    },
+    { sizes, copySize },
+  );
+}
+
+/** Gives a Retention row's label a second line, so the row can't center a
+ * one-line label by middle alignment alone. */
+async function wrapRetentionLabel(page: Page, row: RegExp): Promise<void> {
+  await retention(page)
+    .getByRole("row", { name: row })
+    .evaluate((tr) => tr.querySelector("td")!.append(document.createElement("br"), "second line"));
+}
+
+const setVar = (page: Page, table: string, name: string, value: string) =>
+  page
+    .getByRole("table", { name: table })
+    .evaluate((element, [n, v]) => element.style.setProperty(n!, v!), [name, value]);
+
+interface RowCase {
+  name: string;
+  prepare?: (page: Page) => Promise<unknown>;
+  table: string;
+  target: string;
+  row?: RegExp;
+}
+
+// Each case once left a row's label off the center of a control beside it.
+const rowCases: RowCase[] = [
+  // Cells centered as a block, so a label with a second line rode above.
+  { name: "default rows", table: "Runners", target: ".kit-button" },
+  {
+    name: "a scoped control height",
+    prepare: (page) => setVar(page, "Runners", "--control-height", "36px"),
+    table: "Runners",
+    target: ".kit-button",
+  },
+  {
+    name: "a small control in a row with a large control",
+    prepare: (page) => resizeLinuxRow(page, ["lg"], "sm"),
+    table: "Runners",
+    target: ".kit-button--sm",
+  },
+  {
+    name: "a small control under a scoped control height",
+    prepare: async (page) => {
+      await setVar(page, "Runners", "--kit-control-height", "40px");
+      await resizeLinuxRow(page, [], "sm");
+    },
+    table: "Runners",
+    target: ".kit-button--sm",
+  },
+  {
+    name: "a control two wrappers deep",
+    prepare: (page) =>
+      runners(page)
+        .locator(".actions__row")
+        .evaluateAll((rows) =>
+          rows.forEach((row) => {
+            const wrapper = document.createElement("div");
+            row.replaceWith(wrapper);
+            wrapper.append(row);
+          }),
+        ),
+    table: "Runners",
+    target: ".kit-button",
+  },
+  {
+    name: "large and standard controls in separate cells",
+    prepare: (page) => resizeLinuxRow(page, ["lg"], "md"),
+    table: "Runners",
+    target: ".kit-button--md",
+  },
+  {
+    name: "a date range picker",
+    prepare: (page) => wrapRetentionLabel(page, /Keep sessions from/),
+    table: "Retention",
+    target: ".kit-date-range-picker__trigger",
+  },
+  {
+    name: "a 200% root font size",
+    prepare: (page) => page.evaluate(() => (document.documentElement.style.fontSize = "200%")),
+    table: "Runners",
+    target: ".kit-button",
+  },
+  {
+    name: "a small then a large control in one group",
+    prepare: (page) => resizeLinuxRow(page, ["sm", "lg"]),
+    table: "Runners",
+    target: ".kit-button--lg",
+  },
+  {
+    name: "a filter dropdown",
+    prepare: (page) => wrapRetentionLabel(page, /Sessions shown/),
+    table: "Retention",
+    target: ".kit-filter-dropdown__btn",
+  },
+  {
+    name: "a filter under a local control height",
+    prepare: (page) => setVar(page, "Retention", "--kit-control-height", "40px"),
+    table: "Retention",
+    target: ".kit-filter-dropdown__btn",
+  },
+  {
+    name: "a copy button under a scoped control height",
+    prepare: async (page) => {
+      await setVar(page, "Retention", "--control-height", "40px");
+      await wrapRetentionLabel(page, /Retention policy ID/);
+    },
+    table: "Retention",
+    target: ".kit-copy-btn",
+  },
+  {
+    // A copy button after a small button didn't count as the taller control.
+    name: "a small button then a copy button in one group",
+    prepare: async (page) => {
+      await resizeLinuxRow(page, ["sm"]);
+      await page.evaluate(() => {
+        const copy = document
+          .querySelector('table[aria-label="Retention"] .kit-copy-btn')!
+          .cloneNode(true) as HTMLElement;
+        const row = [...document.querySelectorAll('table[aria-label="Runners"] tbody tr')].find(
+          (tr) => tr.textContent!.includes("build-linux-01"),
+        )!;
+        const small = row.querySelector(".kit-button--sm")!;
+        small.after(copy);
+      });
+    },
+    table: "Runners",
+    target: ".kit-copy-btn",
+  },
+  {
+    name: "a marked app control inside a wrapper",
+    prepare: (page) =>
+      linuxRow(page).evaluate((tr) => {
+        const control = document.createElement("span");
+        control.className = "kit-row-control";
+        control.style.cssText = "display:inline-block;width:40px;height:var(--control-height)";
+        const wrapper = document.createElement("div");
+        wrapper.append(control);
+        const cell = document.createElement("td");
+        cell.append(wrapper);
+        tr.append(cell);
+      }),
+    table: "Runners",
+    target: ".kit-row-control",
+  },
+];
+
+test("a row's text centers on its buttons", async ({ page }) => {
+  for (const rowCase of rowCases) {
+    await test.step(rowCase.name, async () => {
+      await page.reload();
+      await gotoPage(page, "table");
+      await rowCase.prepare?.(page);
+      const offsets = await labelOffsets(page, rowCase.table, rowCase.target, rowCase.row);
+      expect(offsets.length, rowCase.name).toBeGreaterThan(0);
+      for (const offset of offsets) expect(Math.abs(offset), rowCase.name).toBeLessThan(1);
+    });
+  }
+});
+
+// One button anywhere in the body once padded every text-only row for it, and
+// once read every row's cells from the top.
+test("a row without controls keeps the plain geometry beside rows with them", async ({ page }) => {
+  const legacy = runners(page).getByRole("row", { name: /legacy-01/ });
+  const label = legacy.locator("td").first();
+  expect(await label.evaluate((cell) => getComputedStyle(cell).paddingTop)).toBe("6px");
+  const offset = await legacy.evaluate((tr) => {
+    const cells = tr.querySelectorAll("td");
+    cells[1]!.append(document.createElement("br"), "second line");
+    const row = tr.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(cells[0]!.firstChild!);
+    const line = range.getBoundingClientRect();
+    return line.top + line.height / 2 - (row.top + row.height / 2);
+  });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// Edge roles were resolved on :root, so a border token set on a table's
+// wrapper never reached its row dividers.
+test("a muted border set on a table's wrapper colors its row dividers", async ({ page }) => {
+  const color = await jobs(page).evaluate((table) => {
+    (table.closest(".table-host") as HTMLElement).style.setProperty(
+      "--border-muted",
+      "rgb(255, 0, 0)",
+    );
+    return getComputedStyle(table.querySelector("tbody td")!).borderBottomColor;
+  });
+  expect(color).toBe("rgb(255, 0, 0)");
+});

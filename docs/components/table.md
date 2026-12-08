@@ -125,6 +125,38 @@ An ancestor between a page-scrolled table and the page that sets
 `overflow: hidden` or `auto` becomes the header's scroll container and stops
 it sticking to the page; use `overflow: clip` there.
 
+## Rows with controls
+
+In a row that holds a control (Button, IconButton, TextInput, SelectDropdown,
+Typeahead, CopyButton, DatePicker, DateRangePicker, a menu trigger, or
+FilterDropdown), body cells read from the top, so a cell that wraps starts on
+the row's first line. Each text cell drops its first line by
+`--row-text-offset`, which centers it on the row's controls, and a `sm`
+control drops to center on that same line, as does a FilterDropdown, which is
+small by default and follows a group's `--kit-control-height`. A control counts as the first
+thing in its cell, or inside up to two wrappers, such as a menu trigger in an
+actions group. A one-line row is then `--control-height` plus two
+`--row-pad-block`. The offset resolves in the cell, so it follows a
+`--control-height` set on any ancestor, and a row with an `lg` Button or
+TextInput centers on `--control-height-lg`, with standard controls dropping to
+match. A row with no control keeps the plain row padding and the table's own
+vertical alignment, even beside rows that have one.
+
+Set `--kit-control-height` on the `<tr>` or above it, not on a wrapper inside
+one cell: the other cells can't see a value set there, so their text won't
+center on the control. The same goes for a FilterDropdown that follows it.
+
+A control an app draws itself counts once its wrapper carries
+`kit-row-control`, which also keeps a small button inside it at the plain row
+padding:
+
+```svelte
+<td><span class="kit-row-control my-actions">…</span></td>
+```
+
+Put a status in its own column, left-aligned, so short and long statuses start
+on one edge down the table rather than moving with the buttons after them.
+
 ## Theming
 
 The scroll wrapper reads `--shadow-panel` (no shadow by default) and header

@@ -98,7 +98,7 @@
 <style>
   .kit-structured-list-row {
     min-width: 0;
-    border-bottom: var(--border-width) solid var(--border-muted);
+    border-bottom: var(--border-width) solid var(--edge-divider, var(--border-muted));
   }
 
   .kit-structured-list-row:last-child {
@@ -115,8 +115,10 @@
     grid-template-columns: var(--kit-structured-list-columns);
     gap: var(--space-5);
     align-items: center;
-    min-height: 40px;
-    padding: var(--space-2) var(--space-5);
+    /* Worked out here, so it follows a control height or row padding set
+       anywhere above the list. */
+    min-height: var(--row-min-height, calc(var(--control-height) + 2 * var(--row-pad-block)));
+    padding: var(--row-pad-block) var(--space-5);
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
     line-height: 1.25;
@@ -196,11 +198,13 @@
     grid-column: 4;
   }
 
+  /* Status reads from its own column's start edge, so a short status and a
+   * long one start at the same place down the list. */
   .kit-structured-list-row__status {
     grid-column: 5;
     display: inline-flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: flex-start;
     min-width: 0;
     white-space: nowrap;
   }
