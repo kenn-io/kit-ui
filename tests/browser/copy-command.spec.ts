@@ -384,18 +384,10 @@ test("fits its text or fills a content-box parent", async ({ page }) => {
   const bounds = (await box.boundingBox())!;
   expect(bounds.x).toBe(parentBounds.x);
   expect(bounds.width).toBe(parentBounds.width);
-});
-
-test("keeps the first word above a wrapped long word", async ({ page }) => {
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: `z ${"a".repeat(120)}` }, "300px");
-  await page
-    .locator(".kit-copy-command")
-    .evaluate((el) => ((el as HTMLElement).style.fontSize = "13px"));
-  const words = page.locator(".kit-copy-command__text span");
-  const first = (await words.nth(0).boundingBox())!;
-  const second = (await words.nth(1).boundingBox())!;
-  expect(first.y).toBeLessThanOrEqual(second.y + 1);
+  await page.evaluate(() => (window as unknown as Harness).update({ wrap: false }));
+  const text = row.locator("code");
+  expect(await text.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect((await row.boundingBox())!.height).toBeCloseTo(rowHeight, 0);
 });
 
 test("renders nothing for no commands and skips blank ones", async ({ page }) => {
@@ -439,6 +431,18 @@ test("hides the icon at rest and shows it on hover", async ({ page }) => {
 
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("keeps a fitting command token on one line", async ({ page }) => {
+    await gotoPage(page, "copy-command");
+    await mountCommand(
+      page,
+      { command: "codex exec --model fixture-large -c model_reasoning_effort=high" },
+      "300px",
+    );
+    const token = page.locator(".kit-copy-command__text span").last();
+    const lineHeight = await token.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    expect((await token.boundingBox())!.height).toBeLessThanOrEqual(lineHeight + 1);
+  });
 
   test("shows the icon without hover", async ({ page }) => {
     await gotoPage(page, "copy-command");

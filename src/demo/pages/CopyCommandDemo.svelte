@@ -25,7 +25,7 @@
 
 <DemoSection
   title="Wrapping"
-  description="Long commands wrap at spaces with a hanging indent. A word longer than the box breaks anywhere."
+  description="Long commands wrap at spaces. A word longer than the box breaks anywhere."
   code={"<CopyCommand command={longCommand} />"}
 >
   <div style="max-width: 380px">

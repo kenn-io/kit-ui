@@ -191,15 +191,11 @@
     color: var(--text-primary);
     min-width: 0;
     white-space: pre-wrap;
-    padding-left: 2ch;
-    text-indent: -2ch;
   }
   .kit-copy-command__text span {
     display: inline-block;
     max-width: 100%;
     overflow-wrap: anywhere;
-    text-indent: 0;
-    vertical-align: top;
   }
   .kit-copy-command__text span:only-child {
     display: inline;
@@ -207,8 +203,6 @@
   .kit-copy-command__text--nowrap {
     white-space: pre;
     overflow-x: auto;
-    padding-left: 0;
-    text-indent: 0;
   }
   .kit-copy-command__status {
     display: flex;
