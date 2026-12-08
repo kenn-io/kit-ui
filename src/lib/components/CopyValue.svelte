@@ -75,7 +75,7 @@
     role="button"
     tabindex="0"
     aria-label={ariaLabel ?? `Copy ${label}: ${value}`}
-    title={!wrap && feedback?.ok === false ? failedLabel : value}
+    title={feedback?.ok === false ? failedLabel : value}
     onclick={click}
     onkeydown={keydown}
   >
@@ -84,22 +84,14 @@
       <span
         class:visible={feedback !== null}
         class:ok={feedback?.ok}
-        class:failed={!wrap && feedback?.ok === false}
+        class:failed={feedback?.ok === false}
         class="kit-copy-value__icon"
         aria-hidden="true"
       >
-        {#if feedback?.ok}<CheckIcon
+        {#if feedback?.ok}<CheckIcon size={13} />{:else if feedback?.ok === false}<AlertIcon
             size={13}
-          />{:else if !wrap && feedback?.ok === false}<AlertIcon size={13} />{:else}<CopyIcon
-            size={13}
-          />{/if}
+          />{:else}<CopyIcon size={13} />{/if}
       </span>
-      {#if wrap}
-        <span class="kit-copy-value__feedback" aria-hidden="true">
-          <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
-          <span class:visible={feedback?.ok === false}>{failedLabel}</span>
-        </span>
-      {/if}
     </span>
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
   </span>
@@ -139,8 +131,8 @@
   .kit-copy-value--mono .kit-copy-value__value {
     font-family: var(--font-mono);
   }
-  /* Later lines of a wrapped value use the full width; the status floats
-   * beside the first line, its width still reserved in every state. */
+  /* Later lines of a wrapped value use the full width; the icon floats
+   * beside the first line, its width reserved in every state. */
   .kit-copy-value--wrap {
     display: flow-root;
     line-height: 1.5;
@@ -152,10 +144,8 @@
     box-sizing: border-box;
     display: flex;
     float: right;
-    max-width: 100%;
     height: 1.5em;
     align-items: center;
-    column-gap: var(--space-1);
     padding-left: var(--space-3);
   }
   .kit-copy-value__value {
@@ -189,24 +179,6 @@
   }
   .kit-copy-value__icon.failed {
     color: var(--accent-red);
-  }
-  .kit-copy-value__feedback {
-    display: inline-grid;
-    min-width: 0;
-    overflow: hidden;
-    font-family: var(--font-sans);
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-    white-space: nowrap;
-  }
-  .kit-copy-value__feedback > span {
-    grid-area: 1 / 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    visibility: hidden;
-  }
-  .kit-copy-value__feedback > span.visible {
-    visibility: visible;
   }
   @media (hover: none), (pointer: coarse) {
     .kit-copy-value__icon {
