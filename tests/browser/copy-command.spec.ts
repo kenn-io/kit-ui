@@ -378,7 +378,7 @@ test("fits its text or fills a content-box parent", async ({ page }) => {
   );
   expect(rowHeight).toBeCloseTo(lineHeight + padding, 0);
   await page.evaluate(() => (window as unknown as Harness).update({ command: "a".repeat(120) }));
-  expect((await box.boundingBox())!.width).toBeLessThanOrEqual(parentBounds.width);
+  expect((await box.boundingBox())!.width).toBeCloseTo(parentBounds.width, 0);
   expect((await row.boundingBox())!.height).toBeGreaterThan(rowHeight);
   await page.evaluate(() => (window as unknown as Harness).update({ width: "fill" }));
   const bounds = (await box.boundingBox())!;

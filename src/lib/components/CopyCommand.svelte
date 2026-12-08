@@ -197,9 +197,6 @@
     max-width: 100%;
     overflow-wrap: anywhere;
   }
-  .kit-copy-command__text span:only-child {
-    display: inline;
-  }
   .kit-copy-command__text--nowrap {
     white-space: pre;
     overflow-x: auto;
