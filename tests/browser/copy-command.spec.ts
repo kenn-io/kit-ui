@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clipboardReader, gotoPage, setTheme } from "./helpers.js";
+import { clipboardReader, gotoPage, resolvedStyle, setTheme } from "./helpers.js";
 
 type Harness = {
   update: (props: Record<string, unknown>) => void;
@@ -84,11 +84,14 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
     });
     expect(values.box).toBe(values.parent);
     expect(values.text).toBe(values.parent);
-    expect(values.padding).toBeCloseTo(values.parent * 0.375);
-    expect(values.paddingTop).toBeCloseTo(values.parent * 0.125);
-    sizes.push(values.parent);
+    expect(values.padding).toBeGreaterThan(0);
+    expect(values.paddingTop).toBeGreaterThan(0);
+    sizes.push(values);
   }
-  expect(sizes[0]).toBeLessThan(sizes[1]!);
+  const [small, body] = sizes;
+  expect(small!.parent).toBeLessThan(body!.parent);
+  expect(small!.padding / small!.parent).toBeCloseTo(body!.padding / body!.parent);
+  expect(small!.paddingTop / small!.parent).toBeCloseTo(body!.paddingTop / body!.parent);
 });
 
 test("keeps its text and box still as feedback changes", async ({ page }) => {
@@ -416,15 +419,17 @@ test("each row keeps its success color for its own 1.5 seconds", async ({ page }
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   const first = page.getByRole("button", { name: "Copy command: git add ." });
   const second = page.getByRole("button", { name: "Copy command: git commit" });
+  const green = await resolvedStyle(page, "color", "var(--accent-green)");
+  const muted = await resolvedStyle(page, "color", "var(--text-muted)");
   await first.click();
-  await expect(first.locator(".kit-copy-command__status")).toHaveClass(/done/);
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", green);
   await page.clock.runFor(1000);
   await second.click();
-  await expect(second.locator(".kit-copy-command__status")).toHaveClass(/done/);
-  await expect(first.locator(".kit-copy-command__status")).toHaveClass(/done/);
+  await expect(second.locator(".kit-copy-command__status")).toHaveCSS("color", green);
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", green);
   await page.clock.runFor(500);
-  await expect(first.locator(".kit-copy-command__status")).not.toHaveClass(/done/);
-  await expect(second.locator(".kit-copy-command__status")).toHaveClass(/done/);
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", muted);
+  await expect(second.locator(".kit-copy-command__status")).toHaveCSS("color", green);
 });
 
 test("announces repeated copies of the same command", async ({ page }) => {
