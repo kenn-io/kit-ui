@@ -139,6 +139,55 @@ test("copies on Enter and Space and shows a check", async ({ page, context }) =>
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
 });
 
+test("keyboard focus leaves the copy icon unobscured", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" }, "600px");
+  const row = page.getByRole("button", { name: "Copy command: git status" });
+  const icon = row.locator(".kit-copy-command__status");
+  await row.evaluate((element) => {
+    element.style.backgroundColor = "black";
+    element.style.outlineColor = "black";
+  });
+  await icon.evaluate((element) => ((element as HTMLElement).style.color = "white"));
+  await page.keyboard.press("Tab");
+  await expect(row).toBeFocused();
+  const focused = await row.screenshot({ scale: "css" });
+  await row.evaluate((element) => (element.style.outline = "none"));
+  const withoutOutline = await row.screenshot({ scale: "css" });
+  await icon.evaluate((element) => ((element as HTMLElement).style.visibility = "hidden"));
+  const withoutIcon = await row.screenshot({ scale: "css" });
+
+  const pixels = await page.evaluate(
+    async (images) => {
+      const read = async (data: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [focused, reference, background] = await Promise.all(images.map(read));
+      let iconPixels = 0;
+      let obscuredPixels = 0;
+      for (let i = 0; i < reference!.length; i += 4) {
+        if ([0, 1, 2].some((channel) => reference![i + channel] !== background![i + channel])) {
+          iconPixels++;
+          if ([0, 1, 2].some((channel) => focused![i + channel] !== reference![i + channel]))
+            obscuredPixels++;
+        }
+      }
+      return { iconPixels, obscuredPixels };
+    },
+    [focused, withoutOutline, withoutIcon].map((image) => image.toString("base64")),
+  );
+  expect(pixels.iconPixels).toBeGreaterThan(0);
+  expect(pixels.obscuredPixels).toBe(0);
+});
+
 test("click copies immediately, dragging selects without copying, and double-click copies the full command", async ({
   page,
 }) => {

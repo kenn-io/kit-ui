@@ -206,6 +206,7 @@
     text-indent: 0;
   }
   .kit-copy-command__status {
+    position: relative;
     display: flex;
     justify-content: center;
     width: 0.75em;
