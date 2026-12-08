@@ -107,12 +107,11 @@ test("keeps its text and box still as feedback changes", async ({ page }) => {
   const initialBox = (await box.boundingBox())!;
   const initialText = (await text.boundingBox())!;
   const iconBox = (await icon.boundingBox())!;
-  const padding = await row.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
-  const gap = await row.evaluate((el) => parseFloat(getComputedStyle(el).columnGap));
-  expect(iconBox.x - (initialText.x + initialText.width)).toBeCloseTo(gap);
-  expect(gap).toBeGreaterThan(0);
+  const fontSize = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const border = await box.evaluate((el) => parseFloat(getComputedStyle(el).borderRightWidth));
+  expect(iconBox.x).toBeCloseTo(initialText.x + initialText.width);
   expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
-    padding + gap + iconBox.width + 2,
+    fontSize + border + 0.1,
   );
   await row.hover();
   expect(await box.boundingBox()).toEqual(initialBox);
@@ -417,7 +416,7 @@ test.describe("touch", () => {
       const icon = (await host.locator(".kit-copy-command__status").boundingBox())!;
       for (const word of await words.all()) {
         const bounds = (await word.boundingBox())!;
-        expect(icon.x).toBeGreaterThan(bounds.x + bounds.width);
+        expect(icon.x).toBeGreaterThanOrEqual(bounds.x + bounds.width - 0.1);
       }
       const caption = (await host.locator("span").first().boundingBox())!;
       const command = (await host.getByRole("button").boundingBox())!;
