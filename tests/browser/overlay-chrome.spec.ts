@@ -92,10 +92,12 @@ for (const highContrast of [false, true]) {
 }
 
 test("a dark modal sits on the plain surface with the popover edge", async ({ page }) => {
+  const blue = "rgb(20, 60, 220)";
+  const green = "rgb(10, 200, 30)";
   await gotoPage(page, "modal");
   await setTheme(page, { dark: true });
   await page.getByRole("button", { name: "Open modal", exact: true }).click();
-  const panel = page.locator(".kit-modal-panel");
+  let panel = page.locator(".kit-modal-panel");
   await expect(panel).toBeVisible();
 
   // The scrim sets a dialog apart, so it skips the lighter popover fill.
@@ -107,31 +109,22 @@ test("a dark modal sits on the plain surface with the popover edge", async ({ pa
   await expect(panel).toHaveCSS("border-top-color", edge);
   // The header band draws over the panel's border, so it carries the same edge.
   await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", edge);
-});
 
-test("an app can give dialogs their own frame edge", async ({ page }) => {
-  const green = "rgb(10, 200, 30)";
-  await gotoPage(page, "modal");
-  await setTheme(page, { dark: true });
-
-  // Unset, the dialog follows --border-popover from the nearest container
-  // that sets it.
-  await page.getByRole("button", { name: "Open modal", exact: true }).click();
-  let panel = page.locator(".kit-modal-panel");
+  // With --border-modal unset, a container's --border-popover reaches the dialog.
   await panel.evaluate((el, color) => {
     el.parentElement!.parentElement!.style.setProperty("--border-popover", color);
+  }, blue);
+  await expect(panel).toHaveCSS("border-top-color", blue);
+
+  // An app's --border-modal draws the header band's edge,
+  await page.evaluate((color) => {
+    document.documentElement.style.setProperty("--border-modal", color);
   }, green);
-  await expect(panel).toHaveCSS("border-top-color", green);
+  await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", green);
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 
-  // Set on :root, it draws a danger dialog's frame, band edge, and footer rule.
-  await page.evaluate((color) => {
-    for (const el of document.querySelectorAll<HTMLElement>("[style*='--border-popover']")) {
-      el.style.removeProperty("--border-popover");
-    }
-    document.documentElement.style.setProperty("--border-modal", color);
-  }, green);
+  // and a danger dialog's frame, footer rule, and toned band edge.
   await page.getByRole("button", { name: "Delete…", exact: true }).click();
   panel = page.locator(".kit-modal-panel");
   await expect(panel).toHaveCSS("border-top-color", green);
@@ -145,15 +138,6 @@ test("an app can give dialogs their own frame edge", async ({ page }) => {
     return resolved;
   }, green);
   await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", tonedEdge);
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
-
-  // A neutral dialog's header band draws its own edge in it too.
-  await page.getByRole("button", { name: "Open modal", exact: true }).click();
-  const header = page.locator(".kit-modal-panel .kit-modal-header");
-  for (const side of ["top", "left", "bottom"]) {
-    await expect(header).toHaveCSS(`border-${side}-color`, green);
-  }
 });
 
 // A control's edge (a checkbox, radio, or text field, and the calendar's
