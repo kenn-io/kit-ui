@@ -199,6 +199,10 @@
     max-width: 100%;
     overflow-wrap: anywhere;
     text-indent: 0;
+    vertical-align: top;
+  }
+  .kit-copy-command__text span:only-child {
+    display: inline;
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;

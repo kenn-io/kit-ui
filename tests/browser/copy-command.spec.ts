@@ -368,10 +368,34 @@ test("fits its text or fills a content-box parent", async ({ page }) => {
   await expect(parent).toHaveCSS("box-sizing", "content-box");
   const parentBounds = (await parent.boundingBox())!;
   expect((await box.boundingBox())!.width).toBeLessThan(parentBounds.width);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: "claude" }));
+  const row = page.locator(".kit-copy-command__row");
+  const rowHeight = (await row.boundingBox())!.height;
+  const lineHeight = await row.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  const padding = await row.evaluate(
+    (el) =>
+      parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom),
+  );
+  expect(rowHeight).toBeCloseTo(lineHeight + padding, 0);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: "a".repeat(120) }));
+  expect((await box.boundingBox())!.width).toBeLessThanOrEqual(parentBounds.width);
+  expect((await row.boundingBox())!.height).toBeGreaterThan(rowHeight);
   await page.evaluate(() => (window as unknown as Harness).update({ width: "fill" }));
   const bounds = (await box.boundingBox())!;
   expect(bounds.x).toBe(parentBounds.x);
   expect(bounds.width).toBe(parentBounds.width);
+});
+
+test("keeps the first word above a wrapped long word", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: `z ${"a".repeat(120)}` }, "300px");
+  await page
+    .locator(".kit-copy-command")
+    .evaluate((el) => ((el as HTMLElement).style.fontSize = "13px"));
+  const words = page.locator(".kit-copy-command__text span");
+  const first = (await words.nth(0).boundingBox())!;
+  const second = (await words.nth(1).boundingBox())!;
+  expect(first.y).toBeLessThanOrEqual(second.y + 1);
 });
 
 test("renders nothing for no commands and skips blank ones", async ({ page }) => {
