@@ -94,7 +94,9 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
   expect(small!.paddingTop / small!.parent).toBeCloseTo(body!.paddingTop / body!.parent);
 });
 
-test("leaves only the icon's width beside the text and stays still as feedback changes", async ({ page }) => {
+test("leaves only the icon's width beside the text and stays still as feedback changes", async ({
+  page,
+}) => {
   await holdClipboard(page);
   await gotoPage(page, "copy-command");
   await mountCommand(page, { command: "git status" }, "600px");
