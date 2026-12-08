@@ -87,6 +87,11 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
     sizes.push(values.parent);
   }
   expect(sizes[0]).toBeLessThan(sizes[1]!);
+  const small = page.getByTestId("small-command");
+  const caption = (await small.locator("span").first().boundingBox())!;
+  const command = (await small.getByRole("button").boundingBox())!;
+  expect(caption.y).toBeLessThan(command.y + command.height);
+  expect(caption.y + caption.height).toBeGreaterThan(command.y);
 });
 
 test("keeps its text and box still as feedback changes", async ({ page }) => {
@@ -401,6 +406,26 @@ test("hides the icon at rest and shows it on hover", async ({ page }) => {
 
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("text size examples fit on one line", async ({ page }) => {
+    await gotoPage(page, "copy-command");
+    for (const id of ["small-command", "body-command"]) {
+      const host = page.getByTestId(id);
+      const words = host.locator(".kit-copy-command__text span");
+      const first = (await words.nth(0).boundingBox())!;
+      const second = (await words.nth(1).boundingBox())!;
+      const icon = (await host.locator(".kit-copy-command__status").boundingBox())!;
+      expect(second.y).toBe(first.y);
+      expect(icon.x).toBeGreaterThan(second.x + second.width);
+    }
+    const caption = (await page
+      .getByTestId("small-command")
+      .locator("span")
+      .first()
+      .boundingBox())!;
+    const command = (await page.getByTestId("small-command").getByRole("button").boundingBox())!;
+    expect(caption.y + caption.height).toBeLessThanOrEqual(command.y);
+  });
 
   test("shows the icon without hover", async ({ page }) => {
     await gotoPage(page, "copy-command");
