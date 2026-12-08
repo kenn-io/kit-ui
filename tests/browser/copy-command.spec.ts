@@ -132,8 +132,8 @@ test("spaces the icon evenly from the text and border and stays still as feedbac
   const textRight = initialText.x + initialText.width;
   const innerRight = initialBox.x + initialBox.width - metrics.border;
   const gap = drawing.x - textRight;
-  expect(gap).toBeCloseTo(0.375 * metrics.em, 0);
-  expect(innerRight - drawing.x - drawing.width).toBeCloseTo(0.375 * metrics.em, 0);
+  expect(gap).toBeCloseTo(0.5 * metrics.em, 0);
+  expect(innerRight - drawing.x - drawing.width).toBeCloseTo(0.5 * metrics.em, 0);
   expect(metrics.right).toBe(metrics.left);
   expect(metrics.top).toBe(metrics.left);
   expect(metrics.bottom).toBe(metrics.left);
