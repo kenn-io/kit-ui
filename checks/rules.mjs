@@ -1952,44 +1952,9 @@ const HTML_VOID_ELEMENTS = new Set([
   "wbr",
 ]);
 
-/** Replace `:global(...)` wrappers with their inner selector text. */
-function unwrapGlobalSelectors(selector) {
-  let out = "";
-  for (let i = 0; i < selector.length;) {
-    if (selector.startsWith(":global(", i)) {
-      let depth = 1;
-      let j = i + ":global(".length;
-      while (j < selector.length && depth > 0) {
-        if (selector[j] === "(") depth += 1;
-        else if (selector[j] === ")") depth -= 1;
-        j += 1;
-      }
-      out += unwrapGlobalSelectors(selector.slice(i + ":global(".length, j - 1));
-      i = j;
-    } else {
-      out += selector[i];
-      i += 1;
-    }
-  }
-  return out;
-}
-
 /** Return the rightmost compound selector after the last top-level combinator. */
-function rightmostCompoundSelector(selector) {
-  const unwrapped = unwrapGlobalSelectors(selector).trim();
-  let depth = 0;
-  let bracket = 0;
-  let lastSplit = -1;
-  for (let i = 0; i < unwrapped.length; i += 1) {
-    const ch = unwrapped[i];
-    if (ch === "(") depth += 1;
-    else if (ch === ")" && depth > 0) depth -= 1;
-    else if (ch === "[") bracket += 1;
-    else if (ch === "]" && bracket > 0) bracket -= 1;
-    else if (depth === 0 && bracket === 0 && /[\s>+~]/.test(ch)) lastSplit = i;
-  }
-  return unwrapped.slice(lastSplit + 1).trim();
-}
+const lastCompound = (selector) =>
+  topLevelParts(replaceFunctional(selector, "global", true), /[\s>+~]/).at(-1) ?? "";
 
 /** Parse one compound selector (including `:is(...)` / `:where(...)`) into
  * alternative `{ tag, classes }` match requirements. */
@@ -2044,7 +2009,7 @@ function compoundRequirements(compound, keepEmpty = false) {
         }
         const inner = compound.slice(i + prefixLen, j - 1);
         const alts = topLevelParts(inner, /,/).flatMap((part) =>
-          compoundRequirements(rightmostCompoundSelector(part), true),
+          compoundRequirements(lastCompound(part), true),
         );
         if (alts.length) mergeAlternatives(alts);
         i = j;
@@ -2113,18 +2078,31 @@ export function checkStickyPopoverTrap(source, filename) {
       const position = posMatch ? posMatch[1].trim().toLowerCase() : null;
       const zIndex = zMatch ? zMatch[1].trim() : null;
       const numericZ = zIndex !== null && /^-?\d+$/.test(zIndex) ? Number(zIndex) : null;
-      const hasTokenZ = zIndex !== null && /var\(--z-(?:popover|tooltip|overlay)\)/.test(zIndex);
+      const hasUnknownZ = zIndex !== null && numericZ === null && zIndex.toLowerCase() !== "auto";
       if (position === "sticky" || (numericZ !== null && numericZ <= 3)) hasCandidateCss = true;
 
-      for (const rawSel of topLevelParts(rule.selector ?? "", /,/)) {
-        const selector = rawSel.trim();
-        if (!selector) continue;
-        const reqs = compoundRequirements(rightmostCompoundSelector(selector));
+      for (const selector of topLevelParts(rule.selector ?? "", /,/)) {
+        const subject = lastCompound(selector);
+        if (/::|:(?:before|after)\b/.test(replaceFunctional(subject, "not|has", false))) continue;
+        const reqs = compoundRequirements(subject);
         if (!reqs.length) continue;
-        const hasLift =
-          /:has\([^)]*(?:\.kit-tooltip|\.kit-popover-card)[^)]*\)/.test(selector) &&
-          (hasTokenZ || (numericZ !== null && numericZ >= 1000));
-        cssEntries.push({ reqs, position, zIndex, numericZ, hasTokenZ, hasLift });
+        const hasCondition = /:has\(/.test(selector);
+        const liftHighZ = hasUnknownZ || (numericZ !== null && numericZ > 3);
+        const liftKind =
+          hasCondition && liftHighZ
+            ? /:has\([^)]*\.kit-popover-card[^)]*\)/.test(selector)
+              ? "all"
+              : /:has\([^)]*\.kit-tooltip[^)]*\)/.test(selector)
+                ? "tooltip"
+                : null
+            : null;
+        cssEntries.push({
+          reqs,
+          position,
+          unconditionalNumericZ: hasCondition ? null : numericZ,
+          unconditionalUnknownZ: !hasCondition && hasUnknownZ,
+          liftKind,
+        });
       }
     }
   }
@@ -2149,17 +2127,19 @@ export function checkStickyPopoverTrap(source, filename) {
       ),
     );
     if (!matched.length) return;
-    if (matched.some((e) => e.hasLift)) return;
+    const needsPopoverLift = [...el.popovers].some((name) => name !== "Tooltip");
+    if (
+      matched.some((e) => e.liftKind === "all" || (!needsPopoverLift && e.liftKind === "tooltip"))
+    ) {
+      return;
+    }
     const sticky = matched.some((e) => e.position === "sticky");
     const positioned = matched.some((e) => e.position !== null && e.position !== "static");
-    const hasTokenZ = matched.some((e) => e.hasTokenZ);
-    const numericZs = matched.map((e) => e.numericZ).filter((n) => n !== null);
+    const hasUnknownZ = matched.some((e) => e.unconditionalUnknownZ);
+    const numericZs = matched.map((e) => e.unconditionalNumericZ).filter((n) => n !== null);
     const maxNumericZ = numericZs.length ? Math.max(...numericZs) : null;
 
-    const lowSticky = sticky && !hasTokenZ && (maxNumericZ === null || maxNumericZ <= 3);
-    const lowPositioned =
-      positioned && !sticky && !hasTokenZ && maxNumericZ !== null && maxNumericZ <= 3;
-    if (!lowSticky && !lowPositioned) return;
+    if (!positioned || hasUnknownZ || (maxNumericZ === null ? !sticky : maxNumericZ > 3)) return;
 
     const reason = sticky
       ? `sticky <${el.tag}> (${maxNumericZ === null ? "z-index: auto" : `z-index: ${maxNumericZ}`})`

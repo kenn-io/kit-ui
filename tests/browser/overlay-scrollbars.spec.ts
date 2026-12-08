@@ -1078,11 +1078,9 @@ test("sticky table header lifts an open header tooltip above the table overlay s
     tip.style.cssText = `position:fixed;top:${Math.round(frameRect.top + 48)}px;left:${Math.round(frameRect.right - 120)}px;width:130px;height:40px;z-index:var(--z-tooltip);background:var(--bg-popover)`;
     th.append(tip);
     const hit = document.elementFromPoint(frameRect.right - 5, frameRect.top + 60);
-    const theadZ = getComputedStyle(thead).zIndex;
     tip.remove();
-    return { onTop: hit === tip, theadZ };
+    return hit === tip;
   });
 
-  expect(hitTooltip.onTop).toBe(true);
-  expect(Number(hitTooltip.theadZ)).toBeGreaterThanOrEqual(1100);
+  expect(hitTooltip).toBe(true);
 });

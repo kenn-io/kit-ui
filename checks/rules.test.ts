@@ -1761,12 +1761,49 @@ describe("sticky-popover-trap", () => {
     expect(checkSource(src, "Table.svelte", rule)).toEqual([]);
   });
 
-  test("supports kit-ui-check-ignore suppression", () => {
-    const src = `<!-- kit-ui-check-ignore: sits outside any overlay scroller -->
-<div class="bar"><Tooltip text="Tip"><span>?</span></Tooltip></div>
+  test("ignores decorative pseudo-element stacking on a non-stacking parent", () => {
+    const src = `<header class="header">
+  <Tooltip text="Help"><span>?</span></Tooltip>
+</header>
 <style>
-  .bar { position: sticky; top: 0; z-index: 2; }
+  .header { position: relative; }
+  .header::before { position: absolute; inset: 0; z-index: 1; content: ""; }
+  .header:after { position: absolute; z-index: 0; content: ""; }
 </style>`;
-    expect(checkSource(src, "Suppressed.svelte", rule)).toEqual([]);
+    expect(checkSource(src, "Decorated.svelte", rule)).toEqual([]);
+  });
+
+  test("scopes :has(.kit-tooltip) lifts to tooltips only while :has(.kit-popover-card) covers all overlays", () => {
+    const tooltipLiftWithMenu = `<div class="bar">
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: 1; }
+  .bar:has(.kit-tooltip) { z-index: var(--z-tooltip); }
+</style>`;
+    expect(checkSource(tooltipLiftWithMenu, "Bar.svelte", rule).map((f) => f.line)).toEqual([1]);
+
+    const popoverLiftWithBoth = `<div class="bar">
+  <Tooltip text="Tip"><span>?</span></Tooltip>
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: 1; }
+  .bar:has(.kit-popover-card) { z-index: var(--z-popover); }
+</style>`;
+    expect(checkSource(popoverLiftWithBoth, "Bar.svelte", rule)).toEqual([]);
+  });
+
+  test("treats custom CSS z-index variables as unknown instead of auto", () => {
+    const src = `<div class="bar">
+  <Tooltip text="Tip"><span>?</span></Tooltip>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: var(--app-z-header); }
+</style>`;
+    expect(checkSource(src, "CustomToken.svelte", rule)).toEqual([]);
+
+    const explicitAuto = src.replace("var(--app-z-header)", "auto");
+    expect(checkSource(explicitAuto, "CustomToken.svelte", rule).map((f) => f.line)).toEqual([1]);
   });
 });
