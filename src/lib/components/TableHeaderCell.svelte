@@ -174,28 +174,13 @@
     color: var(--text-muted);
     text-align: left;
     background: var(--bg-table-header, var(--bg-inset));
-    /* The line under the header is the cell's own ::after, not a border: in
-     * a table with collapsed borders a sticky header's border stays with the
+    /* The line under the header is an inset shadow, not a border: in a
+     * table with collapsed borders a sticky header's border stays with the
      * table's border grid and scrolls away, leaving the stuck header without
-     * its line. Nor is it a box-shadow, which a pinned (sticky) column's
-     * edge shadow replaces, opening the header band under that column. */
+     * its line. */
+    box-shadow: inset 0 -1px 0 var(--border-default);
     white-space: nowrap;
     user-select: none;
-  }
-
-  /* Anchors the rule. Zero specificity, so a consumer's class that pins the
-   * cell with position: sticky wins; a sticky cell anchors the rule too. */
-  :where(.kit-th) {
-    position: relative;
-  }
-
-  .kit-th::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 1px;
-    background: var(--kit-th-rule, var(--border-default));
-    pointer-events: none;
   }
 
   .kit-th--numeric {

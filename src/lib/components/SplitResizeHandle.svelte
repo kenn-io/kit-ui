@@ -313,10 +313,8 @@
     inset: 0 -4px;
   }
 
-  /* A disabled handle still draws its pane's edge, at full strength, so a
-   * fixed pane (the sidebar's rail) has the same divider as a resizable one. */
-  .kit-split-resize-handle.kit-split-resize-handle:disabled {
+  .kit-split-resize-handle:disabled {
     cursor: default;
-    opacity: 1;
+    opacity: var(--opacity-disabled);
   }
 </style>

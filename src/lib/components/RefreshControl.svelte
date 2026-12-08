@@ -221,8 +221,5 @@
     min-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* The control ends a header's actions, so the text ends on that edge
-     * and the reserved slack sits before it. */
-    text-align: end;
   }
 </style>

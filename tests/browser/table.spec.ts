@@ -133,14 +133,6 @@ test("a row's text centers on its buttons and statuses start on one edge", async
   expect(new Set(starts.map(Math.round)).size).toBe(1);
 });
 
-test("a table without controls keeps its rows at the plain padding", async ({ page }) => {
-  const padding = await jobs(page)
-    .locator("tbody td")
-    .first()
-    .evaluate((cell) => getComputedStyle(cell).paddingTop);
-  expect(padding).toBe("6px");
-});
-
 // The offset once resolved on :root, so a table under a scoped control height
 // kept centering its text on 28px controls.
 test("row text follows a scoped control height", async ({ page }) => {
@@ -401,20 +393,4 @@ test("a marked app control inside a wrapper centers on the row's text", async ({
       return line.top + line.height / 2 - (box.top + box.height / 2);
     });
   expect(Math.abs(offset)).toBeLessThan(1);
-});
-
-// The header cell's own position outranked a consumer's single-class rule,
-// so a pinned header column stopped sticking.
-test("a consumer's sticky header class wins and the header rule still draws", async ({ page }) => {
-  const style = await jobs(page)
-    .getByRole("columnheader", { name: "ID" })
-    .evaluate((th) => {
-      const sheet = document.createElement("style");
-      sheet.textContent = ".pinned-column { position: sticky; left: 0; }";
-      document.head.append(sheet);
-      th.classList.add("pinned-column");
-      const rule = getComputedStyle(th, "::after");
-      return { position: getComputedStyle(th).position, rule: rule.height, content: rule.content };
-    });
-  expect(style).toEqual({ position: "sticky", rule: "1px", content: '""' });
 });

@@ -159,10 +159,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    box-sizing: border-box;
-    /* One height whether or not the header holds the close button, so a
-     * title-only confirmation's band matches every other dialog's. */
-    min-height: calc(var(--control-height-sm) + 2 * var(--space-3));
     padding: var(--space-3) var(--card-pad-inline);
     /* Distinct from the body surface by default so the header reads as a
      * separate band, not just bolder body text. */
@@ -235,11 +231,10 @@
   /* The close chrome is a stock IconButton; only its placement in the
    * header lives here. */
   .kit-modal-header :global(.kit-modal-close) {
-    /* Its glyph, not its hover box, ends on the 16px content edge the body
-     * and footer share, as the title's first letter starts on it: the box
-     * reaches past the edge by its padding around the 14px glyph. */
     margin-left: auto;
-    margin-right: calc((14px - var(--control-height-sm)) / 2);
+    /* The header's 16px side padding is for text; pull the button's box
+     * back out so its edge gap matches the 6px vertical padding. */
+    margin-right: calc(var(--space-3) - var(--space-6));
   }
 
   /* A title-only confirmation has nothing to say in its body, and a body whose

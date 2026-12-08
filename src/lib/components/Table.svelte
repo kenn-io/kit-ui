@@ -471,25 +471,12 @@
     --row-text-offset: max(0px, (var(--control-height-lg) - 1lh) / 2);
   }
 
-  /* A lone checkbox centers its 16px box on the cell's first text line,
-   * in the head and the body alike, instead of riding the line's baseline. */
-  .kit-table :global(:is(tbody td, thead th) > .kit-checkbox:only-child) {
+  /* A lone checkbox centers its 16px box on the cell's first text line
+   * instead of riding the line's baseline. */
+  .kit-table :global(tbody td > .kit-checkbox:only-child) {
     display: flex;
     width: max-content;
     margin-block: calc((1lh - 16px) / 2);
-  }
-
-  /* The head's labels are one line set by the head's own type, so the
-   * select-all box centers on the head row itself, level with them. */
-  .kit-table
-    :global(thead th:has(> .kit-checkbox:only-child, > :only-child > .kit-checkbox:only-child)) {
-    vertical-align: middle;
-  }
-  .kit-table :global(thead th :is(.kit-checkbox:only-child)) {
-    margin-block: 0;
-  }
-  .kit-table :global(thead th > :only-child:has(> .kit-checkbox:only-child)) {
-    display: flex;
   }
 
   /* Stripes tint toward the text color, so they read as a faint band in

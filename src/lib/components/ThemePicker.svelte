@@ -137,9 +137,7 @@
     padding: var(--space-4);
     box-sizing: border-box;
     background: var(--bg-surface);
-    /* A card is a choice, so it takes the field edge the other choice
-     * controls (segmented controls, selects) carry, not a box's edge. */
-    border: var(--border-width) solid var(--edge-field, var(--border-default));
+    border: var(--border-width) solid var(--border-default);
     border-radius: var(--radius-md);
     cursor: pointer;
     transition:
@@ -147,9 +145,8 @@
       background-color var(--transition-fast) var(--transition-ease, ease);
   }
 
-  /* Hover takes the neutral strong edge; the accent marks only the choice. */
   .kit-theme-picker__option:hover {
-    border-color: var(--edge-control-off, var(--edge-field, var(--border-control)));
+    border-color: var(--accent-blue);
   }
 
   /* Declared after :hover so the chosen card holds its tint. */
@@ -159,9 +156,7 @@
       --kit-theme-picker-selected-fill,
       color-mix(in srgb, var(--accent-blue) 8%, var(--bg-surface))
     );
-    /* The second ring line is drawn inside, so the chosen card keeps its
-     * width and its neighbors' gaps. */
-    box-shadow: inset 0 0 0 1px var(--accent-blue);
+    box-shadow: 0 0 0 1px var(--accent-blue);
   }
 
   /* As in RadioGroup: the real input is invisible but stretched over the

@@ -514,11 +514,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
-    /* It picks a value, so it wears the field look selects share. */
     border: var(--border-width) solid var(--edge-field, var(--border-control));
     border-radius: var(--radius-md);
     background: var(--bg-surface);
-    box-shadow: var(--shadow-sunken, none);
     color: var(--text-primary);
     font-family: inherit;
     font-size: var(--font-size-sm);

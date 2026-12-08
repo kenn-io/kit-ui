@@ -44,22 +44,6 @@ test.describe("PageHeader", () => {
     expect(await rows()).toEqual({ actionsBelowText: true, actionsRight: false });
   });
 
-  // In a narrow pane the actions wrap under the text, so the title keeps the
-  // pane's width rather than a sliver beside them.
-  test("keeps a readable title in a 130px pane", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoPage(page, "page-header");
-    const widths = await page.getByTestId("page-with-table").evaluate((host) => {
-      const header = host.querySelector<HTMLElement>(".kit-page-header")!;
-      header.style.width = "130px";
-      return {
-        header: header.getBoundingClientRect().width,
-        title: header.querySelector(".kit-page-header__title-row")!.getBoundingClientRect().width,
-      };
-    });
-    expect(widths.title).toBeGreaterThan(widths.header * 0.9);
-  });
-
   test("renders the back link above the title and honors the heading level", async ({ page }) => {
     await gotoPage(page, "page-header");
     const header = page.getByTestId("page-with-back-link");

@@ -103,9 +103,7 @@
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
             {/if}
             <span class="kit-settings__nav-text">
-              <span class="kit-settings__nav-label" data-label={category.label}
-                >{category.label}</span
-              >
+              <span class="kit-settings__nav-label">{category.label}</span>
               {#if category.summary}
                 <span class="kit-settings__nav-summary">{category.summary}</span>
               {/if}
@@ -225,22 +223,6 @@
     flex-direction: column;
     gap: var(--space-1);
     min-width: 0;
-  }
-
-  /* Each label keeps the width of its bold, selected form, so choosing a
-   * category never moves the ones after it. */
-  .kit-settings__nav-label {
-    display: inline-grid;
-  }
-
-  .kit-settings__nav-label::after {
-    content: attr(data-label);
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
-    font-weight: 650;
-    pointer-events: none;
-    user-select: none;
   }
 
   .kit-settings__nav-summary {

@@ -6,7 +6,7 @@
 <style>
   .kit-menu__separator {
     height: 1px;
-    margin: var(--space-2) var(--space-4);
+    margin: var(--space-2) var(--space-3);
     background: var(--border-muted);
   }
 </style>

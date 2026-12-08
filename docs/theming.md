@@ -235,13 +235,12 @@ a border token set on any ancestor (a popover, a dialog, a wrapper) still
 reaches it. An app sets a role to pick another source; CSS of its own that
 reads a role should give the same fallback.
 
-| Token                | Default                                 | Used for                                                        |
-| -------------------- | --------------------------------------- | --------------------------------------------------------------- |
-| `--edge-box`         | `--card-border`                         | A Card's outline                                                |
-| `--edge-divider`     | `--border-muted`                        | Rules between rows and sections, the AppSidebar's edges         |
-| `--edge-field`       | `--border-control`                      | Text fields, selects, typeaheads, the date triggers             |
-| `--edge-control`     | `--border-default`                      | Buttons and outline icon buttons                                |
-| `--edge-control-off` | `--edge-field`, else `--border-control` | An unchecked checkbox or an off switch, whose edge is its shape |
+| Token            | Default            | Used for                                                    |
+| ---------------- | ------------------ | ----------------------------------------------------------- |
+| `--edge-box`     | `--card-border`    | A Card's outline                                            |
+| `--edge-divider` | `--border-muted`   | Rules between rows and sections                             |
+| `--edge-field`   | `--border-control` | Text fields, selects, typeaheads, date triggers, checkboxes |
+| `--edge-control` | `--border-default` | Buttons and outline icon buttons                            |
 
 ## Interaction conventions
 

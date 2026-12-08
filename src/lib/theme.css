@@ -462,14 +462,6 @@
   --border-default: var(--border-default-popover);
 }
 
-/* A dark dialog is the page's surface, so a table inside it keeps the row
- * rules it has on the page: its head's rule is a row divider, and only the
- * dialog's own frame and its header and footer rules take the stronger
- * popover edge. */
-:root.dark:not(.high-contrast) .kit-modal-panel .kit-th {
-  --kit-th-rule: var(--edge-divider, var(--border-muted));
-}
-
 /* The modal panel takes its own fill, so its hover steps up from that. */
 :root.dark .kit-modal-panel {
   --bg-surface-hover: color-mix(in srgb, var(--text-primary) 8%, var(--bg-modal));
