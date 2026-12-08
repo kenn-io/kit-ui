@@ -669,10 +669,26 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       scheduleHide();
     }
 
+    function isInNestedPopover(target: EventTarget | null): boolean {
+      if (!(target instanceof Element)) return false;
+      const popover = target.closest(".kit-popover-card");
+      return popover !== null && popover !== hoverTarget && hoverTarget.contains(popover);
+    }
+
     // Also bound to pointermove: when the attachment starts while the pointer
     // is already inside hoverTarget, no pointerenter arrives until it leaves.
+    // Pointer activity inside a descendant popover card belongs to that
+    // popover, not the enclosing scroll container.
     function onPointerInside(event: PointerEvent): void {
-      if (event.pointerType === "touch" || hovered) return;
+      if (event.pointerType === "touch") return;
+      if (isInNestedPopover(event.target)) {
+        if (hovered) {
+          hovered = false;
+          syncTrackVisibility();
+        }
+        return;
+      }
+      if (hovered) return;
       hovered = true;
       update();
     }

@@ -1640,3 +1640,170 @@ describe("hand-rolled-copy-command", () => {
     expect(findings.map((finding) => finding.line)).toEqual([5]);
   });
 });
+
+describe("sticky-popover-trap", () => {
+  const rule = ["sticky-popover-trap"];
+
+  test("flags sticky wrapper with unset or low z-index containing a popover", () => {
+    const src = `<div class="rail-top">
+  <Typeahead options={[]} fallbackLabel="All" placeholder="Find" onselect={() => {}} />
+</div>
+<style>
+  .rail-top {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+</style>`;
+    expect(checkSource(src, "Filter.svelte", rule).map((f) => f.line)).toEqual([1]);
+
+    const autoZ = src.replace("z-index: 3;", "");
+    expect(checkSource(autoZ, "Filter.svelte", rule).map((f) => f.line)).toEqual([1]);
+  });
+
+  test("flags positioned wrapper with z-index <= 3 containing a Menu or Tooltip", () => {
+    const src = `<div class="header">
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<style>
+  .header {
+    position: relative;
+    z-index: 2;
+  }
+</style>`;
+    expect(checkSource(src, "Bar.svelte", rule).map((f) => f.line)).toEqual([1]);
+  });
+
+  test("allows sticky wrappers with z-index > 3 or z tokens", () => {
+    const src = `<div class="chrome">
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<aside class="sidebar">
+  <Tooltip text="Help"><span>?</span></Tooltip>
+</aside>
+<style>
+  .chrome {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: calc(var(--z-overlay) - 1);
+  }
+</style>`;
+    expect(checkSource(src, "Page.svelte", rule)).toEqual([]);
+  });
+
+  test("allows sticky wrappers without floating overlays", () => {
+    const src = `<div class="sticky-nav">
+  <a href="#top">Top</a>
+</div>
+<style>
+  .sticky-nav {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+</style>`;
+    expect(checkSource(src, "Nav.svelte", rule)).toEqual([]);
+  });
+
+  test("allows sticky table cells that lift on :has(.kit-tooltip)", () => {
+    const src = `<table><tbody><tr>
+  <td><Tooltip text="Expand"><button type="button">+</button></Tooltip></td>
+  <td class="action-cell"><Tooltip text="Disabled"><button type="button" disabled>Go</button></Tooltip></td>
+</tr></tbody></table>
+<style>
+  :global(:is(th, td):first-child),
+  :global(:is(th, td).action-cell) {
+    position: sticky;
+    z-index: 0;
+  }
+  :global(tbody td:is(:first-child, .action-cell):has(.kit-tooltip)) {
+    z-index: var(--z-tooltip);
+  }
+</style>`;
+    expect(checkSource(src, "Pinned.svelte", rule)).toEqual([]);
+  });
+
+  test("flags sticky table cells with a Tooltip when missing a :has lift", () => {
+    const src = `<table><tbody><tr>
+  <td><Tooltip text="Expand"><button type="button">+</button></Tooltip></td>
+</tr></tbody></table>
+<style>
+  td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+</style>`;
+    expect(checkSource(src, "Pinned.svelte", rule).map((f) => f.line)).toEqual([2]);
+  });
+
+  test("does not false-positive on compound sticky selectors or descendant trigger rules", () => {
+    const src = `<table><tbody><tr>
+  <td class="pinned">Name</td>
+  <td class="status"><Tooltip text="OK"><span>OK</span></Tooltip></td>
+  <td class="bar-cell"><Tooltip text="50%"><span>50%</span></Tooltip></td>
+</tr></tbody></table>
+<style>
+  :global(.tbl :is(th, td):is(.pinned, .actions)) {
+    position: sticky;
+    z-index: 0;
+  }
+  .bar-cell :global(.kit-tooltip-trigger) {
+    position: relative;
+    z-index: 1;
+  }
+</style>`;
+    expect(checkSource(src, "Table.svelte", rule)).toEqual([]);
+  });
+
+  test("ignores decorative pseudo-element stacking on a non-stacking parent", () => {
+    const src = `<header class="header">
+  <Tooltip text="Help"><span>?</span></Tooltip>
+</header>
+<style>
+  .header { position: relative; }
+  .header::before { position: absolute; inset: 0; z-index: 1; content: ""; }
+  .header:after { position: absolute; z-index: 0; content: ""; }
+</style>`;
+    expect(checkSource(src, "Decorated.svelte", rule)).toEqual([]);
+  });
+
+  test("scopes :has(.kit-tooltip) lifts to tooltips only while :has(.kit-popover-card) covers all overlays", () => {
+    const tooltipLiftWithMenu = `<div class="bar">
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: 1; }
+  .bar:has(.kit-tooltip) { z-index: var(--z-tooltip); }
+</style>`;
+    expect(checkSource(tooltipLiftWithMenu, "Bar.svelte", rule).map((f) => f.line)).toEqual([1]);
+
+    const popoverLiftWithBoth = `<div class="bar">
+  <Tooltip text="Tip"><span>?</span></Tooltip>
+  <Menu><MenuContent ariaLabel="More" /></Menu>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: 1; }
+  .bar:has(.kit-popover-card) { z-index: var(--z-popover); }
+</style>`;
+    expect(checkSource(popoverLiftWithBoth, "Bar.svelte", rule)).toEqual([]);
+  });
+
+  test("treats custom CSS z-index variables as unknown instead of auto", () => {
+    const src = `<div class="bar">
+  <Tooltip text="Tip"><span>?</span></Tooltip>
+</div>
+<style>
+  .bar { position: sticky; top: 0; z-index: var(--app-z-header); }
+</style>`;
+    expect(checkSource(src, "CustomToken.svelte", rule)).toEqual([]);
+
+    const explicitAuto = src.replace("var(--app-z-header)", "auto");
+    expect(checkSource(explicitAuto, "CustomToken.svelte", rule).map((f) => f.line)).toEqual([1]);
+  });
+});

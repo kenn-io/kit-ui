@@ -426,6 +426,9 @@ export function checkRoundedSideStripe(source: any, filename: any): {
     line: number;
     message: string;
 }[];
+/** Flag sticky or low-z positioned wrappers that trap Kit UI floating overlays
+ * behind overlay scrollbars (`z-index: 3`). */
+export function checkStickyPopoverTrap(source: any, filename: any): any[];
 /** @typedef {{ rule: string, line: number, message: string }} Finding */
 /** Run all (or the selected) rules on one file's source.
  * @param {string} source
@@ -498,6 +501,7 @@ export const ALL_RULES: {
     "local-debounce": typeof checkLocalDebounce;
     "manual-color-scheme": typeof checkManualColorScheme;
     "raw-z-index": typeof checkRawZIndex;
+    "sticky-popover-trap": typeof checkStickyPopoverTrap;
     "pinned-root-font-size": typeof checkPinnedRootFontSize;
     "legacy-mobile-type": typeof checkLegacyMobileType;
     "nonstandard-spacing": typeof checkNonstandardSpacing;
