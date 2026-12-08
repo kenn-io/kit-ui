@@ -740,14 +740,14 @@
 }
 
 :root.dark[data-kit-theme="quiet"] {
-  --bg-primary: #0c0d10;
-  --bg-surface: #14151a;
-  --bg-surface-hover: #1d1f26;
-  --bg-inset: #08090b;
-  --border-default: #2a2c35;
-  --border-muted: #1f2128;
+  --bg-primary: #151618;
+  --bg-surface: #1c1d20;
+  --bg-surface-hover: #26282b;
+  --bg-inset: #0f1012;
+  --border-default: #34373c;
+  --border-muted: #2a2c30;
 
-  --text-primary: #f2f2f4;
+  --text-primary: #ececee;
   --text-secondary: #b8bcc3;
   --text-muted: #8f949c;
 
@@ -767,16 +767,11 @@
    * lighter than the surfaces instead of reading as wells. Light leaves the
    * token unset, so they keep the inset fill there. */
   --bg-raised: var(--bg-surface-hover);
-  --bg-card-raised: var(--bg-table-header);
+  --bg-card-raised: #212226;
   /* One edge per panel: cards keep their border, and borderless tables take
-   * the outline. Solid heads. */
+   * the outline. */
   --shadow-panel: var(--shadow-sm);
   --table-outline: 1px solid var(--border-muted);
-  --bg-table-header: #181a20;
-  --selected-list-bg: #1d1f28;
-  --bg-sidebar: var(--bg-primary);
-  --shadow-sidebar: none;
-  --selected-nav-ring: 1px;
 }
 
 /* Slate — "dim, not dark". A cool mist by day and blue-gray by night, with

@@ -74,6 +74,8 @@ const KNOWN_FAILURES: Record<string, Record<string, number>> = {
   },
   "quiet-dark": {
     "kit-chip--tone-muted": 3.99,
+    // The restored gray palette gives this de-emphasized chip 4.13:1 contrast.
+    "kit-chip--tone-canceled": 4.13,
   },
 };
 

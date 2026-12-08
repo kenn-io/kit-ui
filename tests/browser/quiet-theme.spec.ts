@@ -6,6 +6,13 @@ import { contrastOf, gotoPage, resolvedStyle, setTheme, useTheme } from "./helpe
 // pair must keep it. Every palette in the family keeps the same promises.
 const WORKSPACE_THEMES = ["quiet", "slate", "manila", "evergreen"];
 
+test("quiet dark uses a gray page background", async ({ page }) => {
+  await gotoPage(page, "card");
+  await useTheme(page, "quiet");
+  await setTheme(page, { dark: true });
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(21, 22, 24)");
+});
+
 /** Contrast of `color` text on a `background` fill under the current theme. */
 async function tokenContrast(page: Page, color: string, background: string): Promise<number> {
   const probe = await page.evaluate(

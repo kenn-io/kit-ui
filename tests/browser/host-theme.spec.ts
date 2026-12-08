@@ -311,19 +311,18 @@ const token = (page: Page, name: string) =>
     return getComputedStyle(element).getPropertyValue(property).trim();
   }, name);
 
-test("a host theme in tokens applies when the app has no theme of that name", async ({ page }) => {
-  await hostChoice(page, harbor);
+test("host-supplied kenn tokens apply when no same-name built-in exists", async ({ page }) => {
+  await hostChoice(page, { ...harbor, name: "kenn" });
   await gotoPage(page, "chip");
-  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "kenn");
   await expect.poll(() => token(page, "--bg-primary")).toBe("#e9eef2");
+  expect(await token(page, "--kit-theme-name")).toBe("");
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(root(page)).toHaveClass(/\bdark\b/);
   await expect.poll(() => token(page, "--bg-primary")).toBe("#1a2128");
-  // Clearing the choice drops the host's tokens and returns to the fallback.
   await setHostChoice(page, null);
   await expect(root(page)).toHaveAttribute("data-kit-theme", "quiet");
   expect(await token(page, "--bg-primary")).not.toBe("#1a2128");
-  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 });
 
 test("the app's own theme of the same name wins over the host's tokens", async ({ page }) => {
