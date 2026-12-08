@@ -34,7 +34,7 @@ test("announces copy failure", async ({ page }) => {
   await expect(value.locator("..").getByRole("status")).toHaveText("Couldn't copy");
 });
 
-test("shows the failure label beside a wrapped value", async ({ page }) => {
+test("shows the failure icon and tooltip on a wrapped value", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: () => Promise.reject(new Error("denied")) },
@@ -43,13 +43,33 @@ test("shows the failure label beside a wrapped value", async ({ page }) => {
   });
   await gotoPage(page, "copy-value");
   const value = page.getByTestId("wrapped-value").getByRole("button");
-  const title = await value.getAttribute("title");
   const bounds = await value.boundingBox();
   await value.click();
-  await expect(value.locator(".kit-copy-value__feedback").getByText("Couldn't copy")).toBeVisible();
-  await expect(value.locator(".kit-copy-value__icon .lucide-copy")).toBeVisible();
-  await expect(value).toHaveAttribute("title", title!);
+  await expect(value.locator(".kit-copy-value__icon .lucide-circle-alert")).toBeVisible();
+  await expect(value).toHaveAttribute("title", "Couldn't copy");
   expect(await value.boundingBox()).toEqual(bounds);
+});
+
+test("sizes a short wrapped value like an unwrapped one", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/CopyValue.svelte"),
+    ]);
+    const host = document.createElement("p");
+    document.body.replaceChildren(host);
+    mountReactive(CopyValue, host, { value: "make check", label: "plain" });
+    mountReactive(CopyValue, host, { value: "make check", label: "wrapped", wrap: true });
+  });
+  const plain = page.getByRole("button", { name: "Copy plain: make check" });
+  const wrapped = page.getByRole("button", { name: "Copy wrapped: make check" });
+  const width = async () => (await wrapped.boundingBox())!.width;
+  const before = await width();
+  expect(Math.abs(before - (await plain.boundingBox())!.width)).toBeLessThan(1);
+  await wrapped.click();
+  await expect(wrapped.locator(".kit-copy-value__icon .lucide-check")).toBeVisible();
+  expect(await width()).toBe(before);
 });
 
 test("stays inline in its sentence", async ({ page }) => {
@@ -273,6 +293,46 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
     return { first: first.getBoundingClientRect().top, last: last.getBoundingClientRect().top };
   });
   expect(lines.last).toBeGreaterThan(lines.first);
+  await value.hover();
+  const box = (await value.boundingBox())!;
+  const icon = (await value.locator(".kit-copy-value__icon").boundingBox())!;
+  expect(icon.x).toBeGreaterThanOrEqual(box.x);
+  expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
+  await value.click();
+  const check = value.locator(".kit-copy-value__icon .lucide-check");
+  await expect(check).toBeVisible();
+  const firstLine = await text.evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild!, 0);
+    range.setEnd(el.firstChild!, 1);
+    const rect = range.getBoundingClientRect();
+    return rect.top + rect.height / 2;
+  });
+  const iconBox = (await check.boundingBox())!;
+  expect(Math.abs(iconBox.y + iconBox.height / 2 - firstLine)).toBeLessThan(2);
+  await expect.poll(read).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+  await expect(
+    page.getByRole("button", { name: "Copy path: /tmp/example" }).locator(".kit-copy-value__value"),
+  ).toHaveCSS("white-space", "nowrap");
+});
+
+test("gives later lines of a wrapped value the icon's width", async ({ page }) => {
+  await gotoPage(page, "copy-value");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/CopyValue.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.style.width = "260px";
+    document.body.replaceChildren(host);
+    mountReactive(CopyValue, host, {
+      value: "0123456789abcdef".repeat(8),
+      label: "hash",
+      wrap: true,
+    });
+  });
+  const text = page.getByRole("button", { name: /Copy hash:/ }).locator(".kit-copy-value__value");
   const charactersPerLine = await text.evaluate((el) => {
     const node = el.firstChild!;
     const range = document.createRange();
@@ -285,31 +345,10 @@ test("wraps a long value with its icon inside the box", async ({ page, context }
     }
     return [...counts.values()];
   });
-  expect(Math.max(...charactersPerLine.slice(1))).toBeGreaterThan(charactersPerLine[0]!);
-  await value.hover();
-  const box = (await value.boundingBox())!;
-  const icon = (await value.locator(".kit-copy-value__icon").boundingBox())!;
-  expect(icon.x).toBeGreaterThanOrEqual(box.x);
-  expect(icon.x + icon.width).toBeLessThanOrEqual(box.x + box.width);
-  await value.click();
-  const label = value.locator(".kit-copy-value__feedback").getByText("Copied");
-  await expect(label).toBeVisible();
-  const firstLine = await text.evaluate((el) => {
-    const range = document.createRange();
-    range.setStart(el.firstChild!, 0);
-    range.setEnd(el.firstChild!, 1);
-    const rect = range.getBoundingClientRect();
-    return rect.top + rect.height / 2;
-  });
-  for (const box of [
-    (await value.locator(".kit-copy-value__icon").boundingBox())!,
-    (await label.boundingBox())!,
-  ])
-    expect(Math.abs(box.y + box.height / 2 - firstLine)).toBeLessThan(2);
-  await expect.poll(read).toBe("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
-  await expect(
-    page.getByRole("button", { name: "Copy path: /tmp/example" }).locator(".kit-copy-value__value"),
-  ).toHaveCSS("white-space", "nowrap");
+  // The last line holds whatever is left, so compare only full middle lines.
+  const middle = charactersPerLine.slice(1, -1);
+  expect(middle.length).toBeGreaterThan(0);
+  for (const count of middle) expect(count).toBeGreaterThan(charactersPerLine[0]!);
 });
 
 test("fits truncated and wrapped values in grid columns at 320px", async ({ page }) => {
