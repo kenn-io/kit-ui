@@ -120,4 +120,27 @@ test.describe("StructuredList", () => {
       });
     expect(minHeight).toBe("60px");
   });
+
+  // Row padding was a fixed 4px, so a row taller than its controls ignored
+  // the shared row padding.
+  test("a tall row takes the row padding above and below", async ({ page }) => {
+    await gotoPage(page, "structured-list");
+    const gaps = await page
+      .locator(".kit-structured-list")
+      .first()
+      .evaluate((list) => {
+        (list as HTMLElement).style.setProperty("--row-pad-block", "8px");
+        const summary = list.querySelector<HTMLElement>(".kit-structured-list-row__summary")!;
+        const tall = document.createElement("div");
+        tall.style.height = "80px";
+        summary.children[1]!.append(tall);
+        const box = summary.getBoundingClientRect();
+        const kids = [...summary.children].map((child) => child.getBoundingClientRect());
+        return {
+          top: Math.min(...kids.map((kid) => kid.top)) - box.top,
+          bottom: box.bottom - Math.max(...kids.map((kid) => kid.bottom)),
+        };
+      });
+    expect(gaps).toEqual({ top: 8, bottom: 8 });
+  });
 });

@@ -214,7 +214,7 @@ table, sheet, or dialog.
 | `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset            |
 | `--card-pad-inline`   | 16px                                       | Their inline inset, and the Modal header and body                     |
 | `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                                 |
-| `--row-pad-block`     | 6px                                        | A table cell's block padding                                          |
+| `--row-pad-block`     | 6px                                        | A table cell's block padding, and a StructuredList row's              |
 | `--row-pad-inline`    | 10px                                       | A table cell's inline padding                                         |
 | `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row, worked out in the row                           |
 | `--row-gap`           | 8px                                        | Between controls in a row, Card parts, a Modal footer                 |

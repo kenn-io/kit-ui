@@ -118,7 +118,7 @@
     /* Worked out here, so it follows a control height or row padding set
        anywhere above the list. */
     min-height: var(--row-min-height, calc(var(--control-height) + 2 * var(--row-pad-block)));
-    padding: var(--space-2) var(--space-5);
+    padding: var(--row-pad-block) var(--space-5);
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
     line-height: 1.25;
