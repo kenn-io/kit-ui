@@ -34,6 +34,24 @@ test("announces copy failure", async ({ page }) => {
   await expect(value.locator("..").getByRole("status")).toHaveText("Couldn't copy");
 });
 
+test("shows the failure label beside a wrapped value", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    document.execCommand = () => false;
+  });
+  await gotoPage(page, "copy-value");
+  const value = page.getByTestId("wrapped-value").getByRole("button");
+  const title = await value.getAttribute("title");
+  const bounds = await value.boundingBox();
+  await value.click();
+  await expect(value.locator(".kit-copy-value__feedback").getByText("Couldn't copy")).toBeVisible();
+  await expect(value.locator(".kit-copy-value__icon .lucide-copy")).toBeVisible();
+  await expect(value).toHaveAttribute("title", title!);
+  expect(await value.boundingBox()).toEqual(bounds);
+});
+
 test("stays inline in its sentence", async ({ page }) => {
   await gotoPage(page, "copy-value");
   const project = page.getByRole("button", { name: /Copy project:/ }).first();
