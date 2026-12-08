@@ -565,6 +565,29 @@ export function checkHandRolledCodeBlock(source) {
   return findings;
 }
 
+/** Commands beside copy controls can use the shared row. */
+const COPY_CODE = String.raw`<(?<tag>code|pre)\b[^>]*>(?:(?!<(?:code|pre)\b|<\/\k<tag>\s*>)[\s\S])*<\/\k<tag>\s*>`;
+const COPY_ATTRS = String.raw`(?:[^>{]|\{[^{}]*\})*`;
+const COPY_CONTROL = String.raw`(?:<CopyButton\b${COPY_ATTRS}\/>|<(?<btn>Button|button)\b${COPY_ATTRS}(?:\blabel=["']Copy["']${COPY_ATTRS}\/>|\b(?:aria-label|ariaLabel)=["']Copy[^"']*["']${COPY_ATTRS}\/>|>\s*Copy\s*<\/\k<btn>\s*>))`;
+const COPY_PATTERNS = [
+  new RegExp(String.raw`${COPY_CODE}\s*${COPY_CONTROL}`, "g"),
+  new RegExp(String.raw`${COPY_CONTROL}\s*${COPY_CODE}`, "g"),
+];
+
+export function checkHandRolledCopyCommand(source) {
+  const code = blankComments(source);
+  const lines = new Set();
+  for (const pattern of COPY_PATTERNS) {
+    for (const match of code.matchAll(pattern)) lines.add(lineOfIndex(source, match.index));
+  }
+  return [...lines].map((line) => ({
+    rule: "hand-rolled-copy-command",
+    line,
+    message:
+      "code beside a copy button — use CopyCommand (or CopyValue inside a sentence, CodeBlock for a file excerpt) from @kenn-io/kit-ui",
+  }));
+}
+
 /** Hand-rolled empty/placeholder states duplicate EmptyState. `missing-data`
  * is the name such a block often has for a whole page. */
 export function checkHandRolledEmptyState(source) {
@@ -1923,6 +1946,7 @@ export const ALL_RULES = {
   "hand-rolled-card": checkHandRolledCard,
   "hand-rolled-status-bar": checkHandRolledStatusBar,
   "hand-rolled-code-block": checkHandRolledCodeBlock,
+  "hand-rolled-copy-command": checkHandRolledCopyCommand,
   "hand-rolled-empty-state": checkHandRolledEmptyState,
   "hand-rolled-icon-button": checkHandRolledIconButton,
   "hand-rolled-image-preview": checkHandRolledImagePreview,

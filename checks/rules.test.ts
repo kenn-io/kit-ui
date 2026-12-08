@@ -1606,3 +1606,37 @@ describe("rounded-side-stripe", () => {
     expect(checkSource(src, "app.css", rule)).toHaveLength(1);
   });
 });
+
+describe("hand-rolled-copy-command", () => {
+  test.each([
+    "<code>git status</code><CopyButton />",
+    "<code>git status</code><CopyButton onclick={() => copy()} />",
+    "<CopyButton /><code>git status</code>",
+    "<pre>git status</pre><Button>Copy</Button>",
+    '<code>x</code><Button label="Copy" />',
+    '<code>x</code><button aria-label="Copy command" />',
+    "<code>x</code><Button onclick={() => copy()}>Copy</Button>",
+  ])("flags %s", (source) => {
+    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(1);
+  });
+  test.each([
+    '<CopyCommand command="git status" />',
+    '<CodeBlock code="git status" />',
+    "<p>See <code>git status</code> for details.</p><div><CopyButton /></div>",
+    "<code>id</code><Button>Copy of settings</Button>",
+    '<code>x</code><Button label="Copy">Go</Button>',
+  ])("allows %s", (source) => {
+    expect(checkSource(source, "Example.svelte", ["hand-rolled-copy-command"])).toHaveLength(0);
+  });
+  test("ignores commented-out markup and reports active markup on its line", () => {
+    const source = [
+      "<!-- <code>git status</code><CopyButton /> -->",
+      "<!--",
+      "  <pre>git log</pre><Button>Copy</Button>",
+      "-->",
+      "<code>git diff</code><CopyButton />",
+    ].join("\n");
+    const findings = checkSource(source, "Example.svelte", ["hand-rolled-copy-command"]);
+    expect(findings.map((finding) => finding.line)).toEqual([5]);
+  });
+});

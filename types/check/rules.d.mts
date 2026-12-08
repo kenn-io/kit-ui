@@ -159,6 +159,11 @@ export function checkHandRolledCodeBlock(source: any): {
     line: number;
     message: string;
 }[];
+export function checkHandRolledCopyCommand(source: any): {
+    rule: string;
+    line: any;
+    message: string;
+}[];
 /** Hand-rolled empty/placeholder states duplicate EmptyState. `missing-data`
  * is the name such a block often has for a whole page. */
 export function checkHandRolledEmptyState(source: any): {
@@ -463,6 +468,7 @@ export const ALL_RULES: {
     "hand-rolled-card": typeof checkHandRolledCard;
     "hand-rolled-status-bar": typeof checkHandRolledStatusBar;
     "hand-rolled-code-block": typeof checkHandRolledCodeBlock;
+    "hand-rolled-copy-command": typeof checkHandRolledCopyCommand;
     "hand-rolled-empty-state": typeof checkHandRolledEmptyState;
     "hand-rolled-icon-button": typeof checkHandRolledIconButton;
     "hand-rolled-image-preview": typeof checkHandRolledImagePreview;

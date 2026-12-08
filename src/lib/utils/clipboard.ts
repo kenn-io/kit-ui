@@ -10,8 +10,9 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 
   // Legacy fallback for non-secure contexts (HTTP over LAN, SSH tunnels).
+  const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const textarea = document.createElement("textarea");
   try {
-    const textarea = document.createElement("textarea");
     textarea.value = text;
     textarea.style.position = "fixed";
     textarea.style.left = "-9999px";
@@ -19,10 +20,11 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.style.opacity = "0";
     document.body.appendChild(textarea);
     textarea.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(textarea);
-    return ok;
+    return document.execCommand("copy");
   } catch {
     return false;
+  } finally {
+    textarea.remove();
+    focused?.focus({ preventScroll: true });
   }
 }
