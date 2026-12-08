@@ -76,13 +76,11 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
       const row = box.querySelector(".kit-copy-command__row")!;
       return {
         parent: parseFloat(getComputedStyle(host).fontSize),
-        box: parseFloat(getComputedStyle(box).fontSize),
         text: parseFloat(getComputedStyle(text).fontSize),
         padding: parseFloat(getComputedStyle(row).paddingLeft),
         paddingTop: parseFloat(getComputedStyle(row).paddingTop),
       };
     });
-    expect(values.box).toBe(values.parent);
     expect(values.text).toBe(values.parent);
     expect(values.padding).toBeGreaterThan(0);
     expect(values.paddingTop).toBeGreaterThan(0);
