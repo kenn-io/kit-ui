@@ -58,15 +58,13 @@
 </DemoSection>
 
 <DemoSection title="Text size" code={'<CopyCommand command="roborev review" />'}>
-  <div class="text-sizes">
-    <div data-testid="small-command" class="text-sizes__row" style="font-size: var(--font-size-sm)">
-      <span class="text-sizes__label">Small text</span>
-      <CopyCommand command="roborev review" />
-    </div>
-    <div data-testid="body-command" class="text-sizes__row" style="font-size: var(--font-size-md)">
-      <span class="text-sizes__label">Body text</span>
-      <CopyCommand command="roborev review" />
-    </div>
+  <div data-testid="small-command" style="font-size: var(--font-size-sm)">
+    <div style="color: var(--text-muted)">Small text</div>
+    <CopyCommand command="roborev review" />
+  </div>
+  <div data-testid="body-command" style="font-size: var(--font-size-md)">
+    <div style="color: var(--text-muted)">Body text</div>
+    <CopyCommand command="roborev review" />
   </div>
 </DemoSection>
 
@@ -79,31 +77,3 @@
     <CopyCommand command="git status" />
   </div>
 </DemoSection>
-
-<style>
-  .text-sizes {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-
-  .text-sizes__row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-
-  .text-sizes__label {
-    color: var(--text-muted);
-  }
-
-  @media (max-width: 640px) {
-    .text-sizes__row {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: var(--space-1);
-    }
-  }
-</style>

@@ -142,8 +142,10 @@
           aria-hidden="true"
         >
           {#if flashes.get(key) === false}<CircleAlertIcon
-              size="1em"
-            />{:else if copied.has(key)}<CheckIcon size="1em" />{:else}<CopyIcon size="1em" />{/if}
+              size="0.75em"
+            />{:else if copied.has(key)}<CheckIcon size="0.75em" />{:else}<CopyIcon
+              size="0.75em"
+            />{/if}
         </span>
       </div>
     {/each}
@@ -168,7 +170,7 @@
   .kit-copy-command__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: 0.25em 0 0.25em 0.375em;
+    padding: 0.125em 0 0.125em 0.375em;
     line-height: 1.5;
     cursor: pointer;
   }
@@ -205,7 +207,7 @@
   }
   .kit-copy-command__status {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     width: 1em;
     height: 1.5em;
     align-items: center;

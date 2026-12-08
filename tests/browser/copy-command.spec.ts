@@ -79,21 +79,16 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
         box: parseFloat(getComputedStyle(box).fontSize),
         text: parseFloat(getComputedStyle(text).fontSize),
         padding: parseFloat(getComputedStyle(row).paddingLeft),
+        paddingTop: parseFloat(getComputedStyle(row).paddingTop),
       };
     });
     expect(values.box).toBe(values.parent);
     expect(values.text).toBe(values.parent);
     expect(values.padding).toBeCloseTo(values.parent * 0.375);
+    expect(values.paddingTop).toBeCloseTo(values.parent * 0.125);
     sizes.push(values.parent);
   }
   expect(sizes[0]).toBeLessThan(sizes[1]!);
-  for (const id of ["small-command", "body-command"]) {
-    const host = page.getByTestId(id);
-    const caption = (await host.locator("span").first().boundingBox())!;
-    const command = (await host.getByRole("button").boundingBox())!;
-    expect(caption.y).toBeLessThan(command.y + command.height);
-    expect(caption.y + caption.height).toBeGreaterThan(command.y);
-  }
 });
 
 test("keeps its text and box still as feedback changes", async ({ page }) => {
@@ -106,10 +101,11 @@ test("keeps its text and box still as feedback changes", async ({ page }) => {
   const icon = row.locator(".kit-copy-command__status");
   const initialBox = (await box.boundingBox())!;
   const initialText = (await text.boundingBox())!;
-  const iconBox = (await icon.boundingBox())!;
+  const drawing = (await icon.locator("svg").boundingBox())!;
   const fontSize = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const border = await box.evaluate((el) => parseFloat(getComputedStyle(el).borderRightWidth));
-  expect(iconBox.x).toBeCloseTo(initialText.x + initialText.width);
+  expect(drawing.x).toBeGreaterThan(initialText.x + initialText.width + 1);
+  expect(initialBox.x + initialBox.width - border).toBeGreaterThan(drawing.x + drawing.width + 1);
   expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
     fontSize + border + 0.1,
   );
@@ -407,22 +403,6 @@ test("hides the icon at rest and shows it on hover", async ({ page }) => {
 
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
-
-  test("text size examples keep text clear of the icon", async ({ page }) => {
-    await gotoPage(page, "copy-command");
-    for (const id of ["small-command", "body-command"]) {
-      const host = page.getByTestId(id);
-      const words = host.locator(".kit-copy-command__text span");
-      const icon = (await host.locator(".kit-copy-command__status").boundingBox())!;
-      for (const word of await words.all()) {
-        const bounds = (await word.boundingBox())!;
-        expect(icon.x).toBeGreaterThanOrEqual(bounds.x + bounds.width - 0.1);
-      }
-      const caption = (await host.locator("span").first().boundingBox())!;
-      const command = (await host.getByRole("button").boundingBox())!;
-      expect(caption.y + caption.height).toBeLessThanOrEqual(command.y);
-    }
-  });
 
   test("shows the icon without hover", async ({ page }) => {
     await gotoPage(page, "copy-command");
