@@ -229,3 +229,59 @@ test("a control two wrappers deep centers on the row's text", async ({ page }) =
     );
   for (const offset of await textOffsets(page)) expect(Math.abs(offset)).toBeLessThan(1);
 });
+
+// A row's text followed a large control, but a standard control in another
+// cell kept the plain padding and sat above it.
+test("large and standard controls in one row share a center", async ({ page }) => {
+  const offset = await page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /build-linux-01/ })
+    .evaluate((tr) => {
+      const buttons = [...tr.querySelectorAll<HTMLElement>(".kit-button")];
+      const standard = buttons[0]!.cloneNode(true) as HTMLElement;
+      for (const button of buttons) button.classList.replace("kit-button--md", "kit-button--lg");
+      const cell = document.createElement("td");
+      cell.className = tr.querySelector("td")!.className;
+      cell.append(standard);
+      tr.append(cell);
+      const center = (element: Element) => {
+        const box = element.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      return center(standard) - center(buttons[0]!);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// The table didn't count a date range picker as a control.
+test("a label beside a date range picker centers on it", async ({ page }) => {
+  const offset = await page
+    .getByRole("table", { name: "Retention" })
+    .locator("tbody tr")
+    .first()
+    .evaluate((tr) => {
+      const range = document.createRange();
+      range.selectNodeContents(tr.querySelector("td")!.firstChild!);
+      const line = range.getBoundingClientRect();
+      const trigger = tr.querySelector(".kit-date-range-picker__trigger")!.getBoundingClientRect();
+      return line.top + line.height / 2 - (trigger.top + trigger.height / 2);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// Rows without controls keep the table's middle alignment, as before the
+// control geometry.
+test("a text-only row keeps one-line cells centered beside a wrapped one", async ({ page }) => {
+  const offset = await jobs(page)
+    .getByRole("row", { name: /#412/ })
+    .evaluate((tr) => {
+      const cells = tr.querySelectorAll("td");
+      cells[1]!.append(document.createElement("br"), "second line");
+      const row = tr.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cells[0]!.firstChild!);
+      const line = range.getBoundingClientRect();
+      return line.top + line.height / 2 - (row.top + row.height / 2);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});

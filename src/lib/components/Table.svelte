@@ -232,8 +232,7 @@
     box-shadow: var(--shadow-raised, none);
   }
 
-  /* Cells read from the top, so a cell that wraps starts on the row's first
-   * line. A text cell drops by --row-text-offset, which centers its first
+  /* A text cell drops by --row-text-offset, which centers its first
    * line on a control in the same row; a cell that starts with a control
    * takes the plain row padding, and a small control drops by half the
    * difference to center on the full-height ones. A text cell's bottom
@@ -253,7 +252,6 @@
           )
       )
       var(--row-pad-inline);
-    vertical-align: top;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
     border-bottom: 1px solid var(--edge-divider);
@@ -272,6 +270,8 @@
               .kit-filter-dropdown,
               .kit-typeahead,
               .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker,
               .kit-row-control
             ),
           > :first-child:not(.kit-button, .kit-icon-button)
@@ -283,7 +283,9 @@
               .kit-menu__trigger,
               .kit-filter-dropdown,
               .kit-typeahead,
-              .kit-copy-btn
+              .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker
             ),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
@@ -295,8 +297,37 @@
               .kit-menu__trigger,
               .kit-filter-dropdown,
               .kit-typeahead,
-              .kit-copy-btn
+              .kit-copy-btn,
+              .kit-date-range-picker,
+              .kit-date-picker
             )
+        )
+    ) {
+    /* A full-height control drops by however far the row's text offset
+     * exceeds its own, so it centers on the text of a large-control row. */
+    padding-block: calc(
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) -
+            max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+        )
+    );
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child:is(.kit-button--lg, .kit-text-input--lg),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--lg, .kit-text-input--lg),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--lg, .kit-text-input--lg)
         )
     ) {
     padding-block: var(--row-pad-block);
@@ -345,11 +376,39 @@
             .kit-filter-dropdown,
             .kit-typeahead,
             .kit-copy-btn,
+            .kit-date-range-picker,
+            .kit-date-picker,
             .kit-row-control
           )
         )
     ) {
     --row-text-offset: 0px;
+  }
+
+  /* In a row with controls, cells read from the top, so a cell that wraps
+   * starts on the row's first line, level with the controls. Rows without
+   * one keep the table's own alignment. */
+  .kit-table
+    :global(
+      tbody
+        > tr:where(
+          :has(
+            .kit-button,
+            .kit-icon-button,
+            .kit-select-dropdown,
+            .kit-text-input,
+            .kit-menu__trigger,
+            .kit-filter-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-date-range-picker,
+            .kit-date-picker,
+            .kit-row-control
+          )
+        )
+        > td
+    ) {
+    vertical-align: top;
   }
 
   .kit-table :global(tbody > tr:has(.kit-button--lg, .kit-text-input--lg)) {

@@ -127,17 +127,19 @@ it sticking to the page; use `overflow: clip` there.
 
 ## Rows with controls
 
-Body cells read from the top, so a cell that wraps starts on the row's first
-line. In a row that holds a control (Button, IconButton, TextInput,
-SelectDropdown, Typeahead, CopyButton, a menu trigger, or FilterDropdown),
-each text cell drops its first line by `--row-text-offset`, which centers it
-on the row's controls, and a `sm` control drops to center on that same line. A
-control counts as the first thing in its cell, or inside up to two wrappers,
-such as a menu trigger in an actions group. A one-line row is then `--control-height`
-plus two `--row-pad-block`. The offset resolves in the cell, so it follows a
+In a row that holds a control (Button, IconButton, TextInput, SelectDropdown,
+Typeahead, CopyButton, DatePicker, DateRangePicker, a menu trigger, or
+FilterDropdown), body cells read from the top, so a cell that wraps starts on
+the row's first line. Each text cell drops its first line by
+`--row-text-offset`, which centers it on the row's controls, and a `sm`
+control drops to center on that same line. A control counts as the first
+thing in its cell, or inside up to two wrappers, such as a menu trigger in an
+actions group. A one-line row is then `--control-height` plus two
+`--row-pad-block`. The offset resolves in the cell, so it follows a
 `--control-height` set on any ancestor, and a row with an `lg` Button or
-TextInput centers on `--control-height-lg`. A row with no control keeps the
-plain row padding, even beside rows that have one.
+TextInput centers on `--control-height-lg`, with standard controls dropping to
+match. A row with no control keeps the plain row padding and the table's own
+vertical alignment, even beside rows that have one.
 
 A control an app draws itself counts once its wrapper carries
 `kit-row-control`, which also keeps a small button inside it at the plain row

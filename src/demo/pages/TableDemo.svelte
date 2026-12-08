@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { Button, Chip, Table, TableHeaderCell, TableSort } from "../../lib/index.js";
+  import {
+    Button,
+    Chip,
+    DateRangePicker,
+    Table,
+    TableHeaderCell,
+    TableSort,
+    type RangeSelection,
+  } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   interface Job {
@@ -66,6 +74,8 @@
     { name: (runner) => runner.name, status: (runner) => runner.status },
     { key: "name" },
   );
+
+  let retention = $state.raw<RangeSelection>({ mode: "relative", days: 30 });
 
   const longJobs: Job[] = Array.from({ length: 30 }, (_, i) => {
     const base = jobs[i % jobs.length]!;
@@ -167,6 +177,34 @@
           </td>
         </tr>
       {/each}
+    </Table>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Fields in rows"
+  description="A field counts as a control too: the label beside a date range picker centers on it."
+  code={`<Table ariaLabel="Retention" unsorted>
+  {#snippet header()}
+    <TableHeaderCell label="Setting" />
+    <TableHeaderCell label="Window" />
+  {/snippet}
+  <tr>
+    <td>Keep sessions from</td>
+    <td><DateRangePicker {selection} onSelect={(sel) => (selection = sel)} /></td>
+  </tr>
+</Table>`}
+>
+  <div class="table-host">
+    <Table ariaLabel="Retention" unsorted>
+      {#snippet header()}
+        <TableHeaderCell label="Setting" />
+        <TableHeaderCell label="Window" />
+      {/snippet}
+      <tr>
+        <td>Keep sessions from</td>
+        <td><DateRangePicker selection={retention} onSelect={(sel) => (retention = sel)} /></td>
+      </tr>
     </Table>
   </div>
 </DemoSection>
