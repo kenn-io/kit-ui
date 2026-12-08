@@ -265,8 +265,7 @@
   // width its longest word needs; the sidebar adds the edge around the panel.
   // With overlay scrollbars, scrolling takes 0px of layout width.
   function measureFit(): number | null {
-    const scroller = panel?.parentElement;
-    if (!panel || !scroller || !inline) return null;
+    if (!panel || !inline) return null;
     const { width } = panel.style;
     const around = inline.getBoundingClientRect().width - panel.getBoundingClientRect().width;
     panel.style.width = "min-content";
@@ -412,6 +411,7 @@
   let flyoutLeft = $state(0);
   let flyoutHeight = $state(0);
   let panel = $state<HTMLElement | null>(null);
+  let scroller = $state<HTMLElement | null>(null);
 
   const flyoutY = $derived(
     Math.max(
@@ -516,7 +516,11 @@
       if (target === document) {
         // A page scroll moves the rail unless it is already stuck at the top.
         if (openItem) place(openItem);
-      } else if (target instanceof Element && panel && target.contains(panel)) {
+      } else if (
+        target instanceof Element &&
+        panel &&
+        (target === scroller || target.contains(panel))
+      ) {
         if (openItem && hasKeyboardFocus(openItem)) place(openItem);
         else closeFlyout();
       }
@@ -585,61 +589,69 @@
     bind:this={panel}
   >
     <div class="kit-app-sidebar__brand">{@render brand({ rail, drawer: inDrawer })}</div>
-    <div class="kit-app-sidebar__nav">
-      {#each groups as group, index (index)}
-        <div class={["kit-app-sidebar__group", group.end && "kit-app-sidebar__group--end"]}>
-          {#if group.label !== null && !rail}
-            <span class="kit-app-sidebar__group-label" aria-hidden="true">{group.label}</span>
-          {/if}
-          <ul class="kit-app-sidebar__sections" aria-label={group.label ?? undefined}>
-            {#each group.sections as section (section.id)}
-              {@const current = location.section === section.id}
-              {@const Icon = iconOf(section)}
-              <li
-                onpointerenter={(event) => pointerEntered(section, event.currentTarget)}
-                onpointerleave={(event) => pointerLeft(section, event.currentTarget)}
-                onfocusin={(event) => openFlyout(section, event.currentTarget)}
-                onfocusout={(event) => focusLeft(section, event.currentTarget, event.relatedTarget)}
-              >
-                <a
-                  class="kit-app-sidebar__section"
-                  href={section.href}
-                  aria-current={sectionCurrent(section)}
+    <!-- Only the sections scroll; the brand and the footer stay in view. -->
+    <div
+      class="kit-app-sidebar__scroll"
+      bind:this={scroller}
+      {@attach overlayScrollbars({ axis: "both", host: panel })}
+    >
+      <div class="kit-app-sidebar__nav">
+        {#each groups as group, index (index)}
+          <div class={["kit-app-sidebar__group", group.end && "kit-app-sidebar__group--end"]}>
+            {#if group.label !== null && !rail}
+              <span class="kit-app-sidebar__group-label" aria-hidden="true">{group.label}</span>
+            {/if}
+            <ul class="kit-app-sidebar__sections" aria-label={group.label ?? undefined}>
+              {#each group.sections as section (section.id)}
+                {@const current = location.section === section.id}
+                {@const Icon = iconOf(section)}
+                <li
+                  onpointerenter={(event) => pointerEntered(section, event.currentTarget)}
+                  onpointerleave={(event) => pointerLeft(section, event.currentTarget)}
+                  onfocusin={(event) => openFlyout(section, event.currentTarget)}
+                  onfocusout={(event) =>
+                    focusLeft(section, event.currentTarget, event.relatedTarget)}
                 >
-                  <Icon size={16} aria-hidden="true" />
-                  <span class={[rail && "kit-sr-only"]}>{section.label}</span>
-                </a>
-                {#if !rail && current}
-                  {@render viewList(section, current)}
-                {/if}
-                {#if rail && openSection === section.id}
-                  <!-- A flyout without views only repeats the link's name, so
-                       assistive tech skips it. -->
-                  {@const titleOnly = section.viewRuns.length === 0}
-                  <div
-                    class={[
-                      "kit-app-sidebar__flyout kit-popover-card",
-                      titleOnly && "kit-app-sidebar__flyout--title",
-                    ]}
-                    role={titleOnly ? undefined : "group"}
-                    aria-label={titleOnly ? undefined : section.label}
-                    aria-hidden={titleOnly ? "true" : undefined}
-                    style:top="{flyoutY}px"
-                    style:left="{flyoutLeft}px"
-                    bind:offsetHeight={flyoutHeight}
-                    {@attach overlayScrollbars({ axis: "both" })}
+                  <a
+                    class="kit-app-sidebar__section"
+                    href={section.href}
+                    aria-current={sectionCurrent(section)}
                   >
-                    <span class="kit-app-sidebar__flyout-title" aria-hidden="true"
-                      >{section.label}</span
-                    >
+                    <Icon size={16} aria-hidden="true" />
+                    <span class={[rail && "kit-sr-only"]}>{section.label}</span>
+                  </a>
+                  {#if !rail && current}
                     {@render viewList(section, current)}
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        </div>
-      {/each}
+                  {/if}
+                  {#if rail && openSection === section.id}
+                    <!-- A flyout without views only repeats the link's name, so
+                       assistive tech skips it. -->
+                    {@const titleOnly = section.viewRuns.length === 0}
+                    <div
+                      class={[
+                        "kit-app-sidebar__flyout kit-popover-card",
+                        titleOnly && "kit-app-sidebar__flyout--title",
+                      ]}
+                      role={titleOnly ? undefined : "group"}
+                      aria-label={titleOnly ? undefined : section.label}
+                      aria-hidden={titleOnly ? "true" : undefined}
+                      style:top="{flyoutY}px"
+                      style:left="{flyoutLeft}px"
+                      bind:offsetHeight={flyoutHeight}
+                      {@attach overlayScrollbars({ axis: "both" })}
+                    >
+                      <span class="kit-app-sidebar__flyout-title" aria-hidden="true"
+                        >{section.label}</span
+                      >
+                      {@render viewList(section, current)}
+                    </div>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/each}
+      </div>
     </div>
     {#if footer || !inDrawer}
       <div class="kit-app-sidebar__footer">
@@ -704,10 +716,7 @@
         : `${fullWidth}px`}
     bind:this={inline}
   >
-    <div
-      class="kit-app-sidebar__scroll"
-      {@attach overlayScrollbars({ axis: "both", host: inline })}
-    >
+    <div class="kit-app-sidebar__frame" {@attach overlayScrollbars({ axis: "both", host: inline })}>
       {@render panelContent(false)}
     </div>
     <div class="kit-app-sidebar__rem" aria-hidden="true" {@attach remResized}></div>
@@ -754,11 +763,10 @@
     pointer-events: none;
   }
 
-  .kit-app-sidebar__scroll {
-    /* Contains absolutely positioned content such as .kit-sr-only labels.
-       Without it they take the sticky sidebar as their box, escape this
-       scroller, and make the page as tall as the whole navigation. */
-    position: relative;
+  /* Holds the panel at the sidebar's height, beside the resize handle. It
+   * scrolls only in a window too short for the brand, the footer and a few
+   * section rows; then the whole panel scrolls, as one column. */
+  .kit-app-sidebar__frame {
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -804,16 +812,47 @@
   .kit-app-sidebar__drawer-surface {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    height: 100%;
   }
 
+  /* The panel fills the sidebar's height and never scrolls: the brand and
+   * the footer keep their place, and only the sections scroll between them. */
   .kit-app-sidebar__panel {
+    --kit-app-sidebar-pad-start: var(--space-4);
+    --kit-app-sidebar-pad-end: calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px));
     box-sizing: border-box;
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
     gap: var(--space-5);
-    padding: 0 calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px)) var(--space-5) var(--space-4);
+    padding: 0 var(--kit-app-sidebar-pad-end) var(--space-5) var(--kit-app-sidebar-pad-start);
+  }
+
+  .kit-app-sidebar__brand,
+  .kit-app-sidebar__footer {
+    flex: none;
+  }
+
+  /* The scroller reaches out to the panel's sides and a little past the gaps
+   * above and below it, then pads back by the same amount. The rows stay
+   * where they were, and focus rings on the first, last and edge rows keep
+   * room to draw instead of being clipped. The position contains absolutely
+   * positioned content such as .kit-sr-only labels; without it they escape
+   * the scroller and make the page as tall as the whole navigation. */
+  .kit-app-sidebar__scroll {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    /* Room for three rows before the whole panel scrolls instead. A fixed
+     * floor, because the row token may be a unitless 0 that calc() rejects. */
+    min-height: 6.75rem;
+    margin: calc(-1 * var(--space-3)) calc(-1 * var(--kit-app-sidebar-pad-end))
+      calc(-1 * var(--space-3)) calc(-1 * var(--kit-app-sidebar-pad-start));
+    padding: var(--space-3) var(--kit-app-sidebar-pad-end) var(--space-3)
+      var(--kit-app-sidebar-pad-start);
+    overflow-y: auto;
   }
 
   /* As tall as a TopBar and flush with the top, so a brand lines up with a
@@ -827,7 +866,7 @@
     padding-inline: var(--space-2);
   }
 
-  /* The nav takes the panel's free height, so an end group can sit at its
+  /* The nav takes the scroller's free height, so an end group can sit at its
    * bottom, just above the footer. */
   .kit-app-sidebar__nav {
     display: flex;
@@ -950,7 +989,8 @@
   }
 
   .kit-app-sidebar__panel--rail {
-    padding-inline: var(--kit-app-sidebar-edge, 0px) 0;
+    --kit-app-sidebar-pad-start: var(--kit-app-sidebar-edge, 0px);
+    --kit-app-sidebar-pad-end: 0px;
   }
 
   .kit-app-sidebar__panel--rail .kit-app-sidebar__brand {
@@ -1011,6 +1051,10 @@
     .kit-app-sidebar__views > li {
       display: grid;
       grid-template-rows: minmax(44px, auto);
+    }
+
+    .kit-app-sidebar__scroll {
+      min-height: calc(3 * 44px);
     }
 
     .kit-app-sidebar__bar :global(.kit-app-sidebar__menu),

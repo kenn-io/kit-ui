@@ -174,6 +174,101 @@ test("a rail in a short window keeps its labels inside its own scroller", async 
   expect(await sidebar(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
+test("in a short window only the sections scroll; the brand and footer stay in view", async ({
+  page,
+}) => {
+  const regions = (root: Locator) =>
+    root.evaluate((element) => {
+      const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+      const scroll = element.querySelector<HTMLElement>(".kit-app-sidebar__scroll")!;
+      return {
+        brandTop: box(".kit-app-sidebar__brand").top,
+        footerBottom: box(".kit-app-sidebar__footer").bottom,
+        overflows: scroll.scrollHeight > scroll.clientHeight,
+      };
+    });
+  const scrollSections = (root: Locator) =>
+    root
+      .locator(".kit-app-sidebar__scroll")
+      .evaluate((element) => element.scrollBy(0, element.scrollHeight));
+
+  for (const width of [1440, 1100]) {
+    await open(page, "home", width, 300);
+    const before = await regions(sidebar(page));
+    expect(before.overflows, `sections overflow at ${width}px`).toBe(true);
+    expect(before.footerBottom, `footer in view at ${width}px`).toBeLessThanOrEqual(300);
+    await scrollSections(sidebar(page));
+    expect(await scroller(page).evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await regions(sidebar(page)), `regions after scrolling at ${width}px`).toEqual(before);
+    expect(await sidebar(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  }
+
+  await open(page, "home", 600, 300);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const drawer = page.getByRole("dialog", { name: "Navigation" });
+  const before = await regions(drawer);
+  expect(before.overflows).toBe(true);
+  expect(before.footerBottom).toBeLessThanOrEqual(300);
+  await scrollSections(drawer);
+  expect(await regions(drawer)).toEqual(before);
+  expect(await drawer.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("in a window too short for the sections, the whole panel scrolls with their scrollbar", async ({
+  page,
+}) => {
+  const trackInside = () =>
+    sidebar(page).evaluate((root) => {
+      const area = root.querySelector(".kit-app-sidebar__scroll")!.getBoundingClientRect();
+      // The sections' track, not the track of a flyout the hover opened.
+      const track = [...root.querySelectorAll(".kit-app-sidebar__panel > .kit-scrollbar--y")]
+        .map((element) => element.getBoundingClientRect())
+        .find((box) => box.height > 0);
+      return track !== undefined && track.top >= area.top && track.bottom <= area.bottom;
+    });
+  for (const [width, sidebarAt] of [
+    [1440, 240],
+    [1100, 56],
+  ] as const) {
+    await open(page, "home", width, 150);
+    await expect.poll(() => sidebarWidth(page)).toBe(sidebarAt);
+    const frame = page.locator(".kit-app-sidebar__frame");
+    const overflowBefore = await frame.evaluate((element) => element.scrollHeight);
+    // Hovering the sections shows their scrollbar track. The pointer leaves
+    // first, or it may already sit there from the last width and never enter.
+    await page.mouse.move(width - 1, 1);
+    await scroller(page).hover();
+    await expect.poll(trackInside, { message: `track shown at ${width}px` }).toBe(true);
+    // Scrolling the whole panel carries the track along with the sections.
+    await frame.evaluate(
+      (element) =>
+        new Promise<void>((resolve) => {
+          element.scrollTop = element.scrollHeight;
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    expect(await frame.evaluate((element) => element.scrollTop), `at ${width}px`).toBeGreaterThan(
+      0,
+    );
+    expect(await trackInside(), `track inside the sections at ${width}px`).toBe(true);
+    expect(await frame.evaluate((element) => element.scrollHeight), `at ${width}px`).toBe(
+      overflowBefore,
+    );
+  }
+});
+
+test("the sections keep room for rows when the row height token is zero", async ({ page }) => {
+  // Too short for the brand, the footer and the sections, so the sections
+  // sit at their minimum height.
+  await open(page, "home", 1440, 150);
+  await page.evaluate(() => document.documentElement.style.setProperty("--nav-item-height", "0"));
+  const { room, row } = await scroller(page).evaluate((element) => ({
+    room: element.clientHeight,
+    row: element.querySelector(".kit-app-sidebar__section")!.getBoundingClientRect().height,
+  }));
+  expect(room).toBeGreaterThanOrEqual(3 * row);
+});
+
 test("each width band shows its own sidebar", async ({ page }) => {
   await open(page, "home", 1440);
   expect(await sidebarWidth(page)).toBe(240);
@@ -495,8 +590,13 @@ test("a keyboard-focused flyout moves with its icon when the rail scrolls", asyn
   await tabTo(page, settings);
   await expect(flyout(page)).toBeVisible();
 
+  // Focus may already have scrolled the sections to bring Settings into view.
+  const start = await scroller(page).evaluate((element) => {
+    element.scrollTop = 0;
+    return element.scrollTop;
+  });
   await scroller(page).evaluate((element) => element.scrollBy(0, 40));
-  expect(await scroller(page).evaluate((element) => element.scrollTop)).toBe(40);
+  expect(await scroller(page).evaluate((element) => element.scrollTop)).toBe(start + 40);
   await expect(flyout(page)).toBeVisible();
   await expect
     .poll(async () => {
@@ -681,8 +781,14 @@ async function wordsFit(page: Page, width: number): Promise<boolean> {
       return box.width === 0 ? Number.NEGATIVE_INFINITY : box.right;
     };
     const walker = document.createTreeWalker(panel, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    // The section scroller reaches into the panel's padding on purpose, so
+    // focus rings at its edges have room, and its overlay scrollbar track
+    // floats over that padding; only the text and rows must fit.
+    const scroll = panel.querySelector(".kit-app-sidebar__scroll");
     let fits = true;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node === scroll) continue;
+      if (node instanceof Element && node.closest(".kit-scrollbar")) continue;
       const end = right(node);
       for (let box = node.parentElement; box && panel.contains(box); box = box.parentElement) {
         const style = getComputedStyle(box);
