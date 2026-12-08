@@ -221,6 +221,13 @@
     z-index: 1;
   }
 
+  /* A sticky header creates a z-index: 1 stacking context that would trap an
+   * open header tooltip or popover behind tbody layers and overlay scrollbars
+   * (z-index: 3). Lift the header while an overlay is open inside it. */
+  .kit-table--sticky thead:has(:global(.kit-tooltip), :global(.kit-popover-card)) {
+    z-index: var(--z-tooltip);
+  }
+
   /* A header stuck to a padded page scroller would stop below the padding,
    * with rows showing above it; the app offsets that padding. */
   .kit-table-wrapper--page > .kit-table-viewport > .kit-table--sticky thead {

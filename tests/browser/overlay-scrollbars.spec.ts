@@ -1016,3 +1016,73 @@ test("a host-mounted track that stops showing no longer stretches the page aroun
   await expect(track).toHaveAttribute("data-visible", "false");
   await expect.poll(() => outer.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
+
+test("hovering a nested popover card does not keep the enclosing overlay scrollbar visible", async ({
+  page,
+}) => {
+  await gotoPage(page, "scroll-box");
+  await page.evaluate(async () => {
+    const { overlayScrollbars } = await import("/src/lib/utils/overlay-scrollbars.ts");
+    const host = document.createElement("div");
+    host.id = "nested-popover-host";
+    host.style.cssText =
+      "position:fixed;top:40px;left:40px;width:300px;height:200px;z-index:2000;background:var(--bg-surface)";
+    const viewport = document.createElement("div");
+    viewport.id = "nested-popover-viewport";
+    viewport.style.cssText = "height:100%;overflow-y:auto";
+    const content = document.createElement("div");
+    content.style.height = "800px";
+    const popover = document.createElement("div");
+    popover.id = "nested-popover-card";
+    popover.className = "kit-popover-card";
+    popover.style.cssText =
+      "position:fixed;top:60px;left:180px;width:240px;height:140px;z-index:var(--z-popover);background:var(--bg-popover)";
+    content.append(popover);
+    viewport.append(content);
+    host.append(viewport);
+    document.body.append(host);
+    overlayScrollbars({ axis: "y", host })(viewport);
+  });
+
+  const track = page.locator('#nested-popover-host > [data-kit-scrollbar="y"]');
+  await page.mouse.move(100, 100);
+  await expect(track).toHaveAttribute("data-visible", "true");
+
+  // Moving into the descendant popover card stops hovering the outer scroller.
+  await page.mouse.move(260, 120);
+  await expect(track).toHaveAttribute("data-visible", "false");
+
+  // Moving back onto the outer scroller shows its scrollbar again.
+  await page.mouse.move(100, 100);
+  await expect(track).toHaveAttribute("data-visible", "true");
+});
+
+test("sticky table header lifts an open header tooltip above the table overlay scrollbar", async ({
+  page,
+}) => {
+  await gotoPage(page, "table");
+  const table = page.getByRole("table", { name: "Scrollable jobs" });
+  const wrapper = table.locator("xpath=ancestor::div[contains(@class, 'kit-table-wrapper')]");
+
+  await wrapper.hover();
+  await expect(wrapper.locator('[data-kit-scrollbar="y"]')).toHaveAttribute("data-visible", "true");
+
+  // Inject an open .kit-tooltip inside the sticky thead overlapping the right-edge
+  // vertical scrollbar track and verify thead lifts above z-index: 3.
+  const hitTooltip = await wrapper.evaluate((frame) => {
+    const thead = frame.querySelector("thead")!;
+    const th = thead.querySelector("th:last-child")!;
+    const frameRect = frame.getBoundingClientRect();
+    const tip = document.createElement("div");
+    tip.className = "kit-tooltip kit-popover-card";
+    tip.style.cssText = `position:fixed;top:${Math.round(frameRect.top + 48)}px;left:${Math.round(frameRect.right - 120)}px;width:130px;height:40px;z-index:var(--z-tooltip);background:var(--bg-popover)`;
+    th.append(tip);
+    const hit = document.elementFromPoint(frameRect.right - 5, frameRect.top + 60);
+    const theadZ = getComputedStyle(thead).zIndex;
+    tip.remove();
+    return { onTop: hit === tip, theadZ };
+  });
+
+  expect(hitTooltip.onTop).toBe(true);
+  expect(Number(hitTooltip.theadZ)).toBeGreaterThanOrEqual(1100);
+});

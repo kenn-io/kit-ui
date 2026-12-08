@@ -1917,6 +1917,316 @@ export function checkRoundedSideStripe(source, filename) {
   return findings;
 }
 
+/**
+ * A sticky or low-z positioned ancestor traps fixed popovers and tooltips
+ * inside its own stacking context, behind kit-ui overlay scrollbars
+ * (`z-index: 3`) and later siblings. Moving fixed headers outside scroll
+ * containers (flex column), raising `z-index` above 3, or lifting the sticky
+ * element with `:has(.kit-tooltip)` / `:has(.kit-popover-card)` avoids it.
+ */
+const FLOATING_OVERLAY_COMPONENTS = new Set([
+  "Typeahead",
+  "Menu",
+  "MenuContent",
+  "SelectDropdown",
+  "FilterDropdown",
+  "DateRangePicker",
+  "DatePicker",
+  "Tooltip",
+]);
+
+const HTML_VOID_ELEMENTS = new Set([
+  "area",
+  "base",
+  "br",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr",
+]);
+
+/** Replace `:global(...)` wrappers with their inner selector text. */
+function unwrapGlobalSelectors(selector) {
+  let out = "";
+  for (let i = 0; i < selector.length;) {
+    if (selector.startsWith(":global(", i)) {
+      let depth = 1;
+      let j = i + ":global(".length;
+      while (j < selector.length && depth > 0) {
+        if (selector[j] === "(") depth += 1;
+        else if (selector[j] === ")") depth -= 1;
+        j += 1;
+      }
+      out += unwrapGlobalSelectors(selector.slice(i + ":global(".length, j - 1));
+      i = j;
+    } else {
+      out += selector[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** Return the rightmost compound selector after the last top-level combinator. */
+function rightmostCompoundSelector(selector) {
+  const unwrapped = unwrapGlobalSelectors(selector).trim();
+  let depth = 0;
+  let bracket = 0;
+  let lastSplit = -1;
+  for (let i = 0; i < unwrapped.length; i += 1) {
+    const ch = unwrapped[i];
+    if (ch === "(") depth += 1;
+    else if (ch === ")" && depth > 0) depth -= 1;
+    else if (ch === "[") bracket += 1;
+    else if (ch === "]" && bracket > 0) bracket -= 1;
+    else if (depth === 0 && bracket === 0 && /[\s>+~]/.test(ch)) lastSplit = i;
+  }
+  return unwrapped.slice(lastSplit + 1).trim();
+}
+
+/** Parse one compound selector (including `:is(...)` / `:where(...)`) into
+ * alternative `{ tag, classes }` match requirements. */
+function compoundRequirements(compound, keepEmpty = false) {
+  let reqs = [{ tag: null, classes: [] }];
+  const addTag = (tag) => {
+    reqs = reqs
+      .filter((r) => r.tag === null || r.tag === tag)
+      .map((r) => ({ tag, classes: r.classes }));
+  };
+  const addClass = (cls) => {
+    reqs = reqs.map((r) => ({
+      tag: r.tag,
+      classes: r.classes.includes(cls) ? r.classes : [...r.classes, cls],
+    }));
+  };
+  const mergeAlternatives = (alts) => {
+    const next = [];
+    for (const base of reqs) {
+      for (const alt of alts) {
+        if (base.tag && alt.tag && base.tag !== alt.tag) continue;
+        const classes = [...base.classes];
+        for (const cls of alt.classes) if (!classes.includes(cls)) classes.push(cls);
+        next.push({ tag: base.tag ?? alt.tag, classes });
+      }
+    }
+    reqs = next;
+  };
+
+  for (let i = 0; i < compound.length;) {
+    const ch = compound[i];
+    if (ch === "[") {
+      const close = compound.indexOf("]", i + 1);
+      i = close < 0 ? compound.length : close + 1;
+    } else if (ch === ".") {
+      const m = /^\.([A-Za-z_-][\w-]*)/.exec(compound.slice(i));
+      if (m) {
+        addClass(m[1]);
+        i += m[0].length;
+      } else {
+        i += 1;
+      }
+    } else if (ch === ":") {
+      if (compound.startsWith(":is(", i) || compound.startsWith(":where(", i)) {
+        const prefixLen = compound.startsWith(":is(", i) ? 4 : 7;
+        let depth = 1;
+        let j = i + prefixLen;
+        while (j < compound.length && depth > 0) {
+          if (compound[j] === "(") depth += 1;
+          else if (compound[j] === ")") depth -= 1;
+          j += 1;
+        }
+        const inner = compound.slice(i + prefixLen, j - 1);
+        const alts = topLevelParts(inner, /,/).flatMap((part) =>
+          compoundRequirements(rightmostCompoundSelector(part), true),
+        );
+        if (alts.length) mergeAlternatives(alts);
+        i = j;
+      } else {
+        // Skip pseudo-elements / pseudo-classes (including functional ones like :has(...) or :not(...)).
+        const m = /^::?[A-Za-z-]+/.exec(compound.slice(i));
+        i += m ? m[0].length : 1;
+        if (compound[i] === "(") {
+          let depth = 1;
+          i += 1;
+          while (i < compound.length && depth > 0) {
+            if (compound[i] === "(") depth += 1;
+            else if (compound[i] === ")") depth -= 1;
+            i += 1;
+          }
+        }
+      }
+    } else if (i === 0 && /[A-Za-z]/.test(ch)) {
+      const m = /^[A-Za-z][A-Za-z0-9-]*/.exec(compound);
+      if (m) {
+        addTag(m[0].toLowerCase());
+        i += m[0].length;
+      } else {
+        i += 1;
+      }
+    } else {
+      i += 1;
+    }
+  }
+  return keepEmpty ? reqs : reqs.filter((r) => r.tag !== null || r.classes.length > 0);
+}
+
+/** Extract static class tokens from an HTML element's raw attribute string. */
+function elementClasses(attrs) {
+  const classes = new Set();
+  const parsed = parseAttrs(attrs);
+  const cls = parsed.get("class");
+  if (typeof cls === "string") {
+    const plain = literal(cls);
+    if (plain !== null) {
+      for (const token of plain.split(/\s+/)) if (token) classes.add(token);
+    } else {
+      // Handle array/conditional expressions like class={["a", cond && "b"]}.
+      for (const m of cls.matchAll(/(["'])([^"'\\]+)\1/g)) {
+        for (const token of m[2].split(/\s+/)) if (token) classes.add(token);
+      }
+    }
+  }
+  for (const name of parsed.keys()) {
+    if (name.startsWith("class:")) classes.add(name.slice("class:".length));
+  }
+  return classes;
+}
+
+/** Flag sticky or low-z positioned wrappers that trap Kit UI floating overlays
+ * behind overlay scrollbars (`z-index: 3`). */
+export function checkStickyPopoverTrap(source, filename) {
+  if (!filename.endsWith(".svelte")) return [];
+  const cssEntries = [];
+  let hasCandidateCss = false;
+  for (const { css } of styleBlocks(source, filename)) {
+    for (const rule of cssRulesWithNesting(blankComments(css))) {
+      const posMatch = /(?:^|;)\s*position\s*:\s*([^;]*)/i.exec(rule.body);
+      const zMatch = /(?:^|;)\s*z-index\s*:\s*([^;]*)/i.exec(rule.body);
+      if (!posMatch && !zMatch) continue;
+      const position = posMatch ? posMatch[1].trim().toLowerCase() : null;
+      const zIndex = zMatch ? zMatch[1].trim() : null;
+      const numericZ = zIndex !== null && /^-?\d+$/.test(zIndex) ? Number(zIndex) : null;
+      const hasTokenZ = zIndex !== null && /var\(--z-(?:popover|tooltip|overlay)\)/.test(zIndex);
+      if (position === "sticky" || (numericZ !== null && numericZ <= 3)) hasCandidateCss = true;
+
+      for (const rawSel of topLevelParts(rule.selector ?? "", /,/)) {
+        const selector = rawSel.trim();
+        if (!selector) continue;
+        const reqs = compoundRequirements(rightmostCompoundSelector(selector));
+        if (!reqs.length) continue;
+        const hasLift =
+          /:has\([^)]*(?:\.kit-tooltip|\.kit-popover-card)[^)]*\)/.test(selector) &&
+          (hasTokenZ || (numericZ !== null && numericZ >= 1000));
+        cssEntries.push({ reqs, position, zIndex, numericZ, hasTokenZ, hasLift });
+      }
+    }
+  }
+  if (!hasCandidateCss) return [];
+
+  // Blank out comments, <script>, and <style> blocks so only markup is scanned.
+  const blank = (text) => text.replace(/[^\n]/g, " ");
+  const markup = source
+    .replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, blank)
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, blank);
+
+  const findings = [];
+  const stack = [];
+  const evaluate = (el) => {
+    if (!el.hasPopover) return;
+    const matched = cssEntries.filter((entry) =>
+      entry.reqs.some(
+        (req) =>
+          (req.tag === null || req.tag === el.tag) &&
+          req.classes.every((cls) => el.classes.has(cls)),
+      ),
+    );
+    if (!matched.length) return;
+    if (matched.some((e) => e.hasLift)) return;
+    const sticky = matched.some((e) => e.position === "sticky");
+    const positioned = matched.some((e) => e.position !== null && e.position !== "static");
+    const hasTokenZ = matched.some((e) => e.hasTokenZ);
+    const numericZs = matched.map((e) => e.numericZ).filter((n) => n !== null);
+    const maxNumericZ = numericZs.length ? Math.max(...numericZs) : null;
+
+    const lowSticky = sticky && !hasTokenZ && (maxNumericZ === null || maxNumericZ <= 3);
+    const lowPositioned =
+      positioned && !sticky && !hasTokenZ && maxNumericZ !== null && maxNumericZ <= 3;
+    if (!lowSticky && !lowPositioned) return;
+
+    const reason = sticky
+      ? `sticky <${el.tag}> (${maxNumericZ === null ? "z-index: auto" : `z-index: ${maxNumericZ}`})`
+      : `positioned <${el.tag}> (z-index: ${maxNumericZ})`;
+    findings.push({
+      rule: "sticky-popover-trap",
+      line: lineOfIndex(source, el.index),
+      message: `${reason} traps ${[...el.popovers].join(", ")} behind overlay scrollbars (z-index: 3) — move the header outside its scroll container, raise z-index above 3, or lift it with :has(.kit-tooltip) / :has(.kit-popover-card) to var(--z-tooltip) / var(--z-popover)`,
+    });
+  };
+
+  for (let i = 0; i < markup.length;) {
+    if (markup[i] !== "<") {
+      i += 1;
+      continue;
+    }
+    const closeMatch = /^<\/([A-Za-z][\w.-]*)\s*>/.exec(markup.slice(i));
+    if (closeMatch) {
+      const tag = closeMatch[1].toLowerCase();
+      for (let s = stack.length - 1; s >= 0; s -= 1) {
+        if (stack[s].tag === tag) {
+          for (let k = stack.length - 1; k >= s; k -= 1) evaluate(stack.pop());
+          break;
+        }
+      }
+      i += closeMatch[0].length;
+      continue;
+    }
+    const openMatch = /^<([A-Za-z][\w.-]*)(?=[\s/>])/.exec(markup.slice(i));
+    if (!openMatch) {
+      i += 1;
+      continue;
+    }
+    const rawName = openMatch[1];
+    const end = tagEnd(markup, i + openMatch[0].length);
+    const attrs = markup.slice(i + openMatch[0].length, end - 1);
+    const selfClosing = attrs.trimEnd().endsWith("/");
+
+    if (FLOATING_OVERLAY_COMPONENTS.has(rawName)) {
+      for (const ancestor of stack) {
+        ancestor.hasPopover = true;
+        ancestor.popovers.add(rawName);
+      }
+      i = end;
+      continue;
+    }
+
+    if (/^[a-z]/.test(rawName)) {
+      const tag = rawName.toLowerCase();
+      const classes = elementClasses(attrs);
+      if (classes.has("kit-popover-card")) {
+        for (const ancestor of stack) {
+          ancestor.hasPopover = true;
+          ancestor.popovers.add(".kit-popover-card");
+        }
+      }
+      if (!selfClosing && !HTML_VOID_ELEMENTS.has(tag)) {
+        stack.push({ tag, classes, index: i, hasPopover: false, popovers: new Set() });
+      }
+    }
+    i = end;
+  }
+  while (stack.length) evaluate(stack.pop());
+
+  return findings;
+}
+
 /** Rules a kit-ui-check-ignore marker or --disable cannot turn off. */
 // unsorted-table-header has its own, explicit exception: <Table unsorted>.
 export const UNSUPPRESSIBLE_RULES = new Set([
@@ -1976,6 +2286,7 @@ export const ALL_RULES = {
   "local-debounce": checkLocalDebounce,
   "manual-color-scheme": checkManualColorScheme,
   "raw-z-index": checkRawZIndex,
+  "sticky-popover-trap": checkStickyPopoverTrap,
   "pinned-root-font-size": checkPinnedRootFontSize,
   "legacy-mobile-type": checkLegacyMobileType,
   "nonstandard-spacing": checkNonstandardSpacing,
