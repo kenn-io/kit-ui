@@ -25,7 +25,7 @@
 
 <DemoSection
   title="Wrapping"
-  description="Long commands wrap at spaces with a hanging indent. A word longer than the box breaks anywhere."
+  description="Long commands wrap at spaces. A word longer than the box breaks anywhere."
   code={"<CopyCommand command={longCommand} />"}
 >
   <div style="max-width: 380px">
@@ -42,10 +42,10 @@
 <DemoSection
   title="No wrap"
   description="Keep each command on one line and scroll sideways."
-  code={'<CopyCommand command={longCommand} wrap={false} width="fill" />'}
+  code={"<CopyCommand command={longCommand} wrap={false} />"}
 >
   <div style="max-width: 380px">
-    <CopyCommand command={longCommand} wrap={false} width="fill" />
+    <CopyCommand command={longCommand} wrap={false} />
   </div>
 </DemoSection>
 
@@ -54,6 +54,17 @@
   code={'<CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />'}
 >
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />
+</DemoSection>
+
+<DemoSection title="Text size" code={'<CopyCommand command="roborev review" />'}>
+  <div data-testid="small-command" style="font-size: var(--font-size-sm)">
+    <div style="color: var(--text-muted)">Small text</div>
+    <CopyCommand command="roborev review" />
+  </div>
+  <div data-testid="body-command" style="font-size: var(--font-size-md)">
+    <div style="color: var(--text-muted)">Body text</div>
+    <CopyCommand command="roborev review" />
+  </div>
 </DemoSection>
 
 <DemoSection title="Muted parent" code={'<CopyCommand command="git status" />'}>

@@ -3,6 +3,7 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import { copyToClipboard } from "../utils/clipboard.js";
   import { hasTextSelection } from "./copy-selection.js";
 
@@ -136,14 +137,15 @@
         <span
           class:active={flashes.has(key) || copied.has(key)}
           class:done={flashes.get(key) === true}
+          class:failed={flashes.get(key) === false}
           class="kit-copy-command__status"
           aria-hidden="true"
         >
-          <span class="kit-copy-command__status-content"
-            >{#if flashes.get(key) === false}{failedLabel}{:else if copied.has(key)}<CheckIcon
-                size={14}
-              />{#if flashes.has(key)}{copiedLabel}{/if}{:else}<CopyIcon size={14} />{/if}</span
-          >
+          {#if flashes.get(key) === false}<CircleAlertIcon
+              size="0.75em"
+            />{:else if copied.has(key)}<CheckIcon size="0.75em" />{:else}<CopyIcon
+              size="0.75em"
+            />{/if}
         </span>
       </div>
     {/each}
@@ -160,8 +162,7 @@
     border-radius: var(--radius-md);
     background: var(--bg-inset);
     overflow: hidden;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
+    font-family: monospace;
   }
   .kit-copy-command--fill {
     width: 100%;
@@ -169,8 +170,8 @@
   .kit-copy-command__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-5);
+    column-gap: 0.5em;
+    padding: 0.5em;
     line-height: 1.5;
     cursor: pointer;
   }
@@ -185,48 +186,36 @@
     outline-offset: -2px;
   }
   .kit-copy-command__text {
+    font-family: inherit;
+    font-size: inherit;
     color: var(--text-primary);
     min-width: 0;
     white-space: pre-wrap;
-    padding-left: 2ch;
-    text-indent: -2ch;
   }
   .kit-copy-command__text span {
     display: inline-block;
     max-width: 100%;
     overflow-wrap: anywhere;
-    text-indent: 0;
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;
     overflow-x: auto;
-    padding-left: 0;
-    text-indent: 0;
   }
   .kit-copy-command__status {
     display: flex;
-    justify-content: flex-end;
-    width: 64px;
-    gap: var(--space-1);
+    width: 0.75em;
+    height: 1.5em;
     align-items: center;
     align-self: start;
     justify-self: end;
-    min-height: calc(var(--font-size-sm) * 1.5);
     color: var(--text-muted);
     opacity: 0;
-    font-family: var(--font-sans);
-    font-size: var(--font-size-xs);
-  }
-  .kit-copy-command__status-content {
-    display: flex;
-    min-width: 0;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-1);
-    overflow-wrap: anywhere;
   }
   .kit-copy-command__status.done {
     color: var(--accent-green);
+  }
+  .kit-copy-command__status.failed {
+    color: var(--accent-red);
   }
   .kit-copy-command__status.active,
   .kit-copy-command__row:hover .kit-copy-command__status,

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { clipboardReader, gotoPage, setTheme } from "./helpers.js";
+import { clipboardReader, gotoPage, resolvedStyle, setTheme } from "./helpers.js";
 
 type Harness = {
   update: (props: Record<string, unknown>) => void;
@@ -66,6 +66,92 @@ const results = (page: Page) => page.evaluate(() => (window as unknown as Harnes
 const status = (page: Page, name: string) =>
   page.getByRole("button", { name: `Copy command: ${name}` }).locator(".kit-copy-command__status");
 
+test("renders monospace even when the parent font variable is proportional", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "iiiiiiii WWWWWWWW" }, "600px");
+  await page
+    .locator(".kit-copy-command")
+    .locator("..")
+    .evaluate((el) => (el as HTMLElement).style.setProperty("--font-mono", "sans-serif"));
+  const words = page.locator(".kit-copy-command__text span");
+  const narrow = (await words.nth(0).boundingBox())!;
+  const wide = (await words.nth(1).boundingBox())!;
+  expect(narrow.width).toBeCloseTo(wide.width, 0);
+});
+
+test("inherits surrounding text size and scales padding", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const sizes = [];
+  for (const id of ["small-command", "body-command"]) {
+    const values = await page.getByTestId(id).evaluate((host) => {
+      const box = host.querySelector(".kit-copy-command")!;
+      const text = box.querySelector("code")!;
+      const row = box.querySelector(".kit-copy-command__row")!;
+      return {
+        parent: parseFloat(getComputedStyle(host).fontSize),
+        text: parseFloat(getComputedStyle(text).fontSize),
+        padding: parseFloat(getComputedStyle(row).paddingLeft),
+        paddingTop: parseFloat(getComputedStyle(row).paddingTop),
+      };
+    });
+    expect(values.text).toBe(values.parent);
+    expect(values.padding).toBeGreaterThan(0);
+    expect(values.paddingTop).toBeGreaterThan(0);
+    sizes.push(values);
+  }
+  const [small, body] = sizes;
+  expect(small!.parent).toBeLessThan(body!.parent);
+  expect(small!.padding / small!.parent).toBeCloseTo(body!.padding / body!.parent);
+  expect(small!.paddingTop / small!.parent).toBeCloseTo(body!.paddingTop / body!.parent);
+});
+
+test("spaces the icon evenly from the text and border and stays still as feedback changes", async ({
+  page,
+}) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" }, "600px");
+  const row = page.getByRole("button", { name: "Copy command: git status" });
+  const box = page.locator(".kit-copy-command");
+  const text = row.locator("code");
+  const icon = row.locator(".kit-copy-command__status");
+  const initialBox = (await box.boundingBox())!;
+  const initialText = (await text.boundingBox())!;
+  const drawing = (await icon.locator("svg").boundingBox())!;
+  const metrics = await row.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      em: parseFloat(style.fontSize),
+      left: parseFloat(style.paddingLeft),
+      right: parseFloat(style.paddingRight),
+      top: parseFloat(style.paddingTop),
+      bottom: parseFloat(style.paddingBottom),
+      border: parseFloat(getComputedStyle(el.parentElement!).borderRightWidth),
+    };
+  });
+  const textRight = initialText.x + initialText.width;
+  const innerRight = initialBox.x + initialBox.width - metrics.border;
+  const gap = drawing.x - textRight;
+  expect(gap).toBeCloseTo(0.5 * metrics.em, 0);
+  expect(innerRight - drawing.x - drawing.width).toBeCloseTo(0.5 * metrics.em, 0);
+  expect(metrics.right).toBe(metrics.left);
+  expect(metrics.top).toBe(metrics.left);
+  expect(metrics.bottom).toBe(metrics.left);
+  await row.hover();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+  await row.click();
+  await settle(page, 0, true);
+  await expect(icon.locator("svg.lucide-check")).toBeVisible();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+  await row.click();
+  await settle(page, 1, false);
+  await expect(icon.locator("svg.lucide-circle-alert")).toBeVisible();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+});
+
 test("copies on Enter and Space and shows a check", async ({ page, context }) => {
   const read = await clipboardReader(page, context);
   await gotoPage(page, "copy-command");
@@ -122,13 +208,9 @@ test("failure says so and selects the command", async ({ page }) => {
   await gotoPage(page, "copy-command");
   const row = page.getByRole("button", { name: "Copy command: git add ." });
   await row.click();
-  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Couldn't copy");
+  await expect(row.locator(".kit-copy-command__status svg.lucide-circle-alert")).toBeVisible();
+  await expect(row.locator("..").getByRole("status")).toHaveText("Couldn't copy");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("git add .");
-  const feedback = row.locator(".kit-copy-command__status-content");
-  expect(await feedback.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const feedbackBox = (await feedback.boundingBox())!;
-  const rowBox = (await row.boundingBox())!;
-  expect(feedbackBox.y + feedbackBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
 });
 
 test("older copies leave the latest feedback intact", async ({ page }) => {
@@ -143,7 +225,7 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await settle(page, 0, false);
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
-  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(status(page, "first").locator("svg.lucide-circle-alert")).toBeVisible();
   await expect(status(page, "second")).toHaveClass(/active/);
   expect(await results(page)).toEqual(["second:true", "first:false"]);
 
@@ -154,7 +236,7 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await row.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
@@ -196,7 +278,7 @@ test("clears the copied mark when a later attempt fails after copying another it
   await second.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(status(page, "first").locator("svg.lucide-circle-alert")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
@@ -302,10 +384,26 @@ test("fits its text or fills a content-box parent", async ({ page }) => {
   await expect(parent).toHaveCSS("box-sizing", "content-box");
   const parentBounds = (await parent.boundingBox())!;
   expect((await box.boundingBox())!.width).toBeLessThan(parentBounds.width);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: "claude" }));
+  const row = page.locator(".kit-copy-command__row");
+  const rowHeight = (await row.boundingBox())!.height;
+  const lineHeight = await row.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  const padding = await row.evaluate(
+    (el) =>
+      parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom),
+  );
+  expect(rowHeight).toBeCloseTo(lineHeight + padding, 0);
+  await page.evaluate(() => (window as unknown as Harness).update({ command: "a".repeat(120) }));
+  expect((await box.boundingBox())!.width).toBeCloseTo(parentBounds.width, 0);
+  expect((await row.boundingBox())!.height).toBeGreaterThan(rowHeight);
   await page.evaluate(() => (window as unknown as Harness).update({ width: "fill" }));
   const bounds = (await box.boundingBox())!;
   expect(bounds.x).toBe(parentBounds.x);
   expect(bounds.width).toBe(parentBounds.width);
+  await page.evaluate(() => (window as unknown as Harness).update({ wrap: false }));
+  const text = row.locator("code");
+  expect(await text.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect((await row.boundingBox())!.height).toBeCloseTo(rowHeight, 0);
 });
 
 test("renders nothing for no commands and skips blank ones", async ({ page }) => {
@@ -357,21 +455,23 @@ test.describe("touch", () => {
   });
 });
 
-test("each row keeps its copied label for its own 1.5 seconds", async ({ page }) => {
+test("each row keeps its success color for its own 1.5 seconds", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "copy-command");
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   const first = page.getByRole("button", { name: "Copy command: git add ." });
   const second = page.getByRole("button", { name: "Copy command: git commit" });
+  const green = await resolvedStyle(page, "color", "var(--accent-green)");
+  const muted = await resolvedStyle(page, "color", "var(--text-muted)");
   await first.click();
-  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", green);
   await page.clock.runFor(1000);
   await second.click();
-  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
-  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(second.locator(".kit-copy-command__status")).toHaveCSS("color", green);
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", green);
   await page.clock.runFor(500);
-  await expect(first.locator(".kit-copy-command__status-content")).toBeEmpty();
-  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(first.locator(".kit-copy-command__status")).toHaveCSS("color", muted);
+  await expect(second.locator(".kit-copy-command__status")).toHaveCSS("color", green);
 });
 
 test("announces repeated copies of the same command", async ({ page }) => {
