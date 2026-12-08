@@ -593,7 +593,7 @@
     <div
       class="kit-app-sidebar__scroll"
       bind:this={scroller}
-      {@attach overlayScrollbars({ axis: "both", host: inDrawer ? panel : inline })}
+      {@attach overlayScrollbars({ axis: "both", host: panel })}
     >
       <div class="kit-app-sidebar__nav">
         {#each groups as group, index (index)}
@@ -845,8 +845,9 @@
     flex: 1 1 0;
     flex-direction: column;
     min-width: 0;
-    /* Room for a few rows before the whole panel scrolls instead. */
-    min-height: calc(3 * var(--nav-item-height));
+    /* Room for three rows before the whole panel scrolls instead. A fixed
+     * floor, because the row token may be a unitless 0 that calc() rejects. */
+    min-height: 6.75rem;
     margin: calc(-1 * var(--space-3)) calc(-1 * var(--kit-app-sidebar-pad-end))
       calc(-1 * var(--space-3)) calc(-1 * var(--kit-app-sidebar-pad-start));
     padding: var(--space-3) var(--kit-app-sidebar-pad-end) var(--space-3)
@@ -1050,6 +1051,10 @@
     .kit-app-sidebar__views > li {
       display: grid;
       grid-template-rows: minmax(44px, auto);
+    }
+
+    .kit-app-sidebar__scroll {
+      min-height: calc(3 * 44px);
     }
 
     .kit-app-sidebar__bar :global(.kit-app-sidebar__menu),
