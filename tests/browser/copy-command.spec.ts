@@ -102,12 +102,11 @@ test("keeps its text and box still as feedback changes", async ({ page }) => {
   const initialBox = (await box.boundingBox())!;
   const initialText = (await text.boundingBox())!;
   const drawing = (await icon.locator("svg").boundingBox())!;
-  const fontSize = await row.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const space = (await icon.boundingBox())!;
   const border = await box.evaluate((el) => parseFloat(getComputedStyle(el).borderRightWidth));
-  expect(drawing.x).toBeGreaterThan(initialText.x + initialText.width + 1);
-  expect(initialBox.x + initialBox.width - border).toBeGreaterThan(drawing.x + drawing.width + 1);
+  expect(space.width).toBeLessThanOrEqual(drawing.width + 0.1);
   expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
-    fontSize + border + 0.1,
+    drawing.width + border + 0.1,
   );
   await row.hover();
   expect(await box.boundingBox()).toEqual(initialBox);

@@ -208,7 +208,7 @@
   .kit-copy-command__status {
     display: flex;
     justify-content: center;
-    width: 1em;
+    width: 0.75em;
     height: 1.5em;
     align-items: center;
     align-self: start;
