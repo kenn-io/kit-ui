@@ -92,3 +92,14 @@ test("the trigger follows a scoped control height", async ({ page }) => {
   );
   expect((await trigger.boundingBox())!.height).toBe(40);
 });
+
+// The single-date trigger kept the button edge while the range trigger took
+// the field edge.
+test("the trigger takes the field edge", async ({ page }) => {
+  await gotoPage(page, "date-picker");
+  const trigger = page.locator(".kit-date-picker__trigger").first();
+  await trigger.evaluate((element) =>
+    element.parentElement!.style.setProperty("--edge-field", "rgb(255, 0, 0)"),
+  );
+  await expect(trigger).toHaveCSS("border-top-color", "rgb(255, 0, 0)");
+});

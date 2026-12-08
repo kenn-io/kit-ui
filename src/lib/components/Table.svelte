@@ -285,7 +285,8 @@
               .kit-typeahead,
               .kit-copy-btn,
               .kit-date-range-picker,
-              .kit-date-picker
+              .kit-date-picker,
+              .kit-row-control
             ),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
@@ -299,7 +300,8 @@
               .kit-typeahead,
               .kit-copy-btn,
               .kit-date-range-picker,
-              .kit-date-picker
+              .kit-date-picker,
+              .kit-row-control
             )
         )
     ) {
@@ -338,30 +340,15 @@
     :global(
       tbody
         td:has(
-          > :first-child:is(
-              .kit-button--sm,
-              .kit-icon-button--sm,
-              .kit-text-input--sm,
-              .kit-filter-dropdown
-            ),
+          > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
           > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(
-              .kit-button--sm,
-              .kit-icon-button--sm,
-              .kit-text-input--sm,
-              .kit-filter-dropdown
-            ),
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(
-              .kit-button--sm,
-              .kit-icon-button--sm,
-              .kit-text-input--sm,
-              .kit-filter-dropdown
-            )
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
         ):not(
           :has(
-            > .kit-row-control:first-child,
+            .kit-row-control,
             :is(.kit-button, .kit-icon-button, .kit-text-input):not(
               .kit-button--sm,
               .kit-icon-button--sm,
@@ -377,8 +364,8 @@
     /* A small control drops by the row's text offset plus half the gap
      * between one line and its own height, so it centers on the row's text
      * in a large-control row or under a scoped control height too. A cell
-     * that also holds a taller control, or whose first child is a full-height
-     * row control (kit-row-control), pads for that one instead. */
+     * that also holds a taller control, or a full-height row control
+     * (kit-row-control) around the small one, pads for that one instead. */
     padding-block: calc(
       var(--row-pad-block) +
         max(
@@ -388,6 +375,46 @@
               max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
             ) +
             (1lh - var(--control-height-sm)) / 2
+        )
+    );
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child.kit-filter-dropdown,
+          > :first-child:not(.kit-button, .kit-icon-button) > :first-child.kit-filter-dropdown,
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child.kit-filter-dropdown
+        ):not(
+          :has(
+            .kit-row-control,
+            :is(.kit-button, .kit-icon-button, .kit-text-input):not(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm
+            ),
+            .kit-select-dropdown,
+            .kit-typeahead,
+            .kit-date-range-picker,
+            .kit-date-picker
+          )
+        )
+    ) {
+    /* A FilterDropdown is small by default but follows a group's
+     * --kit-control-height, so it drops by the row's text offset plus half
+     * the gap between one line and its own height. */
+    padding-block: calc(
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) +
+            (1lh - var(--kit-control-height, var(--control-height-sm))) / 2
         )
     );
   }

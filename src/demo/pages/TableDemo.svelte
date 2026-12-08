@@ -2,6 +2,7 @@
   import {
     Button,
     Chip,
+    CopyButton,
     DateRangePicker,
     FilterDropdown,
     Table,
@@ -185,7 +186,7 @@
 
 <DemoSection
   title="Fields in rows"
-  description="Fields count as controls too: a label centers on the date range picker or filter beside it."
+  description="Fields count as controls too: a label centers on the date range picker, copy button, or filter beside it."
   code={`<Table ariaLabel="Retention" unsorted>
   {#snippet header()}
     <TableHeaderCell label="Setting" />
@@ -206,6 +207,10 @@
       <tr>
         <td>Keep sessions from</td>
         <td><DateRangePicker selection={retention} onSelect={(sel) => (retention = sel)} /></td>
+      </tr>
+      <tr>
+        <td>Retention policy ID</td>
+        <td><CopyButton text="retention-30d" /></td>
       </tr>
       <tr>
         <td>Sessions shown</td>

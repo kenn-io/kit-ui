@@ -179,9 +179,14 @@
      * table's border grid and scrolls away, leaving the stuck header without
      * its line. Nor is it a box-shadow, which a pinned (sticky) column's
      * edge shadow replaces, opening the header band under that column. */
-    position: relative;
     white-space: nowrap;
     user-select: none;
+  }
+
+  /* Anchors the rule. Zero specificity, so a consumer's class that pins the
+   * cell with position: sticky wins; a sticky cell anchors the rule too. */
+  :where(.kit-th) {
+    position: relative;
   }
 
   .kit-th::after {

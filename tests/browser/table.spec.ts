@@ -341,3 +341,80 @@ test("a label beside a filter dropdown centers on it", async ({ page }) => {
     });
   expect(Math.abs(offset)).toBeLessThan(1);
 });
+
+/** How far a Retention row's label sits from the center of `selector`. */
+async function retentionOffset(
+  page: import("@playwright/test").Page,
+  row: RegExp,
+  selector: string,
+): Promise<number> {
+  return page
+    .getByRole("table", { name: "Retention" })
+    .getByRole("row", { name: row })
+    .evaluate((tr, target) => {
+      const range = document.createRange();
+      range.selectNodeContents(tr.querySelector("td")!.firstChild!);
+      const line = range.getBoundingClientRect();
+      const box = tr.querySelector(target)!.getBoundingClientRect();
+      return line.top + line.height / 2 - (box.top + box.height / 2);
+    }, selector);
+}
+
+// A filter follows a group's local control height, but the table padded it
+// as a fixed small control.
+test("a filter centers on its label under a local control height", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Retention" })
+    .evaluate((table) => table.style.setProperty("--kit-control-height", "40px"));
+  const offset = await retentionOffset(page, /Sessions shown/, ".kit-filter-dropdown__btn");
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// The copy button was a fixed 26px while the table centered text on the
+// shared control height.
+test("a copy button centers on its label under a scoped control height", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Retention" })
+    .evaluate((table) => table.style.setProperty("--control-height", "40px"));
+  const offset = await retentionOffset(page, /Retention policy ID/, ".kit-copy-btn");
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// A marked app control counted only as a cell's direct child.
+test("a marked app control inside a wrapper centers on the row's text", async ({ page }) => {
+  const offset = await page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /build-linux-01/ })
+    .evaluate((tr) => {
+      const control = document.createElement("span");
+      control.className = "kit-row-control";
+      control.style.cssText = "display:inline-block;width:40px;height:var(--control-height)";
+      const wrapper = document.createElement("div");
+      wrapper.append(control);
+      const cell = document.createElement("td");
+      cell.append(wrapper);
+      tr.append(cell);
+      const range = document.createRange();
+      range.selectNodeContents(tr.querySelector("td")!.firstChild!);
+      const line = range.getBoundingClientRect();
+      const box = control.getBoundingClientRect();
+      return line.top + line.height / 2 - (box.top + box.height / 2);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// The header cell's own position outranked a consumer's single-class rule,
+// so a pinned header column stopped sticking.
+test("a consumer's sticky header class wins and the header rule still draws", async ({ page }) => {
+  const style = await jobs(page)
+    .getByRole("columnheader", { name: "ID" })
+    .evaluate((th) => {
+      const sheet = document.createElement("style");
+      sheet.textContent = ".pinned-column { position: sticky; left: 0; }";
+      document.head.append(sheet);
+      th.classList.add("pinned-column");
+      const rule = getComputedStyle(th, "::after");
+      return { position: getComputedStyle(th).position, rule: rule.height, content: rule.content };
+    });
+  expect(style).toEqual({ position: "sticky", rule: "1px", content: '""' });
+});

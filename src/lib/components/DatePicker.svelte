@@ -177,7 +177,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     border-radius: var(--radius-md);
     background: var(--bg-surface);
     color: var(--text-primary);

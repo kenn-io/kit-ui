@@ -34,9 +34,9 @@ layout's `gap`.
 
 ## Layout
 
-The actions share the title's row and center on its line, whatever sits above
-the title (`before`) or under it (`description`), so every page's controls land
-on the same line. Long titles wrap anywhere instead of overflowing.
+The text block and the actions sit on one row, with the actions aligned to the
+bottom of the text. When the row is too narrow for both, the actions wrap under
+the title. Long titles wrap anywhere instead of overflowing.
 
 The `trailing` snippet sits on the title's line, for a status chip or label,
 and wraps under the title when the line is full.

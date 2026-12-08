@@ -16,7 +16,7 @@ interface Props {
     before?: Snippet;
     /** Beside the title on its line, typically a status chip or label. */
     trailing?: Snippet;
-    /** Trailing controls or status, centered on the title's line. */
+    /** Trailing controls or status, aligned with the bottom of the title block. */
     actions?: Snippet;
 }
 declare const PageHeader: import("svelte").Component<Props, {}, "titleElement">;

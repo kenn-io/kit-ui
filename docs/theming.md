@@ -208,7 +208,7 @@ table, sheet, or dialog.
 
 | Token                 | Default                                    | Used for                                                   |
 | --------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `--control-height`    | `max(28px, 1.75rem)`                       | Button, IconButton, TextInput, SelectDropdown, Typeahead   |
+| `--control-height`    | `max(28px, 1.75rem)`                       | Buttons, fields, selects, date triggers, and CopyButton    |
 | `--control-height-sm` | `max(24px, 1.5rem)`                        | The `sm` size of those controls, and FilterDropdown        |
 | `--control-height-lg` | `max(36px, 2.25rem)`                       | The `lg` minimum (form fields)                             |
 | `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset |
@@ -239,7 +239,7 @@ reads a role should give the same fallback.
 | -------------------- | --------------------------------------- | --------------------------------------------------------------- |
 | `--edge-box`         | `--card-border`                         | A Card's outline                                                |
 | `--edge-divider`     | `--border-muted`                        | Rules between rows and sections, the AppSidebar's edges         |
-| `--edge-field`       | `--border-control`                      | Text fields, selects, typeaheads, the date range trigger        |
+| `--edge-field`       | `--border-control`                      | Text fields, selects, typeaheads, the date triggers             |
 | `--edge-control`     | `--border-default`                      | Buttons and outline icon buttons                                |
 | `--edge-control-off` | `--edge-field`, else `--border-control` | An unchecked checkbox or an off switch, whose edge is its shape |
 

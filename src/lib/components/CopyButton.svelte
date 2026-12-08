@@ -76,8 +76,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: var(--kit-control-height, var(--control-height));
+    height: var(--kit-control-height, var(--control-height));
     padding: 0;
     border: none;
     border-radius: var(--radius-sm, 4px);

@@ -28,11 +28,11 @@ test.describe("PageHeader", () => {
     const rows = async () =>
       page.getByTestId("page-with-back-link").evaluate((element) => {
         const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
-        const title = rect(".kit-page-header__title");
+        const text = rect(".kit-page-header__text");
         const actions = rect(".kit-page-header__actions");
         return {
-          actionsBelowText: actions.top >= title.bottom,
-          actionsRight: actions.left > title.left,
+          actionsBelowText: actions.top >= text.bottom,
+          actionsRight: actions.left > text.left,
         };
       });
 
@@ -44,39 +44,20 @@ test.describe("PageHeader", () => {
     expect(await rows()).toEqual({ actionsBelowText: true, actionsRight: false });
   });
 
-  // Actions once aligned with the bottom of the text block, so a back link or
-  // description moved them off the title's line.
-  test("actions center on the title's line", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoPage(page, "page-header");
-    for (const id of ["page-with-table", "page-with-back-link"]) {
-      const offset = await page.getByTestId(id).evaluate((element) => {
-        const center = (selector: string) => {
-          const rect = element.querySelector(selector)!.getBoundingClientRect();
-          return rect.top + rect.height / 2;
-        };
-        return center(".kit-page-header__title") - center(".kit-page-header__actions");
-      });
-      expect(Math.abs(offset)).toBeLessThan(1);
-    }
-  });
-
-  // Actions as wide as a pane took the whole row and left the title no width.
-  test("wide actions wrap in their column and leave the title room", async ({ page }) => {
+  // In a narrow pane the actions wrap under the text, so the title keeps the
+  // pane's width rather than a sliver beside them.
+  test("keeps a readable title in a 130px pane", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoPage(page, "page-header");
     const widths = await page.getByTestId("page-with-table").evaluate((host) => {
       const header = host.querySelector<HTMLElement>(".kit-page-header")!;
-      header.style.width = "480px";
-      const actions = header.querySelector(".kit-page-header__actions")!;
-      const button = actions.firstElementChild!;
-      for (let i = 0; i < 5; i++) actions.append(button.cloneNode(true));
+      header.style.width = "130px";
       return {
         header: header.getBoundingClientRect().width,
         title: header.querySelector(".kit-page-header__title-row")!.getBoundingClientRect().width,
       };
     });
-    expect(widths.title).toBeGreaterThan(widths.header * 0.3);
+    expect(widths.title).toBeGreaterThan(widths.header * 0.9);
   });
 
   test("renders the back link above the title and honors the heading level", async ({ page }) => {

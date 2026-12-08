@@ -18,7 +18,7 @@
     before?: Snippet;
     /** Beside the title on its line, typically a status chip or label. */
     trailing?: Snippet;
-    /** Trailing controls or status, centered on the title's line. */
+    /** Trailing controls or status, aligned with the bottom of the title block. */
     actions?: Snippet;
   }
 
@@ -68,42 +68,33 @@
 </header>
 
 <style>
-  /* The actions share the title's row and center on its line, whatever sits
-     above the title or under it, so every page's controls land on the same
-     line. The text wrapper steps aside so its parts join the header's grid;
-     margins rather than a row gap keep an absent part from leaving space.
-     Actions wider than 60% of the header wrap within their column, so the
-     title keeps room. */
   .kit-page-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(60%);
-    grid-template-areas:
-      "before before"
-      "title actions"
-      "description description";
-    align-items: center;
-    column-gap: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
     min-width: 0;
   }
 
   .kit-page-header__text {
-    display: contents;
+    display: grid;
+    flex: 1 1 auto;
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   .kit-page-header__before {
-    grid-area: before;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
-    margin-bottom: var(--space-2);
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
   }
 
   .kit-page-header__title-row {
-    grid-area: title;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -144,8 +135,7 @@
   }
 
   .kit-page-header__description {
-    grid-area: description;
-    margin: var(--space-2) 0 0;
+    margin: 0;
     max-width: 75ch;
     color: var(--text-secondary);
     font-size: var(--font-size-md);
@@ -153,31 +143,12 @@
   }
 
   .kit-page-header__actions {
-    grid-area: actions;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--space-4);
     min-width: 0;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
-  }
-
-  /* On a phone the actions take their own line under the text. */
-  @media (max-width: 640px) {
-    .kit-page-header {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        "before"
-        "title"
-        "description"
-        "actions";
-    }
-
-    .kit-page-header__actions {
-      justify-content: flex-start;
-      margin-top: var(--space-4);
-    }
   }
 </style>
