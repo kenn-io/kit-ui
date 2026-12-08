@@ -60,11 +60,11 @@
 <DemoSection title="Text size" code={'<CopyCommand command="roborev review" />'}>
   <div class="text-sizes">
     <div data-testid="small-command" class="text-sizes__row" style="font-size: var(--font-size-sm)">
-      <span class="text-sizes__label" style="font-size: var(--font-size-sm)">Small text</span>
+      <span class="text-sizes__label">Small text</span>
       <CopyCommand command="roborev review" />
     </div>
     <div data-testid="body-command" class="text-sizes__row" style="font-size: var(--font-size-md)">
-      <span class="text-sizes__label" style="font-size: var(--font-size-md)">Body text</span>
+      <span class="text-sizes__label">Body text</span>
       <CopyCommand command="roborev review" />
     </div>
   </div>
