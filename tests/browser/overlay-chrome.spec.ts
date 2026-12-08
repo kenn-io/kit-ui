@@ -112,19 +112,43 @@ test("a dark modal sits on the plain surface with the popover edge", async ({ pa
 test("an app can give dialogs their own frame edge without moving a popover's", async ({
   page,
 }) => {
+  const green = "rgb(10, 200, 30)";
   await gotoPage(page, "modal");
   await setTheme(page, { dark: true });
   const popoverEdge = await resolvedStyle(page, "border-top-color", "var(--border-popover)");
-  await page.evaluate(() =>
-    document.documentElement.style.setProperty("--border-modal", "rgb(10, 200, 30)"),
-  );
+
+  // Unset, the dialog follows --border-popover from the nearest container
+  // that sets it.
   await page.getByRole("button", { name: "Open modal", exact: true }).click();
-  const panel = page.locator(".kit-modal-panel");
-  await expect(panel).toHaveCSS("border-top-color", "rgb(10, 200, 30)");
-  await expect(panel.locator(".kit-modal-header")).toHaveCSS(
-    "border-top-color",
-    "rgb(10, 200, 30)",
-  );
+  let panel = page.locator(".kit-modal-panel");
+  await panel.evaluate((el, color) => {
+    el.parentElement!.parentElement!.style.setProperty("--border-popover", color);
+  }, green);
+  await expect(panel).toHaveCSS("border-top-color", green);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // Set on :root, it draws a danger dialog's frame, band edge, and footer
+  // rule, while a popover keeps its edge.
+  await page.evaluate((color) => {
+    for (const el of document.querySelectorAll<HTMLElement>("[style*='--border-popover']")) {
+      el.style.removeProperty("--border-popover");
+    }
+    document.documentElement.style.setProperty("--border-modal", color);
+  }, green);
+  await page.getByRole("button", { name: "Delete…", exact: true }).click();
+  panel = page.locator(".kit-modal-panel");
+  await expect(panel).toHaveCSS("border-top-color", green);
+  await expect(panel.locator(".kit-modal-footer")).toHaveCSS("border-top-color", green);
+  const tonedEdge = await panel.evaluate((el, color) => {
+    const probe = document.createElement("div");
+    probe.style.borderTopColor = `color-mix(in srgb, var(--kit-tone) 30%, ${color})`;
+    el.append(probe);
+    const resolved = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    return resolved;
+  }, green);
+  await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", tonedEdge);
 
   const popover = await page.evaluate(() => {
     const card = document.createElement("div");
@@ -135,7 +159,6 @@ test("an app can give dialogs their own frame edge without moving a popover's", 
     return color;
   });
   expect(popover).toBe(popoverEdge);
-  expect(popover).not.toBe("rgb(10, 200, 30)");
 });
 
 // A control's edge (a checkbox, radio, or text field, and the calendar's

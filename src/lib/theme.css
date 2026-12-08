@@ -351,7 +351,10 @@
  * ordinary selected fill, so the chosen option inside a popover (a date
  * preset, a mode tab) takes a stronger fill and edge. High contrast keeps
  * its strong default edge. A modal panel takes the rules scoped to the
- * popover card below, but fills with --bg-modal and edges with --border-modal. */
+ * popover card below, but fills with --bg-modal. Its frame and the rules on
+ * its header band and footer follow the popover edge unless an app sets
+ * --border-modal: the scrim already lifts a dialog off the page, so it can
+ * take a quieter edge than a popover. */
 @layer kit.tokens {
   :root {
     --bg-popover: var(--bg-surface);
@@ -383,15 +386,6 @@
 @layer kit.tokens {
   :root.dark {
     --bg-modal: var(--bg-surface);
-  }
-}
-
-/* A dialog's frame and the rules on its header band and footer. They follow
- * the popover edge unless an app sets them apart: the scrim already lifts a
- * dialog off the page, so it can take a quieter edge than a popover. */
-@layer kit.tokens {
-  :root {
-    --border-modal: var(--border-popover);
   }
 }
 
