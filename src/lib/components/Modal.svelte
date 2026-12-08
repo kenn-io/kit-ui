@@ -123,7 +123,8 @@
     z-index: var(--z-overlay);
   }
 
-  /* A modal is a transient floating surface, so it takes the popover edge.
+  /* A modal is a transient floating surface, so it takes --border-modal,
+   * falling back to the popover edge.
    * Its fill is --bg-modal: the popover surface in light, and the plain
    * surface in dark, where the scrim already sets it apart. */
   .kit-modal-panel {

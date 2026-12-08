@@ -149,6 +149,15 @@ test("an app can give dialogs their own frame edge without moving a popover's", 
     return resolved;
   }, green);
   await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", tonedEdge);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // A neutral dialog's header band draws its own edge in it too.
+  await page.getByRole("button", { name: "Open modal", exact: true }).click();
+  const header = page.locator(".kit-modal-panel .kit-modal-header");
+  for (const side of ["top", "left", "bottom"]) {
+    await expect(header).toHaveCSS(`border-${side}-color`, green);
+  }
 
   const popover = await page.evaluate(() => {
     const card = document.createElement("div");
