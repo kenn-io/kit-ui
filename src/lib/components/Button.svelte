@@ -209,7 +209,7 @@
      * with UA button chrome (black border, platform background). */
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--edge-control);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
     box-shadow: var(--shadow-raised, none);
     transition:
       background-color var(--transition-fast) var(--transition-ease, ease),
@@ -364,7 +364,7 @@
   .kit-button--outline.kit-button--neutral {
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--edge-control);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
   }
   .kit-button--outline.kit-button--neutral:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--bg-surface-hover);
@@ -390,7 +390,7 @@
   .kit-button--outline.kit-button--danger {
     background: var(--kit-button-fill);
     color: var(--text-secondary);
-    border: var(--border-width) solid var(--edge-control);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
   }
   .kit-button--outline.kit-button--danger:hover:not(:disabled, [aria-disabled="true"]) {
     background: color-mix(in srgb, var(--accent-red) 9%, var(--bg-surface));

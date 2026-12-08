@@ -77,7 +77,7 @@
     align-items: center;
     min-height: 32px;
     padding: 0 var(--space-5);
-    border-bottom: var(--border-width) solid var(--edge-divider);
+    border-bottom: var(--border-width) solid var(--edge-divider, var(--border-muted));
     color: var(--text-muted);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold, 600);

@@ -114,7 +114,8 @@ async function textOffsets(page: import("@playwright/test").Page): Promise<numbe
         )!;
         const range = document.createRange();
         range.selectNodeContents(text);
-        const line = range.getBoundingClientRect();
+        // The first line, in case the label wraps.
+        const line = range.getClientRects()[0]!;
         const button = tr.querySelector(".kit-button")!.getBoundingClientRect();
         return line.top + line.height / 2 - (button.top + button.height / 2);
       }),
@@ -284,4 +285,43 @@ test("a text-only row keeps one-line cells centered beside a wrapped one", async
       return line.top + line.height / 2 - (row.top + row.height / 2);
     });
   expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// Control heights were fixed px while text follows the reader's font size, so
+// at a larger root size the buttons outgrew the offset the text took.
+test("row labels center on their buttons at a 200% root font size", async ({ page }) => {
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  for (const offset of await textOffsets(page)) expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// The first control in a group decided the cell's padding, so a small button
+// ahead of a large one pushed the group below the row's text.
+test("a small then a large control in one group line up with the label", async ({ page }) => {
+  const offset = await page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /build-linux-01/ })
+    .evaluate((tr) => {
+      const [small, large] = [...tr.querySelectorAll<HTMLElement>(".kit-button")];
+      small!.classList.replace("kit-button--md", "kit-button--sm");
+      large!.classList.replace("kit-button--md", "kit-button--lg");
+      const range = document.createRange();
+      range.selectNodeContents(tr.querySelector("td")!.firstChild!);
+      const line = range.getBoundingClientRect();
+      const box = large!.getBoundingClientRect();
+      return line.top + line.height / 2 - (box.top + box.height / 2);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// Edge roles were resolved on :root, so a border token set on a table's
+// wrapper never reached its row dividers.
+test("a muted border set on a table's wrapper colors its row dividers", async ({ page }) => {
+  const color = await jobs(page).evaluate((table) => {
+    (table.closest(".table-host") as HTMLElement).style.setProperty(
+      "--border-muted",
+      "rgb(255, 0, 0)",
+    );
+    return getComputedStyle(table.querySelector("tbody td")!).borderBottomColor;
+  });
+  expect(color).toBe("rgb(255, 0, 0)");
 });

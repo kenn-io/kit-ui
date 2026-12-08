@@ -101,7 +101,7 @@
     border-radius: var(--radius-toggle, 999px);
     background: var(--border-default);
     /* Off, the track's edge carries its shape against the page or a card. */
-    box-shadow: inset 0 0 0 1px var(--edge-control-off);
+    box-shadow: inset 0 0 0 1px var(--edge-control-off, var(--edge-field, var(--border-control)));
     transition: background-color var(--transition-fast) var(--transition-ease, ease);
   }
 

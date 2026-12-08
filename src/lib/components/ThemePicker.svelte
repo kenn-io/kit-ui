@@ -149,7 +149,7 @@
 
   /* Hover takes the neutral strong edge; the accent marks only the choice. */
   .kit-theme-picker__option:hover {
-    border-color: var(--edge-control-off);
+    border-color: var(--edge-control-off, var(--edge-field, var(--border-control)));
   }
 
   /* Declared after :hover so the chosen card holds its tint. */

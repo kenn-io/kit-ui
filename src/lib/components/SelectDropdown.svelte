@@ -317,7 +317,7 @@
     height: var(--kit-select-dropdown-height);
     padding: 0 var(--kit-select-dropdown-px);
     background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--edge-field);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-select-dropdown-radius);
     color: var(--text-secondary);

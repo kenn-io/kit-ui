@@ -98,7 +98,7 @@
 <style>
   .kit-structured-list-row {
     min-width: 0;
-    border-bottom: var(--border-width) solid var(--edge-divider);
+    border-bottom: var(--border-width) solid var(--edge-divider, var(--border-muted));
   }
 
   .kit-structured-list-row:last-child {

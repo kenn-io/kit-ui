@@ -254,7 +254,7 @@
       var(--row-pad-inline);
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
-    border-bottom: 1px solid var(--edge-divider);
+    border-bottom: 1px solid var(--edge-divider, var(--border-muted));
   }
 
   .kit-table
@@ -322,14 +322,15 @@
     :global(
       tbody
         td:has(
-          > :first-child:is(.kit-button--lg, .kit-text-input--lg),
+          > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg),
           > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(.kit-button--lg, .kit-text-input--lg),
+            > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(.kit-button--lg, .kit-text-input--lg)
+            > :nth-child(n):is(.kit-button--lg, .kit-text-input--lg)
         )
     ) {
+    /* A large control anywhere in the cell's group sets its padding. */
     padding-block: var(--row-pad-block);
   }
 
@@ -343,13 +344,27 @@
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
-        ):not(:has(> .kit-row-control:first-child))
+        ):not(
+          :has(
+            > .kit-row-control:first-child,
+            :is(.kit-button, .kit-icon-button, .kit-text-input):not(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm
+            ),
+            .kit-select-dropdown,
+            .kit-typeahead,
+            .kit-filter-dropdown,
+            .kit-date-range-picker,
+            .kit-date-picker
+          )
+        )
     ) {
     /* A small control drops by the row's text offset plus half the gap
      * between one line and its own height, so it centers on the row's text
      * in a large-control row or under a scoped control height too. A cell
-     * whose first child is a full-height row control (kit-row-control) keeps
-     * the plain row padding, though a small button sits inside it. */
+     * that also holds a taller control, or whose first child is a full-height
+     * row control (kit-row-control), pads for that one instead. */
     padding-block: calc(
       var(--row-pad-block) +
         max(

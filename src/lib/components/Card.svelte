@@ -149,13 +149,13 @@
     --kit-card-shadow: none;
   }
 
-  /* --edge-box (theme.css) is the box edge every sheet shares. By default it
-   * is --card-border: midway between the muted and default borders in light,
+  /* --edge-box, when an app sets it, is the box edge every sheet shares.
+   * Unset, the card takes --card-border: midway between the muted and default borders in light,
    * where the surface sits close to the page and a muted edge vanished, and
    * the muted border in dark. */
   .kit-card--default {
     --kit-card-bg: var(--bg-surface);
-    --kit-card-border: var(--edge-box);
+    --kit-card-border: var(--edge-box, var(--card-border));
     --kit-card-radius: var(--radius-md);
     --kit-card-shadow: none;
   }
@@ -297,7 +297,7 @@
 
   .kit-card__footer {
     min-width: 0;
-    border-top: 1px solid var(--edge-divider);
+    border-top: 1px solid var(--edge-divider, var(--border-muted));
     padding-top: var(--row-gap);
   }
 

@@ -33,7 +33,7 @@
 
   .kit-settings-section__header {
     padding: var(--card-pad-block) var(--card-pad-inline);
-    border-bottom: 1px solid var(--edge-divider);
+    border-bottom: 1px solid var(--edge-divider, var(--border-muted));
   }
 
   .kit-settings-section__title {

@@ -208,9 +208,9 @@ table, sheet, or dialog.
 
 | Token                 | Default                                    | Used for                                                   |
 | --------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `--control-height`    | 28px                                       | Button, IconButton, TextInput, SelectDropdown, Typeahead   |
-| `--control-height-sm` | 24px                                       | The `sm` size of those controls, and FilterDropdown        |
-| `--control-height-lg` | 36px                                       | The `lg` minimum (form fields)                             |
+| `--control-height`    | `max(28px, 1.75rem)`                       | Button, IconButton, TextInput, SelectDropdown, Typeahead   |
+| `--control-height-sm` | `max(24px, 1.5rem)`                        | The `sm` size of those controls, and FilterDropdown        |
+| `--control-height-lg` | `max(36px, 2.25rem)`                       | The `lg` minimum (form fields)                             |
 | `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset |
 | `--card-pad-inline`   | 16px                                       | Their inline inset, and the Modal header and body          |
 | `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                      |
@@ -226,18 +226,22 @@ A table cell reads `--row-text-offset` to drop its text onto the row's
 controls; it defaults to half of `--control-height` minus one line, worked out
 in the cell (see [Table](components/table.md#rows-with-controls)).
 
-Edges take one strength per role. Each defaults to an existing border token,
-and is declared again on `.kit-popover-card` and `.kit-modal-panel`, so it
-resolves against the stepped borders there. An app that picks other sources
-sets them on the same selector list.
+Control heights grow with the reader's text size, so a label stays inside its
+control at a larger font, and never drop below today's px.
 
-| Token                | Default            | Used for                                                        |
-| -------------------- | ------------------ | --------------------------------------------------------------- |
-| `--edge-box`         | `--card-border`    | A Card's outline                                                |
-| `--edge-divider`     | `--border-muted`   | Rules between rows and sections, the AppSidebar's edges         |
-| `--edge-field`       | `--border-control` | Text fields, selects, typeaheads, the date range trigger        |
-| `--edge-control`     | `--border-default` | Buttons and outline icon buttons                                |
-| `--edge-control-off` | `--edge-field`     | An unchecked checkbox or an off switch, whose edge is its shape |
+Edges take one strength per role. kit-ui leaves the roles unset: each
+component falls back to an existing border token where it reads the role, so
+a border token set on any ancestor (a popover, a dialog, a wrapper) still
+reaches it. An app sets a role to pick another source; CSS of its own that
+reads a role should give the same fallback.
+
+| Token                | Default                                 | Used for                                                        |
+| -------------------- | --------------------------------------- | --------------------------------------------------------------- |
+| `--edge-box`         | `--card-border`                         | A Card's outline                                                |
+| `--edge-divider`     | `--border-muted`                        | Rules between rows and sections, the AppSidebar's edges         |
+| `--edge-field`       | `--border-control`                      | Text fields, selects, typeaheads, the date range trigger        |
+| `--edge-control`     | `--border-default`                      | Buttons and outline icon buttons                                |
+| `--edge-control-off` | `--edge-field`, else `--border-control` | An unchecked checkbox or an off switch, whose edge is its shape |
 
 ## Interaction conventions
 

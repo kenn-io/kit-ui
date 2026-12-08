@@ -860,7 +860,7 @@
     gap: 4px;
     padding: var(--typeahead-control-padding, 0 8px);
     background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--edge-field);
+    border: var(--border-width) solid var(--edge-field, var(--border-control));
     box-shadow: var(--shadow-raised, none);
     border-radius: var(--radius-sm);
     font-family: inherit;

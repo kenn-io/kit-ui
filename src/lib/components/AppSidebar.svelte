@@ -779,7 +779,7 @@
     gap: var(--space-4);
     min-height: var(--header-height);
     padding-inline: var(--space-5);
-    border-bottom: 1px solid var(--edge-divider);
+    border-bottom: 1px solid var(--edge-divider, var(--border-muted));
     background: var(--bg-sidebar, var(--bg-surface));
   }
 
@@ -792,7 +792,7 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-right: 1px solid var(--edge-divider);
+    border-right: 1px solid var(--edge-divider, var(--border-muted));
     background: var(--bg-sidebar, var(--bg-surface));
     color: var(--text-primary);
   }

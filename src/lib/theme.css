@@ -48,9 +48,10 @@
  * instead of styling each table or sheet. */
 @layer kit.tokens {
   :root {
-    --control-height: 28px;
-    --control-height-sm: 24px;
-    --control-height-lg: 36px;
+    /* Controls grow with the reader's text size, never below today's px. */
+    --control-height: max(28px, 1.75rem);
+    --control-height-sm: max(24px, 1.5rem);
+    --control-height-lg: max(36px, 2.25rem);
     --card-pad-block: 12px;
     --card-pad-inline: 16px;
     --card-pad-compact: 8px 12px;
@@ -60,25 +61,6 @@
     --field-gap: 4px;
     --section-gap: 16px;
     --group-gap: 24px;
-  }
-}
-
-/* Edge roles: a box's outline, the hairline between rows, a field's edge,
- * and a button's edge. They are declared again on each surface that steps
- * its borders (the popover card and, in dark, the modal panel), so they
- * resolve against that surface's borders. An app that picks other sources
- * sets them on the same selector list. */
-@layer kit.tokens {
-  :root,
-  .kit-popover-card,
-  .kit-modal-panel {
-    --edge-box: var(--card-border);
-    --edge-divider: var(--border-muted);
-    --edge-field: var(--border-control);
-    --edge-control: var(--border-default);
-    /* The edge of an unchecked checkbox or an off switch: a control whose
-     * only shape is its edge, so it needs 3:1 on the page and on a card. */
-    --edge-control-off: var(--edge-field);
   }
 }
 
@@ -485,7 +467,7 @@
  * dialog's own frame and its header and footer rules take the stronger
  * popover edge. */
 :root.dark:not(.high-contrast) .kit-modal-panel .kit-th {
-  --kit-th-rule: var(--edge-divider);
+  --kit-th-rule: var(--edge-divider, var(--border-muted));
 }
 
 /* The modal panel takes its own fill, so its hover steps up from that. */
