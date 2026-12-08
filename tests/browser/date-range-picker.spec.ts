@@ -464,3 +464,14 @@ test("maxDate clips week and month highlights and custom seeds without affecting
   await expect(panel(page).locator('[data-date="2026-06-08"]')).toHaveClass(/range-start/);
   await expect(panel(page).locator('[data-date="2026-06-14"]')).toHaveClass(/range-end/);
 });
+
+// The trigger read only --control-height, so a group's local control height
+// left it shorter than the controls beside it.
+test("the trigger follows a local control height", async ({ page }) => {
+  await gotoPage(page, "date-range-picker");
+  const trigger = page.locator(".kit-date-range-picker__trigger").first();
+  await trigger.evaluate((element) =>
+    element.parentElement!.style.setProperty("--kit-control-height", "40px"),
+  );
+  expect((await trigger.boundingBox())!.height).toBe(40);
+});

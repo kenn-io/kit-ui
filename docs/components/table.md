@@ -132,7 +132,8 @@ Typeahead, CopyButton, DatePicker, DateRangePicker, a menu trigger, or
 FilterDropdown), body cells read from the top, so a cell that wraps starts on
 the row's first line. Each text cell drops its first line by
 `--row-text-offset`, which centers it on the row's controls, and a `sm`
-control drops to center on that same line. A control counts as the first
+control (or a FilterDropdown, which is small by default) drops to center on
+that same line. A control counts as the first
 thing in its cell, or inside up to two wrappers, such as a menu trigger in an
 actions group. A one-line row is then `--control-height` plus two
 `--row-pad-block`. The offset resolves in the cell, so it follows a

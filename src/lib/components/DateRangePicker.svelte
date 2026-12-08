@@ -505,7 +505,7 @@
 
   .kit-date-range-picker__trigger {
     box-sizing: border-box;
-    height: var(--control-height);
+    height: var(--kit-control-height, var(--control-height));
     /* Hold a stable width so the label changing (e.g. "Jun 19" vs
        "Mar 26 - Apr 25") never resizes the button and shifts neighbors. */
     width: 168px;

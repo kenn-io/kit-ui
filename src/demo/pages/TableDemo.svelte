@@ -3,6 +3,7 @@
     Button,
     Chip,
     DateRangePicker,
+    FilterDropdown,
     Table,
     TableHeaderCell,
     TableSort,
@@ -76,6 +77,7 @@
   );
 
   let retention = $state.raw<RangeSelection>({ mode: "relative", days: 30 });
+  let hideBots = $state(false);
 
   const longJobs: Job[] = Array.from({ length: 30 }, (_, i) => {
     const base = jobs[i % jobs.length]!;
@@ -183,7 +185,7 @@
 
 <DemoSection
   title="Fields in rows"
-  description="A field counts as a control too: the label beside a date range picker centers on it."
+  description="Fields count as controls too: a label centers on the date range picker or filter beside it."
   code={`<Table ariaLabel="Retention" unsorted>
   {#snippet header()}
     <TableHeaderCell label="Setting" />
@@ -204,6 +206,26 @@
       <tr>
         <td>Keep sessions from</td>
         <td><DateRangePicker selection={retention} onSelect={(sel) => (retention = sel)} /></td>
+      </tr>
+      <tr>
+        <td>Sessions shown</td>
+        <td>
+          <FilterDropdown
+            label="Authors"
+            sections={[
+              {
+                items: [
+                  {
+                    id: "bots",
+                    label: "Hide bots",
+                    active: hideBots,
+                    onSelect: () => (hideBots = !hideBots),
+                  },
+                ],
+              },
+            ]}
+          />
+        </td>
       </tr>
     </Table>
   </div>

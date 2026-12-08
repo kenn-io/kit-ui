@@ -338,12 +338,27 @@
     :global(
       tbody
         td:has(
-          > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+          > :first-child:is(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm,
+              .kit-filter-dropdown
+            ),
           > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+            > :first-child:is(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm,
+              .kit-filter-dropdown
+            ),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:not(.kit-button, .kit-icon-button)
-            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
+            > :first-child:is(
+              .kit-button--sm,
+              .kit-icon-button--sm,
+              .kit-text-input--sm,
+              .kit-filter-dropdown
+            )
         ):not(
           :has(
             > .kit-row-control:first-child,
@@ -354,7 +369,6 @@
             ),
             .kit-select-dropdown,
             .kit-typeahead,
-            .kit-filter-dropdown,
             .kit-date-range-picker,
             .kit-date-picker
           )

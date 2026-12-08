@@ -325,3 +325,19 @@ test("a muted border set on a table's wrapper colors its row dividers", async ({
   });
   expect(color).toBe("rgb(255, 0, 0)");
 });
+
+// A filter's trigger is a small control, but the table padded it as a
+// full-height one, so it sat above its row's label.
+test("a label beside a filter dropdown centers on it", async ({ page }) => {
+  const offset = await page
+    .getByRole("table", { name: "Retention" })
+    .getByRole("row", { name: /Sessions shown/ })
+    .evaluate((tr) => {
+      const range = document.createRange();
+      range.selectNodeContents(tr.querySelector("td")!.firstChild!);
+      const line = range.getBoundingClientRect();
+      const trigger = tr.querySelector(".kit-filter-dropdown__btn")!.getBoundingClientRect();
+      return line.top + line.height / 2 - (trigger.top + trigger.height / 2);
+    });
+  expect(Math.abs(offset)).toBeLessThan(1);
+});

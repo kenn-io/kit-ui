@@ -852,7 +852,7 @@
   }
 
   .kit-typeahead__trigger {
-    height: var(--typeahead-control-height, var(--control-height));
+    height: var(--typeahead-control-height, var(--kit-control-height, var(--control-height)));
     width: 100%;
     box-sizing: border-box;
     display: flex;
@@ -955,7 +955,7 @@
   }
 
   .kit-typeahead__input {
-    height: var(--typeahead-control-height, var(--control-height));
+    height: var(--typeahead-control-height, var(--kit-control-height, var(--control-height)));
     width: 100%;
     padding: var(--typeahead-control-padding, 0 8px);
     background: var(--bg-inset);
