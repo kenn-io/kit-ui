@@ -81,24 +81,17 @@
 </DemoSection>
 
 <style>
-  /* Each labelled row is its own grid item whose columns are a subgrid of
-   * the outer grid, so both commands start at the same x on wide screens.
-   * Each row and its label set the size the label names; the command
-   * inherits the row's size. */
   .text-sizes {
-    display: grid;
-    grid-template-columns: max-content minmax(0, auto);
-    column-gap: var(--space-2);
-    row-gap: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
     min-width: 0;
   }
 
   .text-sizes__row {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
+    display: flex;
     align-items: baseline;
-    justify-items: start;
+    gap: var(--space-2);
     min-width: 0;
   }
 
@@ -106,16 +99,11 @@
     color: var(--text-muted);
   }
 
-  /* Narrow: one column, so each label sits directly above its command.
-   * The gap inside a pair (space-1) is a quarter of the gap between
-   * pairs (space-4), keeping each label attached to its own command. */
   @media (max-width: 640px) {
-    .text-sizes {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
     .text-sizes__row {
-      row-gap: var(--space-1);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
     }
   }
 </style>
