@@ -87,11 +87,13 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
     sizes.push(values.parent);
   }
   expect(sizes[0]).toBeLessThan(sizes[1]!);
-  const small = page.getByTestId("small-command");
-  const caption = (await small.locator("span").first().boundingBox())!;
-  const command = (await small.getByRole("button").boundingBox())!;
-  expect(caption.y).toBeLessThan(command.y + command.height);
-  expect(caption.y + caption.height).toBeGreaterThan(command.y);
+  for (const id of ["small-command", "body-command"]) {
+    const host = page.getByTestId(id);
+    const caption = (await host.locator("span").first().boundingBox())!;
+    const command = (await host.getByRole("button").boundingBox())!;
+    expect(caption.y).toBeLessThan(command.y + command.height);
+    expect(caption.y + caption.height).toBeGreaterThan(command.y);
+  }
 });
 
 test("keeps its text and box still as feedback changes", async ({ page }) => {
@@ -417,14 +419,10 @@ test.describe("touch", () => {
         const bounds = (await word.boundingBox())!;
         expect(icon.x).toBeGreaterThan(bounds.x + bounds.width);
       }
+      const caption = (await host.locator("span").first().boundingBox())!;
+      const command = (await host.getByRole("button").boundingBox())!;
+      expect(caption.y + caption.height).toBeLessThanOrEqual(command.y);
     }
-    const caption = (await page
-      .getByTestId("small-command")
-      .locator("span")
-      .first()
-      .boundingBox())!;
-    const command = (await page.getByTestId("small-command").getByRole("button").boundingBox())!;
-    expect(caption.y + caption.height).toBeLessThanOrEqual(command.y);
   });
 
   test("shows the icon without hover", async ({ page }) => {

@@ -58,15 +58,21 @@
 </DemoSection>
 
 <DemoSection title="Text size" code={'<CopyCommand command="roborev review" />'}>
-  <div
-    data-testid="small-command"
-    style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-sm)"
-  >
-    <span style="color: var(--text-muted)">Command</span>
-    <CopyCommand command="roborev review" />
-  </div>
-  <div data-testid="body-command" style="margin-top: var(--space-4)">
-    <CopyCommand command="roborev review" />
+  <div style="display: grid; gap: var(--space-4); min-width: 0">
+    <div
+      data-testid="small-command"
+      style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-sm)"
+    >
+      <span style="color: var(--text-muted)">Small text</span>
+      <CopyCommand command="roborev review" />
+    </div>
+    <div
+      data-testid="body-command"
+      style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2)"
+    >
+      <span style="color: var(--text-muted)">Body text</span>
+      <CopyCommand command="roborev review" />
+    </div>
   </div>
 </DemoSection>
 
