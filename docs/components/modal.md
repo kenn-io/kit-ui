@@ -64,12 +64,14 @@ virtual cursors rely on `aria-modal` support (all evergreen browsers).
 ## Surface
 
 The panel is a transient floating surface, like a popover: `--bg-modal`
-fill, `--border-popover` edge, `--shadow-lg`. In light these equal the plain
+fill, `--border-modal` edge, `--shadow-lg`. In light these equal the plain
 surface and default border. In dark the panel keeps the plain surface,
 since the scrim already sets it apart, and takes the lighter popover edge.
 Popovers keep their lighter fill. `--bg-surface-hover` inside the panel
 steps up from it so hover still lightens. A toned header band mixes its tint
-over the panel's fill.
+over the panel's fill. `--border-modal` follows `--border-popover` unless a
+theme sets it; it draws the frame, the header band's edge, and the footer
+rule.
 
 ## Props
 

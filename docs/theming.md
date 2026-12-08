@@ -18,24 +18,24 @@ document.documentElement.classList.toggle("dark", prefersDark);
 
 ## Tokens
 
-| Group       | Variables                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Backgrounds | `--bg-primary`, `--bg-surface`, `--bg-surface-hover`, `--bg-inset`                                                                                                                                                                         |
-| Borders     | `--border-default`, `--border-muted`                                                                                                                                                                                                       |
-| Text        | `--text-primary`, `--text-secondary`, `--text-muted`                                                                                                                                                                                       |
-| Accents     | `--accent-blue`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`                                                                                                                 |
-| Status      | `--status-waiting` (StatusDot "your turn" bubble)                                                                                                                                                                                          |
-| Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                |
-| Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
-| Popovers    | `--bg-popover`, `--border-popover` (popover fill, popover and Modal edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--text-muted-popover` (dark: their own muted ink)                                                   |
-| Controls    | `--border-control` (checkbox, radio, text field, and calendar today edge; stronger in dark popovers)                                                                                                                                       |
-| Spacing     | `--space-1` … `--space-8` (see Spacing)                                                                                                                                                                                                    |
-| Radii       | `--radius-sm` (4px), `--radius-md` (6px), `--radius-lg` (8px)                                                                                                                                                                              |
-| Fonts       | `--font-sans`, `--font-mono`                                                                                                                                                                                                               |
-| Font sizes  | `--font-size-2xs` … `--font-size-2xl` (rem — see Typography), `--font-size-root`                                                                                                                                                           |
-| Chrome      | `--header-height` (44px), `--nav-item-height` (34px), `--nav-subitem-height` (26px), `--status-bar-height` (24px), `--split-handle-size` (4px, read-only in apps)                                                                          |
-| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-ring` (see Selected state)                                                         |
-| Scrollbars  | `--scrollbar-size`, `--scrollbar-track-size`, `--scrollbar-inset`, `--scrollbar-min-thumb`, `--scrollbar-radius`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`, `--scrollbar-track` (see Overlay scrollbars) |
+| Group       | Variables                                                                                                                                                                                                                                             |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backgrounds | `--bg-primary`, `--bg-surface`, `--bg-surface-hover`, `--bg-inset`                                                                                                                                                                                    |
+| Borders     | `--border-default`, `--border-muted`                                                                                                                                                                                                                  |
+| Text        | `--text-primary`, `--text-secondary`, `--text-muted`                                                                                                                                                                                                  |
+| Accents     | `--accent-blue`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`                                                                                                                            |
+| Status      | `--status-waiting` (StatusDot "your turn" bubble)                                                                                                                                                                                                     |
+| Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                           |
+| Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                                    |
+| Popovers    | `--bg-popover`, `--border-popover` (popover fill and edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--border-modal` (Modal frame and band rules; the popover edge unless set), `--text-muted-popover` (dark: their own muted ink) |
+| Controls    | `--border-control` (checkbox, radio, text field, and calendar today edge; stronger in dark popovers)                                                                                                                                                  |
+| Spacing     | `--space-1` … `--space-8` (see Spacing)                                                                                                                                                                                                               |
+| Radii       | `--radius-sm` (4px), `--radius-md` (6px), `--radius-lg` (8px)                                                                                                                                                                                         |
+| Fonts       | `--font-sans`, `--font-mono`                                                                                                                                                                                                                          |
+| Font sizes  | `--font-size-2xs` … `--font-size-2xl` (rem — see Typography), `--font-size-root`                                                                                                                                                                      |
+| Chrome      | `--header-height` (44px), `--nav-item-height` (34px), `--nav-subitem-height` (26px), `--status-bar-height` (24px), `--split-handle-size` (4px, read-only in apps)                                                                                     |
+| Selection   | `--selected-strong-bg`, `--selected-strong-edge`, `--selected-strong-weight`, `--selected-bg`, `--selected-edge`, `--selected-list-bg`, `--selected-nav-ring` (see Selected state)                                                                    |
+| Scrollbars  | `--scrollbar-size`, `--scrollbar-track-size`, `--scrollbar-inset`, `--scrollbar-min-thumb`, `--scrollbar-radius`, `--scrollbar-thumb`, `--scrollbar-thumb-hover`, `--scrollbar-thumb-active`, `--scrollbar-track` (see Overlay scrollbars)            |
 
 Semantic accent usage: blue = info/primary, green = success, red = danger,
 amber = warning, orange = a warning that is not a failure (StatusDot
@@ -337,12 +337,16 @@ Outside high contrast, the dark card also redefines `--border-muted` and
 dividers and the edges of pills and keys vanished; the mixes give at least
 1.7:1 and 2.2:1. A theme sets either in its `:root.dark` block to change it.
 
-The Modal panel keeps its own radius, takes `--border-popover`, and gets
+The Modal panel keeps its own radius, takes `--border-modal`, and gets
 the same muted ink, but fills with `--bg-modal`: the popover fill in light,
 and the plain surface in dark. A dialog dims the page, so the scrim already
 sets it apart and the lighter fill glares against it. Popovers keep the
 lighter fill, since they sit over a page that is not dimmed. The panel's
-dark hover fill steps up from `--bg-modal`.
+dark hover fill steps up from `--bg-modal`. `--border-modal` draws the
+panel's frame, its header band's edge, the base of a toned band's edge, and
+the footer rule. It equals `--border-popover` unless a theme sets it, for
+example to `--border-default` so a dialog's frame matches the cards on the
+page while popovers keep their lighter edge.
 
 **Stacking**: three z tokens in theme.css order the layers —
 `--z-popover` (1000, trigger-anchored fixed popovers), `--z-overlay`

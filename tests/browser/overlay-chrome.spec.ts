@@ -109,6 +109,35 @@ test("a dark modal sits on the plain surface with the popover edge", async ({ pa
   await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", edge);
 });
 
+test("an app can give dialogs their own frame edge without moving a popover's", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await setTheme(page, { dark: true });
+  const popoverEdge = await resolvedStyle(page, "border-top-color", "var(--border-popover)");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--border-modal", "rgb(10, 200, 30)"),
+  );
+  await page.getByRole("button", { name: "Open modal", exact: true }).click();
+  const panel = page.locator(".kit-modal-panel");
+  await expect(panel).toHaveCSS("border-top-color", "rgb(10, 200, 30)");
+  await expect(panel.locator(".kit-modal-header")).toHaveCSS(
+    "border-top-color",
+    "rgb(10, 200, 30)",
+  );
+
+  const popover = await page.evaluate(() => {
+    const card = document.createElement("div");
+    card.className = "kit-popover-card";
+    document.body.append(card);
+    const color = getComputedStyle(card).borderTopColor;
+    card.remove();
+    return color;
+  });
+  expect(popover).toBe(popoverEdge);
+  expect(popover).not.toBe("rgb(10, 200, 30)");
+});
+
 // A control's edge (a checkbox, radio, or text field, and the calendar's
 // today ring) needs 3:1 against what surrounds it. Inside a dark popover
 // that is the popover fill and the lighter hovered-row fill, where the
