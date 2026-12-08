@@ -26,7 +26,7 @@
 
 <style>
   .kit-settings-section {
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-box, var(--border-default));
     border-radius: var(--radius-md);
     background: var(--bg-surface);
   }

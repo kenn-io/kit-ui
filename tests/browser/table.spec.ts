@@ -263,6 +263,25 @@ const rowCases: RowCase[] = [
     target: ".kit-copy-btn",
   },
   {
+    // A copy button after a small button didn't count as the taller control.
+    name: "a small button then a copy button in one group",
+    prepare: async (page) => {
+      await resizeLinuxRow(page, ["sm"]);
+      await page.evaluate(() => {
+        const copy = document
+          .querySelector('table[aria-label="Retention"] .kit-copy-btn')!
+          .cloneNode(true) as HTMLElement;
+        const row = [...document.querySelectorAll('table[aria-label="Runners"] tbody tr')].find(
+          (tr) => tr.textContent!.includes("build-linux-01"),
+        )!;
+        const small = row.querySelector(".kit-button--sm")!;
+        small.after(copy);
+      });
+    },
+    table: "Runners",
+    target: ".kit-copy-btn",
+  },
+  {
     name: "a marked app control inside a wrapper",
     prepare: (page) =>
       linuxRow(page).evaluate((tr) => {

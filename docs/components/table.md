@@ -142,6 +142,10 @@ TextInput centers on `--control-height-lg`, with standard controls dropping to
 match. A row with no control keeps the plain row padding and the table's own
 vertical alignment, even beside rows that have one.
 
+Set `--kit-control-height` on the `<tr>` or above it, not on a wrapper inside
+one cell: the other cells can't see a value set there, so their text won't
+center on the control. The same goes for a FilterDropdown that follows it.
+
 A control an app draws itself counts once its wrapper carries
 `kit-row-control`, which also keeps a small button inside it at the plain row
 padding:

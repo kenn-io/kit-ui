@@ -539,7 +539,7 @@
     font-weight: var(--font-weight-medium, 500);
     color: var(--text-muted);
     background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--border-muted);
+    border: var(--border-width) solid var(--edge-control, var(--border-muted));
     box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-filter-dropdown-radius);
     cursor: pointer;
@@ -582,7 +582,7 @@
   }
 
   .kit-filter-dropdown__btn:hover:not(:disabled) {
-    border-color: var(--border-default);
+    border-color: var(--edge-control, var(--border-default));
     color: var(--text-secondary);
   }
 

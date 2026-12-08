@@ -356,6 +356,8 @@
             ),
             .kit-select-dropdown,
             .kit-typeahead,
+            .kit-copy-btn,
+            .kit-menu__trigger,
             .kit-date-range-picker,
             .kit-date-picker
           )
@@ -398,6 +400,8 @@
             ),
             .kit-select-dropdown,
             .kit-typeahead,
+            .kit-copy-btn,
+            .kit-menu__trigger,
             .kit-date-range-picker,
             .kit-date-picker
           )

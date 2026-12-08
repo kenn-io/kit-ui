@@ -160,7 +160,7 @@
     min-height: var(--kit-menu-trigger-min-height);
     padding: var(--kit-menu-trigger-py)
       calc(var(--kit-menu-trigger-px) + var(--kit-menu-trigger-curve));
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-control, var(--border-default));
     border-radius: var(--kit-menu-trigger-radius);
     background: var(--bg-raised, var(--bg-inset));
     box-shadow: var(--shadow-raised, none);

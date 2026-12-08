@@ -152,7 +152,7 @@
     flex-shrink: 0;
     box-sizing: border-box;
     background: var(--kit-color-input-value);
-    border: var(--border-width) solid var(--border-default);
+    border: var(--border-width) solid var(--edge-field, var(--border-default));
     border-radius: var(--radius-md);
     cursor: pointer;
   }

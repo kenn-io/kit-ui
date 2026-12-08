@@ -289,3 +289,20 @@ test("ListEnd asks for the next batch only when idle and not loading", async ({ 
   });
   expect(calls).toEqual({ before: 0, during: 1, after: 2 });
 });
+
+// The failed row's Retry button made it a control row, so its text took the
+// row offset and the row grew past the loading row's height.
+test("a failed load-more row keeps the loading row's height", async ({ page }) => {
+  await gotoPage(page, "load-on-scroll");
+  const box = page.getByTestId("table-box");
+  const scroller = box.locator(".kit-table-viewport");
+  const end = box.locator("tr.kit-list-end");
+  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(box.getByRole("status")).toBeVisible();
+  const loading = (await end.boundingBox())!.height;
+  await expect(page.getByTestId("table-count")).toContainText("200");
+  await page.getByLabel("Fail next batch").check();
+  await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(box.getByRole("alert")).toBeVisible();
+  expect((await end.boundingBox())!.height).toBe(loading);
+});

@@ -94,6 +94,28 @@ test("radios with nothing chosen and a plain item share one label column", async
   expect(new Set(lefts).size).toBe(1);
 });
 
+// A radio tick was 12px wide and an item icon 16px, so beside an icon action
+// the radio labels started 4px further left.
+test("radio items and an icon action share one label edge", async ({ page }) => {
+  await gotoPage(page, "menu");
+  await page.getByRole("button", { name: "Sort branches" }).click();
+  const lefts = await page
+    .getByRole("menu", { name: "Sort branches" })
+    .locator(":is([role=menuitem], [role=menuitemradio])")
+    .evaluateAll((items) =>
+      items.map((item) => {
+        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        let text = walker.nextNode();
+        while (text && !text.textContent?.trim()) text = walker.nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(text!);
+        return Math.round(range.getBoundingClientRect().left);
+      }),
+    );
+  expect(lefts).toHaveLength(3);
+  expect(new Set(lefts).size).toBe(1);
+});
+
 async function labelGeometry(page: Page, menuName: string) {
   await page.getByRole("button", { name: menuName }).click();
   const items = page.getByRole("menu", { name: menuName }).getByRole("menuitem");
