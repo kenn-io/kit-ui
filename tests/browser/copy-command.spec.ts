@@ -72,7 +72,7 @@ test("renders monospace even when the parent font variable is proportional", asy
   await page
     .locator(".kit-copy-command")
     .locator("..")
-    .evaluate((el) => (el as HTMLElement).style.setProperty("--font-mono", "ui-monospace"));
+    .evaluate((el) => (el as HTMLElement).style.setProperty("--font-mono", "sans-serif"));
   const words = page.locator(".kit-copy-command__text span");
   const narrow = (await words.nth(0).boundingBox())!;
   const wide = (await words.nth(1).boundingBox())!;
