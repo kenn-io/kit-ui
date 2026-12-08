@@ -345,9 +345,9 @@ lighter fill, since they sit over a page that is not dimmed. The panel's
 dark hover fill steps up from `--bg-modal`. An app that sets
 `--border-modal` gives the panel's frame, its header band's edge, the base
 of a toned band's edge, and the footer rule that edge instead, for example
-`--border-default` so a dialog's frame matches the cards on the page while
-popovers keep their lighter edge. Left unset, they follow `--border-popover`
-wherever it is set.
+`--card-border` (the default card edge) so a dialog's frame matches the
+cards on the page while popovers keep their lighter edge. Left unset, they
+follow `--border-popover` wherever it is set.
 
 **Stacking**: three z tokens in theme.css order the layers —
 `--z-popover` (1000, trigger-anchored fixed popovers), `--z-overlay`
