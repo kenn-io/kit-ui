@@ -284,6 +284,18 @@
               .kit-filter-dropdown,
               .kit-typeahead,
               .kit-copy-btn
+            ),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn
             )
         )
     ) {
@@ -302,10 +314,21 @@
             > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
         ):not(:has(> .kit-row-control:first-child))
     ) {
-    /* A cell whose first child is a full-height row control (kit-row-control)
-     * keeps the plain row padding, though a small button sits inside it. */
+    /* A small control drops by the row's text offset plus half the gap
+     * between one line and its own height, so it centers on the row's text
+     * in a large-control row or under a scoped control height too. A cell
+     * whose first child is a full-height row control (kit-row-control) keeps
+     * the plain row padding, though a small button sits inside it. */
     padding-block: calc(
-      var(--row-pad-block) + max(0px, (var(--control-height) - var(--control-height-sm)) / 2)
+      var(--row-pad-block) +
+        max(
+          0px,
+          var(
+              --row-text-offset,
+              max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+            ) +
+            (1lh - var(--control-height-sm)) / 2
+        )
     );
   }
 

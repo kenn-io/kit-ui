@@ -105,4 +105,19 @@ test.describe("StructuredList", () => {
     expect(bounds.left).toBeGreaterThanOrEqual(bounds.listLeft);
     expect(bounds.right).toBeLessThanOrEqual(bounds.listRight);
   });
+
+  // The row height was worked out once on :root, so a list under its own
+  // control height or row padding kept 40px rows.
+  test("rows follow a control height and row padding set above the list", async ({ page }) => {
+    await gotoPage(page, "structured-list");
+    const minHeight = await page
+      .locator(".kit-structured-list")
+      .first()
+      .evaluate((list) => {
+        (list as HTMLElement).style.setProperty("--control-height", "40px");
+        (list as HTMLElement).style.setProperty("--row-pad-block", "10px");
+        return getComputedStyle(list.querySelector(".kit-structured-list-row__summary")!).minHeight;
+      });
+    expect(minHeight).toBe("60px");
+  });
 });

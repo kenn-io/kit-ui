@@ -216,7 +216,7 @@ table, sheet, or dialog.
 | `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                      |
 | `--row-pad-block`     | 6px                                        | A table cell's block padding                               |
 | `--row-pad-inline`    | 10px                                       | A table cell's inline padding                              |
-| `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row                                       |
+| `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row, worked out in the row                |
 | `--row-gap`           | 8px                                        | Between controls in a row, Card parts, a Modal footer      |
 | `--field-gap`         | 4px                                        | Between a FormField's label and its control                |
 | `--section-gap`       | 16px                                       | Between sections of a page or sheet                        |

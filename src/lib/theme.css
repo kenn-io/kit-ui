@@ -56,7 +56,6 @@
     --card-pad-compact: 8px 12px;
     --row-pad-block: 6px;
     --row-pad-inline: 10px;
-    --row-min-height: calc(var(--control-height) + 2 * var(--row-pad-block));
     --row-gap: 8px;
     --field-gap: 4px;
     --section-gap: 16px;

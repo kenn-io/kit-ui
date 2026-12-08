@@ -131,8 +131,9 @@ Body cells read from the top, so a cell that wraps starts on the row's first
 line. In a row that holds a control (Button, IconButton, TextInput,
 SelectDropdown, Typeahead, CopyButton, a menu trigger, or FilterDropdown),
 each text cell drops its first line by `--row-text-offset`, which centers it
-on the row's controls, and a `sm` control drops by half the height difference
-to center on the full-height ones. A one-line row is then `--control-height`
+on the row's controls, and a `sm` control drops to center on that same line. A
+control counts as the first thing in its cell, or inside up to two wrappers,
+such as a menu trigger in an actions group. A one-line row is then `--control-height`
 plus two `--row-pad-block`. The offset resolves in the cell, so it follows a
 `--control-height` set on any ancestor, and a row with an `lg` Button or
 TextInput centers on `--control-height-lg`. A row with no control keeps the

@@ -169,3 +169,63 @@ test("a row without controls keeps the plain padding beside rows with them", asy
     .evaluate((cell) => getComputedStyle(cell).paddingTop);
   expect(padding).toBe("6px");
 });
+
+/** Appends a cell holding a small copy of the row's first button and returns
+ * how far that button's center sits from the row's first text line. */
+async function smallButtonOffset(page: import("@playwright/test").Page): Promise<number> {
+  return page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /build-linux-01/ })
+    .evaluate((tr) => {
+      const small = tr.querySelector(".kit-button")!.cloneNode(true) as HTMLElement;
+      small.classList.replace("kit-button--md", "kit-button--sm");
+      small.classList.replace("kit-button--lg", "kit-button--sm");
+      const cell = document.createElement("td");
+      cell.className = tr.querySelector("td")!.className;
+      cell.append(small);
+      tr.append(cell);
+      const text = [...tr.querySelector("td")!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+      )!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const line = range.getBoundingClientRect();
+      const box = small.getBoundingClientRect();
+      return box.top + box.height / 2 - (line.top + line.height / 2);
+    });
+}
+
+// The small control's drop was fixed at half of 28px minus 24px.
+test("a small control centers in a row with a large control", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /build-linux-01/ })
+    .locator(".kit-button")
+    .evaluateAll((buttons) =>
+      buttons.forEach((button) => button.classList.replace("kit-button--md", "kit-button--lg")),
+    );
+  expect(Math.abs(await smallButtonOffset(page))).toBeLessThan(1);
+});
+
+test("a small control centers under a scoped control height", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Runners" })
+    .evaluate((table) => table.style.setProperty("--kit-control-height", "40px"));
+  expect(Math.abs(await smallButtonOffset(page))).toBeLessThan(1);
+});
+
+// A control two wrappers deep, such as a menu trigger inside an actions
+// group, once took the text offset and sat below the row's text.
+test("a control two wrappers deep centers on the row's text", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Runners" })
+    .locator(".actions__row")
+    .evaluateAll((rows) =>
+      rows.forEach((row) => {
+        const wrapper = document.createElement("div");
+        row.replaceWith(wrapper);
+        wrapper.append(row);
+      }),
+    );
+  for (const offset of await textOffsets(page)) expect(Math.abs(offset)).toBeLessThan(1);
+});
