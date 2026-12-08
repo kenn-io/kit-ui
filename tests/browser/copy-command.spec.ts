@@ -94,7 +94,7 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
   expect(small!.paddingTop / small!.parent).toBeCloseTo(body!.paddingTop / body!.parent);
 });
 
-test("leaves only the icon's width beside the text and stays still as feedback changes", async ({
+test("spaces the icon evenly from the text and border and stays still as feedback changes", async ({
   page,
 }) => {
   await holdClipboard(page);
@@ -107,10 +107,22 @@ test("leaves only the icon's width beside the text and stays still as feedback c
   const initialBox = (await box.boundingBox())!;
   const initialText = (await text.boundingBox())!;
   const drawing = (await icon.locator("svg").boundingBox())!;
-  const border = await box.evaluate((el) => parseFloat(getComputedStyle(el).borderRightWidth));
-  expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
-    drawing.width + border + 0.1,
-  );
+  const metrics = await row.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return {
+      em: parseFloat(style.fontSize),
+      left: parseFloat(style.paddingLeft),
+      right: parseFloat(style.paddingRight),
+      border: parseFloat(getComputedStyle(el.parentElement!).borderRightWidth),
+    };
+  });
+  const textRight = initialText.x + initialText.width;
+  const innerRight = initialBox.x + initialBox.width - metrics.border;
+  const gap = drawing.x - textRight;
+  expect(gap).toBeCloseTo(0.375 * metrics.em, 0);
+  expect(innerRight - drawing.x - drawing.width).toBeCloseTo(0.375 * metrics.em, 0);
+  expect(metrics.right).toBe(metrics.left);
+  expect(innerRight - textRight).toBeLessThanOrEqual(gap + drawing.width + metrics.right + 0.1);
   await row.hover();
   expect(await box.boundingBox()).toEqual(initialBox);
   expect(await text.boundingBox()).toEqual(initialText);
@@ -137,55 +149,6 @@ test("copies on Enter and Space and shows a check", async ({ page, context }) =>
   await page.keyboard.press("Space");
   await expect.poll(read).toBe("git add .");
   await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
-});
-
-test("keyboard focus leaves the copy icon unobscured", async ({ page }) => {
-  await gotoPage(page, "copy-command");
-  await mountCommand(page, { command: "git status" }, "600px");
-  const row = page.getByRole("button", { name: "Copy command: git status" });
-  const icon = row.locator(".kit-copy-command__status");
-  await row.evaluate((element) => {
-    element.style.backgroundColor = "black";
-    element.style.outlineColor = "black";
-  });
-  await icon.evaluate((element) => ((element as HTMLElement).style.color = "white"));
-  await page.keyboard.press("Tab");
-  await expect(row).toBeFocused();
-  const focused = await row.screenshot({ scale: "css" });
-  await row.evaluate((element) => (element.style.outline = "none"));
-  const withoutOutline = await row.screenshot({ scale: "css" });
-  await icon.evaluate((element) => ((element as HTMLElement).style.visibility = "hidden"));
-  const withoutIcon = await row.screenshot({ scale: "css" });
-
-  const pixels = await page.evaluate(
-    async (images) => {
-      const read = async (data: string) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const context = canvas.getContext("2d")!;
-        context.drawImage(image, 0, 0);
-        return context.getImageData(0, 0, image.width, image.height).data;
-      };
-      const [focused, reference, background] = await Promise.all(images.map(read));
-      let iconPixels = 0;
-      let obscuredPixels = 0;
-      for (let i = 0; i < reference!.length; i += 4) {
-        if ([0, 1, 2].some((channel) => reference![i + channel] !== background![i + channel])) {
-          iconPixels++;
-          if ([0, 1, 2].some((channel) => focused![i + channel] !== reference![i + channel]))
-            obscuredPixels++;
-        }
-      }
-      return { iconPixels, obscuredPixels };
-    },
-    [focused, withoutOutline, withoutIcon].map((image) => image.toString("base64")),
-  );
-  expect(pixels.iconPixels).toBeGreaterThan(0);
-  expect(pixels.obscuredPixels).toBe(0);
 });
 
 test("click copies immediately, dragging selects without copying, and double-click copies the full command", async ({

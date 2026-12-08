@@ -51,7 +51,6 @@
 
 <DemoSection
   title="Localized"
-  description="Customize the screen reader announcements."
   code={'<CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />'}
 >
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />

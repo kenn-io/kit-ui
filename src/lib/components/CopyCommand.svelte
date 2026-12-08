@@ -170,7 +170,8 @@
   .kit-copy-command__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: 0.125em 0 0.125em 0.375em;
+    column-gap: 0.375em;
+    padding: 0.125em 0.375em;
     line-height: 1.5;
     cursor: pointer;
   }
@@ -206,9 +207,7 @@
     text-indent: 0;
   }
   .kit-copy-command__status {
-    position: relative;
     display: flex;
-    justify-content: center;
     width: 0.75em;
     height: 1.5em;
     align-items: center;
