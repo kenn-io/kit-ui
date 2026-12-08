@@ -83,7 +83,7 @@ test("inherits surrounding text size and scales padding", async ({ page }) => {
     });
     expect(values.box).toBe(values.parent);
     expect(values.text).toBe(values.parent);
-    expect(values.padding).toBeCloseTo(values.parent / 2);
+    expect(values.padding).toBeCloseTo(values.parent * 0.375);
     sizes.push(values.parent);
   }
   expect(sizes[0]).toBeLessThan(sizes[1]!);
@@ -101,8 +101,11 @@ test("keeps its text and box still as feedback changes", async ({ page }) => {
   const initialText = (await text.boundingBox())!;
   const iconBox = (await icon.boundingBox())!;
   const padding = await row.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  const gap = await row.evaluate((el) => parseFloat(getComputedStyle(el).columnGap));
+  expect(iconBox.x - (initialText.x + initialText.width)).toBeCloseTo(gap);
+  expect(gap).toBeGreaterThan(0);
   expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
-    padding + iconBox.width + 2,
+    padding + gap + iconBox.width + 2,
   );
   await row.hover();
   expect(await box.boundingBox()).toEqual(initialBox);

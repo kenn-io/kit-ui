@@ -168,7 +168,8 @@
   .kit-copy-command__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    padding: 0.25em 0.5em;
+    gap: 0.25em;
+    padding: 0.25em 0.375em;
     line-height: 1.5;
     cursor: pointer;
   }
