@@ -66,6 +66,59 @@ const results = (page: Page) => page.evaluate(() => (window as unknown as Harnes
 const status = (page: Page, name: string) =>
   page.getByRole("button", { name: `Copy command: ${name}` }).locator(".kit-copy-command__status");
 
+test("inherits surrounding text size and scales padding", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const sizes = [];
+  for (const id of ["small-command", "body-command"]) {
+    const values = await page.getByTestId(id).evaluate((host) => {
+      const box = host.querySelector(".kit-copy-command")!;
+      const text = box.querySelector("code")!;
+      const row = box.querySelector(".kit-copy-command__row")!;
+      return {
+        parent: parseFloat(getComputedStyle(host).fontSize),
+        box: parseFloat(getComputedStyle(box).fontSize),
+        text: parseFloat(getComputedStyle(text).fontSize),
+        padding: parseFloat(getComputedStyle(row).paddingLeft),
+      };
+    });
+    expect(values.box).toBe(values.parent);
+    expect(values.text).toBe(values.parent);
+    expect(values.padding).toBeCloseTo(values.parent / 2);
+    sizes.push(values.parent);
+  }
+  expect(sizes[0]).toBeLessThan(sizes[1]!);
+});
+
+test("keeps its text and box still as feedback changes", async ({ page }) => {
+  await holdClipboard(page);
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" }, "600px");
+  const row = page.getByRole("button", { name: "Copy command: git status" });
+  const box = page.locator(".kit-copy-command");
+  const text = row.locator("code");
+  const icon = row.locator(".kit-copy-command__status");
+  const initialBox = (await box.boundingBox())!;
+  const initialText = (await text.boundingBox())!;
+  const iconBox = (await icon.boundingBox())!;
+  const padding = await row.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight));
+  expect(initialBox.x + initialBox.width - initialText.x - initialText.width).toBeLessThanOrEqual(
+    padding + iconBox.width + 2,
+  );
+  await row.hover();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+  await row.click();
+  await settle(page, 0, true);
+  await expect(icon.locator("svg.lucide-check")).toBeVisible();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+  await row.click();
+  await settle(page, 1, false);
+  await expect(icon.locator("svg.lucide-circle-alert")).toBeVisible();
+  expect(await box.boundingBox()).toEqual(initialBox);
+  expect(await text.boundingBox()).toEqual(initialText);
+});
+
 test("copies on Enter and Space and shows a check", async ({ page, context }) => {
   const read = await clipboardReader(page, context);
   await gotoPage(page, "copy-command");
@@ -122,13 +175,9 @@ test("failure says so and selects the command", async ({ page }) => {
   await gotoPage(page, "copy-command");
   const row = page.getByRole("button", { name: "Copy command: git add ." });
   await row.click();
-  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Couldn't copy");
+  await expect(row.locator(".kit-copy-command__status svg.lucide-circle-alert")).toBeVisible();
+  await expect(row.locator("..").getByRole("status")).toHaveText("Couldn't copy");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("git add .");
-  const feedback = row.locator(".kit-copy-command__status-content");
-  expect(await feedback.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const feedbackBox = (await feedback.boundingBox())!;
-  const rowBox = (await row.boundingBox())!;
-  expect(feedbackBox.y + feedbackBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
 });
 
 test("older copies leave the latest feedback intact", async ({ page }) => {
@@ -143,7 +192,7 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await settle(page, 0, false);
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
-  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(status(page, "first").locator("svg.lucide-circle-alert")).toBeVisible();
   await expect(status(page, "second")).toHaveClass(/active/);
   expect(await results(page)).toEqual(["second:true", "first:false"]);
 
@@ -154,7 +203,7 @@ test("older copies leave the latest feedback intact", async ({ page }) => {
   await row.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(row.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(row.locator(".kit-copy-command__status svg.lucide-check")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
@@ -196,7 +245,7 @@ test("clears the copied mark when a later attempt fails after copying another it
   await second.click();
   await settle(page, 3, true);
   await settle(page, 2, false);
-  await expect(status(page, "first")).toHaveText("Couldn't copy");
+  await expect(status(page, "first").locator("svg.lucide-circle-alert")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Copied");
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
   await page.clock.runFor(1500);
@@ -357,21 +406,21 @@ test.describe("touch", () => {
   });
 });
 
-test("each row keeps its copied label for its own 1.5 seconds", async ({ page }) => {
+test("each row keeps its success color for its own 1.5 seconds", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "copy-command");
   await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   const first = page.getByRole("button", { name: "Copy command: git add ." });
   const second = page.getByRole("button", { name: "Copy command: git commit" });
   await first.click();
-  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(first.locator(".kit-copy-command__status")).toHaveClass(/done/);
   await page.clock.runFor(1000);
   await second.click();
-  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
-  await expect(first.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(second.locator(".kit-copy-command__status")).toHaveClass(/done/);
+  await expect(first.locator(".kit-copy-command__status")).toHaveClass(/done/);
   await page.clock.runFor(500);
-  await expect(first.locator(".kit-copy-command__status-content")).toBeEmpty();
-  await expect(second.locator(".kit-copy-command__status-content")).toHaveText("Copied");
+  await expect(first.locator(".kit-copy-command__status")).not.toHaveClass(/done/);
+  await expect(second.locator(".kit-copy-command__status")).toHaveClass(/done/);
 });
 
 test("announces repeated copies of the same command", async ({ page }) => {

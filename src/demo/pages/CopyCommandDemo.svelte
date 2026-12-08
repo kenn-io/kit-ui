@@ -42,18 +42,32 @@
 <DemoSection
   title="No wrap"
   description="Keep each command on one line and scroll sideways."
-  code={'<CopyCommand command={longCommand} wrap={false} width="fill" />'}
+  code={"<CopyCommand command={longCommand} wrap={false} />"}
 >
   <div style="max-width: 380px">
-    <CopyCommand command={longCommand} wrap={false} width="fill" />
+    <CopyCommand command={longCommand} wrap={false} />
   </div>
 </DemoSection>
 
 <DemoSection
   title="Localized"
+  description="Customize the screen reader announcements."
   code={'<CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />'}
 >
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />
+</DemoSection>
+
+<DemoSection title="Text size" code={'<CopyCommand command="git status" />'}>
+  <div
+    data-testid="small-command"
+    style="display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-sm)"
+  >
+    <span style="color: var(--text-muted)">Command</span>
+    <CopyCommand command="git status" />
+  </div>
+  <div data-testid="body-command" style="margin-top: var(--space-4)">
+    <CopyCommand command="git status" />
+  </div>
 </DemoSection>
 
 <DemoSection title="Muted parent" code={'<CopyCommand command="git status" />'}>
