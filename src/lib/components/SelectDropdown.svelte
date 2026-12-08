@@ -292,7 +292,7 @@
   .kit-select-dropdown__trigger {
     --kit-select-dropdown-px: 8px;
     --kit-select-dropdown-height: var(--kit-control-height, var(--control-height));
-    --kit-select-dropdown-radius: var(--kit-control-radius, var(--radius-md));
+    --kit-select-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-select-dropdown-half: calc(var(--kit-select-dropdown-height) / 2);
     --kit-select-dropdown-ratio: tan(
       atan2(
@@ -316,19 +316,15 @@
     width: 100%;
     height: var(--kit-select-dropdown-height);
     padding: 0 var(--kit-select-dropdown-px);
-    /* A select picks a value, so it wears the field look a text input
-     * wears: field fill, field edge, sunken, value in regular primary ink. */
-    background: var(--bg-surface);
+    background: var(--bg-raised, var(--bg-inset));
     border: var(--border-width) solid var(--edge-field);
-    box-shadow: var(--shadow-sunken, none);
+    box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-select-dropdown-radius);
-    color: var(--text-primary);
+    color: var(--text-secondary);
     cursor: pointer;
     font-family: inherit;
-    /* The size a button and a text field use, so a select beside either
-     * shares its type and its text line. */
-    font-size: var(--kit-control-font-size, var(--font-size-md));
-    font-weight: var(--font-weight-normal, 400);
+    font-size: var(--kit-control-font-size, var(--font-size-xs));
+    font-weight: var(--font-weight-semibold, 600);
     text-align: left;
     transition:
       border-color var(--transition-fast) var(--transition-ease, ease),
@@ -337,12 +333,15 @@
       box-shadow var(--transition-fast) var(--transition-ease, ease);
   }
 
-  .kit-select-dropdown__trigger:hover:not(:disabled) {
-    border-color: color-mix(in srgb, var(--edge-field) 70%, var(--text-primary));
+  .kit-select-dropdown__trigger:hover:not(:disabled),
+  .kit-select-dropdown__trigger[aria-expanded="true"] {
+    border-color: var(--border-default);
+    color: var(--text-primary);
   }
 
-  .kit-select-dropdown__trigger[aria-expanded="true"] {
-    border-color: var(--accent-blue);
+  .kit-select-dropdown__trigger:where([aria-expanded="true"], :active:not(:disabled)) {
+    background: var(--bg-inset);
+    box-shadow: var(--shadow-sunken, none);
   }
 
   .kit-select-dropdown__trigger:disabled {

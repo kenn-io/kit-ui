@@ -71,6 +71,29 @@ test("radio menu exposes and updates a single checked item", async ({ page }) =>
   await expect(page.getByRole("button", { name: "Switch daemon: remote" })).toBeFocused();
 });
 
+// A plain item kept its tick slot only once a radio was checked, so before
+// anything was chosen its label started left of the radio labels.
+test("radios with nothing chosen and a plain item share one label column", async ({ page }) => {
+  await gotoPage(page, "menu");
+  await page.getByRole("button", { name: "Base branch" }).click();
+  const menu = page.getByRole("menu", { name: "Base branch" });
+  await expect(menu.getByRole("menuitemradio", { checked: true })).toHaveCount(0);
+  const lefts = await menu
+    .locator(":is([role=menuitem], [role=menuitemradio])")
+    .evaluateAll((items) =>
+      items.map((item) => {
+        const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+        let text = walker.nextNode();
+        while (text && !text.textContent?.trim()) text = walker.nextNode();
+        const range = document.createRange();
+        range.selectNodeContents(text!);
+        return Math.round(range.getBoundingClientRect().left);
+      }),
+    );
+  expect(lefts).toHaveLength(3);
+  expect(new Set(lefts).size).toBe(1);
+});
+
 async function labelGeometry(page: Page, menuName: string) {
   await page.getByRole("button", { name: menuName }).click();
   const items = page.getByRole("menu", { name: menuName }).getByRole("menuitem");

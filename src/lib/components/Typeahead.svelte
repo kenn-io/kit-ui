@@ -859,19 +859,13 @@
     align-items: center;
     gap: 4px;
     padding: var(--typeahead-control-padding, 0 8px);
-    /* A typeahead picks a value, so its trigger wears SelectDropdown's field
-     * look: field fill, field edge, sunken, value in primary ink at the
-     * control size. */
-    background: var(--bg-surface);
+    background: var(--bg-raised, var(--bg-inset));
     border: var(--border-width) solid var(--edge-field);
-    box-shadow: var(--shadow-sunken, none);
-    border-radius: var(--kit-control-radius, var(--radius-md));
+    box-shadow: var(--shadow-raised, none);
+    border-radius: var(--radius-sm);
     font-family: inherit;
-    font-size: var(
-      --typeahead-control-font-size,
-      var(--kit-control-font-size, var(--font-size-md))
-    );
-    color: var(--text-primary);
+    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
+    color: var(--text-secondary);
     cursor: pointer;
     transition:
       border-color var(--transition-fast) var(--transition-ease, ease),
@@ -880,7 +874,7 @@
   }
 
   .kit-typeahead__trigger:hover {
-    border-color: color-mix(in srgb, var(--edge-field) 70%, var(--text-primary));
+    border-color: var(--border-default);
   }
 
   .kit-typeahead__trigger:focus {
@@ -964,15 +958,12 @@
     height: var(--typeahead-control-height, var(--control-height));
     width: 100%;
     padding: var(--typeahead-control-padding, 0 8px);
-    background: var(--bg-surface);
+    background: var(--bg-inset);
     border: var(--border-width) solid var(--accent-blue);
     box-shadow: var(--shadow-sunken, none);
-    border-radius: var(--kit-control-radius, var(--radius-md));
+    border-radius: var(--radius-sm);
     font-family: inherit;
-    font-size: var(
-      --typeahead-control-font-size,
-      var(--kit-control-font-size, var(--font-size-md))
-    );
+    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
     color: var(--text-primary);
     outline: none;
     box-sizing: border-box;

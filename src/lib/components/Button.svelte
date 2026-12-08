@@ -487,19 +487,6 @@
   .kit-button--solid.kit-button--workflow {
     --kit-button-tone: var(--accent-purple);
   }
-  /* Disabled secondary: the label takes --disabled-ink at full opacity,
-   * about 4:1 in dark, rather than half-fading a label that already reads
-   * at secondary ink. Forced colors keep the system's disabled colors. */
-  @media (forced-colors: none) {
-    .kit-button.kit-button:not(.kit-button--solid):is(:disabled, [aria-disabled="true"]):not(
-        .kit-button--busy
-      ) {
-      opacity: 1;
-      border-color: var(--disabled-edge);
-      color: var(--disabled-ink);
-    }
-  }
-
   .kit-button.kit-button--solid:disabled,
   .kit-button.kit-button--solid[aria-disabled="true"]:not(.kit-button--busy) {
     opacity: 1;

@@ -61,6 +61,24 @@ test.describe("PageHeader", () => {
     }
   });
 
+  // Actions as wide as a pane took the whole row and left the title no width.
+  test("wide actions wrap in their column and leave the title room", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoPage(page, "page-header");
+    const widths = await page.getByTestId("page-with-table").evaluate((host) => {
+      const header = host.querySelector<HTMLElement>(".kit-page-header")!;
+      header.style.width = "480px";
+      const actions = header.querySelector(".kit-page-header__actions")!;
+      const button = actions.firstElementChild!;
+      for (let i = 0; i < 5; i++) actions.append(button.cloneNode(true));
+      return {
+        header: header.getBoundingClientRect().width,
+        title: header.querySelector(".kit-page-header__title-row")!.getBoundingClientRect().width,
+      };
+    });
+    expect(widths.title).toBeGreaterThan(widths.header * 0.3);
+  });
+
   test("renders the back link above the title and honors the heading level", async ({ page }) => {
     await gotoPage(page, "page-header");
     const header = page.getByTestId("page-with-back-link");

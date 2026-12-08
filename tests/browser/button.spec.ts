@@ -120,15 +120,11 @@ test("kit-control-states preserves native structural controls and shared interac
     }
   }
 
-  // A disabled secondary label takes the disabled ink at full opacity rather
-  // than half-fading a label that already reads at secondary ink.
   const disabled = page.getByRole("button", { name: "Disabled", exact: true });
   await expect(disabled).toHaveCSS("cursor", "not-allowed");
-  await expect(disabled).toHaveCSS("opacity", "1");
-  await expect(disabled).toHaveCSS(
-    "color",
-    await resolvedStyle(page, "color", "var(--disabled-ink)"),
-  );
+  expect(
+    Number(await disabled.evaluate((element) => getComputedStyle(element).opacity)),
+  ).toBeLessThan(1);
 });
 
 test("renders the centering approaches at one compact height", async ({ page }) => {

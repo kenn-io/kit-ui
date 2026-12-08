@@ -39,19 +39,17 @@ const PROBES: Record<string, Probe[]> = {
     { selector: body(".kit-button:not(.kit-button--solid)"), today: "none", quiet: RAISED },
     { selector: body(".kit-button--solid"), today: "none", quiet: RAISED_SOLID },
   ],
-  // A ghost icon button has no box at rest, so it takes no raised edge.
-  "icon-button": [{ selector: body(".kit-icon-button"), today: "none", quiet: "none" }],
+  "icon-button": [{ selector: body(".kit-icon-button"), today: "none", quiet: RAISED }],
   "copy-button": [{ selector: body(".kit-copy-btn"), today: "none", quiet: RAISED }],
   "provider-brand": [{ selector: body(".kit-provider-button"), today: "none", quiet: RAISED }],
   "filter-dropdown": [
     { selector: body(".kit-filter-dropdown__btn"), today: "none", quiet: RAISED },
   ],
   "select-dropdown": [
-    // A select picks a value, so it sinks like a field.
-    { selector: body(".kit-select-dropdown__trigger"), today: "none", quiet: SUNKEN },
+    { selector: body(".kit-select-dropdown__trigger"), today: "none", quiet: RAISED },
   ],
   menu: [{ selector: body(".kit-menu__trigger"), today: "none", quiet: RAISED }],
-  typeahead: [{ selector: body(".kit-typeahead__trigger"), today: "none", quiet: SUNKEN }],
+  typeahead: [{ selector: body(".kit-typeahead__trigger"), today: "none", quiet: RAISED }],
   "segmented-control": [
     {
       selector: body(".kit-segmented:not(.kit-segmented--borderless) .kit-segmented__btn.active"),
@@ -248,8 +246,10 @@ const RAISED_FILLS: Record<string, { selector: string; today: string }[]> = {
     { selector: body(".kit-button--outline.kit-button--danger"), today: INSET },
   ],
   "provider-brand": [{ selector: body(".kit-provider-button--sso"), today: INSET }],
+  "select-dropdown": [{ selector: body(".kit-select-dropdown__trigger"), today: INSET }],
   "filter-dropdown": [{ selector: body(".kit-filter-dropdown__btn"), today: INSET }],
   menu: [{ selector: body(".kit-menu__trigger"), today: INSET }],
+  typeahead: [{ selector: body(".kit-typeahead__trigger"), today: INSET }],
   "adaptive-action-grid": [{ selector: body(".icon-action-grid .kit-icon-button"), today: INSET }],
 };
 
@@ -348,10 +348,16 @@ test("quiet dark: pressed or open controls sink back to the inset fill", async (
   const click = (control: Locator) => control.click();
   const expand = (control: Locator) =>
     control.evaluate((element) => element.setAttribute("aria-expanded", "true"));
+  const press = async (control: Locator) => {
+    await control.hover();
+    await page.mouse.down();
+  };
 
+  await sink("select-dropdown", body(".kit-select-dropdown__trigger"), click);
   await sink("filter-dropdown", body(".kit-filter-dropdown__btn"), click);
   await sink("menu", body(".kit-menu__trigger"), click);
   await sink("button", body(".kit-button--outline.kit-button--neutral"), expand);
+  await sink("typeahead", body(".kit-typeahead__trigger"), press);
   await page.mouse.up();
   await sink("adaptive-action-grid", body(".icon-action-grid .kit-icon-button"), (control) =>
     control.evaluate((element) => element.setAttribute("aria-pressed", "true")),
@@ -587,30 +593,22 @@ const SETTINGS_ICON_BUTTON = body(".kit-icon-button[aria-label='Settings']");
 
 // No gallery page opens a Button or an IconButton, so these tests set the
 // state the components document for menu and popover triggers.
-test("quiet: an open button sinks like other open triggers", async ({ page }) => {
-  const selector = body(".kit-button--solid");
-  await gotoPage(page, "button");
-  await useTheme(page, "quiet");
-  await expectShadow(page, selector, RAISED_SOLID);
+for (const { id, selector, raised } of [
+  { id: "icon-button", selector: SETTINGS_ICON_BUTTON, raised: RAISED },
+  { id: "button", selector: body(".kit-button--solid"), raised: RAISED_SOLID },
+]) {
+  test(`quiet: an open ${id} sinks like other open triggers`, async ({ page }) => {
+    await gotoPage(page, id);
+    await useTheme(page, "quiet");
+    await expectShadow(page, selector, raised);
 
-  await page
-    .locator(selector)
-    .first()
-    .evaluate((element) => element.setAttribute("aria-expanded", "true"));
-  await expectShadow(page, selector, SUNKEN);
-});
-
-// An icon button whose menu or row is open keeps its rest look, so an open
-// chevron reads like a closed one; only a press or an on toggle sinks it.
-test("quiet: an open icon-button keeps its rest look", async ({ page }) => {
-  await gotoPage(page, "icon-button");
-  await useTheme(page, "quiet");
-  await page
-    .locator(SETTINGS_ICON_BUTTON)
-    .first()
-    .evaluate((element) => element.setAttribute("aria-expanded", "true"));
-  await expectShadow(page, SETTINGS_ICON_BUTTON, "none");
-});
+    await page
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.setAttribute("aria-expanded", "true"));
+    await expectShadow(page, selector, SUNKEN);
+  });
+}
 
 // A control sinks while the pointer is held down, before its click fires.
 for (const { id, selector } of [

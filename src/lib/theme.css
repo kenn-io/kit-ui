@@ -45,12 +45,7 @@
 /* Layout roles. Colors resolve through role tokens; so do the sizes and
  * edges every component shares, so a row, a card, and a control look the
  * same in every view that draws one. An app sets its density here once
- * instead of styling each table or sheet.
- *
- * --row-text-offset centers a text cell's first line on the row's controls:
- * half the difference between a control and one line. It resolves where it
- * is used, so 1lh is that cell's line. A table with no control in its body
- * sets it to 0. */
+ * instead of styling each table or sheet. */
 @layer kit.tokens {
   :root {
     --control-height: 28px;
@@ -66,7 +61,6 @@
     --field-gap: 4px;
     --section-gap: 16px;
     --group-gap: 24px;
-    --row-text-offset: max(0px, (var(--control-height) - 1lh) / 2);
   }
 }
 
@@ -551,9 +545,8 @@
  * edge. A disabled primary keeps a faint accent fill and edge, so it still
  * reads as the panel's main action, with the same ink as a disabled
  * secondary, so the two read as equally unavailable side by side. Dark
- * takes more muted ink, about 4:1 on a raised button fill, so the label
- * stays readable on the near-black surface while it still reads dimmer
- * than any live label. */
+ * takes more muted ink so the label stays readable on the near-black
+ * surface. */
 @layer kit.tokens {
   :root {
     --disabled-ink: color-mix(in srgb, var(--text-muted) 58%, var(--bg-surface));
@@ -563,7 +556,7 @@
 
 @layer kit.tokens {
   :root.dark {
-    --disabled-ink: color-mix(in srgb, var(--text-muted) 85%, var(--bg-surface));
+    --disabled-ink: color-mix(in srgb, var(--text-muted) 68%, var(--bg-surface));
   }
 }
 

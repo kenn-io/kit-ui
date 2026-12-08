@@ -99,22 +99,33 @@ test("a table keeps its width in a box that fits its content", async ({ page }) 
 // Cells once centered as a block, so a cell with a second line pushed its first
 // line above the row's buttons. A status right-aligned against the buttons
 // moved with their width.
+const runnerRows = ["build-linux-01", "build-macos-arm64-runner", "gpu-02"];
+
+/** How far each control row's first text line sits from its button's center. */
+async function textOffsets(page: import("@playwright/test").Page): Promise<number[]> {
+  return page
+    .getByRole("table", { name: "Runners" })
+    .locator("tbody tr")
+    .filter({ has: page.locator(".kit-button") })
+    .evaluateAll((rows) =>
+      rows.map((tr) => {
+        const text = [...tr.querySelector("td")!.childNodes].find(
+          (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+        )!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const line = range.getBoundingClientRect();
+        const button = tr.querySelector(".kit-button")!.getBoundingClientRect();
+        return line.top + line.height / 2 - (button.top + button.height / 2);
+      }),
+    );
+}
+
 test("a row's text centers on its buttons and statuses start on one edge", async ({ page }) => {
   const runners = page.getByRole("table", { name: "Runners" });
-  for (const name of ["build-linux-01", "build-macos-arm64-runner", "gpu-02"]) {
-    const row = runners.getByRole("row", { name: new RegExp(name) });
-    const offset = await row.evaluate((tr) => {
-      const text = [...tr.querySelector("td")!.childNodes].find(
-        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-      )!;
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const line = range.getBoundingClientRect();
-      const button = tr.querySelector(".kit-button")!.getBoundingClientRect();
-      return line.top + line.height / 2 - (button.top + button.height / 2);
-    });
-    expect(Math.abs(offset)).toBeLessThan(1);
-  }
+  const offsets = await textOffsets(page);
+  expect(offsets).toHaveLength(runnerRows.length);
+  for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(1);
   const starts = await runners
     .locator("tbody tr td:nth-child(2) .kit-chip")
     .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().left));
@@ -124,6 +135,36 @@ test("a row's text centers on its buttons and statuses start on one edge", async
 test("a table without controls keeps its rows at the plain padding", async ({ page }) => {
   const padding = await jobs(page)
     .locator("tbody td")
+    .first()
+    .evaluate((cell) => getComputedStyle(cell).paddingTop);
+  expect(padding).toBe("6px");
+});
+
+// The offset once resolved on :root, so a table under a scoped control height
+// kept centering its text on 28px controls.
+test("row text follows a scoped control height", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Runners" })
+    .evaluate((table) => table.style.setProperty("--control-height", "36px"));
+  for (const offset of await textOffsets(page)) expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+test("row text centers on a large control", async ({ page }) => {
+  await page
+    .getByRole("table", { name: "Runners" })
+    .locator(".kit-button")
+    .evaluateAll((buttons) =>
+      buttons.forEach((button) => button.classList.replace("kit-button--md", "kit-button--lg")),
+    );
+  for (const offset of await textOffsets(page)) expect(Math.abs(offset)).toBeLessThan(1);
+});
+
+// One button anywhere in the body once padded every text-only row for it.
+test("a row without controls keeps the plain padding beside rows with them", async ({ page }) => {
+  const padding = await page
+    .getByRole("table", { name: "Runners" })
+    .getByRole("row", { name: /legacy-01/ })
+    .locator("td")
     .first()
     .evaluate((cell) => getComputedStyle(cell).paddingTop);
   expect(padding).toBe("6px");

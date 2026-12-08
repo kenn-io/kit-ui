@@ -47,6 +47,7 @@
   class="kit-form-field"
   role={children ? "group" : undefined}
   aria-labelledby={children ? labelId : undefined}
+  aria-describedby={children && field.error ? errorId : undefined}
 >
   <div class="kit-form-field__label-row">
     <label id={labelId} for={field.id}>{field.label}</label>

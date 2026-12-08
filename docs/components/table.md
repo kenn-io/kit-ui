@@ -128,12 +128,15 @@ it sticking to the page; use `overflow: clip` there.
 ## Rows with controls
 
 Body cells read from the top, so a cell that wraps starts on the row's first
-line. When any body row holds a control (Button, IconButton, TextInput,
-SelectDropdown, a menu trigger, or FilterDropdown), each text cell drops its
-first line by `--row-text-offset`, which centers it on a control in the same
-row, and a `sm` control drops by half the height difference to center on the
-full-height ones. A one-line row is then `--control-height` plus two
-`--row-pad-block`. A table with no control keeps the plain row padding.
+line. In a row that holds a control (Button, IconButton, TextInput,
+SelectDropdown, Typeahead, CopyButton, a menu trigger, or FilterDropdown),
+each text cell drops its first line by `--row-text-offset`, which centers it
+on the row's controls, and a `sm` control drops by half the height difference
+to center on the full-height ones. A one-line row is then `--control-height`
+plus two `--row-pad-block`. The offset resolves in the cell, so it follows a
+`--control-height` set on any ancestor, and a row with an `lg` Button or
+TextInput centers on `--control-height-lg`. A row with no control keeps the
+plain row padding, even beside rows that have one.
 
 A control an app draws itself counts once its wrapper carries
 `kit-row-control`, which also keeps a small button inside it at the plain row
@@ -145,6 +148,8 @@ padding:
 
 Put a status in its own column, left-aligned, so short and long statuses start
 on one edge down the table rather than moving with the buttons after them.
+
+## Theming
 
 The scroll wrapper reads `--shadow-panel` (no shadow by default) and header
 cells read `--bg-table-header` (falls back to `--bg-inset`). Once rows scroll

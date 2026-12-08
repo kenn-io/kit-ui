@@ -49,7 +49,7 @@
     closeOnOverlayClick = true,
     width = "auto",
     maxWidth = "min(480px, calc(100vw - 32px))",
-    maxHeight = "calc(100svh - max(32px, 12svh) - 32px)",
+    maxHeight = "calc(100svh - 64px)",
     ariaLabel = undefined,
     children,
     footer,
@@ -117,14 +117,9 @@
     background: var(--overlay-bg, rgba(0, 0, 0, 0.3));
     -webkit-backdrop-filter: var(--overlay-filter, none);
     backdrop-filter: var(--overlay-filter, none);
-    /* The panel's top edge stays put and it grows downward, so a dialog
-     * whose content changes (a row expands, a step advances) never moves
-     * its header under the pointer. */
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: center;
-    padding-top: max(32px, 12svh);
-    box-sizing: border-box;
     z-index: var(--z-overlay);
   }
 
@@ -156,7 +151,7 @@
      * visible whenever the bar is shown, which is the one height always on
      * screen; dvh is the height right now, and a panel using it resizes as
      * the bar hides and reappears, moving a dialog while it is in use. */
-    max-height: calc(100vh - max(32px, 12vh) - 32px);
+    max-height: calc(100vh - 64px);
   }
 
   .kit-modal-header {

@@ -71,10 +71,12 @@
   /* The actions share the title's row and center on its line, whatever sits
      above the title or under it, so every page's controls land on the same
      line. The text wrapper steps aside so its parts join the header's grid;
-     margins rather than a row gap keep an absent part from leaving space. */
+     margins rather than a row gap keep an absent part from leaving space.
+     Actions wider than 60% of the header wrap within their column, so the
+     title keeps room. */
   .kit-page-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) fit-content(60%);
     grid-template-areas:
       "before before"
       "title actions"

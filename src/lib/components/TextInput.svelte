@@ -168,10 +168,7 @@
     gap: var(--space-2);
     width: 180px;
     max-width: 100%;
-    /* Typed text starts a row's inline pad inside the edge, as a table
-     * cell's text does; a leading icon takes a smaller inset, so the icon
-     * and the text after it read as one unit. */
-    padding: 0 var(--space-5);
+    padding: 0 var(--space-3);
     background: var(--bg-surface);
     border: var(--border-width) solid var(--edge-field);
     border-radius: var(--radius-md);
@@ -194,10 +191,6 @@
     min-height: var(--control-height-lg);
     padding: 5px var(--space-5);
     font-size: var(--font-size-md);
-  }
-
-  .kit-text-input:has(> .kit-text-input__adornment:first-child) {
-    padding-inline-start: var(--space-4);
   }
 
   .kit-text-input--block {

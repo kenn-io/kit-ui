@@ -238,12 +238,21 @@
    * takes the plain row padding, and a small control drops by half the
    * difference to center on the full-height ones. A text cell's bottom
    * padding matches its top, so a wrapped cell isn't bottom-heavy and a
-   * one-line row stays the control's height plus two row pads. A table with
-   * no control in its body sets the offset to 0, so its rows keep their
-   * height. A cell that holds an app's own control marks its wrapper
-   * `kit-row-control` to count as one. */
+   * one-line row stays the control's height plus two row pads. The offset
+   * resolves in the cell, so it follows a --control-height set anywhere
+   * above the table, and a row with a large control centers on that one. A
+   * row with no control sets it to 0, so it keeps the plain row padding. A
+   * cell that holds an app's own control marks its wrapper `kit-row-control`
+   * to count as one. */
   .kit-table :global(tbody td) {
-    padding: calc(var(--row-pad-block) + var(--row-text-offset)) var(--row-pad-inline);
+    padding: calc(
+        var(--row-pad-block) +
+          var(
+            --row-text-offset,
+            max(0px, (var(--kit-control-height, var(--control-height)) - 1lh) / 2)
+          )
+      )
+      var(--row-pad-inline);
     vertical-align: top;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
@@ -261,6 +270,8 @@
               .kit-text-input,
               .kit-menu__trigger,
               .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn,
               .kit-row-control
             ),
           > :first-child:not(.kit-button, .kit-icon-button)
@@ -270,7 +281,9 @@
               .kit-select-dropdown,
               .kit-text-input,
               .kit-menu__trigger,
-              .kit-filter-dropdown
+              .kit-filter-dropdown,
+              .kit-typeahead,
+              .kit-copy-btn
             )
         )
     ) {
@@ -296,23 +309,28 @@
     );
   }
 
-  :global(
-    .kit-table:not(
-      :has(
-        > tbody
-          :is(
+  .kit-table
+    :global(
+      tbody
+        > tr:not(
+          :has(
             .kit-button,
             .kit-icon-button,
             .kit-select-dropdown,
             .kit-text-input,
             .kit-menu__trigger,
             .kit-filter-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
             .kit-row-control
           )
-      )
-    )
-  ) {
+        )
+    ) {
     --row-text-offset: 0px;
+  }
+
+  .kit-table :global(tbody > tr:has(.kit-button--lg, .kit-text-input--lg)) {
+    --row-text-offset: max(0px, (var(--control-height-lg) - 1lh) / 2);
   }
 
   /* A lone checkbox centers its 16px box on the cell's first text line,

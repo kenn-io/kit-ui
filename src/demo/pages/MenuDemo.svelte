@@ -19,6 +19,7 @@
   let lastAction = $state("none");
   let visibleColumns = $state({ author: true, labels: false });
   let daemon = $state("local");
+  let branch = $state("");
   let contextMenuOpen = $state(false);
   let contextMenuAnchor = $state<{ x: number; y: number }>();
   let contextTarget = $state<HTMLElement>();
@@ -175,6 +176,35 @@
       </MenuContent>
     </Menu>
     <span data-testid="menu-daemon">selected: {daemon}</span>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Choices beside an action"
+  description="A plain item beside radio items keeps an empty slot as wide as the tick, so every label starts on one column, even before anything is chosen."
+  code={`<MenuContent ariaLabel="Base branch">
+  <MenuRadioGroup value={branch} onchange={(value) => (branch = value)}>
+    <MenuRadioItem value="main">main</MenuRadioItem>
+    <MenuRadioItem value="release">release</MenuRadioItem>
+  </MenuRadioGroup>
+  <MenuSeparator />
+  <MenuItem onselect={addBranch}>Add branch…</MenuItem>
+</MenuContent>`}
+>
+  <div class="menu-demo-row">
+    <Menu>
+      <MenuTrigger ariaLabel="Base branch">{branch || "Choose a branch"}</MenuTrigger>
+      <MenuContent ariaLabel="Base branch">
+        <MenuRadioGroup value={branch} onchange={(value) => (branch = value)}>
+          <MenuRadioItem value="main" textValue="main">main</MenuRadioItem>
+          <MenuRadioItem value="release" textValue="release">release</MenuRadioItem>
+        </MenuRadioGroup>
+        <MenuSeparator />
+        <MenuItem textValue="Add branch" onselect={() => (lastAction = "add-branch")}>
+          Add branch…
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   </div>
 </DemoSection>
 

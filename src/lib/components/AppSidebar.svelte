@@ -817,15 +817,14 @@
   }
 
   /* As tall as a TopBar and flush with the top, so a brand lines up with a
-   * TopBar beside the sidebar. A taller brand grows the row. Its text starts
-   * on the nav rows' icon column, as the group labels do. */
+   * TopBar beside the sidebar. A taller brand grows the row. */
   .kit-app-sidebar__brand {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     min-height: var(--header-height);
-    padding-inline: var(--space-5);
+    padding-inline: var(--space-2);
   }
 
   /* The nav takes the panel's free height, so an end group can sit at its
@@ -857,9 +856,8 @@
     text-transform: var(--label-transform, uppercase);
   }
 
-  /* A group's label starts on its rows' icon column. */
   .kit-app-sidebar__group-label {
-    padding: 0 var(--space-5) var(--space-2);
+    padding: 0 var(--space-3) var(--space-2);
   }
 
   .kit-app-sidebar__sections,

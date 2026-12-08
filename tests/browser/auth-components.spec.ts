@@ -173,6 +173,9 @@ test("FormField puts its action on the label's line and labels its own controls"
   expect(button!.y + button!.height).toBeLessThanOrEqual(field!.y);
   expect(button!.x + button!.width).toBeCloseTo(field!.x + field!.width, 0);
 
+  await expect(group).not.toHaveAttribute("aria-describedby");
   await add.click();
   await expect(group.getByRole("textbox")).toHaveCount(3);
+  // With its own controls, the field's error describes the group.
+  await expect(group).toHaveAccessibleDescription("Fill in or remove empty arguments.");
 });

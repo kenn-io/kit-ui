@@ -60,6 +60,7 @@
       tone: "warning",
     },
     { name: "gpu-02", status: "Offline", tone: "neutral" },
+    { name: "legacy-01", status: "Retired", tone: "neutral" },
   ] as const;
   const runnerSorter = new TableSort<(typeof runners)[number]>(
     { name: (runner) => runner.name, status: (runner) => runner.status },
@@ -123,7 +124,7 @@
 
 <DemoSection
   title="Rows with controls"
-  description="When a row holds buttons, each text cell's first line centers on them, a second line runs below, and a status in its own left-aligned column starts on one edge down the table, whatever the width of the buttons after it."
+  description="When a row holds buttons, each text cell's first line centers on them, a second line runs below, and a status in its own left-aligned column starts on one edge down the table, whatever the width of the buttons after it. A row without controls keeps the plain row padding."
   code={`<Table ariaLabel="Runners">
   {#snippet header()}
     <TableHeaderCell label="Runner" sort={sorter} column="name" />
@@ -154,13 +155,15 @@
           </td>
           <td><Chip tone={runner.tone} size="sm">{runner.status}</Chip></td>
           <td class="actions">
-            <span class="actions__row">
-              {#if runner.status === "Waiting for approval"}
-                <Button label="Approve" tone="info" surface="solid" />
-              {/if}
-              <Button label="Restart" />
-              <Button label="Remove" tone="danger" />
-            </span>
+            {#if runner.status !== "Retired"}
+              <span class="actions__row">
+                {#if runner.status === "Waiting for approval"}
+                  <Button label="Approve" tone="info" surface="solid" />
+                {/if}
+                <Button label="Restart" />
+                <Button label="Remove" tone="danger" />
+              </span>
+            {/if}
           </td>
         </tr>
       {/each}

@@ -106,9 +106,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    /* A ghost has no box at rest: a raised edge without a fill drew a faint
-     * tile that matched neither a bordered control nor a bare icon. */
-    box-shadow: none;
+    box-shadow: var(--shadow-raised, none);
     border-radius: var(--kit-control-radius, var(--radius-sm));
     color: var(--text-muted);
     cursor: pointer;
@@ -141,10 +139,9 @@
     color: var(--text-primary);
   }
 
-  /* Only a press or an on toggle sinks; a button whose menu or row is open
-   * keeps its rest look, so an open chevron reads like a closed one. */
   .kit-icon-button:where(
     [aria-pressed="true"],
+    [aria-expanded="true"],
     :active:not(:disabled):not([aria-disabled="true"])
   ) {
     box-shadow: var(--shadow-sunken, none);
