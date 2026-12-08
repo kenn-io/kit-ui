@@ -28,11 +28,11 @@ test.describe("PageHeader", () => {
     const rows = async () =>
       page.getByTestId("page-with-back-link").evaluate((element) => {
         const rect = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
-        const text = rect(".kit-page-header__text");
+        const title = rect(".kit-page-header__title");
         const actions = rect(".kit-page-header__actions");
         return {
-          actionsBelowText: actions.top >= text.bottom,
-          actionsRight: actions.left > text.left,
+          actionsBelowText: actions.top >= title.bottom,
+          actionsRight: actions.left > title.left,
         };
       });
 
@@ -42,6 +42,23 @@ test.describe("PageHeader", () => {
 
     await page.setViewportSize({ width: 390, height: 900 });
     expect(await rows()).toEqual({ actionsBelowText: true, actionsRight: false });
+  });
+
+  // Actions once aligned with the bottom of the text block, so a back link or
+  // description moved them off the title's line.
+  test("actions center on the title's line", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoPage(page, "page-header");
+    for (const id of ["page-with-table", "page-with-back-link"]) {
+      const offset = await page.getByTestId(id).evaluate((element) => {
+        const center = (selector: string) => {
+          const rect = element.querySelector(selector)!.getBoundingClientRect();
+          return rect.top + rect.height / 2;
+        };
+        return center(".kit-page-header__title") - center(".kit-page-header__actions");
+      });
+      expect(Math.abs(offset)).toBeLessThan(1);
+    }
   });
 
   test("renders the back link above the title and honors the heading level", async ({ page }) => {

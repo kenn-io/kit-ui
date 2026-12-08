@@ -49,7 +49,7 @@
     closeOnOverlayClick = true,
     width = "auto",
     maxWidth = "min(480px, calc(100vw - 32px))",
-    maxHeight = "calc(100svh - 64px)",
+    maxHeight = "calc(100svh - max(32px, 12svh) - 32px)",
     ariaLabel = undefined,
     children,
     footer,
@@ -117,9 +117,14 @@
     background: var(--overlay-bg, rgba(0, 0, 0, 0.3));
     -webkit-backdrop-filter: var(--overlay-filter, none);
     backdrop-filter: var(--overlay-filter, none);
+    /* The panel's top edge stays put and it grows downward, so a dialog
+     * whose content changes (a row expands, a step advances) never moves
+     * its header under the pointer. */
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: center;
+    padding-top: max(32px, 12svh);
+    box-sizing: border-box;
     z-index: var(--z-overlay);
   }
 
@@ -151,7 +156,7 @@
      * visible whenever the bar is shown, which is the one height always on
      * screen; dvh is the height right now, and a panel using it resizes as
      * the bar hides and reappears, moving a dialog while it is in use. */
-    max-height: calc(100vh - 64px);
+    max-height: calc(100vh - max(32px, 12vh) - 32px);
   }
 
   .kit-modal-header {
@@ -159,7 +164,11 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    padding: var(--space-3) var(--space-6);
+    box-sizing: border-box;
+    /* One height whether or not the header holds the close button, so a
+     * title-only confirmation's band matches every other dialog's. */
+    min-height: calc(var(--control-height-sm) + 2 * var(--space-3));
+    padding: var(--space-3) var(--card-pad-inline);
     /* Distinct from the body surface by default so the header reads as a
      * separate band, not just bolder body text. */
     background: var(--bg-inset);
@@ -231,10 +240,11 @@
   /* The close chrome is a stock IconButton; only its placement in the
    * header lives here. */
   .kit-modal-header :global(.kit-modal-close) {
+    /* Its glyph, not its hover box, ends on the 16px content edge the body
+     * and footer share, as the title's first letter starts on it: the box
+     * reaches past the edge by its padding around the 14px glyph. */
     margin-left: auto;
-    /* The header's 16px side padding is for text; pull the button's box
-     * back out so its edge gap matches the 6px vertical padding. */
-    margin-right: calc(var(--space-3) - var(--space-6));
+    margin-right: calc((14px - var(--control-height-sm)) / 2);
   }
 
   /* A title-only confirmation has nothing to say in its body, and a body whose
@@ -245,7 +255,7 @@
   }
 
   .kit-modal-body {
-    padding: 16px;
+    padding: var(--card-pad-inline);
     overflow-y: auto;
     color: var(--text-secondary);
     font-size: var(--font-size-md);
@@ -269,8 +279,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
-    padding: 12px 16px;
+    gap: var(--row-gap);
+    padding: var(--card-pad-block) var(--card-pad-inline);
     border-top: 1px solid var(--border-modal, var(--border-popover));
     flex-shrink: 0;
   }

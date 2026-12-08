@@ -852,20 +852,26 @@
   }
 
   .kit-typeahead__trigger {
-    height: var(--typeahead-control-height, 26px);
+    height: var(--typeahead-control-height, var(--control-height));
     width: 100%;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 4px;
     padding: var(--typeahead-control-padding, 0 8px);
-    background: var(--bg-raised, var(--bg-inset));
-    border: var(--border-width) solid var(--border-muted);
-    box-shadow: var(--shadow-raised, none);
-    border-radius: var(--radius-sm);
+    /* A typeahead picks a value, so its trigger wears SelectDropdown's field
+     * look: field fill, field edge, sunken, value in primary ink at the
+     * control size. */
+    background: var(--bg-surface);
+    border: var(--border-width) solid var(--edge-field);
+    box-shadow: var(--shadow-sunken, none);
+    border-radius: var(--kit-control-radius, var(--radius-md));
     font-family: inherit;
-    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
-    color: var(--text-secondary);
+    font-size: var(
+      --typeahead-control-font-size,
+      var(--kit-control-font-size, var(--font-size-md))
+    );
+    color: var(--text-primary);
     cursor: pointer;
     transition:
       border-color var(--transition-fast) var(--transition-ease, ease),
@@ -874,7 +880,7 @@
   }
 
   .kit-typeahead__trigger:hover {
-    border-color: var(--border-default);
+    border-color: color-mix(in srgb, var(--edge-field) 70%, var(--text-primary));
   }
 
   .kit-typeahead__trigger:focus {
@@ -955,15 +961,18 @@
   }
 
   .kit-typeahead__input {
-    height: var(--typeahead-control-height, 26px);
+    height: var(--typeahead-control-height, var(--control-height));
     width: 100%;
     padding: var(--typeahead-control-padding, 0 8px);
-    background: var(--bg-inset);
+    background: var(--bg-surface);
     border: var(--border-width) solid var(--accent-blue);
     box-shadow: var(--shadow-sunken, none);
-    border-radius: var(--radius-sm);
+    border-radius: var(--kit-control-radius, var(--radius-md));
     font-family: inherit;
-    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
+    font-size: var(
+      --typeahead-control-font-size,
+      var(--kit-control-font-size, var(--font-size-md))
+    );
     color: var(--text-primary);
     outline: none;
     box-sizing: border-box;

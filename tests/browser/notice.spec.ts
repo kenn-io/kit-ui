@@ -76,9 +76,9 @@ test("inline indicators and actions align with messages", async ({ page }) => {
   await gotoPage(page, "notice");
   const inline = page.getByTestId("notice-inline");
   const info = inline.getByRole("status");
-  const mark = (await info.locator(".kit-notice__mark").boundingBox())!;
+  const mark = (await info.locator(".kit-notice__info").boundingBox())!;
   const label = (await info.locator(".kit-notice__tone").boundingBox())!;
-  expect(label.x - (mark.x + mark.width + 3)).toBeGreaterThanOrEqual(4);
+  expect(label.x - (mark.x + mark.width)).toBeGreaterThanOrEqual(4);
   expect(Math.abs(mark.y + mark.height / 2 - label.y - label.height / 2)).toBeLessThan(0.5);
 
   const error = inline.getByRole("alert").last();

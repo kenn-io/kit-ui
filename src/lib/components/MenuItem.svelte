@@ -103,6 +103,20 @@
     display: none;
   }
 
+  /* Beside radio items, a plain item keeps an empty slot as wide as the
+     radio tick, so every label in the menu starts on one column. */
+  :global(
+      .kit-menu__content:has([aria-checked="true"] > .kit-menu__indicator):not(
+          :has(.kit-menu__icon[data-filled])
+        )
+    )
+    .kit-menu__icon {
+    display: inline-flex;
+    width: 12px;
+    height: 12px;
+    flex-basis: 12px;
+  }
+
   .kit-menu__item {
     box-sizing: border-box;
     display: flex;

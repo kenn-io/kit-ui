@@ -95,3 +95,36 @@ test("a table keeps its width in a box that fits its content", async ({ page }) 
   expect(width.table).toBeGreaterThan(100);
   expect(width.wrapper).toBeCloseTo(width.table, 0);
 });
+
+// Cells once centered as a block, so a cell with a second line pushed its first
+// line above the row's buttons. A status right-aligned against the buttons
+// moved with their width.
+test("a row's text centers on its buttons and statuses start on one edge", async ({ page }) => {
+  const runners = page.getByRole("table", { name: "Runners" });
+  for (const name of ["build-linux-01", "build-macos-arm64-runner", "gpu-02"]) {
+    const row = runners.getByRole("row", { name: new RegExp(name) });
+    const offset = await row.evaluate((tr) => {
+      const text = [...tr.querySelector("td")!.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
+      )!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const line = range.getBoundingClientRect();
+      const button = tr.querySelector(".kit-button")!.getBoundingClientRect();
+      return line.top + line.height / 2 - (button.top + button.height / 2);
+    });
+    expect(Math.abs(offset)).toBeLessThan(1);
+  }
+  const starts = await runners
+    .locator("tbody tr td:nth-child(2) .kit-chip")
+    .evaluateAll((chips) => chips.map((chip) => chip.getBoundingClientRect().left));
+  expect(new Set(starts.map(Math.round)).size).toBe(1);
+});
+
+test("a table without controls keeps its rows at the plain padding", async ({ page }) => {
+  const padding = await jobs(page)
+    .locator("tbody td")
+    .first()
+    .evaluate((cell) => getComputedStyle(cell).paddingTop);
+  expect(padding).toBe("6px");
+});

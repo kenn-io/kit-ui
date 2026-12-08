@@ -504,7 +504,8 @@
   }
 
   .kit-date-range-picker__trigger {
-    height: 28px;
+    box-sizing: border-box;
+    height: var(--control-height);
     /* Hold a stable width so the label changing (e.g. "Jun 19" vs
        "Mar 26 - Apr 25") never resizes the button and shifts neighbors. */
     width: 168px;
@@ -513,9 +514,11 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-3);
-    border: var(--border-width) solid var(--border-default);
+    /* It picks a value, so it wears the field look selects share. */
+    border: var(--border-width) solid var(--edge-field);
     border-radius: var(--radius-md);
     background: var(--bg-surface);
+    box-shadow: var(--shadow-sunken, none);
     color: var(--text-primary);
     font-family: inherit;
     font-size: var(--font-size-sm);

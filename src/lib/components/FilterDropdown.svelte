@@ -504,7 +504,7 @@
   .kit-filter-dropdown__btn {
     --kit-filter-dropdown-py: 3px;
     --kit-filter-dropdown-px: 10px;
-    --kit-filter-dropdown-min-height: var(--kit-control-height, 24px);
+    --kit-filter-dropdown-min-height: var(--kit-control-height, var(--control-height-sm));
     --kit-filter-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-filter-dropdown-half: calc(
       max(

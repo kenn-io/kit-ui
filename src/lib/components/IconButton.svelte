@@ -106,7 +106,9 @@
     padding: 0;
     border: 0;
     background: transparent;
-    box-shadow: var(--shadow-raised, none);
+    /* A ghost has no box at rest: a raised edge without a fill drew a faint
+     * tile that matched neither a bordered control nor a bare icon. */
+    box-shadow: none;
     border-radius: var(--kit-control-radius, var(--radius-sm));
     color: var(--text-muted);
     cursor: pointer;
@@ -118,20 +120,20 @@
 
   .kit-icon-button--outline {
     box-sizing: border-box;
-    border: var(--border-width, 1px) solid var(--border-default);
+    border: var(--border-width, 1px) solid var(--edge-control);
     /* The edge replaces the raised depth at rest. */
     box-shadow: none;
     color: var(--text-secondary);
   }
 
   .kit-icon-button--sm {
-    width: 24px;
-    height: 24px;
+    width: var(--control-height-sm);
+    height: var(--control-height-sm);
   }
 
   .kit-icon-button--md {
-    width: var(--kit-control-height, 28px);
-    height: var(--kit-control-height, 28px);
+    width: var(--kit-control-height, var(--control-height));
+    height: var(--kit-control-height, var(--control-height));
   }
 
   .kit-icon-button:hover:not(:disabled):not([aria-disabled="true"]) {
@@ -139,9 +141,10 @@
     color: var(--text-primary);
   }
 
+  /* Only a press or an on toggle sinks; a button whose menu or row is open
+   * keeps its rest look, so an open chevron reads like a closed one. */
   .kit-icon-button:where(
     [aria-pressed="true"],
-    [aria-expanded="true"],
     :active:not(:disabled):not([aria-disabled="true"])
   ) {
     box-shadow: var(--shadow-sunken, none);

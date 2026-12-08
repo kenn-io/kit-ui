@@ -42,6 +42,53 @@
   }
 }
 
+/* Layout roles. Colors resolve through role tokens; so do the sizes and
+ * edges every component shares, so a row, a card, and a control look the
+ * same in every view that draws one. An app sets its density here once
+ * instead of styling each table or sheet.
+ *
+ * --row-text-offset centers a text cell's first line on the row's controls:
+ * half the difference between a control and one line. It resolves where it
+ * is used, so 1lh is that cell's line. A table with no control in its body
+ * sets it to 0. */
+@layer kit.tokens {
+  :root {
+    --control-height: 28px;
+    --control-height-sm: 24px;
+    --control-height-lg: 36px;
+    --card-pad-block: 12px;
+    --card-pad-inline: 16px;
+    --card-pad-compact: 8px 12px;
+    --row-pad-block: 6px;
+    --row-pad-inline: 10px;
+    --row-min-height: calc(var(--control-height) + 2 * var(--row-pad-block));
+    --row-gap: 8px;
+    --field-gap: 4px;
+    --section-gap: 16px;
+    --group-gap: 24px;
+    --row-text-offset: max(0px, (var(--control-height) - 1lh) / 2);
+  }
+}
+
+/* Edge roles: a box's outline, the hairline between rows, a field's edge,
+ * and a button's edge. They are declared again on each surface that steps
+ * its borders (the popover card and, in dark, the modal panel), so they
+ * resolve against that surface's borders. An app that picks other sources
+ * sets them on the same selector list. */
+@layer kit.tokens {
+  :root,
+  .kit-popover-card,
+  .kit-modal-panel {
+    --edge-box: var(--card-border);
+    --edge-divider: var(--border-muted);
+    --edge-field: var(--border-control);
+    --edge-control: var(--border-default);
+    /* The edge of an unchecked checkbox or an off switch: a control whose
+     * only shape is its edge, so it needs 3:1 on the page and on a card. */
+    --edge-control-off: var(--edge-field);
+  }
+}
+
 /* Selected state. One idiom marks the chosen option of a choice group
  * (SegmentedControl, DateRangePicker's mode tabs, TopBar tabs): a raised pill.
  * In light it is the white surface lifted off the grey track by a hairline
@@ -440,6 +487,14 @@
   --border-default: var(--border-default-popover);
 }
 
+/* A dark dialog is the page's surface, so a table inside it keeps the row
+ * rules it has on the page: its head's rule is a row divider, and only the
+ * dialog's own frame and its header and footer rules take the stronger
+ * popover edge. */
+:root.dark:not(.high-contrast) .kit-modal-panel .kit-th {
+  --kit-th-rule: var(--edge-divider);
+}
+
 /* The modal panel takes its own fill, so its hover steps up from that. */
 :root.dark .kit-modal-panel {
   --bg-surface-hover: color-mix(in srgb, var(--text-primary) 8%, var(--bg-modal));
@@ -496,8 +551,9 @@
  * edge. A disabled primary keeps a faint accent fill and edge, so it still
  * reads as the panel's main action, with the same ink as a disabled
  * secondary, so the two read as equally unavailable side by side. Dark
- * takes more muted ink so the label stays readable on the near-black
- * surface. */
+ * takes more muted ink, about 4:1 on a raised button fill, so the label
+ * stays readable on the near-black surface while it still reads dimmer
+ * than any live label. */
 @layer kit.tokens {
   :root {
     --disabled-ink: color-mix(in srgb, var(--text-muted) 58%, var(--bg-surface));
@@ -507,7 +563,7 @@
 
 @layer kit.tokens {
   :root.dark {
-    --disabled-ink: color-mix(in srgb, var(--text-muted) 68%, var(--bg-surface));
+    --disabled-ink: color-mix(in srgb, var(--text-muted) 85%, var(--bg-surface));
   }
 }
 

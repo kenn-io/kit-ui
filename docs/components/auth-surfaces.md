@@ -39,6 +39,23 @@ controls the visible message and accessibility links; `disabled` and `required`
 reach the native input. It composes the shared 36px-minimum `TextInput` form
 size rather than implementing a second input primitive.
 
+An `action` snippet puts a control that acts on the whole field, such as "Add
+argument", at the end of the label's line. A `children` snippet replaces the
+text input with the field's own controls, stacked `--row-gap` apart; the
+wrapper then becomes a `group` named by the label, and the first control
+should take `field.id` so the label points at it.
+
+```svelte
+<FormField field={args}>
+  {#snippet action()}
+    <Button size="sm" label="Add argument" onclick={addArgument} />
+  {/snippet}
+  {#each values as value, index (index)}
+    <TextInput id={index === 0 ? args.id : undefined} {value} block ariaLabel="Argument" />
+  {/each}
+</FormField>
+```
+
 ```ts
 export interface FieldState {
   id: string;
@@ -58,8 +75,9 @@ text.
 
 The body is `message` (plain text) or the `children` snippet for rich content
 such as links, code, and lists. `children` wins when both are passed. An `icon`
-snippet replaces the tone dot; it is decorative, because the tone label carries
-the meaning.
+snippet replaces the tone mark; it is decorative, because the tone label carries
+the meaning. Without one, an `info` notice shows an info glyph in secondary ink
+and the other tones show a dot.
 
 By default a notice is live: error notices use an alert role and other tones a
 status role, so assistive tech announces them when they appear. A callout that

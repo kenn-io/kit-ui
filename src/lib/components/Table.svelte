@@ -232,11 +232,108 @@
     box-shadow: var(--shadow-raised, none);
   }
 
+  /* Cells read from the top, so a cell that wraps starts on the row's first
+   * line. A text cell drops by --row-text-offset, which centers its first
+   * line on a control in the same row; a cell that starts with a control
+   * takes the plain row padding, and a small control drops by half the
+   * difference to center on the full-height ones. A text cell's bottom
+   * padding matches its top, so a wrapped cell isn't bottom-heavy and a
+   * one-line row stays the control's height plus two row pads. A table with
+   * no control in its body sets the offset to 0, so its rows keep their
+   * height. A cell that holds an app's own control marks its wrapper
+   * `kit-row-control` to count as one. */
   .kit-table :global(tbody td) {
-    padding: 6px 10px;
+    padding: calc(var(--row-pad-block) + var(--row-text-offset)) var(--row-pad-inline);
+    vertical-align: top;
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
-    border-bottom: 1px solid var(--border-muted);
+    border-bottom: 1px solid var(--edge-divider);
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown,
+              .kit-row-control
+            ),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(
+              .kit-button,
+              .kit-icon-button,
+              .kit-select-dropdown,
+              .kit-text-input,
+              .kit-menu__trigger,
+              .kit-filter-dropdown
+            )
+        )
+    ) {
+    padding-block: var(--row-pad-block);
+  }
+
+  .kit-table
+    :global(
+      tbody
+        td:has(
+          > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm),
+          > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:not(.kit-button, .kit-icon-button)
+            > :first-child:is(.kit-button--sm, .kit-icon-button--sm, .kit-text-input--sm)
+        ):not(:has(> .kit-row-control:first-child))
+    ) {
+    /* A cell whose first child is a full-height row control (kit-row-control)
+     * keeps the plain row padding, though a small button sits inside it. */
+    padding-block: calc(
+      var(--row-pad-block) + max(0px, (var(--control-height) - var(--control-height-sm)) / 2)
+    );
+  }
+
+  :global(
+    .kit-table:not(
+      :has(
+        > tbody
+          :is(
+            .kit-button,
+            .kit-icon-button,
+            .kit-select-dropdown,
+            .kit-text-input,
+            .kit-menu__trigger,
+            .kit-filter-dropdown,
+            .kit-row-control
+          )
+      )
+    )
+  ) {
+    --row-text-offset: 0px;
+  }
+
+  /* A lone checkbox centers its 16px box on the cell's first text line,
+   * in the head and the body alike, instead of riding the line's baseline. */
+  .kit-table :global(:is(tbody td, thead th) > .kit-checkbox:only-child) {
+    display: flex;
+    width: max-content;
+    margin-block: calc((1lh - 16px) / 2);
+  }
+
+  /* The head's labels are one line set by the head's own type, so the
+   * select-all box centers on the head row itself, level with them. */
+  .kit-table
+    :global(thead th:has(> .kit-checkbox:only-child, > :only-child > .kit-checkbox:only-child)) {
+    vertical-align: middle;
+  }
+  .kit-table :global(thead th :is(.kit-checkbox:only-child)) {
+    margin-block: 0;
+  }
+  .kit-table :global(thead th > :only-child:has(> .kit-checkbox:only-child)) {
+    display: flex;
   }
 
   /* Stripes tint toward the text color, so they read as a faint band in

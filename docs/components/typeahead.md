@@ -229,8 +229,8 @@ built-in trigger does. The popover is at least 240px wide, or
 `--typeahead-min-width` (180px preferred, capped by the available container width),
 `--typeahead-max-width` (300px),
 `--typeahead-panel-min-width` (0, the list is only as wide as the trigger),
-`--typeahead-control-height` (26px), `--typeahead-control-padding` (0 8px),
-`--typeahead-control-font-size` (var(--font-size-xs)),
+`--typeahead-control-height` (`--control-height`), `--typeahead-control-padding` (0 8px),
+`--typeahead-control-font-size` (`--kit-control-font-size`, else `--font-size-md`),
 `--typeahead-icon-width` (16px, reserved whenever `icon` is supplied, including empty slots).
 
 ## Positioning

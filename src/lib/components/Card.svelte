@@ -129,7 +129,7 @@
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--row-gap);
     min-width: 0;
     border-radius: var(--kit-card-radius);
     background: var(--kit-card-bg);
@@ -149,12 +149,13 @@
     --kit-card-shadow: none;
   }
 
-  /* --card-border (theme.css) sits midway between the muted and default
-   * borders in light, where the surface sits close to the page and a muted
-   * edge vanished. It is the muted border in dark. */
+  /* --edge-box (theme.css) is the box edge every sheet shares. By default it
+   * is --card-border: midway between the muted and default borders in light,
+   * where the surface sits close to the page and a muted edge vanished, and
+   * the muted border in dark. */
   .kit-card--default {
     --kit-card-bg: var(--bg-surface);
-    --kit-card-border: var(--card-border);
+    --kit-card-border: var(--edge-box);
     --kit-card-radius: var(--radius-md);
     --kit-card-shadow: none;
   }
@@ -171,11 +172,11 @@
   }
 
   .kit-card--pad-sm {
-    padding: var(--space-4) var(--space-5);
+    padding: var(--card-pad-compact);
   }
 
   .kit-card--pad-md {
-    padding: var(--space-5) var(--space-6);
+    padding: var(--card-pad-block) var(--card-pad-inline);
   }
 
   /* Clickable cards (a/button) get the accent hover Forge's
@@ -296,8 +297,8 @@
 
   .kit-card__footer {
     min-width: 0;
-    border-top: 1px solid var(--border-muted);
-    padding-top: var(--space-4);
+    border-top: 1px solid var(--edge-divider);
+    padding-top: var(--row-gap);
   }
 
   /* One-row layout: the header dissolves so its parts and the body share

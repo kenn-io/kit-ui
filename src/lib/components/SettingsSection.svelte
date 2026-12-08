@@ -32,8 +32,8 @@
   }
 
   .kit-settings-section__header {
-    padding: var(--space-5) var(--space-6);
-    border-bottom: 1px solid var(--border-muted);
+    padding: var(--card-pad-block) var(--card-pad-inline);
+    border-bottom: 1px solid var(--edge-divider);
   }
 
   .kit-settings-section__title {
@@ -54,6 +54,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    padding: var(--space-6);
+    padding: var(--card-pad-inline);
   }
 </style>

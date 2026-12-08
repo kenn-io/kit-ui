@@ -309,12 +309,24 @@
     width: auto;
   }
 
+  /* Body rows draw no column lines, so at rest a column's edge draws
+   * nothing either; it shows while the pointer, a drag or focus is on it. */
+  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column:not(
+      :hover,
+      :focus-visible,
+      .kit-split-resize-handle--dragging
+    )::before {
+    background: transparent;
+  }
+
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--column::after {
     inset: 0 -4px;
   }
 
-  .kit-split-resize-handle:disabled {
+  /* A disabled handle still draws its pane's edge, at full strength, so a
+   * fixed pane (the sidebar's rail) has the same divider as a resizable one. */
+  .kit-split-resize-handle.kit-split-resize-handle:disabled {
     cursor: default;
-    opacity: var(--opacity-disabled);
+    opacity: 1;
   }
 </style>

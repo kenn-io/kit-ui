@@ -168,19 +168,29 @@
 
 <style>
   .kit-th {
-    padding: 6px 10px;
+    padding: var(--row-pad-block) var(--row-pad-inline);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold, 600);
     color: var(--text-muted);
     text-align: left;
     background: var(--bg-table-header, var(--bg-inset));
-    /* The line under the header is an inset shadow, not a border: in a
-     * table with collapsed borders a sticky header's border stays with the
+    /* The line under the header is the cell's own ::after, not a border: in
+     * a table with collapsed borders a sticky header's border stays with the
      * table's border grid and scrolls away, leaving the stuck header without
-     * its line. */
-    box-shadow: inset 0 -1px 0 var(--border-default);
+     * its line. Nor is it a box-shadow, which a pinned (sticky) column's
+     * edge shadow replaces, opening the header band under that column. */
+    position: relative;
     white-space: nowrap;
     user-select: none;
+  }
+
+  .kit-th::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    background: var(--kit-th-rule, var(--border-default));
+    pointer-events: none;
   }
 
   .kit-th--numeric {

@@ -133,7 +133,7 @@
   .kit-menu__trigger {
     --kit-menu-trigger-py: 5px;
     --kit-menu-trigger-px: 8px;
-    --kit-menu-trigger-min-height: var(--kit-control-height, 28px);
+    --kit-menu-trigger-min-height: var(--kit-control-height, var(--control-height));
     --kit-menu-trigger-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-menu-trigger-half: calc(
       max(
