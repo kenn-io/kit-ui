@@ -441,6 +441,13 @@
     --row-text-offset: 0px;
   }
 
+  /* A copy button in a row takes the control height, so it centers on the
+   * row's text like the other controls. */
+  .kit-table :global(tbody .kit-copy-btn) {
+    width: var(--kit-control-height, var(--control-height));
+    height: var(--kit-control-height, var(--control-height));
+  }
+
   /* In a row with controls, cells read from the top, so a cell that wraps
    * starts on the row's first line, level with the controls. Rows without
    * one keep the table's own alignment. */

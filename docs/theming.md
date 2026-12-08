@@ -206,21 +206,21 @@ they read colors, so a row, a card, and a control match in every view that
 draws one. An app sets its density once on `:root` instead of styling each
 table, sheet, or dialog.
 
-| Token                 | Default                                    | Used for                                                   |
-| --------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `--control-height`    | `max(28px, 1.75rem)`                       | Buttons, fields, selects, date triggers, and CopyButton    |
-| `--control-height-sm` | `max(24px, 1.5rem)`                        | The `sm` size of those controls, and FilterDropdown        |
-| `--control-height-lg` | `max(36px, 2.25rem)`                       | The `lg` minimum (form fields)                             |
-| `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset |
-| `--card-pad-inline`   | 16px                                       | Their inline inset, and the Modal header and body          |
-| `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                      |
-| `--row-pad-block`     | 6px                                        | A table cell's block padding                               |
-| `--row-pad-inline`    | 10px                                       | A table cell's inline padding                              |
-| `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row, worked out in the row                |
-| `--row-gap`           | 8px                                        | Between controls in a row, Card parts, a Modal footer      |
-| `--field-gap`         | 4px                                        | Between a FormField's label and its control                |
-| `--section-gap`       | 16px                                       | Between sections of a page or sheet                        |
-| `--group-gap`         | 24px                                       | Between groups of sections                                 |
+| Token                 | Default                                    | Used for                                                              |
+| --------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `--control-height`    | `max(28px, 1.75rem)`                       | Buttons, fields, selects, date triggers, and CopyButton in table rows |
+| `--control-height-sm` | `max(24px, 1.5rem)`                        | The `sm` size of those controls, and FilterDropdown                   |
+| `--control-height-lg` | `max(36px, 2.25rem)`                       | The `lg` minimum (form fields)                                        |
+| `--card-pad-block`    | 12px                                       | Card, SettingsSection header, and Modal footer block inset            |
+| `--card-pad-inline`   | 16px                                       | Their inline inset, and the Modal header and body                     |
+| `--card-pad-compact`  | 8px 12px                                   | A `padding="sm"` Card                                                 |
+| `--row-pad-block`     | 6px                                        | A table cell's block padding                                          |
+| `--row-pad-inline`    | 10px                                       | A table cell's inline padding                                         |
+| `--row-min-height`    | `--control-height` + 2 × `--row-pad-block` | A StructuredList row, worked out in the row                           |
+| `--row-gap`           | 8px                                        | Between controls in a row, Card parts, a Modal footer                 |
+| `--field-gap`         | 4px                                        | Between a FormField's label and its control                           |
+| `--section-gap`       | 16px                                       | Between sections of a page or sheet                                   |
+| `--group-gap`         | 24px                                       | Between groups of sections                                            |
 
 A table cell reads `--row-text-offset` to drop its text onto the row's
 controls; it defaults to half of `--control-height` minus one line, worked out
