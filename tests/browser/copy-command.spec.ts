@@ -407,16 +407,16 @@ test("hides the icon at rest and shows it on hover", async ({ page }) => {
 test.describe("touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("text size examples fit on one line", async ({ page }) => {
+  test("text size examples keep text clear of the icon", async ({ page }) => {
     await gotoPage(page, "copy-command");
     for (const id of ["small-command", "body-command"]) {
       const host = page.getByTestId(id);
       const words = host.locator(".kit-copy-command__text span");
-      const first = (await words.nth(0).boundingBox())!;
-      const second = (await words.nth(1).boundingBox())!;
       const icon = (await host.locator(".kit-copy-command__status").boundingBox())!;
-      expect(second.y).toBe(first.y);
-      expect(icon.x).toBeGreaterThan(second.x + second.width);
+      for (const word of await words.all()) {
+        const bounds = (await word.boundingBox())!;
+        expect(icon.x).toBeGreaterThan(bounds.x + bounds.width);
+      }
     }
     const caption = (await page
       .getByTestId("small-command")

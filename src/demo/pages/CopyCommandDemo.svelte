@@ -57,16 +57,16 @@
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />
 </DemoSection>
 
-<DemoSection title="Text size" code={'<CopyCommand command="cd .." />'}>
+<DemoSection title="Text size" code={'<CopyCommand command="roborev review" />'}>
   <div
     data-testid="small-command"
     style="display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-sm)"
   >
     <span style="color: var(--text-muted)">Command</span>
-    <CopyCommand command="cd .." />
+    <CopyCommand command="roborev review" />
   </div>
   <div data-testid="body-command" style="margin-top: var(--space-4)">
-    <CopyCommand command="cd .." />
+    <CopyCommand command="roborev review" />
   </div>
 </DemoSection>
 
