@@ -554,18 +554,6 @@
     width: max-content;
   }
 
-  .kit-adaptive-action-grid__items:global([data-measuring])
-    .kit-adaptive-action-grid__item
-    > :global(.kit-icon-button--sm) {
-    width: 24px;
-  }
-
-  .kit-adaptive-action-grid__items:global([data-measuring])
-    .kit-adaptive-action-grid__item
-    > :global(.kit-icon-button--md) {
-    width: var(--kit-control-height, 28px);
-  }
-
   /* Fill direct controls and compound-control wrappers in grid modes without
    * reaching into transient popovers. */
   .kit-adaptive-action-grid:not(.kit-adaptive-action-grid--row)
