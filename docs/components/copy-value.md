@@ -1,6 +1,8 @@
 # CopyValue
 
-An outlined value inside a sentence that copies when clicked, or with Enter or Space. Dragging across the value selects its text without copying. The copy icon sits on the right, appears on hover or focus, and stays visible on touch devices. After each attempt, it shows the copied or failed label for 1.5 seconds. The box keeps room for the icon and the longer label, so showing a label doesn't change its size. In a narrow parent, the value and the label shrink and truncate with an ellipsis; screen readers still hear the full message.
+An outlined value inside a sentence that copies when clicked, or with Enter or Space. Dragging across the value selects its text without copying. The box is as wide as the value plus a copy icon on the right, which appears on hover or focus and stays visible on touch devices. After a successful copy, a check replaces the icon in the same place for 1.5 seconds, and screen readers hear "Copied" or the failure message. In a narrow parent, the value truncates with an ellipsis.
+
+With `wrap`, a long value wraps anywhere and the box also shows the copied or failed label beside the icon on the first line. The box keeps room for the longer label, so showing it doesn't change the box's size, and a short value stays on that first line.
 
 ```svelte
 Project <CopyValue value="project-a" label="project" /> is ready.
@@ -11,6 +13,6 @@ Project <CopyValue value="project-a" label="project" /> is ready.
 | `value`                       | `string`  | required                       | Shown and copied                         |
 | `label`                       | `string`  | required                       | Accessible name: "Copy {label}: {value}" |
 | `ariaLabel`                   | `string`  | generated name                 | Replaces the accessible name             |
-| `wrap`                        | `boolean` | `false`                        | Wrap long values anywhere                |
+| `wrap`                        | `boolean` | `false`                        | Wrap long values; shows a status label   |
 | `mono`                        | `boolean` | `true`                         | Monospace text                           |
 | `copiedLabel` / `failedLabel` | `string`  | `"Copied"` / `"Couldn't copy"` |                                          |

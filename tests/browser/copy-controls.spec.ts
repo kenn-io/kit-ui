@@ -73,7 +73,7 @@ test.describe("parent refreshes with unchanged text", () => {
     await expect(status).toHaveText("Copied");
     await page.getByRole("button", { name: "Refresh" }).click();
     await expect(status).toHaveText("Copied");
-    await expect(value.locator(".kit-copy-value__feedback").getByText("Copied")).toBeVisible();
+    await expect(value.locator(".kit-copy-value__icon .lucide-check")).toBeVisible();
   });
 });
 
@@ -99,7 +99,9 @@ for (const width of [1430, 320]) {
       expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
     }
     for (const text of await sidebar.locator(".kit-copy-value__value").all())
-      expect(await text.evaluate((el) => el.clientWidth)).toBeGreaterThanOrEqual(24);
+      expect(await text.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(
+        24,
+      );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

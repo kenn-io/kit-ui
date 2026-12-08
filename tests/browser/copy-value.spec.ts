@@ -43,11 +43,95 @@ test("stays inline in its sentence", async ({ page }) => {
   const b = (await path.boundingBox())!;
   expect(Math.abs(a.y - b.y)).toBeLessThan(1);
   expect(a.x + a.width).toBeLessThan(b.x);
+  await expect(project.locator(".kit-copy-value__feedback")).toHaveCount(0);
+  const text = (await project.locator(".kit-copy-value__value").boundingBox())!;
+  const icon = (await project.locator(".kit-copy-value__icon").boundingBox())!;
+  const gap = await project.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.width = "var(--space-3)";
+    probe.style.display = "block";
+    el.appendChild(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+  expect(Math.abs(icon.x - (text.x + text.width) - gap)).toBeLessThan(1);
+  expect(a.x + a.width - (icon.x + icon.width)).toBeLessThan(12);
   await project.click();
-  await expect(project.locator(".kit-copy-value__feedback").getByText("Copied")).toBeVisible();
+  await expect(project.locator(".kit-copy-value__icon .lucide-check")).toBeVisible();
+  expect(await project.locator(".kit-copy-value__icon").boundingBox()).toEqual(icon);
+  expect(await project.boundingBox()).toEqual(a);
   expect(Math.abs((await project.boundingBox())!.y - (await path.boundingBox())!.y)).toBeLessThan(
     1,
   );
+});
+
+test("keeps short values on their first line in a 320px provenance row", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const read = await clipboardReader(page, context);
+  await gotoPage(page, "copy-value");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/CopyValue.svelte"),
+    ]);
+    document.body.style.margin = "0";
+    const entry = document.createElement("div");
+    entry.style.cssText = "display: grid; gap: 8px; padding: 16px; font-size: 13px";
+    const heading = document.createElement("div");
+    heading.style.cssText = "display: flex; align-items: center; flex-wrap: wrap; gap: 4px";
+    heading.dataset["testid"] = "provenance-heading";
+    mountReactive(CopyValue, heading, { value: "a1b2c3d4e5f6", label: "commit" });
+    const time = document.createElement("time");
+    time.dataset["testid"] = "provenance-time";
+    time.textContent = "Dec 7, 2026, 5:54 PM";
+    heading.append(time);
+    const detail = document.createElement("dl");
+    detail.style.cssText =
+      "display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 6px; margin: 0";
+    const term = document.createElement("dt");
+    term.textContent = "Document ID";
+    const definition = document.createElement("dd");
+    definition.style.cssText = "min-width: 0; margin: 0; overflow-wrap: anywhere";
+    detail.append(term, definition);
+    mountReactive(CopyValue, definition, { value: "7", label: "document ID", wrap: true });
+    entry.append(heading, detail);
+    document.body.replaceChildren(entry);
+  });
+  const value = page.getByRole("button", { name: "Copy commit: a1b2c3d4e5f6" });
+  const text = value.locator(".kit-copy-value__value");
+  const time = page.getByTestId("provenance-time");
+  const before = { value: (await value.boundingBox())!, time: (await time.boundingBox())! };
+  expect(
+    Math.abs(before.value.y + before.value.height / 2 - (before.time.y + before.time.height / 2)),
+  ).toBeLessThan(2);
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(
+    await text.evaluate(
+      (el) => el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).fontSize) * 2,
+    ),
+  ).toBe(true);
+  await value.click();
+  await expect(value.locator("..").getByRole("status")).toHaveText("Copied");
+  await expect(value.locator(".kit-copy-value__icon .lucide-check")).toBeVisible();
+  expect(await read()).toBe("a1b2c3d4e5f6");
+  expect({ value: await value.boundingBox(), time: await time.boundingBox() }).toEqual(before);
+
+  const id = page.getByRole("button", { name: "Copy document ID: 7" });
+  const offset = await id.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector(".kit-copy-value__value")!);
+    const style = getComputedStyle(el);
+    const contentTop =
+      el.getBoundingClientRect().y +
+      parseFloat(style.borderTopWidth) +
+      parseFloat(style.paddingTop);
+    return range.getBoundingClientRect().y - contentTop;
+  });
+  expect(offset).toBeLessThanOrEqual(4);
 });
 
 test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => {
@@ -58,11 +142,12 @@ test("shows and announces copied feedback for 1.5 seconds", async ({ page }) => 
   await value.click();
   const status = value.locator("..").getByRole("status");
   await expect(status).toHaveText("Copied");
-  const visible = value.locator(".kit-copy-value__feedback").getByText("Copied");
-  await expect(visible).toBeVisible();
-  await expect(value.locator(".kit-copy-value__feedback").getByText("Couldn't copy")).toBeHidden();
+  const check = value.locator(".kit-copy-value__icon .lucide-check");
+  await expect(check).toBeVisible();
+  await expect(value.locator(".kit-copy-value__feedback")).toHaveCount(0);
   await page.clock.runFor(1500);
   await expect(status).toBeEmpty();
+  await expect(check).toHaveCount(0);
 });
 
 test("outlines inline values without a gap before punctuation", async ({ page }) => {
@@ -294,16 +379,16 @@ for (const ok of [true, false]) {
     await value.hover();
     expect(await value.boundingBox()).toEqual(rest.box);
     expect(await neighbor.boundingBox()).toEqual(neighborBefore);
+    const icon = value.locator(".kit-copy-value__icon");
+    const iconBox = await icon.boundingBox();
     await value.click();
-    const label = value
-      .locator(".kit-copy-value__feedback")
-      .getByText(ok ? "Copied" : "Couldn't copy");
-    await expect(label).toBeVisible();
+    await expect(value.locator("..").getByRole("status")).toHaveText(
+      ok ? "Copied" : "Couldn't copy",
+    );
+    await expect(icon.locator(ok ? ".lucide-check" : ".lucide-copy")).toBeVisible();
     expect(await value.boundingBox()).toEqual(rest.box);
     expect(await text.boundingBox()).toEqual(rest.text);
-    const shown = (await label.boundingBox())!;
-    expect(shown.x).toBeGreaterThanOrEqual(rest.text.x + rest.text.width);
-    expect(shown.x + shown.width).toBeLessThanOrEqual(rest.box.x + rest.box.width);
+    expect(await icon.boundingBox()).toEqual(iconBox);
   });
 }
 

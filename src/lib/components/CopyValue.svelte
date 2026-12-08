@@ -88,10 +88,12 @@
       >
         {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
       </span>
-      <span class="kit-copy-value__feedback" aria-hidden="true">
-        <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
-        <span class:visible={feedback?.ok === false}>{failedLabel}</span>
-      </span>
+      {#if wrap}
+        <span class="kit-copy-value__feedback" aria-hidden="true">
+          <span class:visible={feedback?.ok === true}>{copiedLabel}</span>
+          <span class:visible={feedback?.ok === false}>{failedLabel}</span>
+        </span>
+      {/if}
     </span>
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>
   </span>
@@ -105,18 +107,17 @@
     max-width: 100%;
     vertical-align: baseline;
   }
-  /* Value and label tracks grow equally toward their content and shrink to
-   * zero, so the control never forces its parent wider and a narrow parent
-   * splits the space between text and the reserved label. */
+  /* The value track grows to its text and shrinks to zero, so the control
+   * never forces its parent wider; the icon slot is always reserved. */
   .kit-copy-value {
     box-sizing: border-box;
     display: inline-grid;
-    grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
+    grid-template-columns: minmax(0, max-content) auto;
     align-items: center;
     max-width: 100%;
     min-width: 0;
     min-height: 24px;
-    column-gap: var(--space-1);
+    column-gap: var(--space-3);
     padding: 2px var(--space-2);
     border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
@@ -149,7 +150,7 @@
     height: 1.5em;
     align-items: center;
     column-gap: var(--space-1);
-    padding-left: var(--space-1);
+    padding-left: var(--space-3);
   }
   .kit-copy-value__value {
     order: -1;
@@ -159,8 +160,10 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  /* Inline, so a short value counts beside the status in the control's
+   * width and stays on the first line. */
   .kit-copy-value__value--wrap {
-    display: block;
+    display: inline;
     overflow: visible;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
