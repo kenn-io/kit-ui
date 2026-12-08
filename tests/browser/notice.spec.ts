@@ -99,3 +99,35 @@ test("inline indicators and actions align with messages", async ({ page }) => {
     Math.abs(errorBox.y + errorBox.height / 2 - buttonBox.y - buttonBox.height / 2),
   ).toBeLessThan(1);
 });
+
+/** How far a notice's first content line sits from its action button's center. */
+async function firstLineOffset(notice: import("@playwright/test").Locator): Promise<number> {
+  return notice.evaluate((element) => {
+    const content = element.querySelector(".kit-notice__content")!;
+    const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode();
+    // Skip a visually hidden tone label: the first line is the first one shown.
+    while (text && (!text.textContent?.trim() || text.parentElement!.closest(".kit-sr-only")))
+      text = walker.nextNode();
+    // The first line box: it starts at its block's top, one line-height tall.
+    const block = text!.parentElement!;
+    const top = block.getBoundingClientRect().top;
+    const lineHeight = parseFloat(getComputedStyle(block).lineHeight);
+    const button = element.querySelector(":scope > button")!.getBoundingClientRect();
+    return top + lineHeight / 2 - (button.top + button.height / 2);
+  });
+}
+
+// The action's padding made it taller than a line, so a one-line inline
+// message sat at the top of the notice above the centered button, and a card's
+// first line sat above its top-aligned button.
+test("a notice's first line centers on its action", async ({ page }) => {
+  await gotoPage(page, "notice");
+  const inline = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Sync stopped." });
+  expect(Math.abs(await firstLineOffset(inline))).toBeLessThan(1);
+  const card = page.locator(".notice-demo .kit-notice").first();
+  expect(Math.abs(await firstLineOffset(card))).toBeLessThan(1.5);
+});
