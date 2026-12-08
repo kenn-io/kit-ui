@@ -27,7 +27,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Status      | `--status-waiting` (StatusDot "your turn" bubble)                                                                                                                                                                                          |
 | Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                |
 | Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
-| Popovers    | `--bg-popover`, `--border-popover` (popover fill, popover and Modal edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--text-muted-popover` (dark: their own muted ink)                                                   |
+| Popovers    | `--bg-popover`, `--border-popover` (popover fill and edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--border-modal` (Modal edges when an app sets it), `--text-muted-popover` (dark: their own muted ink)              |
 | Controls    | `--border-control` (checkbox, radio, text field, and calendar today edge; stronger in dark popovers)                                                                                                                                       |
 | Spacing     | `--space-1` … `--space-8` (see Spacing)                                                                                                                                                                                                    |
 | Radii       | `--radius-sm` (4px), `--radius-md` (6px), `--radius-lg` (8px)                                                                                                                                                                              |
@@ -342,7 +342,14 @@ the same muted ink, but fills with `--bg-modal`: the popover fill in light,
 and the plain surface in dark. A dialog dims the page, so the scrim already
 sets it apart and the lighter fill glares against it. Popovers keep the
 lighter fill, since they sit over a page that is not dimmed. The panel's
-dark hover fill steps up from `--bg-modal`.
+dark hover fill steps up from `--bg-modal`. An app that sets
+`--border-modal` gives the panel's frame, its header band's edge, the base
+of a toned band's edge, and the footer rule that edge instead. For example,
+`:root.dark:not(.high-contrast) { --border-modal: var(--card-border); }`
+gives a dark dialog the default card edge, so its frame matches the cards
+on the page while popovers keep their lighter edge, and leaves high
+contrast's strong edges alone. Left unset, they follow `--border-popover`
+wherever it is set.
 
 **Stacking**: three z tokens in theme.css order the layers —
 `--z-popover` (1000, trigger-anchored fixed popovers), `--z-overlay`

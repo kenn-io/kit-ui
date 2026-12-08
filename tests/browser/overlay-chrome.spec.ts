@@ -92,10 +92,12 @@ for (const highContrast of [false, true]) {
 }
 
 test("a dark modal sits on the plain surface with the popover edge", async ({ page }) => {
+  const blue = "rgb(20, 60, 220)";
+  const green = "rgb(10, 200, 30)";
   await gotoPage(page, "modal");
   await setTheme(page, { dark: true });
   await page.getByRole("button", { name: "Open modal", exact: true }).click();
-  const panel = page.locator(".kit-modal-panel");
+  let panel = page.locator(".kit-modal-panel");
   await expect(panel).toBeVisible();
 
   // The scrim sets a dialog apart, so it skips the lighter popover fill.
@@ -107,6 +109,35 @@ test("a dark modal sits on the plain surface with the popover edge", async ({ pa
   await expect(panel).toHaveCSS("border-top-color", edge);
   // The header band draws over the panel's border, so it carries the same edge.
   await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", edge);
+
+  // With --border-modal unset, a container's --border-popover reaches the dialog.
+  await panel.evaluate((el, color) => {
+    el.parentElement!.parentElement!.style.setProperty("--border-popover", color);
+  }, blue);
+  await expect(panel).toHaveCSS("border-top-color", blue);
+
+  // An app's --border-modal draws the header band's edge,
+  await page.evaluate((color) => {
+    document.documentElement.style.setProperty("--border-modal", color);
+  }, green);
+  await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", green);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // and a danger dialog's frame, footer rule, and toned band edge.
+  await page.getByRole("button", { name: "Delete…", exact: true }).click();
+  panel = page.locator(".kit-modal-panel");
+  await expect(panel).toHaveCSS("border-top-color", green);
+  await expect(panel.locator(".kit-modal-footer")).toHaveCSS("border-top-color", green);
+  const tonedEdge = await panel.evaluate((el, color) => {
+    const probe = document.createElement("div");
+    probe.style.borderTopColor = `color-mix(in srgb, var(--kit-tone) 30%, ${color})`;
+    el.append(probe);
+    const resolved = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    return resolved;
+  }, green);
+  await expect(panel.locator(".kit-modal-header")).toHaveCSS("border-top-color", tonedEdge);
 });
 
 // A control's edge (a checkbox, radio, or text field, and the calendar's

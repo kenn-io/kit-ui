@@ -69,7 +69,9 @@ surface and default border. In dark the panel keeps the plain surface,
 since the scrim already sets it apart, and takes the lighter popover edge.
 Popovers keep their lighter fill. `--bg-surface-hover` inside the panel
 steps up from it so hover still lightens. A toned header band mixes its tint
-over the panel's fill.
+over the panel's fill. An app that sets `--border-modal`
+gives the frame, the header band's edge, and the footer rule their own
+edge; otherwise they follow `--border-popover`.
 
 ## Props
 

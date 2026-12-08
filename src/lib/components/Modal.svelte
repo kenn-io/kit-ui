@@ -123,12 +123,13 @@
     z-index: var(--z-overlay);
   }
 
-  /* A modal is a transient floating surface, so it takes the popover edge.
+  /* A modal is a transient floating surface, so it takes --border-modal,
+   * falling back to the popover edge.
    * Its fill is --bg-modal: the popover surface in light, and the plain
    * surface in dark, where the scrim already sets it apart. */
   .kit-modal-panel {
     background: var(--bg-modal);
-    border: var(--border-width) solid var(--border-popover);
+    border: var(--border-width) solid var(--border-modal, var(--border-popover));
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     /* No overflow: hidden — the header must be able to overlay the
@@ -168,7 +169,7 @@
      * as a bug (the tone applies to the toned region's whole border
      * area, same principle as the borderless SegmentedControl). */
     margin: calc(-1 * var(--border-width)) calc(-1 * var(--border-width)) 0;
-    border: var(--border-width) solid var(--border-popover);
+    border: var(--border-width) solid var(--border-modal, var(--border-popover));
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     flex-shrink: 0;
   }
@@ -200,7 +201,11 @@
      * The panel fills with --bg-modal, so the band mixes over that and
      * stays matched to the panel in either theme. Same 9% and 30% ratios. */
     --kit-tone-band-bg: color-mix(in srgb, var(--kit-tone) 9%, var(--bg-modal));
-    --kit-tone-border: color-mix(in srgb, var(--kit-tone) 30%, var(--border-popover));
+    --kit-tone-border: color-mix(
+      in srgb,
+      var(--kit-tone) 30%,
+      var(--border-modal, var(--border-popover))
+    );
   }
 
   .kit-modal-panel[data-kit-tone] .kit-modal-header {
@@ -266,7 +271,7 @@
     justify-content: flex-end;
     gap: 8px;
     padding: 12px 16px;
-    border-top: 1px solid var(--border-popover);
+    border-top: 1px solid var(--border-modal, var(--border-popover));
     flex-shrink: 0;
   }
 </style>

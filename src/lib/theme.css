@@ -350,8 +350,9 @@
  * raised surface and a lighter edge. That surface narrows the gap to the
  * ordinary selected fill, so the chosen option inside a popover (a date
  * preset, a mode tab) takes a stronger fill and edge. High contrast keeps
- * its strong default edge. A modal panel takes the popover edge and the
- * rules scoped to the popover card below, but fills with --bg-modal. */
+ * its strong default edge. A modal panel takes the popover edge, or
+ * --border-modal when an app sets one, and the rules scoped to the popover
+ * card below, but fills with --bg-modal. */
 @layer kit.tokens {
   :root {
     --bg-popover: var(--bg-surface);
