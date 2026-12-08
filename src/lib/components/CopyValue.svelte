@@ -2,6 +2,7 @@
   import { tick } from "svelte";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import CheckIcon from "@lucide/svelte/icons/check";
+  import AlertIcon from "@lucide/svelte/icons/circle-alert";
   import { copyToClipboard } from "../utils/clipboard.js";
   import { hasTextSelection } from "./copy-selection.js";
 
@@ -74,7 +75,7 @@
     role="button"
     tabindex="0"
     aria-label={ariaLabel ?? `Copy ${label}: ${value}`}
-    title={value}
+    title={feedback?.ok === false ? failedLabel : value}
     onclick={click}
     onkeydown={keydown}
   >
@@ -83,10 +84,11 @@
       <span
         class:visible={feedback !== null}
         class:ok={feedback?.ok}
+        class:failed={feedback?.ok === false}
         class="kit-copy-value__icon"
         aria-hidden="true"
       >
-        {#if feedback?.ok}<CheckIcon size={13} />{:else}<CopyIcon size={13} />{/if}
+        {#if feedback?.ok}<CheckIcon size={13} />{:else if feedback?.ok === false}<AlertIcon size={13} />{:else}<CopyIcon size={13} />{/if}
       </span>
       {#if wrap}
         <span class="kit-copy-value__feedback" aria-hidden="true">
@@ -180,6 +182,9 @@
   }
   .kit-copy-value__icon.ok {
     color: var(--accent-green);
+  }
+  .kit-copy-value__icon.failed {
+    color: var(--accent-red);
   }
   .kit-copy-value__feedback {
     display: inline-grid;

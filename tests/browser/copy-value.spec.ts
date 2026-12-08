@@ -385,10 +385,24 @@ for (const ok of [true, false]) {
     await expect(value.locator("..").getByRole("status")).toHaveText(
       ok ? "Copied" : "Couldn't copy",
     );
-    await expect(icon.locator(ok ? ".lucide-check" : ".lucide-copy")).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(icon.locator(ok ? ".lucide-check" : ".lucide-circle-alert")).toBeVisible();
+    await expect(value).toHaveAttribute("title", ok ? "/tmp/example" : "Couldn't copy");
+    if (!ok) {
+      const colors = await icon.evaluate((el) => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--accent-red)";
+        el.appendChild(probe);
+        const result = [getComputedStyle(el).color, getComputedStyle(probe).color];
+        probe.remove();
+        return result;
+      });
+      expect(colors[0]).toBe(colors[1]);
+    }
     expect(await value.boundingBox()).toEqual(rest.box);
     expect(await text.boundingBox()).toEqual(rest.text);
     expect(await icon.boundingBox()).toEqual(iconBox);
+    if (!ok) await expect(value).toHaveAttribute("title", "/tmp/example");
   });
 }
 
