@@ -162,7 +162,7 @@
     border-radius: var(--radius-md);
     background: var(--bg-inset);
     overflow: hidden;
-    font-family: var(--font-mono);
+    font-family: monospace;
   }
   .kit-copy-command--fill {
     width: 100%;
@@ -171,7 +171,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0.375em;
-    padding: 0.125em 0.375em;
+    padding: 0.375em;
     line-height: 1.5;
     cursor: pointer;
   }

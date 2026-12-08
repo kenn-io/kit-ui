@@ -66,6 +66,33 @@ const results = (page: Page) => page.evaluate(() => (window as unknown as Harnes
 const status = (page: Page, name: string) =>
   page.getByRole("button", { name: `Copy command: ${name}` }).locator(".kit-copy-command__status");
 
+test("renders monospace even when the parent font variable is proportional", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "iiiiiiii WWWWWWWW" }, "600px");
+  await page
+    .locator(".kit-copy-command")
+    .locator("..")
+    .evaluate((el) => (el as HTMLElement).style.setProperty("--font-mono", "Arial, sans-serif"));
+  const words = page.locator(".kit-copy-command__text span");
+  const narrow = (await words.nth(0).boundingBox())!;
+  const wide = (await words.nth(1).boundingBox())!;
+  expect(narrow.width).toBeCloseTo(wide.width, 0);
+});
+
+test("balances padding on all sides", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "git status" }, "600px");
+  const padding = await page.locator(".kit-copy-command__row").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(
+      parseFloat,
+    );
+  });
+  expect(padding[0]).toBe(padding[1]);
+  expect(padding[2]).toBe(padding[1]);
+  expect(padding[3]).toBe(padding[1]);
+});
+
 test("inherits surrounding text size and scales padding", async ({ page }) => {
   await gotoPage(page, "copy-command");
   const sizes = [];
