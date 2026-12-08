@@ -84,22 +84,15 @@ test("a day after maxDate takes focus but Enter does not pick it", async ({ page
 });
 
 // The trigger was a fixed 28px, so it ignored the shared control height.
-test("the trigger follows a scoped control height", async ({ page }) => {
+test("the trigger follows a scoped control height and the field edge", async ({ page }) => {
   await gotoPage(page, "date-picker");
   const trigger = page.locator(".kit-date-picker__trigger").first();
-  await trigger.evaluate((element) =>
-    element.parentElement!.style.setProperty("--control-height", "40px"),
-  );
+  await trigger.evaluate((element) => {
+    element.parentElement!.style.setProperty("--control-height", "40px");
+    element.parentElement!.style.setProperty("--edge-field", "rgb(255, 0, 0)");
+  });
   expect((await trigger.boundingBox())!.height).toBe(40);
-});
-
-// The single-date trigger kept the button edge while the range trigger took
-// the field edge.
-test("the trigger takes the field edge", async ({ page }) => {
-  await gotoPage(page, "date-picker");
-  const trigger = page.locator(".kit-date-picker__trigger").first();
-  await trigger.evaluate((element) =>
-    element.parentElement!.style.setProperty("--edge-field", "rgb(255, 0, 0)"),
-  );
+  // The single-date trigger kept the button edge while the range trigger took
+  // the field edge.
   await expect(trigger).toHaveCSS("border-top-color", "rgb(255, 0, 0)");
 });

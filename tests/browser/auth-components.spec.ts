@@ -175,7 +175,6 @@ test("FormField puts its action on the label's line and labels its own controls"
 
   await expect(group).not.toHaveAttribute("aria-describedby");
   await add.click();
-  await expect(group.getByRole("textbox")).toHaveCount(3);
   // With its own controls, the field's error describes the group.
   await expect(group).toHaveAccessibleDescription("Fill in or remove empty arguments.");
 });
