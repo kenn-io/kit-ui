@@ -286,16 +286,15 @@
   <div class="baseline-demo" data-demo="button-baseline">
     {#each busySizes as size (size)}
       <div class="baseline-demo__row" data-baseline-size={size}>
-        <Button label="Merge request" {size} busy={allBusy} />
-        <Button {size} busy={allBusy}>Merge request</Button>
-        <Button label="Merge request" {size} busy={allBusy}>
+        <Button label="Merge request" {size} />
+        <Button {size}>Merge request</Button>
+        <Button label="Merge request" {size}>
           <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
         </Button>
         <Button
           label="Merge request now"
           shortLabel="Merge request"
           {size}
-          busy={allBusy}
           class="baseline-demo__short"
         />
       </div>

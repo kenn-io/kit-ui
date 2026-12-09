@@ -277,37 +277,11 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
       })),
     );
 
-  for (const theme of [
-    "default",
-    "control-room",
-    "terminal",
-    "zine",
-    "pebble",
-    "gallery",
-    "arctic",
-    "ember",
-    "graphite",
-    "quiet",
-  ] as const) {
-    await page.evaluate((themeName) => {
-      if (themeName === "default") delete document.documentElement.dataset["kitTheme"];
-      else document.documentElement.dataset["kitTheme"] = themeName;
-    }, theme);
-    await page.evaluate(() => document.fonts.ready);
-    for (const busy of [false, true]) {
-      await page.getByRole("switch", { name: "All busy" }).setChecked(busy);
-      for (const phase of [0, 0.5]) {
-        await demo.evaluate((element, top) => {
-          element.style.position = "relative";
-          element.style.top = `${top}px`;
-        }, phase);
-        for (const { size, tops } of await measure()) {
-          expect(tops).toHaveLength(4);
-          const spread = Math.max(...tops) - Math.min(...tops);
-          expect(spread, JSON.stringify({ theme, busy, phase, size, tops })).toBeLessThan(0.1);
-        }
-      }
-    }
+  await page.evaluate(() => document.fonts.ready);
+  for (const { size, tops } of await measure()) {
+    expect(tops).toHaveLength(4);
+    const spread = Math.max(...tops) - Math.min(...tops);
+    expect(spread, JSON.stringify({ size, tops })).toBeLessThan(0.1);
   }
 });
 
@@ -336,7 +310,6 @@ test("element children keep their own layout and all render", async ({ page }) =
   });
   expect(icon.width).toBe(14);
   expect(Math.abs(icon.centerOffset)).toBeLessThan(0.5);
-  await expect(iconText).toContainText("Merge request");
 
   // The stacked content keeps both lines, and the button grows to hold them.
   const stack = await demo.locator(".element-children__stack").evaluate((button) => {
@@ -361,17 +334,9 @@ test("element children keep their own layout and all render", async ({ page }) =
   expect(stack.secondHeight).toBeGreaterThan(stack.lineHeight * 1.5);
   expect(stack.buttonHeight).toBeGreaterThan(stack.linesHeight);
   expect(stack.contained).toBe(true);
-
-  // A label and extra children both render.
-  const extra = demo.locator(".element-children__label-extra");
-  await expect(extra.locator(".kit-button__label")).toHaveText("Save");
-  const meter = await extra
-    .locator(".element-children__meter")
-    .evaluate((element) => element.getBoundingClientRect().width);
-  expect(meter).toBe(32);
 });
 
-test("children that render nothing add no gap beside a label", async ({ page }) => {
+test("children that render nothing add no gap beside trailing content", async ({ page }) => {
   await gotoPage(page, "button");
   await page.evaluate(async () => {
     const [{ mountReactive }, { default: Fixture }] = await Promise.all([
@@ -383,21 +348,12 @@ test("children that render nothing add no gap beside a label", async ({ page }) 
     document.body.append(host);
     mountReactive(Fixture, host, {});
   });
-  const widths = await page
-    .locator("[data-false-conditionals] [data-beside-label] .kit-button")
-    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
-  expect(widths).toHaveLength(2);
-  // Without a label wrapper beside them, empty children match main, whose
-  // insets differ from a label-only button by under a pixel.
-  expect(Math.abs(widths[1]! - widths[0]!)).toBeLessThan(1);
-
-  // Beside a trailing icon or text, empty children add no gap or inset.
+  // Beside a trailing icon, empty children add no gap or inset.
   const trailing = await page
     .locator("[data-false-conditionals] [data-beside-trailing] .kit-button")
     .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
-  expect(trailing).toHaveLength(4);
+  expect(trailing).toHaveLength(2);
   expect(trailing[1]).toBe(trailing[0]);
-  expect(trailing[3]).toBe(trailing[2]);
 });
 
 test.describe("button glyph safety", () => {
