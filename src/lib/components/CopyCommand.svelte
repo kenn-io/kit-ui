@@ -131,7 +131,7 @@
       >
         <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}
           >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else if word}<span
-                  >{word}</span
+                  class:first={i === 0}>{word}</span
                 >{/if}{/each}{:else}{text}{/if}</code
         >
         <span
@@ -200,7 +200,7 @@
     overflow-wrap: anywhere;
     text-indent: 0;
   }
-  .kit-copy-command__text span:first-child {
+  .kit-copy-command__text span.first {
     box-sizing: border-box;
     padding-left: 2ch;
     text-indent: -2ch;

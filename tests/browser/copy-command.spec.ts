@@ -524,6 +524,26 @@ test("keeps leading spaces at their own width", async ({ page }) => {
   expect(lines[0]!.right - lines[0]!.left).toBeCloseTo("  git status".length * ch, 0);
 });
 
+test("treats a long word after leading spaces as an ordinary word", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: `  ${"x".repeat(90)}`, width: "fill" }, "180px");
+  const lines = await renderedLines(page, ".kit-copy-command__text");
+  const cell = (await page.locator(".kit-copy-command__status").boundingBox())!;
+  const ch = await page.locator(".kit-copy-command__text").evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:1ch";
+    el.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+  expect(lines.length).toBeGreaterThan(2);
+  for (const line of lines) expect(line.right).toBeLessThanOrEqual(cell.x);
+  // The spaces sit on the word's last line, so every earlier line is a fragment.
+  const left = (await page.locator(".kit-copy-command__text").boundingBox())!.x;
+  for (const line of lines.slice(0, -1)) expect(line.left - left).toBeCloseTo(2 * ch, 0);
+});
+
 test("keeps a short hyphenated option whole when it fits the next row", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(
