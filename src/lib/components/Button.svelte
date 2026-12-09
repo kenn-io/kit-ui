@@ -288,19 +288,6 @@
     );
   }
 
-  /* Children holding only text take the label's treatment (see below), so
-   * they get the label's rounded-end insets on both sides. */
-  .kit-button > .kit-button__children:not(:has(> .kit-button__children-text > :global(*))) {
-    margin-inline-start: var(--kit-button-curve-start);
-  }
-
-  .kit-button
-    > .kit-button__children:not(:has(> .kit-button__children-text > :global(*))):nth-last-child(
-      1 of :not(.kit-button__busy)
-    ) {
-    margin-inline-end: var(--kit-button-curve-end);
-  }
-
   .kit-button:not(.kit-button--has-leading) > .kit-button__label,
   .kit-button:not(.kit-button--has-leading) > .kit-button__short-label {
     margin-inline-start: var(--kit-button-curve-start);

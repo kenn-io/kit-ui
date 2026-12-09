@@ -311,37 +311,6 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
   }
 });
 
-test("plain-text children take the label's rounded-end insets", async ({ page }) => {
-  await gotoPage(page, "button");
-  await page
-    .locator(".kit-button")
-    .first()
-    .evaluate((element) => {
-      const host = document.createElement("div");
-      host.dataset["insetProbe"] = "true";
-      host.style.cssText = "position: fixed; left: 20px; top: 100px; --kit-control-radius: 999px";
-      for (const button of document.querySelectorAll('[data-baseline-size="md"] .kit-button')) {
-        host.append(button.cloneNode(true));
-      }
-      document.body.append(host);
-    });
-  const insets = await page.locator("[data-inset-probe] .kit-button").evaluateAll((buttons) =>
-    buttons.slice(0, 2).map((button) => {
-      const text = button.querySelector<HTMLElement>(
-        ".kit-button__label-text, .kit-button__children-text",
-      );
-      if (!text) throw new Error("button text is missing");
-      const outer = button.getBoundingClientRect();
-      const inner = text.getBoundingClientRect();
-      return { start: inner.left - outer.left, end: outer.right - inner.right };
-    }),
-  );
-  const [label, children] = insets;
-  expect(label!.start).toBeGreaterThan(16);
-  expect(children!.start).toBeCloseTo(label!.start, 1);
-  expect(children!.end).toBeCloseTo(label!.end, 1);
-});
-
 test("element children keep their own layout and all render", async ({ page }) => {
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="button-element-children"]');
