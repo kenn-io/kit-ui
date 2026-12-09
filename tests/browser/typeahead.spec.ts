@@ -1260,7 +1260,11 @@ test.describe("width from the labels", () => {
       { labels: [], options: projects, value: "b", fallbackLabel: "" },
     ]);
     const closed = await chipWidth(page, 0);
-    expect(Math.abs(closed - (await chipWidth(page, 1)))).toBeLessThan(1);
+    // Only the selected weight separates it from the unprefixed chip: far
+    // less than the prefix's own width.
+    const gap = closed - (await chipWidth(page, 1));
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(20);
 
     await page.locator("#chip-0 .kit-typeahead__trigger").click();
     const panel = page.locator(".kit-typeahead__panel");
@@ -1269,10 +1273,11 @@ test.describe("width from the labels", () => {
     const listWidth = (await panel.boundingBox())!.width;
     expect(Math.abs(listWidth - closed)).toBeLessThan(1);
     // The widest row, its 4px of panel padding, and the row's own trailing
-    // slack leave no band for the prefix.
+    // slack leave no band for the prefix. The chosen row is bold, as the
+    // rows measure, so the rest is the trigger's own padding and chevron.
     const band = listWidth - 4 - (await widestRowWidth(page));
     expect(band).toBeGreaterThanOrEqual(0);
-    expect(band).toBeLessThanOrEqual(10);
+    expect(band).toBeLessThanOrEqual(20);
     await expectRowsFit(page);
   });
 
@@ -1280,7 +1285,16 @@ test.describe("width from the labels", () => {
     page,
   }) => {
     await mountChips(page, [
-      { labels: [], options: projects, value: "b", triggerPrefix: "Project: ", fallbackLabel: "" },
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "web" },
+          { name: "b", label: "an-unusually-long-project-name" },
+        ],
+        value: "b",
+        triggerPrefix: "Project: ",
+        fallbackLabel: "",
+      },
     ]);
     const closed = await chipWidth(page, 0);
     expect(await clippedText(page, 0)).toMatchObject({
@@ -1476,6 +1490,34 @@ test.describe("width from the labels", () => {
     await expect(page.getByRole("button", { name: "Chip 0: docs-site" })).toBeVisible();
     expect(await chipWidth(page, 0)).toBe(closed);
   });
+
+  for (const count of [2, 40]) {
+    test(`choosing the widest of ${count} rows and reopening clips no row and keeps the width`, async ({
+      page,
+    }) => {
+      const widest = "an-unusually-long-project-name-with-wide-glyphs-WWWW";
+      const options: Option[] = [
+        { name: "widest", label: widest, meta: "1,204" },
+        ...Array.from({ length: count - 1 }, (_, i) => ({
+          name: `p${i}`,
+          label: `p${i}`,
+          meta: "1",
+        })),
+      ];
+      await mountChips(page, [
+        { labels: [], options, triggerPrefix: "Project: ", fallbackLabel: "Any" },
+      ]);
+      const closed = await chipWidth(page, 0);
+      const trigger = page.locator("#chip-0 .kit-typeahead__trigger");
+      await trigger.click();
+      await page.getByRole("option", { name: new RegExp(widest) }).click();
+      await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+      await trigger.click();
+      await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+      expect(await chipWidth(page, 0)).toBe(closed);
+      await expectRowsFit(page);
+    });
+  }
 
   test("a short wide label among many longer narrow ones sets the width", async ({ page }) => {
     // Six W's are wider than any of these labels, though each has more

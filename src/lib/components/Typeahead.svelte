@@ -867,6 +867,7 @@
             <span
               class="kit-typeahead__sizer"
               class:kit-typeahead__sizer--row={sizer.row}
+              class:kit-typeahead__sizer--selectable={sizer.row && triggerPrefix}
               class:kit-typeahead__sizer--group={sizer.row?.group}
               class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
               class:kit-typeahead__sizer--prefixed={sizer.prefixed}
@@ -884,6 +885,7 @@
             <span
               bind:this={rowProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
+              class:kit-typeahead__sizer--selectable={triggerPrefix}
               aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
             >
             <span
@@ -1166,6 +1168,13 @@
      past the trigger's own padding, which matches a top-level row's. */
   .kit-typeahead__sizer--row {
     font-size: var(--font-size-xs);
+  }
+
+  /* A prefixed chip's width comes from its rows alone, so they measure at
+     the selected weight, the widest a row gets: choosing the widest row
+     never clips it on reopening. */
+  .kit-typeahead__sizer--selectable {
+    font-weight: var(--font-weight-semibold, 600);
   }
 
   .kit-typeahead__sizer--nested {
