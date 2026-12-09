@@ -422,19 +422,44 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(
     page,
-    { command: "git fetch --long-option-name origin main --another-option-name" },
+    {
+      command:
+        "git fetch --long-option-name origin main https://example.com/a/very/long/path/to/some/repository.git",
+    },
     "360px",
   );
   const text = page.locator(".kit-copy-command__text");
   const words = text.locator("span");
   const line = (await words.first().boundingBox())!.height;
   expect((await text.boundingBox())!.height).toBeGreaterThan(line);
-  for (const word of await words.all()) expect((await word.boundingBox())!.height).toBe(line);
+  const charWidth = (await words.first().boundingBox())!.width / "git".length;
   const box = (await text.boundingBox())!;
+  for (const word of await words.all()) {
+    const length = ((await word.textContent()) ?? "").length;
+    const height = (await word.boundingBox())!.height;
+    // Only a word longer than the box (a URL or token) may split mid-word.
+    if (length * charWidth > box.width) expect(height).toBeGreaterThanOrEqual(line);
+    else expect(height).toBe(line);
+  }
   const cell = (await page.locator(".kit-copy-command__status").boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(cell.x);
   const firstWord = (await words.first().boundingBox())!;
   expect(Math.abs(cell.y + cell.height / 2 - (firstWord.y + firstWord.height / 2))).toBeLessThan(2);
+});
+
+test("indents wrapped lines by 2ch, except without wrapping", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const command = "git fetch --long-option-name origin main --another-option-name";
+  await mountCommand(page, { command }, "360px");
+  const words = page.locator(".kit-copy-command__text span");
+  const first = (await words.first().boundingBox())!;
+  const ch = first.width / "git".length;
+  const boxes = await Promise.all((await words.all()).map((word) => word.boundingBox()));
+  const continued = boxes.find((b) => b!.y > first.y + 1)!;
+  expect(Math.abs(continued.x - first.x - 2 * ch)).toBeLessThan(1);
+  await mountCommand(page, { command, wrap: false }, "360px");
+  await expect(page.locator(".kit-copy-command__text")).toHaveCSS("padding-left", "0px");
+  await expect(page.locator(".kit-copy-command__text")).toHaveCSS("text-indent", "0px");
 });
 
 test("hides the icon at rest and shows it on hover", async ({ page }) => {

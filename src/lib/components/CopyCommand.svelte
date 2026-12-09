@@ -191,15 +191,21 @@
     color: var(--text-primary);
     min-width: 0;
     white-space: pre-wrap;
+    padding-left: 2ch;
+    text-indent: -2ch;
   }
   .kit-copy-command__text span {
     display: inline-block;
-    max-width: 100%;
+    width: max-content;
+    max-width: calc(100% + 2ch);
     overflow-wrap: anywhere;
+    text-indent: 0;
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;
     overflow-x: auto;
+    padding-left: 0;
+    text-indent: 0;
   }
   .kit-copy-command__status {
     display: flex;
