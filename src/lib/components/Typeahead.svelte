@@ -378,15 +378,17 @@
   // A web font that finishes loading changes what a long list measures.
   let fontLoads = $state(0);
   $effect(() => {
-    if (!longList) return;
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (!longList || !fonts) return;
     const bump = () => (fontLoads += 1);
-    document.fonts.addEventListener("loadingdone", bump);
-    return () => document.fonts.removeEventListener("loadingdone", bump);
+    fonts.addEventListener("loadingdone", bump);
+    return () => fonts.removeEventListener("loadingdone", bump);
   });
   // A font or theme switch that loads no font still changes what the probes
   // measure. Each probe holds text, so its size moves with its font.
   $effect(() => {
     if (!longList || !labelEl || !rowProbe || !groupProbe) return;
+    if (typeof ResizeObserver === "undefined") return;
     const probes = [labelEl, rowProbe, groupProbe];
     const fonts = () =>
       probes
