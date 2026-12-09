@@ -326,7 +326,9 @@
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    overflow: hidden;
+    /* Clip, leaving room for the resize handle's 2px grab reach above the line. */
+    overflow: clip;
+    overflow-clip-margin: 2px;
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-default);
     /* The resize handle is the dock's top divider. */

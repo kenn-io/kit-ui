@@ -193,7 +193,7 @@ test("draws every handle at the shared thickness, whatever an app stylesheet say
   await expect(vertical).toHaveCSS("height", "1px");
 });
 
-test("accepts a grab up to 3px outside the visible line", async ({ page }) => {
+test("accepts a grab up to 2px outside the visible line", async ({ page }) => {
   await gotoPage(page, "split-resize");
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
@@ -205,9 +205,9 @@ test("accepts a grab up to 3px outside the visible line", async ({ page }) => {
         axis === "x"
           ? document.elementFromPoint(rect.left + offset, rect.top + rect.height / 2)
           : document.elementFromPoint(rect.left + rect.width / 2, rect.top + offset);
-      // The line is the pixel at offset 0: -3 and 3 are the third pixel past
-      // each side of it, -4 and 4 the fourth.
-      return [-4, -3, 3, 4].map((offset) => at(offset) === node);
+      // The line is the pixel at offset 0: -2 and 2 are the second pixel past
+      // each side of it, -3 and 3 the third.
+      return [-3, -2, 2, 3].map((offset) => at(offset) === node);
     }, axis);
   expect(await hits(horizontal, "x")).toEqual([false, true, true, false]);
   expect(await hits(vertical, "y")).toEqual([false, true, true, false]);
@@ -222,17 +222,17 @@ test("accepts a grab up to 3px outside the visible line", async ({ page }) => {
   const hBox = await horizontal.boundingBox();
   if (!hBox) throw new Error("Horizontal split handle is not visible");
   const hy = hBox.y + hBox.height / 2;
-  await drag(hBox.x - 3, hy, 24, 0);
+  await drag(hBox.x - 2, hy, 24, 0);
   await expect(horizontal).toHaveAttribute("aria-valuenow", "224");
-  await drag(hBox.x + 24 + 3, hy, 24, 0);
+  await drag(hBox.x + 24 + 2, hy, 24, 0);
   await expect(horizontal).toHaveAttribute("aria-valuenow", "248");
 
   const vBox = await vertical.boundingBox();
   if (!vBox) throw new Error("Vertical split handle is not visible");
   const vx = vBox.x + vBox.width / 2;
-  await drag(vx, vBox.y - 3, 0, 24);
+  await drag(vx, vBox.y - 2, 0, 24);
   await expect(vertical).toHaveAttribute("aria-valuenow", "112");
-  await drag(vx, vBox.y + 24 + 3, 0, 24);
+  await drag(vx, vBox.y + 24 + 2, 0, 24);
   await expect(vertical).toHaveAttribute("aria-valuenow", "136");
 });
 

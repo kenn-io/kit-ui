@@ -99,6 +99,26 @@ test("renders and resizes a controlled inline bottom dock", async ({ page }) => 
   await expect.poll(() => renderedHeight(dock)).toBe(180);
 });
 
+test("accepts a grab up to 2px above the dock's top line", async ({ page }) => {
+  await gotoPage(page, "bottom-dock");
+
+  const dock = page.getByRole("region", { name: "Review details" });
+  const separator = page.getByRole("separator", { name: "Review details" });
+  await separator.scrollIntoViewIfNeeded();
+  const box = await separator.boundingBox();
+  if (!box) throw new Error("Bottom dock resize handle is not visible");
+  const x = box.x + box.width / 2;
+  const y = box.y - 2;
+
+  // The dock clips its content, so a clip without room for the handle's reach
+  // would hide the grab area above the line.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 40);
+  await page.mouse.up();
+  await expect.poll(() => renderedHeight(dock)).toBe(300);
+});
+
 test("resolves responsive limits and refreshes them when the sizing context changes", async ({
   page,
 }) => {

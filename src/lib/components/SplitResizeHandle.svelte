@@ -194,10 +194,11 @@
 
 <style>
   /* Every split in every app takes the same 1px of layout: --split-handle-size
-     from brand.json, so the panes on both sides touch the line. There is deliberately no class prop, and the thickness is
-     !important, so a consumer cannot restyle one handle; kit-ui-check's
-     split-handle-override rule rejects the attempt. Consumers only place the
-     handle (display, position, z-index). */
+     from brand.json, so the panes on both sides touch the line. There is
+     deliberately no class prop, and the thickness is !important, so a consumer
+     cannot restyle one handle; kit-ui-check's split-handle-override rule
+     rejects the attempt. Consumers only place the handle (display, position,
+     z-index). */
   .kit-split-resize-handle {
     --press-transform: none;
 
@@ -223,13 +224,13 @@
     transition: background var(--transition-fast) ease;
   }
 
-  /* A 1px line is hard to grab. Extend the pointer target 3px past both
+  /* A 1px line is hard to grab. Extend the pointer target 2px past both
      edges with a transparent pseudo-element; it hit-tests as the button but
      paints nothing, so the visible line stays slim. */
   .kit-split-resize-handle::after {
     content: "";
     position: absolute;
-    inset: 0 -3px;
+    inset: 0 -2px;
   }
 
   .kit-split-resize-handle--horizontal {
@@ -263,7 +264,7 @@
   }
 
   .kit-split-resize-handle--vertical::after {
-    inset: -3px 0;
+    inset: -2px 0;
   }
 
   .kit-split-resize-handle:where(:hover:not(:disabled))::before {

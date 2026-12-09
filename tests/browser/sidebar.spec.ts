@@ -63,6 +63,6 @@ test("the resize handle is the only divider between sidebar and main", async ({ 
   const sidebarBox = await sidebar.boundingBox();
   const mainBox = await main.boundingBox();
   if (!sidebarBox || !mainBox) throw new Error("Sidebar layout is not visible");
-  expect(mainBox.x - (sidebarBox.x + sidebarBox.width)).toBe(4);
-  await expect(separator).toHaveCSS("width", "4px");
+  expect(mainBox.x - (sidebarBox.x + sidebarBox.width)).toBe(1);
+  await expect(separator).toHaveCSS("width", "1px");
 });
