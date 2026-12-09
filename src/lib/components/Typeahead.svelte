@@ -191,7 +191,8 @@
   // open search input narrows to the widest row sizer less that prefix. The
   // hidden trigger keeps the chip's width, so nothing beside it moves.
   function sizeInput(): void {
-    if (!inputEl || trigger) return;
+    // Remote results have no row sizers to narrow to.
+    if (!inputEl || trigger || remote) return;
     inputEl.style.width = "";
     const prefix = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__prefix");
     const cell = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__value-text");

@@ -1140,6 +1140,8 @@ test.describe("width from the labels", () => {
     allowCustom?: boolean;
     triggerPrefix?: string;
     allowClear?: boolean;
+    clearLabel?: string;
+    remote?: boolean;
     style?: string;
   };
 
@@ -1164,6 +1166,8 @@ test.describe("width from the labels", () => {
           allowCustom: fixture.allowCustom ?? false,
           triggerPrefix: fixture.triggerPrefix,
           allowClear: fixture.allowClear ?? false,
+          clearLabel: fixture.clearLabel,
+          remote: fixture.remote ?? false,
           values,
           fallbackLabel: fixture.fallbackLabel ?? "Any",
           placeholder: `Chip ${i}`,
@@ -1378,6 +1382,36 @@ test.describe("width from the labels", () => {
     await expect(panel).toBeVisible();
     expect(await inputWidth(page)).toBe(160);
     expect((await panel.boundingBox())!.width).toBeCloseTo(160, 0);
+  });
+
+  test("a remote chip with a clear row opens at its closed width", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "an-unusually-long-server-project-name-with-a-long-tail" },
+          { name: "b", label: "another-server-project" },
+          { name: "c", label: "web" },
+        ],
+        value: "a",
+        remote: true,
+        allowClear: true,
+        clearLabel: "All",
+        triggerPrefix: "Project: ",
+        style: "--typeahead-min-width:100px",
+      },
+    ]);
+    const closed = await chipWidth(page, 0);
+    const panel = page.locator(".kit-typeahead__panel");
+    for (let opening = 0; opening < 2; opening += 1) {
+      await page.locator("#chip-0 .kit-typeahead__trigger").click();
+      await expect(panel).toBeVisible();
+      expect(await inputWidth(page)).toBeCloseTo(closed, 0);
+      expect((await panel.boundingBox())!.width).toBeCloseTo(closed, 0);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      expect(await chipWidth(page, 0)).toBe(closed);
+    }
   });
 
   const shortRows: Option[] = [
