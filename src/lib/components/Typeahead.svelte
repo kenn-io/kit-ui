@@ -1114,10 +1114,12 @@
   /* One grid cell holds the shown value and the hidden sizers, so the column
      is as wide as the widest sizer; minmax(0, …) still lets a capped trigger
      ellipsize. The shown row adds no width of its own: it fills the column
-     and clips, so a long prefix and value never widen the trigger. */
+     and clips, so a long prefix and value never widen the trigger. The cell
+     grows into free chip space, so a minimum width gives the label room. */
   .kit-typeahead__value-text {
     display: grid;
     grid-template-columns: minmax(0, auto);
+    flex: 1 1 auto;
     min-width: 0;
   }
 

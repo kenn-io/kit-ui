@@ -1314,6 +1314,37 @@ test.describe("width from the labels", () => {
     expect((await clippedText(page, 0)).prefix).toBe(false);
   });
 
+  test("a chosen label fills the free space of a chip held open by its minimum width", async ({
+    page,
+  }) => {
+    await mountChips(page, [
+      {
+        labels: [],
+        options: [
+          { name: "alpha", label: "alpha" },
+          { name: "beta", label: "beta" },
+        ],
+        triggerPrefix: "Project:",
+        fallbackLabel: "",
+        style: "width:400px;--typeahead-min-width:180px",
+      },
+    ]);
+    const closed = await chipWidth(page, 0);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await page.getByRole("option", { name: "alpha" }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipWidth(page, 0)).toBe(closed);
+    expect(await clippedText(page, 0)).toMatchObject({ label: false, prefix: false });
+    // The label's box spans the chip's free space, not just its own text.
+    const free = await page.evaluate(() => {
+      const chip = document.querySelector("#chip-0 .kit-typeahead")!;
+      const label = chip.querySelector<HTMLElement>(".kit-typeahead__value-label")!;
+      const trigger = chip.querySelector<HTMLElement>(".kit-typeahead__trigger")!;
+      return trigger.getBoundingClientRect().right - label.getBoundingClientRect().right;
+    });
+    expect(free).toBeLessThan(40);
+  });
+
   test("a list with no rows still shows its fallback", async ({ page }) => {
     await mountChips(page, [{ labels: [], fallbackLabel: "Nothing here" }]);
     const state = await clippedText(page, 0);
