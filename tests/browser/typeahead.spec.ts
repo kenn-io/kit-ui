@@ -1281,6 +1281,7 @@ test.describe("width from the labels", () => {
         await trigger.click();
         await page.getByRole("option", { name: new RegExp(`^${label}`) }).click();
         await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+        await expect(page.locator("#chip-0 .kit-typeahead__value-label")).toHaveText(label);
         expect(await clippedText(page, 0)).toMatchObject({
           label: false,
           prefix: false,
