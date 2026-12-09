@@ -285,28 +285,51 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
   }
 });
 
-test("labels at a fractional x keep the edges of their first and last glyphs", async ({ page }) => {
-  await gotoPage(page, "button");
-  await page.evaluate(() => document.fonts.ready);
-  const source = page.locator(".button-matrix .kit-button", { hasText: "info soft" });
-  for (const left of [300.25, 300.45, 300.75]) {
-    await source.evaluate((button, x) => {
-      document.querySelector("[data-ink-clip-probe]")?.remove();
-      const probe = button.cloneNode(true) as HTMLButtonElement;
-      probe.dataset["inkClipProbe"] = "";
-      probe.style.position = "fixed";
-      probe.style.left = `${x}px`;
-      probe.style.top = "100px";
-      probe.style.zIndex = "99999";
-      document.body.append(probe);
-    }, left);
-    const probe = page.locator("[data-ink-clip-probe]");
-    const clipped = await probe.screenshot({ scale: "device" });
-    await probe.locator(".kit-button__label-text").evaluate((text) => {
-      text.style.overflow = "visible";
+test.describe("glyph edges at a fractional x", () => {
+  test.use({ deviceScaleFactor: 2 });
+  for (const theme of ["default", "gallery", "pebble"] as const) {
+    test(`label and children text keep the edges of their first and last glyphs in ${theme}`, async ({
+      page,
+    }) => {
+      await gotoPage(page, "button");
+      await page.evaluate((themeName) => {
+        if (themeName === "default") delete document.documentElement.dataset["kitTheme"];
+        else document.documentElement.dataset["kitTheme"] = themeName;
+      }, theme);
+      await page.evaluate(() => document.fonts.ready);
+      for (const [selector, textSelector] of [
+        ['.button-matrix .kit-button:has-text("info soft")', ".kit-button__label-text"],
+        ['[data-baseline-size="md"] .kit-button >> nth=1', ".kit-button__children-text"],
+      ] as const) {
+        for (const left of [300.25, 300.45, 300.75]) {
+          await page.locator(selector).evaluate(
+            (button, [x, textSel]) => {
+              document.querySelector("[data-ink-clip-probe]")?.remove();
+              const probe = button.cloneNode(true) as HTMLButtonElement;
+              probe.dataset["inkClipProbe"] = "";
+              probe.style.position = "fixed";
+              probe.style.left = `${x}px`;
+              probe.style.top = "100px";
+              probe.style.zIndex = "99999";
+              const text = probe.querySelector(textSel);
+              if (text) text.textContent = "Import";
+              document.body.append(probe);
+            },
+            [left, textSelector] as const,
+          );
+          const probe = page.locator("[data-ink-clip-probe]");
+          const clipped = await probe.screenshot({ scale: "device" });
+          await probe.locator(textSelector).evaluate((text) => {
+            text.style.overflow = "visible";
+          });
+          const visible = await probe.screenshot({ scale: "device" });
+          expect(
+            clipped.equals(visible),
+            `${textSelector} clipped its glyph edges at left ${left}px`,
+          ).toBe(true);
+        }
+      }
     });
-    const visible = await probe.screenshot({ scale: "device" });
-    expect(clipped.equals(visible), `label clipped its glyph edges at left ${left}px`).toBe(true);
   }
 });
 

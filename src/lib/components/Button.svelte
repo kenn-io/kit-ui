@@ -310,12 +310,13 @@
   .kit-button__label-text,
   .kit-button__children-text {
     display: block;
-    /* The clip edge sits 1px outside the text on each side, so a label that
-     * starts at a fractional x keeps the antialiased edge of its first and
-     * last glyphs. The negative margins keep its layout width unchanged. */
+    /* The clip edge sits 0.25em outside the text on each side, so a label
+     * keeps the antialiased edges and overhang of its first and last glyphs
+     * at any x and in any theme font. The negative margins keep its layout
+     * width unchanged. */
     box-sizing: content-box;
-    padding-inline: 1px;
-    margin-inline: -1px;
+    padding-inline: 0.25em;
+    margin-inline: -0.25em;
     min-width: 0;
     max-width: 100%;
     overflow-x: clip;
