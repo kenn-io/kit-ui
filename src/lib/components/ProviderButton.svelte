@@ -72,7 +72,7 @@
   }
 
   :global(.kit-provider-button--google .kit-provider-brand-mark) {
-    transform: translateY(var(--provider-button-mark-offset-y, calc(var(--space-1) * -1)));
+    transform: translateY(var(--provider-button-mark-offset-y, 0px));
   }
 
   /* Button's own resting fill, which sinks to the inset well while pressed. */

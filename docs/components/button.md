@@ -30,7 +30,7 @@ variants. Extracted from Forge's `ActionButton`.
 | `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                                              |
 | `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                                           |
 | `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                                                         |
-| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                                                 |
+| `children`                                              | `Snippet`                                                    | —           | Leading content (icons) or the button's text                                                            |
 | `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                                                 |
 
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
@@ -39,6 +39,17 @@ an explanation, such as text referenced by `ariaDescribedby`. The button uses
 submission they trigger. While the button is not busy, clicks do not propagate
 to ancestors. A direct `form.requestSubmit()` still submits the form. When
 `busy` is set, the busy state takes precedence and clicks propagate.
+
+Text passed as `label`, `shortLabel`, or `children` sits on the same baseline,
+so buttons that mix them line up in one row:
+
+```svelte
+<Button label="Merge request" />
+<Button>Merge request</Button>
+<Button><GitMergeIcon size="14" aria-hidden="true" />Merge request</Button>
+```
+
+Only `label` and `shortLabel` shrink with an ellipsis when space runs out.
 
 ## Busy state
 

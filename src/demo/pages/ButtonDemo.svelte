@@ -275,6 +275,37 @@
 </DemoSection>
 
 <DemoSection
+  title="Shared text baseline"
+  description="Text passed as label, shortLabel, or children sits on the same baseline, so mixed buttons in one row line up."
+  code={`<Button label="Merge request" />
+<Button>Merge request</Button>`}
+>
+  <div class="baseline-demo" data-demo="button-baseline">
+    {#each busySizes as size (size)}
+      <div class="baseline-demo__row" data-baseline-size={size}>
+        <Button label="Merge request" {size} busy={allBusy} />
+        <Button {size} busy={allBusy}>Merge request</Button>
+        <Button label="Merge request" {size} busy={allBusy}>
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        </Button>
+        <Button {size} busy={allBusy}>
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          Merge request
+        </Button>
+        <Button {size} busy={allBusy}>Merge <strong>request</strong></Button>
+        <Button
+          label="Merge request now"
+          shortLabel="Merge request"
+          {size}
+          busy={allBusy}
+          class="baseline-demo__short"
+        />
+      </div>
+    {/each}
+  </div>
+</DemoSection>
+
+<DemoSection
   title="Text centering lab"
   description="Every probe is exactly 24px high. Measurements come from browser-rasterized pixels at whole- and half-pixel positions; offset is the worst absolute optical-center error, gap lists the two top-minus-bottom pixel differences, and g loss compares clipped with unclipped paint."
   code={centeringCode}
@@ -494,6 +525,26 @@
 
   .glyph-safety :global(.glyph-safety__constrained .kit-button__label) {
     max-width: 52px;
+  }
+
+  .baseline-demo {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .baseline-demo__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .baseline-demo :global(.baseline-demo__short .kit-button__label) {
+    display: none;
+  }
+
+  .baseline-demo :global(.baseline-demo__short .kit-button__short-label) {
+    display: inline-flex;
   }
 
   .centering-lab {

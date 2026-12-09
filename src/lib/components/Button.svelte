@@ -304,8 +304,6 @@
     overflow-y: visible;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-box-trim: trim-both;
-    text-box-edge: ex alphabetic;
   }
 
   .kit-button__short-label {
