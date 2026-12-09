@@ -11,10 +11,15 @@ its label, any meta, the icon column, and a group's chevron and indent) and of
 the clear row sit beside the shown value and the browser measures them. The
 `triggerPrefix` adds no room beside a row, so a filter chip and its open list,
 which matches the chip's width, have no empty band beside the widest row. The
-prefix alone sets a floor so short rows never clip it, the fallback label and
-the multiple-choice summary show whole beside the prefix, and a remote or custom
-value that is no option sizes from the prefix plus its own text. A longer
-chosen value ellipsizes and the prefix stays visible. A list of more than 32 options measures each row once in the
+prefix alone sets a floor so short rows never clip it, and the multiple-choice
+summary shows whole beside it. The fallback label sizes a prefixed chip only
+when the list has no rows; with rows it ellipsizes. A custom or remote value
+that is no option sizes from the prefix plus its own text, and an open
+`multiple` control keeps the width of the value it opened with until the list
+closes. A longer chosen value ellipsizes and the prefix stays visible. Without
+a prefix, every option's label, the fallback, and the shown label also size the
+trigger in its own font, so a larger `--typeahead-control-font-size` never
+clips the chosen label. A list of more than 32 options measures each row once in the
 fonts its copies use and keeps copies of only the 32 widest, so a very long
 list stays cheap to render and still fits its widest row in any font. In
 `multiple` mode the copies also leave room for the check column. The default

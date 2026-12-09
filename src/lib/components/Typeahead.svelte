@@ -161,6 +161,7 @@
   // label never resizes the field under the pointer. No width is pinned, so
   // the field still follows its container and app CSS.
   let openLabel = $state<string>();
+  let openWasCustom = $state<boolean>();
   let panelEl = $state<HTMLDivElement>();
   let panelStyle = $state("");
   // Guards the focusout dismissal during the trigger→input focus handoff.
@@ -344,16 +345,23 @@
   // Hidden sizers sit in the value's grid cell: each option's list row, and
   // the clear row, drawn in the row's type with its label, any meta, the
   // icon column, and a group's chevron and indent. The trigger is as wide as
-  // the widest row, as a native select is, so choosing never resizes it and
-  // the list, opened at its width, fits every row. The prefix and the shown
-  // value share that width: the prefix stays, and a longer value ellipsizes.
-  // A long list measures each row once in the fonts its sizers use and keeps
-  // only the widest, so a few thousand options don't each add hidden nodes.
-  // A remote list changes with every query, so no row counts there; a remote
-  // or custom shown value holds its own width open and closed instead. Three
-  // sizers carry the prefix because it shows beside them: the prefix alone, so
-  // short rows never clip it, the fallback and multiple-choice labels, and a
-  // remote or custom value. A list row never shows the prefix, so none adds it.
+  // the widest, as a native select is, so choosing never resizes it and the
+  // list, opened at its width, fits every row. A long list measures each row
+  // once in the fonts its sizers use and keeps only the widest, so a few
+  // thousand options don't each add hidden nodes. A remote list changes with
+  // every query, so no row counts there; its shown value holds its own width
+  // open and closed instead.
+  // A trigger with a prefix is sized by its rows: a list row never shows the
+  // prefix, so no row adds it. The prefix alone sets a floor so short rows
+  // never clip it, the multiple-choice summary shows whole beside it, and a
+  // custom or remote value sizes from the prefix plus its own text. The
+  // fallback label sizes it only when the list has no rows; otherwise it
+  // ellipsizes. Without a prefix, every option's label, the fallback, and the
+  // shown label size the trigger too, in its own font.
+  // A custom value is no option row, so it sizes the chip itself. While open,
+  // the value the list opened with keeps doing so, whatever is chosen since.
+  const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
+  const openCustom = $derived(open && openWasCustom !== undefined ? openWasCustom : isCustom);
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   type Sizer = {
     label: string;
@@ -362,12 +370,14 @@
     prefixed?: boolean;
   };
   const candidates = $derived.by(() => {
+    const labels: Sizer[] = [];
     const rows: Sizer[] = [];
     let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
         count += 1;
         if (!remote) {
+          if (!triggerPrefix) labels.push({ label: option.displayLabel ?? option.label });
           const group = option.children !== undefined;
           rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
         }
@@ -375,9 +385,10 @@
       }
     };
     if (!trigger) walk(options, 0);
-    return { rows, count };
+    return { labels, rows, count };
   });
   const longList = $derived(candidates.rows.length > SIZER_CAP);
+  let labelEl = $state<HTMLSpanElement>();
   let rowProbe = $state<HTMLSpanElement>();
   let groupProbe = $state<HTMLSpanElement>();
   // A web font that finishes loading changes what a long list measures.
@@ -392,9 +403,9 @@
   // A font or theme switch that loads no font still changes what the probes
   // measure. Each probe holds text, so its size moves with its font.
   $effect(() => {
-    if (!longList || !rowProbe || !groupProbe) return;
+    if (!longList || !labelEl || !rowProbe || !groupProbe) return;
     if (typeof ResizeObserver === "undefined") return;
-    const probes = [rowProbe, groupProbe];
+    const probes = [labelEl, rowProbe, groupProbe];
     const fonts = () =>
       probes
         .flatMap((probe) =>
@@ -447,13 +458,17 @@
 
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const { rows, count } = candidates;
-    let ranked: Sizer[] = rows;
+    const { labels, rows, count } = candidates;
+    let ranked: Sizer[] = [...labels, ...rows];
     if (longList) {
       ranked = [];
-      if (rowProbe && groupProbe) {
+      if (labelEl && rowProbe && groupProbe) {
         void fontLoads;
-        ranked = widest(rows, rowWidth(rowProbe, groupProbe));
+        const labelFont = fontOf(getComputedStyle(labelEl));
+        ranked = [
+          ...widest(labels, ({ label }) => textWidth(label, labelFont)),
+          ...widest(rows, rowWidth(rowProbe, groupProbe)),
+        ];
       }
     }
     const found = new Map<string, Sizer>();
@@ -465,17 +480,19 @@
     for (const sizer of ranked) add(sizer);
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
     const prefixed = Boolean(triggerPrefix);
+    // A prefixed chip takes its width from its rows; its labels show beside
+    // the prefix, so they size it only where no row does. Without a prefix the
+    // shown label, the fallback, and the summary size it as on any trigger.
     if (prefixed) add({ label: "", prefixed });
     // fallbackLabel is typed as required, but some callers leave it out.
-    if (fallbackLabel) add({ label: fallbackLabel, prefixed });
+    if (fallbackLabel && (!prefixed || rows.length === 0)) add({ label: fallbackLabel, prefixed });
     if (multiple) {
-      for (const n of [2, Math.max(count, 2)]) {
+      for (const n of prefixed ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
         add({ label: multipleLabel.replace("{count}", String(n)), prefixed });
       }
     }
-    if (remote || (allowCustom && shownValue !== "" && !selectedOption)) {
-      add({ label: triggerLabel, prefixed });
-    }
+    if (!prefixed) add({ label: triggerLabel });
+    else if (remote || openCustom) add({ label: triggerLabel, prefixed });
     return [...found];
   });
 
@@ -518,6 +535,7 @@
     if (disabled) return;
     updateQuery(initialQuery);
     openLabel = displayValue;
+    openWasCustom = isCustom;
     open = true;
     // The trigger button hides as the input mounts over it; focus briefly
     // lands on <body> and would fire focusout on the container. Suppress
@@ -537,6 +555,7 @@
   async function closeDropdown(refocus = false) {
     open = false;
     openLabel = undefined;
+    openWasCustom = undefined;
     updateQuery("");
     // Invalidate in-flight selections: a slow onselect from this (or an
     // earlier) open instance must not close a menu the user reopens later.
@@ -840,7 +859,7 @@
                 {#if selectedOption}{@render icon(selectedOption)}{/if}
               </span>
             {/if}
-            <span class="kit-typeahead__value-label">{triggerLabel}</span>
+            <span bind:this={labelEl} class="kit-typeahead__value-label">{triggerLabel}</span>
           </span>
           {#each sizers as [key, sizer] (key)}
             <span
