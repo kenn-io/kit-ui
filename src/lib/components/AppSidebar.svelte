@@ -742,7 +742,6 @@
   /* The resize handle is the sidebar's right edge, so the sidebar draws no
    * border there. No transition: the width follows the pointer. */
   .kit-app-sidebar {
-    --kit-app-sidebar-edge: calc(var(--split-handle-size) - 1px);
     position: sticky;
     top: 0;
     z-index: calc(var(--z-overlay) - 1);
@@ -819,7 +818,7 @@
    * the footer keep their place, and only the sections scroll between them. */
   .kit-app-sidebar__panel {
     --kit-app-sidebar-pad-start: var(--space-4);
-    --kit-app-sidebar-pad-end: calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px));
+    --kit-app-sidebar-pad-end: var(--space-4);
     box-sizing: border-box;
     display: flex;
     flex: 1 0 auto;
@@ -989,7 +988,7 @@
   }
 
   .kit-app-sidebar__panel--rail {
-    --kit-app-sidebar-pad-start: var(--kit-app-sidebar-edge, 0px);
+    --kit-app-sidebar-pad-start: 0px;
     --kit-app-sidebar-pad-end: 0px;
   }
 
@@ -1008,7 +1007,7 @@
   .kit-app-sidebar__panel--rail .kit-app-sidebar__footer {
     flex-direction: column;
     padding-inline: 0;
-    margin-inline: calc(var(--space-4) - var(--kit-app-sidebar-edge, 0px));
+    margin-inline: var(--space-4);
   }
 
   /* The height leaves FLYOUT_MARGIN (8px) above and below. */

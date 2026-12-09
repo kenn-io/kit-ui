@@ -45,9 +45,9 @@ trap focus, lock body scrolling, or listen for Escape.
 </div>
 ```
 
-The resize handle sits on the panel's top edge. Dragging upward or pressing
-ArrowUp increases the dock height; dragging downward or pressing ArrowDown
-decreases it. The component accepts CSS lengths for its initial, minimum, and
+The resize handle is the panel's top edge, so the dock draws no top border.
+Dragging upward or pressing ArrowUp increases the dock height; dragging
+downward or pressing ArrowDown decreases it. The component accepts CSS lengths for its initial, minimum, and
 maximum heights, so full-page and container-sized hosts can use the same
 contract. CSS enforces the limits, while `aria-valuenow` reports the rendered
 pixel height. `BottomDock` resolves valid CSS length-percentage expressions,

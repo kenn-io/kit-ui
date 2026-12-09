@@ -7,7 +7,7 @@ panes.
 
 ## One thickness everywhere
 
-Every handle in every app is `--split-handle-size` thick (4px), in both
+Every handle in every app is `--split-handle-size` thick (1px), in both
 orientations. The value lives in `src/lib/brand.json` (`layout.splitHandleSize`)
 and nowhere else. Apps cannot change it:
 
@@ -26,13 +26,14 @@ selector such as `.layout :global(.kit-split-resize-handle) { display: none; }`.
 Read the token, for example to reserve room for an absolutely positioned
 handle, with `var(--split-handle-size)`.
 
-The handle reserves a 4px slot (`--split-handle-size`) and extends its pointer
-target 2px past each edge, while painting a 1px hairline at rest (`--border-muted`),
-a 2px muted accent tint on hover, and a 2px `--accent-blue` line while dragging
-or keyboard-focused.
-The horizontal pane divider touches the slot's start edge by default. Use `edge="end"`
-when the pane follows the handle or the handle is the last child of its pane.
-Horizontal edges follow the writing direction.
+The handle takes 1px of layout (`--split-handle-size`), so the panes on both
+sides touch its line, and its pointer target reaches 3px past each side. It paints
+a 1px hairline at rest (`--border-muted`), a 2px muted accent tint on hover, and a
+2px `--accent-blue` line while dragging or keyboard-focused.
+The 2px line spills 1px into the following pane by default. Use `edge="end"`
+when the pane follows the handle or the handle is the last child of its pane, so
+it spills into the preceding pane instead. Horizontal edges follow the writing
+direction; a vertical handle's line spills into the pane below.
 
 ```svelte
 <script lang="ts">
@@ -67,22 +68,22 @@ Horizontal edges follow the writing direction.
 
 ## Props
 
-| Prop            | Type                                | Default        | Notes                                                                                                                              |
-| --------------- | ----------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `ariaLabel`     | `string`                            | required       | e.g. "Resize sidebar"                                                                                                              |
-| `orientation`   | `"horizontal" \| "vertical"`        | `"horizontal"` | Pane layout direction and active resize axis                                                                                       |
-| `edge`          | `"start" \| "end"`                  | `"start"`      | Edge of a horizontal pane divider; ignored for vertical and column handles                                                         |
-| `variant`       | `"pane" \| "column"`                | `"pane"`       | `column` draws a 1px line for a table column edge, with a 4px pointer target past each side; panes always use the shared thickness |
-| `keyboardStep`  | `number`                            | `24`           | Pixels per matching arrow-key press                                                                                                |
-| `disabled`      | `boolean`                           | `false`        | Disables pointer and keyboard resizing                                                                                             |
-| `ariaValueMin`  | `number`                            | required       | Separator minimum value                                                                                                            |
-| `ariaValueMax`  | `number`                            | required       | Separator maximum value                                                                                                            |
-| `ariaValueNow`  | `number`                            | required       | Current separator value                                                                                                            |
-| `ariaValueText` | `string`                            | —              | Read aloud in place of `ariaValueNow`, such as "Collapsed"                                                                         |
-| `onActivate`    | `(event) => void`                   | —              | Enter on the focused handle or a double-click, for example to collapse or restore a pane                                           |
-| `onResizeStart` | `(event) => void`                   | —              | Snapshot the starting dimension here                                                                                               |
-| `onResize`      | `(event: SplitResizeEvent) => void` | —              | Fires on every pointer move or keyboard step                                                                                       |
-| `onResizeEnd`   | `(event: SplitResizeEvent) => void` | —              | Commit and persist the final dimension                                                                                             |
+| Prop            | Type                                | Default        | Notes                                                                                                          |
+| --------------- | ----------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ariaLabel`     | `string`                            | required       | e.g. "Resize sidebar"                                                                                          |
+| `orientation`   | `"horizontal" \| "vertical"`        | `"horizontal"` | Pane layout direction and active resize axis                                                                   |
+| `edge`          | `"start" \| "end"`                  | `"start"`      | Side a horizontal pane divider widens toward on hover and drag; ignored for vertical and column handles        |
+| `variant`       | `"pane" \| "column"`                | `"pane"`       | `column` draws a 1px line that never widens, for a table column edge, with a 4px pointer target past each side |
+| `keyboardStep`  | `number`                            | `24`           | Pixels per matching arrow-key press                                                                            |
+| `disabled`      | `boolean`                           | `false`        | Disables pointer and keyboard resizing                                                                         |
+| `ariaValueMin`  | `number`                            | required       | Separator minimum value                                                                                        |
+| `ariaValueMax`  | `number`                            | required       | Separator maximum value                                                                                        |
+| `ariaValueNow`  | `number`                            | required       | Current separator value                                                                                        |
+| `ariaValueText` | `string`                            | —              | Read aloud in place of `ariaValueNow`, such as "Collapsed"                                                     |
+| `onActivate`    | `(event) => void`                   | —              | Enter on the focused handle or a double-click, for example to collapse or restore a pane                       |
+| `onResizeStart` | `(event) => void`                   | —              | Snapshot the starting dimension here                                                                           |
+| `onResize`      | `(event: SplitResizeEvent) => void` | —              | Fires on every pointer move or keyboard step                                                                   |
+| `onResizeEnd`   | `(event: SplitResizeEvent) => void` | —              | Commit and persist the final dimension                                                                         |
 
 `SplitResizeEvent` carries `orientation`, `delta`, `start`, `current`, and the
 raw pointer or keyboard `event`. Horizontal handles use Left/Right; vertical

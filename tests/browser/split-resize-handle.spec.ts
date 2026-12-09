@@ -1,6 +1,31 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
+test("lets the panes on both sides touch the 1px line", async ({ page }) => {
+  await gotoPage(page, "split-resize");
+
+  // Each demo host holds a pane, the handle, and a pane, in that order.
+  const children = (testId: string) =>
+    page.getByTestId(testId).evaluate((host) =>
+      [...host.children].map((child) => {
+        const { x, y, width, height } = child.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+
+  const [left, hHandle, right] = await children("horizontal-split");
+  if (!left || !hHandle || !right) throw new Error("Horizontal split is missing a child");
+  expect(hHandle.width).toBe(1);
+  expect(hHandle.x).toBe(left.x + left.width);
+  expect(right.x).toBe(hHandle.x + hHandle.width);
+
+  const [top, vHandle, bottom] = await children("vertical-split");
+  if (!top || !vHandle || !bottom) throw new Error("Vertical split is missing a child");
+  expect(vHandle.height).toBe(1);
+  expect(vHandle.y).toBe(top.y + top.height);
+  expect(bottom.y).toBe(vHandle.y + vHandle.height);
+});
+
 test("resizes horizontal and vertical panes on their active axes", async ({ page }) => {
   await gotoPage(page, "split-resize");
 
@@ -164,24 +189,51 @@ test("draws every handle at the shared thickness, whatever an app stylesheet say
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
   const vertical = page.getByRole("separator", { name: "Resize top pane" });
-  await expect(horizontal).toHaveCSS("width", "4px");
-  await expect(vertical).toHaveCSS("height", "4px");
+  await expect(horizontal).toHaveCSS("width", "1px");
+  await expect(vertical).toHaveCSS("height", "1px");
 });
 
-test("accepts a grab just outside the visible line", async ({ page }) => {
+test("accepts a grab up to 3px outside the visible line", async ({ page }) => {
   await gotoPage(page, "split-resize");
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
-  const box = await horizontal.boundingBox();
-  if (!box) throw new Error("Horizontal split handle is not visible");
-  const x = box.x + box.width + 1;
-  const y = box.y + box.height / 2;
+  const vertical = page.getByRole("separator", { name: "Resize top pane" });
+  const hits = (handle: typeof horizontal, axis: "x" | "y") =>
+    handle.evaluate((node, axis) => {
+      const rect = node.getBoundingClientRect();
+      const at = (offset: number) =>
+        axis === "x"
+          ? document.elementFromPoint(rect.left + offset, rect.top + rect.height / 2)
+          : document.elementFromPoint(rect.left + rect.width / 2, rect.top + offset);
+      // The line is the pixel at offset 0: -3 and 3 are the third pixel past
+      // each side of it, -4 and 4 the fourth.
+      return [-4, -3, 3, 4].map((offset) => at(offset) === node);
+    }, axis);
+  expect(await hits(horizontal, "x")).toEqual([false, true, true, false]);
+  expect(await hits(vertical, "y")).toEqual([false, true, true, false]);
 
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 24, y);
-  await page.mouse.up();
+  const drag = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+  };
+
+  const hBox = await horizontal.boundingBox();
+  if (!hBox) throw new Error("Horizontal split handle is not visible");
+  const hy = hBox.y + hBox.height / 2;
+  await drag(hBox.x - 3, hy, 24, 0);
   await expect(horizontal).toHaveAttribute("aria-valuenow", "224");
+  await drag(hBox.x + 24 + 3, hy, 24, 0);
+  await expect(horizontal).toHaveAttribute("aria-valuenow", "248");
+
+  const vBox = await vertical.boundingBox();
+  if (!vBox) throw new Error("Vertical split handle is not visible");
+  const vx = vBox.x + vBox.width / 2;
+  await drag(vx, vBox.y - 3, 0, 24);
+  await expect(vertical).toHaveAttribute("aria-valuenow", "112");
+  await drag(vx, vBox.y + 24 + 3, 0, 24);
+  await expect(vertical).toHaveAttribute("aria-valuenow", "136");
 });
 
 test("draws a 1px resting hairline that widens to a muted 2px hover and 2px accent drag line", async ({
@@ -207,13 +259,14 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
         width: before.width,
         height: before.height,
         left: before.left,
+        top: before.top,
         slot: host.width,
         bg: before.backgroundColor,
         accent,
       };
     });
 
-  // Resting pane handles stay transparent on their 4px box and draw a 1px hairline.
+  // Resting pane handles stay transparent on their 1px box and draw a 1px hairline.
   const hRest = await lineStyle(horizontal);
   expect(hRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(hRest.width).toBe("1px");
@@ -225,6 +278,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(vRest.height).toBe("1px");
+  expect(vRest.top).toBe("0px");
 
   // Disable the background transition so hover and drag checks read settled colors
   // instead of a mid-transition frame.
@@ -242,11 +296,11 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   expect(hHover.bg).not.toBe(hRest.bg);
   expect(hHover.bg).not.toBe(hHover.accent);
 
-  // Dragging promotes the 2px line to full --accent-blue while keeping the 4px box.
+  // Dragging promotes the 2px line to full --accent-blue while keeping the 1px box.
   await page.mouse.down();
   await expect.poll(async () => (await lineStyle(horizontal)).bg).toBe(hHover.accent);
   expect((await lineStyle(horizontal)).width).toBe("2px");
-  await expect(horizontal).toHaveCSS("width", "4px");
+  await expect(horizontal).toHaveCSS("width", "1px");
   await page.mouse.up();
   await end.hover();
   await expect.poll(async () => (await lineStyle(end)).width).toBe("2px");

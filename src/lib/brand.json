@@ -129,7 +129,7 @@
     "navItemHeight": "34px",
     "navSubitemHeight": "26px",
     "statusBarHeight": "24px",
-    "splitHandleSize": "4px",
+    "splitHandleSize": "1px",
     "zPopover": 1000,
     "zOverlay": 1000,
     "zTooltip": 1100
