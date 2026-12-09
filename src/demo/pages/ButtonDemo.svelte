@@ -24,8 +24,6 @@
     { tone: "workflow", label: "Run workflow" },
   ];
   const busySizes: ButtonSize[] = ["sm", "md", "lg"];
-  // Children that render nothing, such as an icon behind a false condition.
-  const noIcons: string[] = [];
   let allBusy = $state(false);
   let runningKeys = $state<string[]>([]);
   let busyRuns = $state(0);
@@ -292,9 +290,6 @@
         <Button {size} busy={allBusy}>Merge request</Button>
         <Button label="Merge request" {size} busy={allBusy}>
           <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        </Button>
-        <Button label="Merge request" {size} busy={allBusy} class="baseline-demo__empty">
-          {#each noIcons as icon (icon)}{icon}{/each}
         </Button>
         <Button
           label="Merge request now"

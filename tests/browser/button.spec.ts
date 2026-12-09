@@ -302,7 +302,7 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
           element.style.top = `${top}px`;
         }, phase);
         for (const { size, tops } of await measure()) {
-          expect(tops).toHaveLength(5);
+          expect(tops).toHaveLength(4);
           const spread = Math.max(...tops) - Math.min(...tops);
           expect(spread, JSON.stringify({ theme, busy, phase, size, tops })).toBeLessThan(0.1);
         }
@@ -351,7 +351,7 @@ test("element children keep their own layout and all render", async ({ page }) =
   const wrappers = await demo
     .locator(".kit-button__children, .kit-button__children-text")
     .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).display));
-  expect(wrappers).toHaveLength(6);
+  expect(wrappers).toHaveLength(4);
   expect(new Set(wrappers)).toEqual(new Set(["contents"]));
 
   const iconText = demo.locator(".element-children__icon-text");
@@ -402,15 +402,25 @@ test("element children keep their own layout and all render", async ({ page }) =
   expect(meter).toBe(32);
 });
 
-test("children that render nothing add no gap", async ({ page }) => {
+test("children that render nothing add no gap beside a label", async ({ page }) => {
   await gotoPage(page, "button");
-  const row = page.locator('[data-baseline-size="md"]');
-  const plain = await row
-    .locator(".kit-button:not(.baseline-demo__empty)")
-    .first()
-    .evaluate((element) => element.getBoundingClientRect().width);
-  const empty = row.locator(".baseline-demo__empty");
-  expect(await empty.evaluate((element) => element.getBoundingClientRect().width)).toBe(plain);
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/ButtonFalseConditionals.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.dataset["falseConditionals"] = "true";
+    document.body.append(host);
+    mountReactive(Fixture, host, {});
+  });
+  const widths = await page
+    .locator("[data-false-conditionals] .kit-button")
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+  expect(widths).toHaveLength(2);
+  // Without a label wrapper beside them, empty children match main, whose
+  // insets differ from a label-only button by under a pixel.
+  expect(Math.abs(widths[1]! - widths[0]!)).toBeLessThan(1);
 });
 
 test.describe("button glyph safety", () => {

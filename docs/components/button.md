@@ -33,10 +33,11 @@ variants. Extracted from Forge's `ActionButton`.
 | `children`                                              | `Snippet`                                                    | —           | Leading content (icons), or plain text                                                                  |
 | `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                                                 |
 
-Plain-text children sit on the same baseline as `label` and shrink with an
-ellipsis the same way. Children that hold any element, such as an icon, keep
-their own layout. Put an icon in children and the text in `label` to keep the
-text aligned with other buttons:
+On a button without `label` or `shortLabel`, plain-text children sit on the
+same baseline as `label` and shrink with an ellipsis on one line. To let text
+children wrap, put them in an element. Children that hold any element, such as
+an icon, and children beside a `label` keep their own layout. Put an icon in
+children and the text in `label` to keep the text aligned with other buttons:
 
 ```svelte
 <Button label="Merge request">

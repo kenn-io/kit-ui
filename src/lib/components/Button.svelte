@@ -119,10 +119,12 @@
   onclick={handleClick}
   onpointermove={trackPointer}
 >
-  {#if children}
+  {#if children && !label && !shortLabel}
     <span class="kit-button__children"
       ><span class="kit-button__children-text">{@render children()}</span></span
     >
+  {:else if children}
+    {@render children()}
   {/if}
   {#if label}
     <span class="kit-button__label"><span class="kit-button__label-text">{label}</span></span>
@@ -299,9 +301,7 @@
   }
 
   .kit-button:not(.kit-button--has-leading) > .kit-button__label,
-  .kit-button:not(.kit-button--has-leading) > .kit-button__short-label,
-  .kit-button__children:has(> .kit-button__children-text:empty) + .kit-button__label,
-  .kit-button__children:has(> .kit-button__children-text:empty) ~ .kit-button__short-label {
+  .kit-button:not(.kit-button--has-leading) > .kit-button__short-label {
     margin-inline-start: var(--kit-button-curve-start);
   }
 
@@ -338,17 +338,12 @@
 
   /* Children that hold any element (icons, markup, layout) skip the label
    * treatment: both wrappers drop out of layout, and text wrapping comes from
-   * the button again, so each child lays out as if rendered directly. Empty
-   * children take no room. */
+   * the button again, so each child lays out as if rendered directly. */
   .kit-button__children:has(> .kit-button__children-text > :global(*)),
   .kit-button__children:has(> .kit-button__children-text > :global(*))
     > .kit-button__children-text {
     display: contents;
     white-space: inherit;
-  }
-
-  .kit-button__children:has(> .kit-button__children-text:empty) {
-    display: none;
   }
 
   /* Busy: the button keeps its resting box, colors, and focus. The class is
