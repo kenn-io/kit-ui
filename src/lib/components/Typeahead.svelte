@@ -341,27 +341,23 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
-  // Hidden sizers sit in the label's grid cell: every label the built-in
-  // trigger can show, plus each option's list row, drawn in the row's type
-  // with its label, any meta, and a group's chevron and indent (the trigger
-  // already reserves the icon column). The trigger is as wide as the widest,
-  // as a native select is, so choosing never resizes it and the list, opened
-  // at its width, fits every row. A long list measures each label and row
-  // once in the fonts its sizers use and keeps only the widest, so a few
-  // thousand options don't each add hidden nodes. A remote list changes with
-  // every query, so only the fixed labels count there; a wider shown label,
-  // such as a remote or custom one, holds its own width open and closed.
+  // Hidden sizers sit in the value's grid cell: each option's list row, and
+  // the clear row, drawn in the row's type with its label, any meta, the
+  // icon column, and a group's chevron and indent. The trigger is as wide as
+  // the widest row, as a native select is, so choosing never resizes it and
+  // the list, opened at its width, fits every row. The prefix and the shown
+  // value share that width: the prefix stays, and a longer value ellipsizes.
+  // A long list measures each row once in the fonts its sizers use and keeps
+  // only the widest, so a few thousand options don't each add hidden nodes.
+  // A remote list changes with every query, so no row counts there; a remote
+  // or custom shown value holds its own width open and closed instead.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
   const candidates = $derived.by(() => {
-    const labels: Sizer[] = [];
     const rows: Sizer[] = [];
-    let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
-        count += 1;
         if (!remote) {
-          labels.push({ label: option.displayLabel ?? option.label });
           const group = option.children !== undefined;
           rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
         }
@@ -369,10 +365,9 @@
       }
     };
     if (!trigger) walk(options, 0);
-    return { labels, rows, count };
+    return rows;
   });
-  const longList = $derived(candidates.labels.length > SIZER_CAP);
-  let labelEl = $state<HTMLSpanElement>();
+  const longList = $derived(candidates.length > SIZER_CAP);
   let rowProbe = $state<HTMLSpanElement>();
   let groupProbe = $state<HTMLSpanElement>();
   // A web font that finishes loading changes what a long list measures.
@@ -387,9 +382,9 @@
   // A font or theme switch that loads no font still changes what the probes
   // measure. Each probe holds text, so its size moves with its font.
   $effect(() => {
-    if (!longList || !labelEl || !rowProbe || !groupProbe) return;
+    if (!longList || !rowProbe || !groupProbe) return;
     if (typeof ResizeObserver === "undefined") return;
-    const probes = [labelEl, rowProbe, groupProbe];
+    const probes = [rowProbe, groupProbe];
     const fonts = () =>
       probes
         .flatMap((probe) =>
@@ -442,16 +437,14 @@
 
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const { labels, rows, count } = candidates;
-    let ranked: Sizer[] = [];
-    if (!longList) ranked = [...labels, ...rows];
-    else if (labelEl && rowProbe && groupProbe) {
-      void fontLoads;
-      const labelFont = fontOf(getComputedStyle(labelEl));
-      ranked = [
-        ...widest(labels, ({ label }) => textWidth(label, labelFont)),
-        ...widest(rows, rowWidth(rowProbe, groupProbe)),
-      ];
+    const rows = candidates;
+    let ranked: Sizer[] = rows;
+    if (longList) {
+      ranked = [];
+      if (rowProbe && groupProbe) {
+        void fontLoads;
+        ranked = widest(rows, rowWidth(rowProbe, groupProbe));
+      }
     }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
@@ -460,10 +453,10 @@
       found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
     };
     for (const sizer of ranked) add(sizer);
-    // fallbackLabel is typed as required, but some callers leave it out.
-    add({ label: fallbackLabel });
-    if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
+    if (remote || (allowCustom && shownValue !== "" && !selectedOption)) {
+      add({ label: triggerLabel });
+    }
     return [...found];
   });
 
@@ -816,14 +809,20 @@
       aria-label={triggerName}
     >
       <span class="kit-typeahead__value">
-        {#if triggerPrefix}<span class="kit-typeahead__prefix">{triggerPrefix}</span>{/if}
-        {#if icon}
-          <span class="kit-typeahead__icon" aria-hidden="true">
-            {#if selectedOption}{@render icon(selectedOption)}{/if}
+        <span
+          class="kit-typeahead__value-text"
+          class:kit-typeahead__value-text--check={multiple}
+          class:kit-typeahead__value-text--icon={icon}
+        >
+          <span class="kit-typeahead__shown">
+            {#if triggerPrefix}<span class="kit-typeahead__prefix">{triggerPrefix}</span>{/if}
+            {#if icon}
+              <span class="kit-typeahead__icon" aria-hidden="true">
+                {#if selectedOption}{@render icon(selectedOption)}{/if}
+              </span>
+            {/if}
+            <span class="kit-typeahead__value-label">{triggerLabel}</span>
           </span>
-        {/if}
-        <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
-          <span bind:this={labelEl} class="kit-typeahead__value-label">{triggerLabel}</span>
           {#each sizers as [key, sizer] (key)}
             <span
               class="kit-typeahead__sizer"
@@ -1070,15 +1069,34 @@
     flex: 0 0 auto;
   }
 
-  /* One grid cell holds the label and the hidden sizers, so the column
-     takes the widest; minmax(0, …) still lets a capped trigger ellipsize. */
+  /* One grid cell holds the shown value and the hidden sizers, so the column
+     is as wide as the widest sizer; minmax(0, …) still lets a capped trigger
+     ellipsize. The shown row adds no width of its own: it fills the column
+     and clips, so a long prefix and value never widen the trigger. */
   .kit-typeahead__value-text {
     display: grid;
     grid-template-columns: minmax(0, auto);
     min-width: 0;
   }
 
-  .kit-typeahead__value-label,
+  .kit-typeahead__shown {
+    grid-area: 1 / 1;
+    width: 0;
+    min-width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .kit-typeahead__value-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .kit-typeahead__sizer {
     grid-area: 1 / 1;
     min-width: 0;
@@ -1107,9 +1125,7 @@
   }
 
   .kit-typeahead__sizer--nested {
-    padding-inline-start: calc(
-      var(--space-7) + (var(--typeahead-depth) - 1) * var(--space-6) - 8px
-    );
+    --sizer-indent: calc(var(--space-7) + (var(--typeahead-depth) - 1) * var(--space-6) - 8px);
   }
 
   /* A group row adds its chevron and gap before a bolder label. */
@@ -1125,6 +1141,15 @@
 
   .kit-typeahead__sizer--group .kit-typeahead__sizer-meta {
     margin-inline-start: var(--space-2);
+  }
+
+  /* The icon column sits in the shown row, so each sizer reserves it. */
+  .kit-typeahead__value-text--icon .kit-typeahead__sizer {
+    --sizer-icon: calc(var(--typeahead-icon-width, 16px) + 4px);
+  }
+
+  .kit-typeahead__sizer {
+    padding-inline-start: calc(var(--sizer-icon, 0px) + var(--sizer-indent, 0px));
   }
 
   .kit-typeahead__sizer-probe {
