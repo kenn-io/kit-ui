@@ -32,7 +32,10 @@
     ariaExpanded?: boolean;
     class?: string;
     onclick?: ((event: MouseEvent) => void) | undefined;
+    /** Label content, for formatted or reactive text; use instead of `label`. */
     children?: Snippet;
+    /** Leading icons */
+    leading?: Snippet;
     trailing?: Snippet;
   }
 
@@ -54,6 +57,7 @@
     class: className = "",
     onclick = undefined,
     children,
+    leading,
     trailing,
   }: Props = $props();
 
@@ -65,7 +69,7 @@
       `kit-button--${surface}`,
       `kit-button--${size}`,
       busy && "kit-button--busy",
-      children && "kit-button--has-leading",
+      leading && "kit-button--has-leading",
       trailing && "kit-button--has-trailing",
       className,
     ]
@@ -119,11 +123,15 @@
   onclick={handleClick}
   onpointermove={trackPointer}
 >
-  {#if children}
-    {@render children()}
+  {#if leading}
+    {@render leading()}
   {/if}
-  {#if label}
-    <span class="kit-button__label"><span class="kit-button__label-text">{label}</span></span>
+  {#if label || children}
+    <span class="kit-button__label"
+      ><span class="kit-button__label-text"
+        >{#if label}{label}{:else}{@render children?.()}{/if}</span
+      ></span
+    >
   {/if}
   {#if shortLabel}
     <span class="kit-button__short-label"
@@ -304,6 +312,8 @@
     overflow-y: visible;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-box-trim: trim-both;
+    text-box-edge: ex alphabetic;
   }
 
   .kit-button__short-label {

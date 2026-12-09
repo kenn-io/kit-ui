@@ -46,7 +46,9 @@
   {onclick}
   {label}
 >
-  <ProviderBrandMark {provider} {iconUrl} />
+  {#snippet leading()}
+    <ProviderBrandMark {provider} {iconUrl} />
+  {/snippet}
 </Button>
 
 <style>
@@ -72,7 +74,7 @@
   }
 
   :global(.kit-provider-button--google .kit-provider-brand-mark) {
-    transform: translateY(var(--provider-button-mark-offset-y, 0px));
+    transform: translateY(var(--provider-button-mark-offset-y, calc(var(--space-1) * -1)));
   }
 
   /* Button's own resting fill, which sinks to the inset well while pressed. */

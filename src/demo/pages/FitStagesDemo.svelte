@@ -19,16 +19,24 @@
 {#snippet fullActions()}
   <div class="actions">
     <Button tone="success" label="Approve" onclick={() => act("Approved")}>
-      <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button label="Request changes" onclick={() => act("Changes requested")}>
-      <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button label="Copy branch name" onclick={() => act("Copied")}>
-      <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button tone="info" surface="solid" label="Merge pull request" onclick={() => act("Merged")}>
-      <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
   </div>
 {/snippet}
@@ -36,16 +44,24 @@
 {#snippet shortActions()}
   <div class="actions">
     <Button tone="success" label="Approve" onclick={() => act("Approved")}>
-      <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button label="Changes" title="Request changes" onclick={() => act("Changes requested")}>
-      <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button label="Copy" title="Copy branch name" onclick={() => act("Copied")}>
-      <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button tone="info" surface="solid" label="Merge" onclick={() => act("Merged")}>
-      <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
   </div>
 {/snippet}
@@ -53,17 +69,23 @@
 {#snippet iconActions()}
   <div class="actions">
     <Button tone="success" title="Approve" ariaLabel="Approve" onclick={() => act("Approved")}>
-      <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CheckIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button
       title="Request changes"
       ariaLabel="Request changes"
       onclick={() => act("Changes requested")}
     >
-      <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <MessageSquareIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button title="Copy branch name" ariaLabel="Copy branch name" onclick={() => act("Copied")}>
-      <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <CopyIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
     <Button
       tone="info"
@@ -72,7 +94,9 @@
       ariaLabel="Merge pull request"
       onclick={() => act("Merged")}
     >
-      <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {#snippet leading()}
+        <GitMergeIcon size="13" strokeWidth="2.2" aria-hidden="true" />
+      {/snippet}
     </Button>
   </div>
 {/snippet}
@@ -83,12 +107,12 @@
   code={`<FitStages bind:stage stages={[fullActions, shortActions, iconActions]} />
 
 {#snippet fullActions()}
-  <Button tone="success" label="Approve"><CheckIcon /></Button>
-  <Button label="Request changes"><MessageSquareIcon /></Button>
+  <Button tone="success" label="Approve">{#snippet leading()}<CheckIcon />{/snippet}</Button>
+  <Button label="Request changes">{#snippet leading()}<MessageSquareIcon />{/snippet}</Button>
   …
 {/snippet}
 {#snippet iconActions()}
-  <Button tone="success" ariaLabel="Approve" title="Approve"><CheckIcon /></Button>
+  <Button tone="success" ariaLabel="Approve" title="Approve">{#snippet leading()}<CheckIcon />{/snippet}</Button>
   …
 {/snippet}`}
 >

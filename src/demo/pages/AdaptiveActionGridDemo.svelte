@@ -175,7 +175,9 @@
     surface="soft"
     onclick={() => notify("Refreshed results")}
   >
-    <RefreshCwIcon size={13} strokeWidth={2} aria-hidden="true" />
+    {#snippet leading()}
+      <RefreshCwIcon size={13} strokeWidth={2} aria-hidden="true" />
+    {/snippet}
   </Button>
 {/snippet}
 
@@ -186,7 +188,9 @@
     surface="solid"
     onclick={() => notify("Export started")}
   >
-    <DownloadIcon size={13} strokeWidth={2} aria-hidden="true" />
+    {#snippet leading()}
+      <DownloadIcon size={13} strokeWidth={2} aria-hidden="true" />
+    {/snippet}
   </Button>
 {/snippet}
 
@@ -257,13 +261,17 @@
 
 {#snippet refreshAction()}
   <Button label="Refresh" tone="success" surface="soft">
-    <RefreshCwIcon />
+    {#snippet leading()}
+      <RefreshCwIcon />
+    {/snippet}
   </Button>
 {/snippet}
 
 {#snippet exportAction()}
   <Button label="Export CSV" tone="info" surface="solid">
-    <DownloadIcon />
+    {#snippet leading()}
+      <DownloadIcon />
+    {/snippet}
   </Button>
 {/snippet}
 

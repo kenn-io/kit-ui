@@ -25,7 +25,10 @@ interface Props {
     ariaExpanded?: boolean;
     class?: string;
     onclick?: ((event: MouseEvent) => void) | undefined;
+    /** Label content, for formatted or reactive text; use instead of `label`. */
     children?: Snippet;
+    /** Leading icons */
+    leading?: Snippet;
     trailing?: Snippet;
 }
 declare const Button: import("svelte").Component<Props, {}, "">;

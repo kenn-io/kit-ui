@@ -1104,6 +1104,44 @@ describe("legacy-svelte", () => {
   });
 });
 
+describe("button-icon-children", () => {
+  const run = (markup: string) =>
+    checkSource(svelte("", markup), "A.svelte", ["button-icon-children"]);
+
+  test("flags a component icon beside text children", () => {
+    const findings = run(
+      `<Button onclick={() => refresh()}>\n  <RefreshIcon size={14} /> Refresh\n</Button>`,
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.line).toBe(3);
+    expect(findings[0]!.message).toContain("leading snippet");
+  });
+
+  test("flags an svg as the only child", () => {
+    expect(run(`<Button ariaLabel="x"><svg viewBox="0 0 1 1"></svg></Button>`)).toHaveLength(1);
+  });
+
+  test("passes icons in the leading snippet, text children, labels, and IconButton", () => {
+    expect(
+      run(`<Button>{#snippet leading()}<RefreshIcon />{/snippet}Refresh</Button>
+<Button>Save</Button>
+<Button label="Save" />
+<Button label="Options">{#snippet trailing()}<ChevronDownIcon />{/snippet}</Button>
+<IconButton><XIcon /></IconButton>
+<ButtonGroup><Chip label="a" /></ButtonGroup>`),
+    ).toHaveLength(0);
+  });
+
+  test("respects kit-ui-check-ignore", () => {
+    expect(
+      run(`<Button>
+  <!-- kit-ui-check-ignore: legacy icon -->
+  <RefreshIcon /> Refresh
+</Button>`),
+    ).toHaveLength(0);
+  });
+});
+
 describe("chip-label-override", () => {
   test("flags the alignment override in a plain CSS file", () => {
     const src = `.kit-chip__label svg {\n  vertical-align: middle;\n  margin-block: -0.2em;\n}\n`;

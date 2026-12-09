@@ -132,7 +132,9 @@
   code={`<Button label="Refresh" busy={refreshing} busyLabel="Refreshing" onclick={refresh} />
 <Button label="Save changes" tone="info" surface="solid" busy={saving} onclick={save} />
 <Button ariaLabel="Merge" tone="success" surface="soft" busy={merging} onclick={merge}>
-  <GitMergeIcon size="14" aria-hidden="true" />
+  {#snippet leading()}
+    <GitMergeIcon size="14" aria-hidden="true" />
+  {/snippet}
 </Button>`}
 >
   <div class="busy-demo" data-demo="button-busy">
@@ -175,7 +177,9 @@
         busy={allBusy || runningKeys.includes("shape-icon")}
         onclick={() => runTask("shape-icon")}
       >
-        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
       <Button
         label="Merge branch"
@@ -184,7 +188,9 @@
         busy={allBusy || runningKeys.includes("shape-icon-text")}
         onclick={() => runTask("shape-icon-text")}
       >
-        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
       <Button
         label="Synchronize every repository"
@@ -242,19 +248,27 @@
   title="Glyph safety"
   description="Button labels keep ascenders and descenders intact when a responsive consumer uses overflow clipping for ellipsis. The compact size has a measured 24px desktop floor; medium remains 28px."
   code={`<Button label="Merge" tone="success" surface="solid" size="sm">
-  <GitMergeIcon size="14" />
+  {#snippet leading()}
+    <GitMergeIcon size="14" />
+  {/snippet}
 </Button>`}
 >
   <div class="glyph-safety" data-demo="button-glyph-safety">
     <div class="glyph-safety__row">
       <Button label="Approve" tone="success" surface="soft" size="sm">
-        <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
       <Button label="Merge" tone="success" surface="solid" size="sm">
-        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
       <Button label="Close" tone="danger" surface="outline" size="sm">
-        <XIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <XIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
       <Button
         label="Merge workflow request"
@@ -263,7 +277,9 @@
         size="sm"
         class="glyph-safety__constrained"
       >
-        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {#snippet leading()}
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        {/snippet}
       </Button>
     </div>
     <div class="glyph-safety__row">
@@ -278,7 +294,10 @@
   title="Shared text baseline"
   description="Text passed as label, shortLabel, or children sits on the same baseline, so mixed buttons in one row line up."
   code={`<Button label="Merge request" />
-<Button>Merge request</Button>`}
+<Button>Merge request</Button>
+<Button label="Merge request">
+  {#snippet leading()}<GitMergeIcon size="14" aria-hidden="true" />{/snippet}
+</Button>`}
 >
   <div class="baseline-demo" data-demo="button-baseline">
     {#each busySizes as size (size)}
@@ -286,10 +305,14 @@
         <Button label="Merge request" {size} busy={allBusy} />
         <Button {size} busy={allBusy}>Merge request</Button>
         <Button label="Merge request" {size} busy={allBusy}>
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {#snippet leading()}
+            <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {/snippet}
         </Button>
         <Button {size} busy={allBusy}>
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {#snippet leading()}
+            <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {/snippet}
           Merge request
         </Button>
         <Button {size} busy={allBusy}>Merge <strong>request</strong></Button>
@@ -381,7 +404,9 @@
   description="A round end removes horizontal room from text (r²(1 − π/4)/half-height, ~3px on a 28px pill). Labels touching a curved end get that room back, and edge icons pull toward the curve by the same amount (clamped at their top/bottom gap) so icon + label pills stay optically balanced. Square corners keep plain padding. Split buttons set --kit-button-radius-start or --kit-button-radius-end to 0 on their flat side."
   code={`<div style="--kit-control-radius: 999px">
   <Button label="Approve" tone="success" surface="soft">
-    <CheckIcon size="14" aria-hidden="true" />
+    {#snippet leading()}
+      <CheckIcon size="14" aria-hidden="true" />
+    {/snippet}
   </Button>
 </div>`}
 >
@@ -390,13 +415,17 @@
       <div class="rounded-ends__row" data-rounded-ends={name} style:--kit-control-radius={radius}>
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__label-only" />
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__leading">
-          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {#snippet leading()}
+            <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {/snippet}
         </Button>
         <Button label="Options" class="rounded-ends__trailing">
           {#snippet trailing()}<ChevronDownIcon size="14" aria-hidden="true" />{/snippet}
         </Button>
         <Button label="Confirm" size="lg" class="rounded-ends__lg">
-          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {#snippet leading()}
+            <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+          {/snippet}
         </Button>
       </div>
     {/each}
