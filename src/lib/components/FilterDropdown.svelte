@@ -612,7 +612,7 @@
     font-size: 0.9em;
     font-weight: var(--font-weight-bold, 700);
     background: var(--accent-blue);
-    color: white;
+    color: var(--bg-surface);
     border-radius: 6px;
     padding: 0 4px;
     min-width: 14px;
