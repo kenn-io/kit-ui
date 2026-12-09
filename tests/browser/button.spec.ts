@@ -285,9 +285,7 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
   }
 });
 
-test("labels at a fractional x keep the edges of their first and last glyphs", async ({
-  page,
-}) => {
+test("labels at a fractional x keep the edges of their first and last glyphs", async ({ page }) => {
   await gotoPage(page, "button");
   await page.evaluate(() => document.fonts.ready);
   const source = page.locator(".button-matrix .kit-button", { hasText: "info soft" });
