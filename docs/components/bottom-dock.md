@@ -46,7 +46,7 @@ trap focus, lock body scrolling, or listen for Escape.
 ```
 
 The resize handle is the panel's top edge, so the dock draws no top border. Its
-pointer target reaches 2px past each side of the line. Dragging upward or pressing
+pointer target reaches 2px into the dock below the line. Dragging upward or pressing
 ArrowUp increases the dock height; dragging downward or pressing ArrowDown
 decreases it. The component accepts CSS lengths for its initial, minimum, and
 maximum heights, so full-page and container-sized hosts can use the same
