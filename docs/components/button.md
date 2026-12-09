@@ -30,9 +30,20 @@ variants. Extracted from Forge's `ActionButton`.
 | `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                                              |
 | `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                                           |
 | `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                                                         |
-| `children`                                              | `Snippet`                                                    | —           | Label content, for formatted or reactive text; `label` wins when both are set                           |
-| `leading`                                               | `Snippet`                                                    | —           | Leading icons                                                                                           |
+| `children`                                              | `Snippet`                                                    | —           | Leading content (icons), or plain text                                                                  |
 | `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                                                 |
+
+Plain-text children sit on the same baseline as `label` and shrink with an
+ellipsis the same way. Children that hold any element, such as an icon, keep
+their own layout. Put an icon in children and the text in `label` to keep the
+text aligned with other buttons:
+
+```svelte
+<Button label="Merge request">
+  <GitMergeIcon size="14" aria-hidden="true" />
+</Button>
+<Button>Merge request</Button>
+```
 
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
 an explanation, such as text referenced by `ariaDescribedby`. The button uses
@@ -40,19 +51,6 @@ an explanation, such as text referenced by `ariaDescribedby`. The button uses
 submission they trigger. While the button is not busy, clicks do not propagate
 to ancestors. A direct `form.requestSubmit()` still submits the form. When
 `busy` is set, the busy state takes precedence and clicks propagate.
-
-Put icons in `leading`. `label` and `children` render in the same label span,
-so text from either one sits on the same baseline, centers the same way, and
-shrinks with an ellipsis:
-
-```svelte
-<Button label="Merge request">
-  {#snippet leading()}<GitMergeIcon size="14" aria-hidden="true" />{/snippet}
-</Button>
-<Button>Merge <strong>request</strong></Button>
-```
-
-The `button-icon-children` check flags icons passed as `children`.
 
 ## Busy state
 

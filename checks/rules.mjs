@@ -1488,36 +1488,6 @@ export function checkChipLabelOverride(source, filename) {
   return findings;
 }
 
-/** Button renders `children` as its label text, inside the trimmed label
- * span that centers and clips it. Icons belong in the `leading` snippet,
- * which keeps them out of that span and gives them the rounded-end inset.
- * Flags a component tag or `<svg` among a Button's children, outside any
- * `{#snippet}` block. Attribute values may nest braces two levels deep. */
-const BUTTON_ATTRS = String.raw`(?:[^>{]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*`;
-const BUTTON_WITH_CHILDREN = new RegExp(
-  String.raw`<Button(?![\w.-])${BUTTON_ATTRS}(?<!\/)>(?<body>[\s\S]*?)<\/Button\s*>`,
-  "gd",
-);
-
-export function checkButtonIconChildren(source, filename) {
-  if (!filename.endsWith(".svelte")) return [];
-  const code = blankComments(source);
-  const findings = [];
-  for (const match of code.matchAll(BUTTON_WITH_CHILDREN)) {
-    const body = match.groups.body.replace(/\{#snippet\b[\s\S]*?\{\/snippet\}/g, (block) =>
-      " ".repeat(block.length),
-    );
-    const icon = /<(?:[A-Z][\w.]*|svg)(?![\w.-])/.exec(body);
-    if (!icon) continue;
-    findings.push({
-      rule: "button-icon-children",
-      line: lineOfIndex(source, match.indices.groups.body[0] + icon.index),
-      message: "icon in Button children — put icons in the leading snippet",
-    });
-  }
-  return findings;
-}
-
 /** SplitResizeHandle has one thickness everywhere: --split-handle-size from
  * kit-ui's brand.json. Consumers may place a handle but never restyle it, so
  * any rule whose subject is the handle may only use placement properties;
@@ -2302,7 +2272,6 @@ export const ALL_RULES = {
   "nonstandard-spacing": checkNonstandardSpacing,
   "legacy-svelte": checkLegacySvelte,
   "chip-label-override": checkChipLabelOverride,
-  "button-icon-children": checkButtonIconChildren,
   "split-handle-override": checkSplitHandleOverride,
   "rounded-side-stripe": checkRoundedSideStripe,
 };

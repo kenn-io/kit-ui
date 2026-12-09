@@ -29,7 +29,9 @@ async function geometry(el: Locator): Promise<Geometry> {
       ".kit-button__label, .kit-filter-dropdown__trigger-label, .kit-select-dropdown__value-box",
     )!;
     const labelBox = label.getBoundingClientRect();
-    const icon = node.querySelector(":scope > svg");
+    const icon = node.querySelector(
+      ":scope > svg, :scope > .kit-button__children > .kit-button__children-text > svg",
+    );
     const iconBox = icon?.getBoundingClientRect();
     return {
       height: box.height,

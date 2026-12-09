@@ -404,11 +404,6 @@ export function checkChipLabelOverride(source: any, filename: any): {
     line: number;
     message: string;
 }[];
-export function checkButtonIconChildren(source: any, filename: any): {
-    rule: string;
-    line: number;
-    message: string;
-}[];
 export function checkSplitHandleOverride(source: any, filename: any): {
     rule: string;
     line: number;
@@ -512,7 +507,6 @@ export const ALL_RULES: {
     "nonstandard-spacing": typeof checkNonstandardSpacing;
     "legacy-svelte": typeof checkLegacySvelte;
     "chip-label-override": typeof checkChipLabelOverride;
-    "button-icon-children": typeof checkButtonIconChildren;
     "split-handle-override": typeof checkSplitHandleOverride;
     "rounded-side-stripe": typeof checkRoundedSideStripe;
 };

@@ -32,10 +32,7 @@
     ariaExpanded?: boolean;
     class?: string;
     onclick?: ((event: MouseEvent) => void) | undefined;
-    /** Label content, for formatted or reactive text; use instead of `label`. */
     children?: Snippet;
-    /** Leading icons */
-    leading?: Snippet;
     trailing?: Snippet;
   }
 
@@ -57,7 +54,6 @@
     class: className = "",
     onclick = undefined,
     children,
-    leading,
     trailing,
   }: Props = $props();
 
@@ -69,7 +65,7 @@
       `kit-button--${surface}`,
       `kit-button--${size}`,
       busy && "kit-button--busy",
-      leading && "kit-button--has-leading",
+      children && "kit-button--has-leading",
       trailing && "kit-button--has-trailing",
       className,
     ]
@@ -123,15 +119,13 @@
   onclick={handleClick}
   onpointermove={trackPointer}
 >
-  {#if leading}
-    {@render leading()}
-  {/if}
-  {#if label || children}
-    <span class="kit-button__label"
-      ><span class="kit-button__label-text"
-        >{#if label}{label}{:else}{@render children?.()}{/if}</span
-      ></span
+  {#if children}
+    <span class="kit-button__children"
+      ><span class="kit-button__children-text">{@render children()}</span></span
     >
+  {/if}
+  {#if label}
+    <span class="kit-button__label"><span class="kit-button__label-text">{label}</span></span>
   {/if}
   {#if shortLabel}
     <span class="kit-button__short-label"
@@ -272,22 +266,42 @@
    * positioned, so it never counts as the item at the end. Explicit leading
    * and trailing classes keep text-node trailing content (such as an arrow)
    * from triggering the end inset on the label. */
-  .kit-button > :global(svg:first-child) {
+  .kit-button > :global(svg:first-child),
+  .kit-button > .kit-button__children > .kit-button__children-text > :global(svg:first-child) {
     margin-inline-start: min(
       0px,
       max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-start)))
     );
   }
 
-  .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))) {
+  .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))),
+  .kit-button
+    > .kit-button__children:nth-last-child(1 of :not(.kit-button__busy))
+    > .kit-button__children-text
+    > :global(svg:last-child) {
     margin-inline-end: min(
       0px,
       max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-end)))
     );
   }
 
+  /* Children holding only text take the label's treatment (see below), so
+   * they get the label's rounded-end insets on both sides. */
+  .kit-button > .kit-button__children:not(:has(> .kit-button__children-text > :global(*))) {
+    margin-inline-start: var(--kit-button-curve-start);
+  }
+
+  .kit-button
+    > .kit-button__children:not(:has(> .kit-button__children-text > :global(*))):nth-last-child(
+      1 of :not(.kit-button__busy)
+    ) {
+    margin-inline-end: var(--kit-button-curve-end);
+  }
+
   .kit-button:not(.kit-button--has-leading) > .kit-button__label,
-  .kit-button:not(.kit-button--has-leading) > .kit-button__short-label {
+  .kit-button:not(.kit-button--has-leading) > .kit-button__short-label,
+  .kit-button__children:has(> .kit-button__children-text:empty) + .kit-button__label,
+  .kit-button__children:has(> .kit-button__children-text:empty) ~ .kit-button__short-label {
     margin-inline-start: var(--kit-button-curve-start);
   }
 
@@ -297,14 +311,16 @@
   }
 
   .kit-button__label,
-  .kit-button__short-label {
+  .kit-button__short-label,
+  .kit-button__children {
     display: inline-flex;
     align-items: center;
     block-size: 1lh;
     min-width: 0;
   }
 
-  .kit-button__label-text {
+  .kit-button__label-text,
+  .kit-button__children-text {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -317,6 +333,21 @@
   }
 
   .kit-button__short-label {
+    display: none;
+  }
+
+  /* Children that hold any element (icons, markup, layout) skip the label
+   * treatment: both wrappers drop out of layout, and text wrapping comes from
+   * the button again, so each child lays out as if rendered directly. Empty
+   * children take no room. */
+  .kit-button__children:has(> .kit-button__children-text > :global(*)),
+  .kit-button__children:has(> .kit-button__children-text > :global(*))
+    > .kit-button__children-text {
+    display: contents;
+    white-space: inherit;
+  }
+
+  .kit-button__children:has(> .kit-button__children-text:empty) {
     display: none;
   }
 
@@ -335,7 +366,9 @@
   .kit-button--busy {
     -webkit-text-fill-color: color-mix(in srgb, currentColor 35%, transparent);
   }
-  .kit-button--busy > :global(:not(.kit-button__busy)) {
+  .kit-button--busy
+    > :global(:not(.kit-button__busy, .kit-button__children:has(> .kit-button__children-text > *))),
+  .kit-button--busy > .kit-button__children > .kit-button__children-text > :global(*) {
     opacity: 0.35;
     -webkit-text-fill-color: currentColor;
   }

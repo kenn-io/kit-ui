@@ -46,9 +46,7 @@
   {onclick}
   {label}
 >
-  {#snippet leading()}
-    <ProviderBrandMark {provider} {iconUrl} />
-  {/snippet}
+  <ProviderBrandMark {provider} {iconUrl} />
 </Button>
 
 <style>

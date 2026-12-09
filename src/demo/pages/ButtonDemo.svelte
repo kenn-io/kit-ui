@@ -24,6 +24,8 @@
     { tone: "workflow", label: "Run workflow" },
   ];
   const busySizes: ButtonSize[] = ["sm", "md", "lg"];
+  // Children that render nothing, such as an icon behind a false condition.
+  const noIcons: string[] = [];
   let allBusy = $state(false);
   let runningKeys = $state<string[]>([]);
   let busyRuns = $state(0);
@@ -132,9 +134,7 @@
   code={`<Button label="Refresh" busy={refreshing} busyLabel="Refreshing" onclick={refresh} />
 <Button label="Save changes" tone="info" surface="solid" busy={saving} onclick={save} />
 <Button ariaLabel="Merge" tone="success" surface="soft" busy={merging} onclick={merge}>
-  {#snippet leading()}
-    <GitMergeIcon size="14" aria-hidden="true" />
-  {/snippet}
+  <GitMergeIcon size="14" aria-hidden="true" />
 </Button>`}
 >
   <div class="busy-demo" data-demo="button-busy">
@@ -177,9 +177,7 @@
         busy={allBusy || runningKeys.includes("shape-icon")}
         onclick={() => runTask("shape-icon")}
       >
-        {#snippet leading()}
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
       <Button
         label="Merge branch"
@@ -188,9 +186,7 @@
         busy={allBusy || runningKeys.includes("shape-icon-text")}
         onclick={() => runTask("shape-icon-text")}
       >
-        {#snippet leading()}
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
       <Button
         label="Synchronize every repository"
@@ -248,27 +244,19 @@
   title="Glyph safety"
   description="Button labels keep ascenders and descenders intact when a responsive consumer uses overflow clipping for ellipsis. The compact size has a measured 24px desktop floor; medium remains 28px."
   code={`<Button label="Merge" tone="success" surface="solid" size="sm">
-  {#snippet leading()}
-    <GitMergeIcon size="14" />
-  {/snippet}
+  <GitMergeIcon size="14" />
 </Button>`}
 >
   <div class="glyph-safety" data-demo="button-glyph-safety">
     <div class="glyph-safety__row">
       <Button label="Approve" tone="success" surface="soft" size="sm">
-        {#snippet leading()}
-          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
       <Button label="Merge" tone="success" surface="solid" size="sm">
-        {#snippet leading()}
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
       <Button label="Close" tone="danger" surface="outline" size="sm">
-        {#snippet leading()}
-          <XIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <XIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
       <Button
         label="Merge workflow request"
@@ -277,9 +265,7 @@
         size="sm"
         class="glyph-safety__constrained"
       >
-        {#snippet leading()}
-          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-        {/snippet}
+        <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
       </Button>
     </div>
     <div class="glyph-safety__row">
@@ -292,11 +278,11 @@
 
 <DemoSection
   title="Shared text baseline"
-  description="Text passed as label, shortLabel, or children sits on the same baseline, so mixed buttons in one row line up."
+  description="Plain text sits on the same baseline whether it is passed as label, shortLabel, or children. Put an icon in children and the text in label to keep them aligned."
   code={`<Button label="Merge request" />
 <Button>Merge request</Button>
 <Button label="Merge request">
-  {#snippet leading()}<GitMergeIcon size="14" aria-hidden="true" />{/snippet}
+  <GitMergeIcon size="14" aria-hidden="true" />
 </Button>`}
 >
   <div class="baseline-demo" data-demo="button-baseline">
@@ -305,17 +291,11 @@
         <Button label="Merge request" {size} busy={allBusy} />
         <Button {size} busy={allBusy}>Merge request</Button>
         <Button label="Merge request" {size} busy={allBusy}>
-          {#snippet leading()}
-            <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-          {/snippet}
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
         </Button>
-        <Button {size} busy={allBusy}>
-          {#snippet leading()}
-            <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-          {/snippet}
-          Merge request
+        <Button label="Merge request" {size} busy={allBusy} class="baseline-demo__empty">
+          {#each noIcons as icon (icon)}{icon}{/each}
         </Button>
-        <Button {size} busy={allBusy}>Merge <strong>request</strong></Button>
         <Button
           label="Merge request now"
           shortLabel="Merge request"
@@ -325,6 +305,32 @@
         />
       </div>
     {/each}
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Element children"
+  description="Children that hold any element keep their own layout: icons, stacked lines, and extra content beside a label render as flex items of the button."
+  code={`<Button><GitMergeIcon size="14" aria-hidden="true" /> Merge</Button>
+<Button>
+  <span class="stack"><strong>Title</strong><span>Second line</span></span>
+</Button>
+<Button label="Save"><span class="meter"></span></Button>`}
+>
+  <div class="element-children" data-demo="button-element-children">
+    <Button class="element-children__icon-text">
+      <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+      Merge request
+    </Button>
+    <Button class="element-children__stack">
+      <span class="element-children__lines">
+        <strong>Merge request</strong>
+        <span>Wraps onto a second line under the title</span>
+      </span>
+    </Button>
+    <Button label="Save" class="element-children__label-extra">
+      <span class="element-children__meter" aria-hidden="true"></span>
+    </Button>
   </div>
 </DemoSection>
 
@@ -404,9 +410,7 @@
   description="A round end removes horizontal room from text (r²(1 − π/4)/half-height, ~3px on a 28px pill). Labels touching a curved end get that room back, and edge icons pull toward the curve by the same amount (clamped at their top/bottom gap) so icon + label pills stay optically balanced. Square corners keep plain padding. Split buttons set --kit-button-radius-start or --kit-button-radius-end to 0 on their flat side."
   code={`<div style="--kit-control-radius: 999px">
   <Button label="Approve" tone="success" surface="soft">
-    {#snippet leading()}
-      <CheckIcon size="14" aria-hidden="true" />
-    {/snippet}
+    <CheckIcon size="14" aria-hidden="true" />
   </Button>
 </div>`}
 >
@@ -415,17 +419,13 @@
       <div class="rounded-ends__row" data-rounded-ends={name} style:--kit-control-radius={radius}>
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__label-only" />
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__leading">
-          {#snippet leading()}
-            <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-          {/snippet}
+          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
         </Button>
         <Button label="Options" class="rounded-ends__trailing">
           {#snippet trailing()}<ChevronDownIcon size="14" aria-hidden="true" />{/snippet}
         </Button>
         <Button label="Confirm" size="lg" class="rounded-ends__lg">
-          {#snippet leading()}
-            <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
-          {/snippet}
+          <CheckIcon size="14" strokeWidth="2.2" aria-hidden="true" />
         </Button>
       </div>
     {/each}
@@ -561,7 +561,8 @@
     gap: var(--space-4);
   }
 
-  .baseline-demo__row {
+  .baseline-demo__row,
+  .element-children {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -574,6 +575,25 @@
 
   .baseline-demo :global(.baseline-demo__short .kit-button__short-label) {
     display: inline-flex;
+  }
+
+  .element-children :global(.element-children__stack) {
+    width: 180px;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .element-children__lines {
+    display: grid;
+    gap: 2px;
+  }
+
+  .element-children__meter {
+    display: block;
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background: currentColor;
   }
 
   .centering-lab {
