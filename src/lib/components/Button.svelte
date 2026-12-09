@@ -119,7 +119,11 @@
   onclick={handleClick}
   onpointermove={trackPointer}
 >
-  {#if children}
+  {#if children && !label && !shortLabel}
+    <span class="kit-button__children"
+      ><span class="kit-button__children-text">{@render children()}</span></span
+    >
+  {:else if children}
     {@render children()}
   {/if}
   {#if label}
@@ -264,14 +268,20 @@
    * positioned, so it never counts as the item at the end. Explicit leading
    * and trailing classes keep text-node trailing content (such as an arrow)
    * from triggering the end inset on the label. */
-  .kit-button > :global(svg:first-child) {
+  .kit-button > :global(svg:first-child),
+  .kit-button > .kit-button__children > .kit-button__children-text > :global(svg:first-child),
+  .kit-button > .kit-button__children:has(> .kit-button__children-text:empty) + :global(svg) {
     margin-inline-start: min(
       0px,
       max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-start)))
     );
   }
 
-  .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))) {
+  .kit-button > :global(svg:nth-last-child(1 of :not(.kit-button__busy))),
+  .kit-button
+    > .kit-button__children:nth-last-child(1 of :not(.kit-button__busy))
+    > .kit-button__children-text
+    > :global(svg:last-child) {
     margin-inline-end: min(
       0px,
       max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-end)))
@@ -289,14 +299,16 @@
   }
 
   .kit-button__label,
-  .kit-button__short-label {
+  .kit-button__short-label,
+  .kit-button__children {
     display: inline-flex;
     align-items: center;
     block-size: 1lh;
     min-width: 0;
   }
 
-  .kit-button__label-text {
+  .kit-button__label-text,
+  .kit-button__children-text {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -309,6 +321,22 @@
   }
 
   .kit-button__short-label {
+    display: none;
+  }
+
+  /* Children that hold any element (icons, markup, layout) skip the label
+   * treatment: both wrappers drop out of layout, and text wrapping comes from
+   * the button again, so each child lays out as if rendered directly. */
+  .kit-button__children:has(> .kit-button__children-text > :global(*)),
+  .kit-button__children:has(> .kit-button__children-text > :global(*))
+    > .kit-button__children-text {
+    display: contents;
+    white-space: inherit;
+  }
+
+  /* Children that render nothing leave no flex item, so they add no gap or
+   * inset beside trailing content. */
+  .kit-button__children:has(> .kit-button__children-text:empty) {
     display: none;
   }
 
@@ -327,7 +355,9 @@
   .kit-button--busy {
     -webkit-text-fill-color: color-mix(in srgb, currentColor 35%, transparent);
   }
-  .kit-button--busy > :global(:not(.kit-button__busy)) {
+  .kit-button--busy
+    > :global(:not(.kit-button__busy, .kit-button__children:has(> .kit-button__children-text > *))),
+  .kit-button--busy > .kit-button__children > .kit-button__children-text > :global(*) {
     opacity: 0.35;
     -webkit-text-fill-color: currentColor;
   }

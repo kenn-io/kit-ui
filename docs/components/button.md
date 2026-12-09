@@ -30,8 +30,21 @@ variants. Extracted from Forge's `ActionButton`.
 | `title`, `ariaLabel`, `ariaDescribedby`, `ariaExpanded` |                                                              | —           | Accessibility passthroughs                                                                              |
 | `class`                                                 | `string`                                                     | `""`        | Extra classes                                                                                           |
 | `onclick`                                               | `(event: MouseEvent) => void`                                | —           |                                                                                                         |
-| `children`                                              | `Snippet`                                                    | —           | Leading content (icons)                                                                                 |
+| `children`                                              | `Snippet`                                                    | —           | Leading content (icons), or plain text                                                                  |
 | `trailing`                                              | `Snippet`                                                    | —           | Content after the label                                                                                 |
+
+On a button without `label` or `shortLabel`, plain-text children sit on the
+same baseline as `label` and shrink with an ellipsis on one line. To let text
+children wrap, put them in an element. Children that hold any element, such as
+an icon, and children beside a `label` keep their own layout. Put an icon in
+children and the text in `label` to keep the text aligned with other buttons:
+
+```svelte
+<Button label="Merge request">
+  <GitMergeIcon size="14" aria-hidden="true" />
+</Button>
+<Button>Merge request</Button>
+```
 
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
 an explanation, such as text referenced by `ariaDescribedby`. The button uses

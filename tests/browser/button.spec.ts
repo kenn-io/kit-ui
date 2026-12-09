@@ -199,37 +199,161 @@ test("large controls keep shared metrics through inherited line-height resets", 
   expect(inputGeometry.contentFits).toBe(true);
 });
 
-test("renders an ellipsis when a label is constrained", async ({ page }) => {
+for (const [name, selector, wrapper, text] of [
+  [
+    "a label",
+    '[data-demo="button-glyph-safety"] .kit-button >> nth=1',
+    ".kit-button__label",
+    ".kit-button__label-text",
+  ],
+  [
+    "children text",
+    '[data-baseline-size="md"] .kit-button >> nth=1',
+    ".kit-button__children",
+    ".kit-button__children-text",
+  ],
+] as const) {
+  test(`renders an ellipsis when ${name} is constrained`, async ({ page }) => {
+    await gotoPage(page, "button");
+
+    const source = page.locator(selector);
+    await source.evaluate(
+      (element, [wrapperSelector, textSelector]) => {
+        const probe = element.cloneNode(true) as HTMLButtonElement;
+        probe.dataset["ellipsisProbe"] = "true";
+        probe.style.position = "fixed";
+        probe.style.left = "300px";
+        probe.style.top = "100px";
+        const label = probe.querySelector<HTMLElement>(wrapperSelector);
+        const text = probe.querySelector<HTMLElement>(textSelector);
+        if (!label || !text) throw new Error("probe label is missing");
+        label.style.maxWidth = "52px";
+        text.textContent = "Merge workflow request";
+        document.body.append(probe);
+      },
+      [wrapper, text] as const,
+    );
+
+    const probe = page.locator("[data-ellipsis-probe]");
+    const clippingLayer = probe.locator(text);
+    await expect(clippingLayer).toHaveCount(1);
+    expect(
+      await clippingLayer.evaluate((element) => element.scrollWidth > element.clientWidth),
+    ).toBe(true);
+
+    const ellipsis = await probe.screenshot({ scale: "css" });
+    await clippingLayer.evaluate((element) => {
+      element.style.textOverflow = "clip";
+    });
+    const hardClip = await probe.screenshot({ scale: "css" });
+    expect(ellipsis.equals(hardClip)).toBe(false);
+  });
+}
+
+test("label, shortLabel, and plain-text children share one baseline", async ({ page }) => {
   await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="button-baseline"]');
+  const rows = demo.locator("[data-baseline-size]");
+  await expect(rows).toHaveCount(3);
 
-  const source = page.locator('[data-demo="button-glyph-safety"] .kit-button').nth(1);
-  await source.evaluate((element) => {
-    const probe = element.cloneNode(true) as HTMLButtonElement;
-    probe.dataset["ellipsisProbe"] = "true";
-    probe.style.position = "fixed";
-    probe.style.left = "300px";
-    probe.style.top = "100px";
-    const label = probe.querySelector<HTMLElement>(".kit-button__label");
-    const text = probe.querySelector<HTMLElement>(".kit-button__label-text");
-    if (!label || !text) throw new Error("probe label is missing");
-    label.style.maxWidth = "52px";
-    text.textContent = "Merge workflow request";
-    document.body.append(probe);
+  // Top of the "M" in "Merge" relative to its button, for every button in a row.
+  const measure = () =>
+    rows.evaluateAll((elements) =>
+      elements.map((row) => ({
+        size: row.getAttribute("data-baseline-size"),
+        tops: [...row.querySelectorAll<HTMLElement>(".kit-button")].map((button) => {
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node as Text;
+            const index = text.data.indexOf("Merge");
+            if (index < 0 || !text.parentElement?.checkVisibility()) continue;
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + 1);
+            return range.getBoundingClientRect().top - button.getBoundingClientRect().top;
+          }
+          throw new Error("button text is missing");
+        }),
+      })),
+    );
+
+  await page.evaluate(() => document.fonts.ready);
+  for (const { size, tops } of await measure()) {
+    expect(tops).toHaveLength(4);
+    const spread = Math.max(...tops) - Math.min(...tops);
+    expect(spread, JSON.stringify({ size, tops })).toBeLessThan(0.1);
+  }
+});
+
+test("element children keep their own layout and all render", async ({ page }) => {
+  await gotoPage(page, "button");
+  const demo = page.locator('[data-demo="button-element-children"]');
+
+  // Both wrappers drop out of layout, so each child lays out as a flex item
+  // of the button, as when children rendered directly.
+  const wrappers = await demo
+    .locator(".kit-button__children, .kit-button__children-text")
+    .evaluateAll((elements) => elements.map((element) => getComputedStyle(element).display));
+  expect(wrappers).toHaveLength(4);
+  expect(new Set(wrappers)).toEqual(new Set(["contents"]));
+
+  const iconText = demo.locator(".element-children__icon-text");
+  const icon = await iconText.evaluate((button) => {
+    const svg = button.querySelector("svg");
+    if (!svg) throw new Error("icon is missing");
+    const outer = button.getBoundingClientRect();
+    const inner = svg.getBoundingClientRect();
+    return {
+      width: inner.width,
+      centerOffset: inner.top + inner.height / 2 - (outer.top + outer.height / 2),
+    };
   });
+  expect(icon.width).toBe(14);
+  expect(Math.abs(icon.centerOffset)).toBeLessThan(0.5);
 
-  const probe = page.locator("[data-ellipsis-probe]");
-  const clippingLayer = probe.locator(".kit-button__label-text");
-  await expect(clippingLayer).toHaveCount(1);
-  expect(await clippingLayer.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
-    true,
-  );
-
-  const ellipsis = await probe.screenshot({ scale: "css" });
-  await clippingLayer.evaluate((element) => {
-    element.style.textOverflow = "clip";
+  // The stacked content keeps both lines, and the button grows to hold them.
+  const stack = await demo.locator(".element-children__stack").evaluate((button) => {
+    const lines = button.querySelector<HTMLElement>(".element-children__lines");
+    const second = lines?.lastElementChild;
+    if (!lines || !second) throw new Error("stack is missing");
+    const outer = button.getBoundingClientRect();
+    const inner = lines.getBoundingClientRect();
+    return {
+      buttonHeight: outer.height,
+      linesHeight: inner.height,
+      secondHeight: second.getBoundingClientRect().height,
+      lineHeight: parseFloat(getComputedStyle(button).fontSize) * 1.1,
+      contained:
+        inner.top >= outer.top &&
+        inner.bottom <= outer.bottom &&
+        inner.left >= outer.left &&
+        inner.right <= outer.right,
+    };
   });
-  const hardClip = await probe.screenshot({ scale: "css" });
-  expect(ellipsis.equals(hardClip)).toBe(false);
+  // The second line wraps, as children wrap on the button's own white-space.
+  expect(stack.secondHeight).toBeGreaterThan(stack.lineHeight * 1.5);
+  expect(stack.buttonHeight).toBeGreaterThan(stack.linesHeight);
+  expect(stack.contained).toBe(true);
+});
+
+test("children that render nothing add no gap beside trailing content", async ({ page }) => {
+  await gotoPage(page, "button");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/ButtonFalseConditionals.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.dataset["falseConditionals"] = "true";
+    document.body.append(host);
+    mountReactive(Fixture, host, {});
+  });
+  // Beside a trailing icon, empty children add no gap or inset.
+  const trailing = await page
+    .locator("[data-false-conditionals] [data-beside-trailing] .kit-button")
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+  expect(trailing).toHaveLength(2);
+  expect(trailing[1]).toBe(trailing[0]);
 });
 
 test.describe("button glyph safety", () => {
@@ -511,8 +635,13 @@ test("a busy button dims its label and icons under a full-strength spinner", asy
   const seen = await busy.evaluateAll((elements) =>
     elements.map((element) => ({
       name: element.getAttribute("aria-label"),
-      // Opacity of every child element but the spinner's wrapper.
-      content: [...element.children]
+      // Opacity of every child element but the spinner's wrapper. Children
+      // of a wrapper that drops out of layout count as the button's own.
+      content: (function boxes(parent: Element): Element[] {
+        return [...parent.children].flatMap((child) =>
+          getComputedStyle(child).display === "contents" ? boxes(child) : [child],
+        );
+      })(element)
         .filter((child) => !child.querySelector(".kit-spinner"))
         .map((child) => getComputedStyle(child).opacity),
       // Bare text nodes, such as a trailing arrow, paint with this fill.

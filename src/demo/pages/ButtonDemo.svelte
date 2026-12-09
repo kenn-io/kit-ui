@@ -275,6 +275,60 @@
 </DemoSection>
 
 <DemoSection
+  title="Shared text baseline"
+  description="Plain text sits on the same baseline whether it is passed as label, shortLabel, or children. Put an icon in children and the text in label to keep them aligned."
+  code={`<Button label="Merge request" />
+<Button>Merge request</Button>
+<Button label="Merge request">
+  <GitMergeIcon size="14" aria-hidden="true" />
+</Button>`}
+>
+  <div class="baseline-demo" data-demo="button-baseline">
+    {#each busySizes as size (size)}
+      <div class="baseline-demo__row" data-baseline-size={size}>
+        <Button label="Merge request" {size} />
+        <Button {size}>Merge request</Button>
+        <Button label="Merge request" {size}>
+          <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+        </Button>
+        <Button
+          label="Merge request now"
+          shortLabel="Merge request"
+          {size}
+          class="baseline-demo__short"
+        />
+      </div>
+    {/each}
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Element children"
+  description="Children that hold any element keep their own layout: icons, stacked lines, and extra content beside a label render as flex items of the button."
+  code={`<Button><GitMergeIcon size="14" aria-hidden="true" /> Merge</Button>
+<Button>
+  <span class="stack"><strong>Title</strong><span>Second line</span></span>
+</Button>
+<Button label="Save"><span class="meter"></span></Button>`}
+>
+  <div class="element-children" data-demo="button-element-children">
+    <Button class="element-children__icon-text">
+      <GitMergeIcon size="14" strokeWidth="2.2" aria-hidden="true" />
+      Merge request
+    </Button>
+    <Button class="element-children__stack">
+      <span class="element-children__lines">
+        <strong>Merge request</strong>
+        <span>Wraps onto a second line under the title</span>
+      </span>
+    </Button>
+    <Button label="Save" class="element-children__label-extra">
+      <span class="element-children__meter" aria-hidden="true"></span>
+    </Button>
+  </div>
+</DemoSection>
+
+<DemoSection
   title="Text centering lab"
   description="Every probe is exactly 24px high. Measurements come from browser-rasterized pixels at whole- and half-pixel positions; offset is the worst absolute optical-center error, gap lists the two top-minus-bottom pixel differences, and g loss compares clipped with unclipped paint."
   code={centeringCode}
@@ -494,6 +548,46 @@
 
   .glyph-safety :global(.glyph-safety__constrained .kit-button__label) {
     max-width: 52px;
+  }
+
+  .baseline-demo {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .baseline-demo__row,
+  .element-children {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .baseline-demo :global(.baseline-demo__short .kit-button__label) {
+    display: none;
+  }
+
+  .baseline-demo :global(.baseline-demo__short .kit-button__short-label) {
+    display: inline-flex;
+  }
+
+  .element-children :global(.element-children__stack) {
+    width: 180px;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .element-children__lines {
+    display: grid;
+    gap: 2px;
+  }
+
+  .element-children__meter {
+    display: block;
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background: currentColor;
   }
 
   .centering-lab {
