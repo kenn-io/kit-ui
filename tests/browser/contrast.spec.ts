@@ -170,6 +170,29 @@ for (const mode of MODES) {
 }
 
 for (const mode of MODES) {
+  test(`filter dropdown count badge reaches AA · ${mode.name}`, async ({ page }) => {
+    await gotoPage(page, "filter-dropdown");
+    await applyMode(page, mode);
+    const badge = page.locator(".kit-filter-dropdown__badge").first();
+    await expect(badge).toBeVisible();
+    expect(await contrastOf(badge), `filter badge in ${mode.name}`).toBeGreaterThanOrEqual(4.5);
+  });
+}
+
+test("filter dropdown count badge reaches AA across dark named themes", async ({ page }) => {
+  await gotoPage(page, "filter-dropdown");
+  const badge = page.locator(".kit-filter-dropdown__badge").first();
+  await expect(badge).toBeVisible();
+  for (const theme of ["slate", "manila", "evergreen", "terminal", "control-room"]) {
+    await setTheme(page, { dark: true, highContrast: false });
+    await page.evaluate((name) => {
+      document.documentElement.dataset["kitTheme"] = name;
+    }, theme);
+    expect(await contrastOf(badge), `filter badge in ${theme} dark`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+for (const mode of MODES) {
   test(`search by meaning hint contrast · ${mode.name}`, async ({ page }) => {
     await gotoPage(page, "search-by-meaning");
     await applyMode(page, mode);
