@@ -468,7 +468,7 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
 
 test("indents every wrapped line by 2ch, except without wrapping", async ({ page }) => {
   await gotoPage(page, "copy-command");
-  const command = "git fetch --long-option-name origin main --another-option-name remote";
+  const command = `${"https://example.com/a/very/long/path/to/some/repository.git/".repeat(3)} git fetch origin`;
   await mountCommand(page, { command }, "360px");
   const indent = await page.locator(".kit-copy-command__text").evaluate((el) => {
     const probe = document.createElement("span");
@@ -479,11 +479,22 @@ test("indents every wrapped line by 2ch, except without wrapping", async ({ page
     return width;
   });
   const lines = await renderedLines(page, ".kit-copy-command__text");
-  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.length).toBeGreaterThan(2);
   for (const line of lines.slice(1)) expect(line.left - lines[0]!.left).toBeCloseTo(indent, 0);
   await mountCommand(page, { command, wrap: false }, "360px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("padding-left", "0px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("text-indent", "0px");
+});
+
+test("adds no blank row when the text nearly fills the box", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  for (const width of ["180px", "150px", "120px", "100px", "90px"]) {
+    await mountCommand(page, { command: "hello world testing", width: "fill" }, width);
+    const text = page.locator(".kit-copy-command__text");
+    const lineHeight = await text.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    const lines = await renderedLines(page, ".kit-copy-command__text");
+    expect((await text.boundingBox())!.height).toBeCloseTo(lines.length * lineHeight, 0);
+  }
 });
 
 test("keeps a short hyphenated option whole when it fits the next row", async ({ page }) => {

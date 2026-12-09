@@ -194,19 +194,18 @@
     padding-left: 2ch;
     text-indent: -2ch;
   }
-  .kit-copy-command__text::after {
-    content: "";
-    display: inline-block;
-    width: 2ch;
-  }
-  .kit-copy-command__text--nowrap::after {
-    display: none;
-  }
   .kit-copy-command__text span {
     display: inline-block;
     max-width: 100%;
     overflow-wrap: anywhere;
     text-indent: 0;
+  }
+  .kit-copy-command__text span:first-child {
+    box-sizing: border-box;
+    padding-left: 2ch;
+    text-indent: -2ch;
+    width: max-content;
+    max-width: calc(100% + 2ch);
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;
