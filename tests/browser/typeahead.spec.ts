@@ -1288,17 +1288,82 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
-  test("a fallback label no row shows does not widen the chip", async ({ page }) => {
+  // Whether each closed chip's own text overflows its box.
+  const clippedText = (page: Page, i: number) =>
+    page.evaluate((i) => {
+      const chip = document.querySelector(`#chip-${i} .kit-typeahead`)!;
+      const shown = chip.querySelector<HTMLElement>(".kit-typeahead__shown")!;
+      const label = chip.querySelector<HTMLElement>(".kit-typeahead__value-label")!;
+      const prefix = chip.querySelector<HTMLElement>(".kit-typeahead__prefix");
+      return {
+        label: label.scrollWidth > label.clientWidth,
+        prefix: prefix
+          ? prefix.getBoundingClientRect().right > shown.getBoundingClientRect().right + 0.5
+          : false,
+        width: label.clientWidth,
+      };
+    }, i);
+
+  const shortRows: Option[] = [
+    { name: "a", label: "a" },
+    { name: "b", label: "b" },
+  ];
+
+  test("short rows keep the prefix visible before and after choosing", async ({ page }) => {
     await mountChips(page, [
-      { labels: [], options: projects, fallbackLabel: "All", triggerPrefix: "Project: " },
+      { labels: [], options: shortRows, triggerPrefix: "Project: ", fallbackLabel: "" },
+    ]);
+    expect((await clippedText(page, 0)).prefix).toBe(false);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await page.getByRole("option", { name: "a" }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect((await clippedText(page, 0)).prefix).toBe(false);
+  });
+
+  test("a list with no rows still shows its fallback", async ({ page }) => {
+    await mountChips(page, [{ labels: [], fallbackLabel: "Nothing here" }]);
+    const state = await clippedText(page, 0);
+    expect(state.width).toBeGreaterThan(0);
+    expect(state.label).toBe(false);
+  });
+
+  test("multiple mode keeps its summary readable with short options", async ({ page }) => {
+    await mountChips(page, [{ labels: [], options: shortRows, multiple: true }]);
+    const closed = await chipWidth(page, 0);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await page.getByRole("option", { name: "a" }).click();
+    await page.getByRole("option", { name: "b" }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.locator("#chip-0 .kit-typeahead__value-label")).toHaveText("2 selected");
+    expect((await clippedText(page, 0)).label).toBe(false);
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("a custom value wider than the rows shows whole beside its prefix", async ({ page }) => {
+    await mountChips(page, [
       {
         labels: [],
-        options: projects,
-        fallbackLabel: "Every project in every workspace",
+        options: shortRows,
+        allowCustom: true,
+        value: "a-custom-project-name-no-row-has",
         triggerPrefix: "Project: ",
       },
     ]);
-    expect(Math.abs((await chipWidth(page, 0)) - (await chipWidth(page, 1)))).toBeLessThan(1);
+    const state = await clippedText(page, 0);
+    expect(state).toMatchObject({ label: false, prefix: false });
+  });
+
+  test("a fallback longer than every row shows whole beside its prefix", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: [],
+        options: projects,
+        fallbackLabel: "Every project in every workspace we have",
+        triggerPrefix: "Project: ",
+      },
+    ]);
+    expect(await clippedText(page, 0)).toMatchObject({ label: false, prefix: false });
   });
 
   test("a chip keeps its width when chosen and while open, and its list matches it", async ({

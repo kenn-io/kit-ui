@@ -350,13 +350,23 @@
   // A long list measures each row once in the fonts its sizers use and keeps
   // only the widest, so a few thousand options don't each add hidden nodes.
   // A remote list changes with every query, so no row counts there; a remote
-  // or custom shown value holds its own width open and closed instead.
+  // or custom shown value holds its own width open and closed instead. Three
+  // sizers carry the prefix because it shows beside them: the prefix alone, so
+  // short rows never clip it, the fallback and multiple-choice labels, and a
+  // remote or custom value. A list row never shows the prefix, so none adds it.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
-  type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
+  type Sizer = {
+    label: string;
+    meta?: string;
+    row?: { depth: number; group: boolean };
+    prefixed?: boolean;
+  };
   const candidates = $derived.by(() => {
     const rows: Sizer[] = [];
+    let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
+        count += 1;
         if (!remote) {
           const group = option.children !== undefined;
           rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
@@ -365,9 +375,9 @@
       }
     };
     if (!trigger) walk(options, 0);
-    return rows;
+    return { rows, count };
   });
-  const longList = $derived(candidates.length > SIZER_CAP);
+  const longList = $derived(candidates.rows.length > SIZER_CAP);
   let rowProbe = $state<HTMLSpanElement>();
   let groupProbe = $state<HTMLSpanElement>();
   // A web font that finishes loading changes what a long list measures.
@@ -437,7 +447,7 @@
 
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const rows = candidates;
+    const { rows, count } = candidates;
     let ranked: Sizer[] = rows;
     if (longList) {
       ranked = [];
@@ -448,14 +458,23 @@
     }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
-      if (!sizer.label && !sizer.meta) return;
+      if (!sizer.label && !sizer.meta && !sizer.prefixed) return;
       const { label, meta, row } = sizer;
-      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
+      found.set(JSON.stringify([label, meta, row?.depth, row?.group, sizer.prefixed]), sizer);
     };
     for (const sizer of ranked) add(sizer);
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
+    const prefixed = Boolean(triggerPrefix);
+    if (prefixed) add({ label: "", prefixed });
+    // fallbackLabel is typed as required, but some callers leave it out.
+    if (fallbackLabel) add({ label: fallbackLabel, prefixed });
+    if (multiple) {
+      for (const n of [2, Math.max(count, 2)]) {
+        add({ label: multipleLabel.replace("{count}", String(n)), prefixed });
+      }
+    }
     if (remote || (allowCustom && shownValue !== "" && !selectedOption)) {
-      add({ label: triggerLabel });
+      add({ label: triggerLabel, prefixed });
     }
     return [...found];
   });
@@ -829,6 +848,8 @@
               class:kit-typeahead__sizer--row={sizer.row}
               class:kit-typeahead__sizer--group={sizer.row?.group}
               class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
+              class:kit-typeahead__sizer--prefixed={sizer.prefixed}
+              data-prefix={sizer.prefixed ? triggerPrefix : undefined}
               style:--typeahead-depth={sizer.row?.depth}
               aria-hidden="true"
               >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
@@ -1150,6 +1171,12 @@
 
   .kit-typeahead__sizer {
     padding-inline-start: calc(var(--sizer-icon, 0px) + var(--sizer-indent, 0px));
+  }
+
+  /* A prefixed sizer draws the prefix and its gap before the label. */
+  .kit-typeahead__sizer--prefixed::before {
+    content: attr(data-prefix);
+    margin-inline-end: 4px;
   }
 
   .kit-typeahead__sizer-probe {

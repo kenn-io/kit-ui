@@ -9,10 +9,12 @@ row its list shows, plus a little padding, so choosing never resizes it
 either: hidden copies of each option's list row (drawn in the row's type with
 its label, any meta, the icon column, and a group's chevron and indent) and of
 the clear row sit beside the shown value and the browser measures them. The
-`triggerPrefix`, the fallback label, and the multiple-choice summary add no
-width. The prefix stays visible and a longer value ellipsizes, so a filter chip
-and its open list, which matches the chip's width, have no empty band beside
-the widest row. A list of more than 32 options measures each row once in the
+`triggerPrefix` adds no room beside a row, so a filter chip and its open list,
+which matches the chip's width, have no empty band beside the widest row. The
+prefix alone sets a floor so short rows never clip it, the fallback label and
+the multiple-choice summary show whole beside the prefix, and a remote or custom
+value that is no option sizes from the prefix plus its own text. A longer
+chosen value ellipsizes and the prefix stays visible. A list of more than 32 options measures each row once in the
 fonts its copies use and keeps copies of only the 32 widest, so a very long
 list stays cheap to render and still fits its widest row in any font. In
 `multiple` mode the copies also leave room for the check column. The default
