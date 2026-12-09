@@ -4,23 +4,32 @@ Filterable select: the closed state is a trigger button. Typing while it has foc
 opens the search with the typed character. Clicking, Enter, Space, Arrow Down, or Arrow Up opens an empty
 search input with a match-highlighted option list. The input covers the
 trigger and takes its exact size, so opening never moves anything beside the
-control. Like a native select, the built-in trigger is as wide as its
-widest option label in real text, plus a little padding, so choosing never
-resizes it either: hidden copies of every trigger label, each option's
-list row (drawn in the row's type with its label, any meta, and a group's
-chevron and indent), and the fallback, clear, and
-multiple-choice labels sit under the shown label and the browser measures
-them. A list of more than 32 options measures each label and row once in the
-fonts its copies use and keeps copies of only the 32 widest of each, so a very
-long list stays cheap to render and still fits its widest label in any font. The trigger already holds the icon column, and in `multiple` mode the
-copies also leave room for the check column, so the open list, which matches
-the chip's width, fits its widest row. The default floor is 180px; set
-`--typeahead-min-width: 0` for a chip that fits its labels, and
-`--typeahead-max-width` caps it, ellipsizing a longer label. Nested rows'
+control. Like a native select, the built-in trigger is as wide as the widest
+row its list shows, plus a little padding, so choosing never resizes it
+either: hidden copies of each option's list row (drawn in the row's type with
+its label, any meta, the icon column, and a group's chevron and indent) and of
+the clear row sit beside the shown value and the browser measures them. The
+`triggerPrefix` adds no room beside a row, so a filter chip and its open list,
+which matches the chip's width, have no empty band beside the widest row. The
+prefix alone sets a floor so short rows never clip it, and the multiple-choice
+summary shows whole beside it. The prefix plus the fallback label is a floor too, so an unselected chip
+never clips its closed text; it never adds to the rows, and wider rows set the
+width. A custom or remote value
+that is no option sizes from the prefix plus its own text, and an open
+`multiple` control keeps the width of the value it opened with until the list
+closes. A longer chosen value ellipsizes and the prefix stays visible. Without
+a prefix, every option's label, the fallback, and the shown label also size the
+trigger in its own font, so a larger `--typeahead-control-font-size` never
+clips the chosen label. A list of more than 32 options measures each row once in the
+fonts its copies use and keeps copies of only the 32 widest, so a very long
+list stays cheap to render and still fits its widest row in any font. In
+`multiple` mode the copies also leave room for the check column. The default
+floor is 180px; set `--typeahead-min-width: 0` for a chip that fits its labels, and
+`--typeahead-max-width` caps it, ellipsizing a longer value. Nested rows'
 indent isn't measured, so a deep tree can set `--typeahead-min-width` or
 `--typeahead-panel-min-width`. For a filter
 chip whose search replaces the chip, use the built-in trigger with
-`triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its labels.
+`triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its rows; its shown value, and a custom value, sets the width instead.
 While the list is open, the trigger keeps the label it had when it opened,
 so no choice resizes the field; after the list closes, a remote label can.
 No width is pinned while open, so the field still follows its container and

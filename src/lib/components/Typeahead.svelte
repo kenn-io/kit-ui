@@ -161,6 +161,7 @@
   // label never resizes the field under the pointer. No width is pinned, so
   // the field still follows its container and app CSS.
   let openLabel = $state<string>();
+  let openWasCustom = $state<boolean>();
   let panelEl = $state<HTMLDivElement>();
   let panelStyle = $state("");
   // Guards the focusout dismissal during the trigger→input focus handoff.
@@ -341,18 +342,34 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
-  // Hidden sizers sit in the label's grid cell: every label the built-in
-  // trigger can show, plus each option's list row, drawn in the row's type
-  // with its label, any meta, and a group's chevron and indent (the trigger
-  // already reserves the icon column). The trigger is as wide as the widest,
-  // as a native select is, so choosing never resizes it and the list, opened
-  // at its width, fits every row. A long list measures each label and row
+  // Hidden sizers sit in the value's grid cell: each option's list row, and
+  // the clear row, drawn in the row's type with its label, any meta, the
+  // icon column, and a group's chevron and indent. The trigger is as wide as
+  // the widest, as a native select is, so choosing never resizes it and the
+  // list, opened at its width, fits every row. A long list measures each row
   // once in the fonts its sizers use and keeps only the widest, so a few
   // thousand options don't each add hidden nodes. A remote list changes with
-  // every query, so only the fixed labels count there; a wider shown label,
-  // such as a remote or custom one, holds its own width open and closed.
+  // every query, so no row counts there; its shown value holds its own width
+  // open and closed instead.
+  // A trigger with a prefix is sized by its rows: a list row never shows the
+  // prefix, so no row adds it. The prefix alone sets a floor so short rows
+  // never clip it, the multiple-choice summary shows whole beside it, and a
+  // custom or remote value sizes from the prefix plus its own text. The
+  // prefix plus the fallback label is a floor too, so the closed text of an
+  // unselected chip never clips; it never adds to the rows. Without a prefix,
+  // every option's label, the fallback, and the shown label size the trigger
+  // too, in its own font.
+  // A custom value is no option row, so it sizes the chip itself. While open,
+  // the value the list opened with keeps doing so, whatever is chosen since.
+  const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
+  const openCustom = $derived(open && openWasCustom !== undefined ? openWasCustom : isCustom);
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
-  type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
+  type Sizer = {
+    label: string;
+    meta?: string;
+    row?: { depth: number; group: boolean };
+    prefixed?: boolean;
+  };
   const candidates = $derived.by(() => {
     const labels: Sizer[] = [];
     const rows: Sizer[] = [];
@@ -361,7 +378,7 @@
       for (const option of opts) {
         count += 1;
         if (!remote) {
-          labels.push({ label: option.displayLabel ?? option.label });
+          if (!triggerPrefix) labels.push({ label: option.displayLabel ?? option.label });
           const group = option.children !== undefined;
           rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
         }
@@ -371,7 +388,7 @@
     if (!trigger) walk(options, 0);
     return { labels, rows, count };
   });
-  const longList = $derived(candidates.labels.length > SIZER_CAP);
+  const longList = $derived(candidates.rows.length > SIZER_CAP);
   let labelEl = $state<HTMLSpanElement>();
   let rowProbe = $state<HTMLSpanElement>();
   let groupProbe = $state<HTMLSpanElement>();
@@ -443,27 +460,41 @@
   const sizers = $derived.by(() => {
     if (trigger) return [];
     const { labels, rows, count } = candidates;
-    let ranked: Sizer[] = [];
-    if (!longList) ranked = [...labels, ...rows];
-    else if (labelEl && rowProbe && groupProbe) {
-      void fontLoads;
-      const labelFont = fontOf(getComputedStyle(labelEl));
-      ranked = [
-        ...widest(labels, ({ label }) => textWidth(label, labelFont)),
-        ...widest(rows, rowWidth(rowProbe, groupProbe)),
-      ];
+    let ranked: Sizer[] = [...labels, ...rows];
+    if (longList) {
+      ranked = [];
+      if (labelEl && rowProbe && groupProbe) {
+        void fontLoads;
+        const labelFont = fontOf(getComputedStyle(labelEl));
+        ranked = [
+          ...widest(labels, ({ label }) => textWidth(label, labelFont)),
+          ...widest(rows, rowWidth(rowProbe, groupProbe)),
+        ];
+      }
     }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
-      if (!sizer.label && !sizer.meta) return;
+      if (!sizer.label && !sizer.meta && !sizer.prefixed) return;
       const { label, meta, row } = sizer;
-      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
+      found.set(JSON.stringify([label, meta, row?.depth, row?.group, sizer.prefixed]), sizer);
     };
     for (const sizer of ranked) add(sizer);
-    // fallbackLabel is typed as required, but some callers leave it out.
-    add({ label: fallbackLabel });
-    if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
+    const prefixed = Boolean(triggerPrefix);
+    // A prefixed chip takes its width from its rows, with the prefix and
+    // fallback as a floor; its shown label sizes it only where no row does.
+    // Without a prefix the shown label, the fallback, and the summary size it
+    // as on any trigger.
+    if (prefixed) add({ label: "", prefixed });
+    // fallbackLabel is typed as required, but some callers leave it out.
+    if (fallbackLabel) add({ label: fallbackLabel, prefixed });
+    if (multiple) {
+      for (const n of prefixed ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
+        add({ label: multipleLabel.replace("{count}", String(n)), prefixed });
+      }
+    }
+    if (!prefixed) add({ label: triggerLabel });
+    else if (remote || openCustom) add({ label: triggerLabel, prefixed });
     return [...found];
   });
 
@@ -506,6 +537,7 @@
     if (disabled) return;
     updateQuery(initialQuery);
     openLabel = displayValue;
+    openWasCustom = isCustom;
     open = true;
     // The trigger button hides as the input mounts over it; focus briefly
     // lands on <body> and would fire focusout on the container. Suppress
@@ -525,6 +557,7 @@
   async function closeDropdown(refocus = false) {
     open = false;
     openLabel = undefined;
+    openWasCustom = undefined;
     updateQuery("");
     // Invalidate in-flight selections: a slow onselect from this (or an
     // earlier) open instance must not close a menu the user reopens later.
@@ -816,20 +849,29 @@
       aria-label={triggerName}
     >
       <span class="kit-typeahead__value">
-        {#if triggerPrefix}<span class="kit-typeahead__prefix">{triggerPrefix}</span>{/if}
-        {#if icon}
-          <span class="kit-typeahead__icon" aria-hidden="true">
-            {#if selectedOption}{@render icon(selectedOption)}{/if}
+        <span
+          class="kit-typeahead__value-text"
+          class:kit-typeahead__value-text--check={multiple}
+          class:kit-typeahead__value-text--icon={icon}
+        >
+          <span class="kit-typeahead__shown">
+            {#if triggerPrefix}<span class="kit-typeahead__prefix">{triggerPrefix}</span>{/if}
+            {#if icon}
+              <span class="kit-typeahead__icon" aria-hidden="true">
+                {#if selectedOption}{@render icon(selectedOption)}{/if}
+              </span>
+            {/if}
+            <span bind:this={labelEl} class="kit-typeahead__value-label">{triggerLabel}</span>
           </span>
-        {/if}
-        <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
-          <span bind:this={labelEl} class="kit-typeahead__value-label">{triggerLabel}</span>
           {#each sizers as [key, sizer] (key)}
             <span
               class="kit-typeahead__sizer"
               class:kit-typeahead__sizer--row={sizer.row}
+              class:kit-typeahead__sizer--selectable={sizer.row && triggerPrefix}
               class:kit-typeahead__sizer--group={sizer.row?.group}
               class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
+              class:kit-typeahead__sizer--prefixed={sizer.prefixed}
+              data-prefix={sizer.prefixed ? triggerPrefix : undefined}
               style:--typeahead-depth={sizer.row?.depth}
               aria-hidden="true"
               >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
@@ -843,6 +885,7 @@
             <span
               bind:this={rowProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
+              class:kit-typeahead__sizer--selectable={triggerPrefix}
               aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
             >
             <span
@@ -1070,15 +1113,36 @@
     flex: 0 0 auto;
   }
 
-  /* One grid cell holds the label and the hidden sizers, so the column
-     takes the widest; minmax(0, …) still lets a capped trigger ellipsize. */
+  /* One grid cell holds the shown value and the hidden sizers, so the column
+     is as wide as the widest sizer; minmax(0, …) still lets a capped trigger
+     ellipsize. The shown row adds no width of its own: it fills the column
+     and clips, so a long prefix and value never widen the trigger. The cell
+     grows into free chip space, so a minimum width gives the label room. */
   .kit-typeahead__value-text {
     display: grid;
     grid-template-columns: minmax(0, auto);
+    flex: 1 1 auto;
     min-width: 0;
   }
 
-  .kit-typeahead__value-label,
+  .kit-typeahead__shown {
+    grid-area: 1 / 1;
+    width: 0;
+    min-width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .kit-typeahead__value-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .kit-typeahead__sizer {
     grid-area: 1 / 1;
     min-width: 0;
@@ -1106,10 +1170,15 @@
     font-size: var(--font-size-xs);
   }
 
+  /* A prefixed chip's width comes from its rows alone, so they measure at
+     the selected weight, the widest a row gets: choosing the widest row
+     never clips it on reopening. */
+  .kit-typeahead__sizer--selectable {
+    font-weight: var(--font-weight-semibold, 600);
+  }
+
   .kit-typeahead__sizer--nested {
-    padding-inline-start: calc(
-      var(--space-7) + (var(--typeahead-depth) - 1) * var(--space-6) - 8px
-    );
+    --sizer-indent: calc(var(--space-7) + (var(--typeahead-depth) - 1) * var(--space-6) - 8px);
   }
 
   /* A group row adds its chevron and gap before a bolder label. */
@@ -1125,6 +1194,21 @@
 
   .kit-typeahead__sizer--group .kit-typeahead__sizer-meta {
     margin-inline-start: var(--space-2);
+  }
+
+  /* The icon column sits in the shown row, so each sizer reserves it. */
+  .kit-typeahead__value-text--icon .kit-typeahead__sizer {
+    --sizer-icon: calc(var(--typeahead-icon-width, 16px) + 4px);
+  }
+
+  .kit-typeahead__sizer {
+    padding-inline-start: calc(var(--sizer-icon, 0px) + var(--sizer-indent, 0px));
+  }
+
+  /* A prefixed sizer draws the prefix and its gap before the label. */
+  .kit-typeahead__sizer--prefixed::before {
+    content: attr(data-prefix);
+    margin-inline-end: 4px;
   }
 
   .kit-typeahead__sizer-probe {
