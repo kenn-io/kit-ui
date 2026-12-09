@@ -187,9 +187,29 @@
     setSize: number;
   }
 
+  // A closed chip makes room for its prefix, which no list row shows, so the
+  // open search input narrows to the widest row sizer less that prefix. The
+  // hidden trigger keeps the chip's width, so nothing beside it moves.
+  function sizeInput(): void {
+    // Remote results have no row sizers to narrow to.
+    if (!inputEl || trigger || remote) return;
+    inputEl.style.width = "";
+    const prefix = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__prefix");
+    const cell = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__value-text");
+    const rowSizers = cell?.querySelectorAll<HTMLElement>(
+      ".kit-typeahead__sizer--row:not(.kit-typeahead__sizer-probe)",
+    );
+    if (!containerEl || !prefix || !cell || !rowSizers?.length) return;
+    const widestRow = Math.max(...[...rowSizers].map((sizer) => sizer.scrollWidth));
+    const prefixWidth = prefix.offsetWidth + 4;
+    const chrome = containerEl.offsetWidth - cell.offsetWidth;
+    // CSS keeps this within the chip and at or above --typeahead-min-width.
+    inputEl.style.width = `${widestRow - prefixWidth + chrome}px`;
+  }
+
   // Fixed positioning (same contract as SelectDropdown) so the list is
   // never clipped by an overflow-hidden ancestor. The list is as wide as the
-  // trigger so long labels keep truncating instead of widening the menu,
+  // search input over the trigger so long labels keep truncating instead of widening the menu,
   // unless `--typeahead-panel-min-width` asks for more room (a compact
   // trigger over long option labels). The wider list is positioned with its
   // real width, so it slides left to stay inside the viewport instead of
@@ -201,8 +221,9 @@
     // pre-zoom-aware maths; dividing by undefined would NaN the whole style
     // and leave the panel unpositioned and unsized.
     const zoom = panelEl.currentCSSZoom ?? 1;
+    sizeInput();
     // A caller's button stays visible while open, so the list hangs off it.
-    const rect = (trigger && triggerEl ? triggerEl : containerEl).getBoundingClientRect();
+    const rect = ((trigger ? triggerEl : inputEl) ?? containerEl).getBoundingClientRect();
     const horizontalRect = panelAnchor?.getBoundingClientRect() ?? rect;
     const anchor = new DOMRect(
       horizontalRect.left / zoom,
@@ -229,6 +250,12 @@
       placement: placement === "top" ? "above" : placement === "bottom" ? "below" : "auto",
     })}; width: ${Math.round(width)}px; --kit-typeahead-width-limit: ${widthLimit}`;
   }
+
+  // Options that arrive or change while open can change the widest row.
+  $effect(() => {
+    void sizers;
+    if (open) positionPanel();
+  });
 
   // Filtering/expansion changes the panel's height — keep the flip/clamp
   // current. No dismissable() here: the typeahead closes on blur instead.
@@ -344,21 +371,15 @@
   );
   // Hidden sizers sit in the value's grid cell: each option's list row, and
   // the clear row, drawn in the row's type with its label, any meta, the
-  // icon column, and a group's chevron and indent. The trigger is as wide as
-  // the widest, as a native select is, so choosing never resizes it and the
-  // list, opened at its width, fits every row. A long list measures each row
-  // once in the fonts its sizers use and keeps only the widest, so a few
+  // icon column, and a group's chevron and indent, and each option's trigger
+  // label in the trigger's font. The trigger is as wide as the widest, as a
+  // native select is, so choosing never resizes it. A long list measures each
+  // one once in the fonts its sizers use and keeps only the widest, so a few
   // thousand options don't each add hidden nodes. A remote list changes with
   // every query, so no row counts there; its shown value holds its own width
   // open and closed instead.
-  // A trigger with a prefix is sized by its rows: a list row never shows the
-  // prefix, so no row adds it. The prefix alone sets a floor so short rows
-  // never clip it, the multiple-choice summary shows whole beside it, and a
-  // custom or remote value sizes from the prefix plus its own text. The
-  // prefix plus the fallback label is a floor too, so the closed text of an
-  // unselected chip never clips; it never adds to the rows. Without a prefix,
-  // every option's label, the fallback, and the shown label size the trigger
-  // too, in its own font.
+  // With a prefix every sizer draws it first, so any choice shows whole beside
+  // it. The open search input and list drop that room (see sizeInput).
   // A custom value is no option row, so it sizes the chip itself. While open,
   // the value the list opened with keeps doing so, whatever is chosen since.
   const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
@@ -378,7 +399,7 @@
       for (const option of opts) {
         count += 1;
         if (!remote) {
-          if (!triggerPrefix) labels.push({ label: option.displayLabel ?? option.label });
+          labels.push({ label: option.displayLabel ?? option.label });
           const group = option.children !== undefined;
           rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
         }
@@ -442,7 +463,7 @@
     };
     const plain = kind(rowProbe);
     const grouped = kind(groupProbe);
-    const chevron = parseFloat(getComputedStyle(groupProbe, "::before").width);
+    const chevron = parseFloat(getComputedStyle(groupProbe, "::after").width);
     const style = getComputedStyle(rowProbe);
     const step = parseFloat(style.getPropertyValue("--space-6"));
     const indent = parseFloat(style.getPropertyValue("--space-7")) - 8;
@@ -472,29 +493,26 @@
         ];
       }
     }
+    const prefixed = Boolean(triggerPrefix);
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
-      if (!sizer.label && !sizer.meta && !sizer.prefixed) return;
+      if (!sizer.label && !sizer.meta && !prefixed) return;
       const { label, meta, row } = sizer;
-      found.set(JSON.stringify([label, meta, row?.depth, row?.group, sizer.prefixed]), sizer);
+      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), { ...sizer, prefixed });
     };
     for (const sizer of ranked) add(sizer);
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
-    const prefixed = Boolean(triggerPrefix);
-    // A prefixed chip takes its width from its rows, with the prefix and
-    // fallback as a floor; its shown label sizes it only where no row does.
-    // Without a prefix the shown label, the fallback, and the summary size it
-    // as on any trigger.
-    if (prefixed) add({ label: "", prefixed });
+    // The prefix alone, so short rows never clip it.
+    if (prefixed) add({ label: "" });
     // fallbackLabel is typed as required, but some callers leave it out.
-    if (fallbackLabel) add({ label: fallbackLabel, prefixed });
+    if (fallbackLabel) add({ label: fallbackLabel });
     if (multiple) {
       for (const n of prefixed ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
-        add({ label: multipleLabel.replace("{count}", String(n)), prefixed });
+        add({ label: multipleLabel.replace("{count}", String(n)) });
       }
     }
-    if (!prefixed) add({ label: triggerLabel });
-    else if (remote || openCustom) add({ label: triggerLabel, prefixed });
+    // A prefixed chip's shown label sizes it only where no option does.
+    if (!prefixed || remote || openCustom) add({ label: triggerLabel });
     return [...found];
   });
 
@@ -835,7 +853,7 @@
   {#if trigger}
     {@render trigger({ attachment: triggerAttachment })}
   {:else}
-    <!-- Stays laid out while open, hidden under the search input, so the
+    <!-- Stays laid out while open, hidden behind the search input, so the
          control keeps the closed trigger's size and nothing beside it moves. -->
     <button
       bind:this={triggerEl}
@@ -1154,6 +1172,9 @@
   /* The sizers add a little slack so the longest label never sits tight
      against the chevron. aria-hidden keeps them out of the accessible name. */
   .kit-typeahead__sizer {
+    /* Its own width, even past the cell, is what sizeInput reads. */
+    justify-self: start;
+    max-width: 100%;
     height: 0;
     padding-inline-end: var(--space-2);
     visibility: hidden;
@@ -1170,7 +1191,7 @@
     font-size: var(--font-size-xs);
   }
 
-  /* A prefixed chip's width comes from its rows alone, so they measure at
+  /* A prefixed chip's open list is sized by its rows, so they measure at
      the selected weight, the widest a row gets: choosing the widest row
      never clips it on reopening. */
   .kit-typeahead__sizer--selectable {
@@ -1186,7 +1207,7 @@
     font-weight: var(--font-weight-semibold, 600);
   }
 
-  .kit-typeahead__sizer--group::before {
+  .kit-typeahead__sizer--group::after {
     content: "";
     display: inline-block;
     width: calc(12px + var(--space-2));
@@ -1205,10 +1226,14 @@
     padding-inline-start: calc(var(--sizer-icon, 0px) + var(--sizer-indent, 0px));
   }
 
-  /* A prefixed sizer draws the prefix and its gap before the label. */
+  /* A prefixed sizer draws the prefix and its gap before the label, in the
+     trigger's type. */
   .kit-typeahead__sizer--prefixed::before {
     content: attr(data-prefix);
+    display: inline-block;
     margin-inline-end: 4px;
+    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
+    font-weight: normal;
   }
 
   .kit-typeahead__sizer-probe {
@@ -1250,6 +1275,8 @@
     position: absolute;
     inset: 0;
     height: 100%;
+    min-width: min(100%, var(--typeahead-min-width, 180px));
+    max-width: 100%;
   }
 
   .kit-typeahead__input::placeholder {
