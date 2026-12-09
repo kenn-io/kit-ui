@@ -201,11 +201,9 @@
     text-indent: 0;
   }
   .kit-copy-command__text span.first {
-    box-sizing: border-box;
+    width: max-content;
     padding-left: 2ch;
     text-indent: -2ch;
-    width: max-content;
-    max-width: calc(100% + 2ch);
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;
