@@ -286,7 +286,6 @@
   .kit-split-resize-handle--vertical:hover:not(:disabled)::before,
   .kit-split-resize-handle--vertical:focus-visible::before,
   .kit-split-resize-handle--vertical.kit-split-resize-handle--dragging::before {
-    top: 0;
     height: 2px;
   }
 

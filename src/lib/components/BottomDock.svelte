@@ -330,6 +330,8 @@
     border: var(--border-width) solid var(--border-default);
     /* The resize handle is the dock's top divider. */
     border-top: 0;
+    /* Clip content on three sides, leaving 2px above for the handle's grab area. */
+    clip-path: inset(-2px 0 0 0);
   }
 
   .kit-bottom-dock__header {

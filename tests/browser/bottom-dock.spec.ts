@@ -118,6 +118,40 @@ test("accepts a grab up to 2px above the dock's top line", async ({ page }) => {
   await expect.poll(() => renderedHeight(dock)).toBe(300);
 });
 
+test("clips the footer when the dock is shorter than its header and footer", async ({ page }) => {
+  await gotoPage(page, "bottom-dock");
+
+  const dock = page.getByRole("region", { name: "Review details" });
+  const separator = page.getByRole("separator", { name: "Review details" });
+
+  // Let the consumer allow a 40px dock, in a host that doesn't clip it.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--kit-demo-dock-min-height", "40px");
+    document.querySelector<HTMLElement>(".workspace-surface")!.style.overflow = "visible";
+  });
+  await page.getByRole("button", { name: "Use theme variable limits" }).click();
+  await expect(separator).toHaveAttribute("aria-valuemin", "40");
+
+  await dragSeparator(page, separator, 400);
+  await expect.poll(() => renderedHeight(dock)).toBe(40);
+
+  const footerBelowDock = await dock.evaluate((element) => {
+    const footerElement = element.querySelector(".kit-bottom-dock__footer")!;
+    const dockBox = element.getBoundingClientRect();
+    const footerBox = footerElement.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      footerBox.left + footerBox.width / 2,
+      Math.max(dockBox.bottom + 2, footerBox.top + 2),
+    );
+    return {
+      overflows: footerBox.bottom > dockBox.bottom,
+      hit: !!hit && footerElement.contains(hit),
+    };
+  });
+  expect(footerBelowDock.overflows).toBe(true);
+  expect(footerBelowDock.hit).toBe(false);
+});
+
 test("resolves responsive limits and refreshes them when the sizing context changes", async ({
   page,
 }) => {
