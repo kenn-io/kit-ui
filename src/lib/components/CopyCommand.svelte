@@ -193,13 +193,7 @@
     white-space: pre-wrap;
     padding-left: 2ch;
     text-indent: -2ch;
-  }
-  .kit-copy-command__text span {
-    display: inline-block;
-    width: max-content;
-    max-width: calc(100% + 2ch);
     overflow-wrap: anywhere;
-    text-indent: 0;
   }
   .kit-copy-command__text--nowrap {
     white-space: pre;

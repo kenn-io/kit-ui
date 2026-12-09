@@ -418,6 +418,26 @@ test("renders nothing for no commands and skips blank ones", async ({ page }) =>
   await expect(page.locator(".kit-copy-command__row")).toHaveCount(1);
 });
 
+type Line = { left: number; right: number; top: number };
+
+// One entry per rendered line of `selector`'s contents, top to bottom.
+async function renderedLines(page: Page, selector: string): Promise<Line[]> {
+  return page.evaluate((selector) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(selector)!);
+    const lines: Line[] = [];
+    for (const rect of range.getClientRects()) {
+      if (rect.width === 0) continue;
+      const line = lines.find((l) => Math.abs(l.top - rect.top) < 2);
+      if (line) {
+        line.left = Math.min(line.left, rect.left);
+        line.right = Math.max(line.right, rect.right);
+      } else lines.push({ left: rect.left, right: rect.right, top: rect.top });
+    }
+    return lines.sort((a, b) => a.top - b.top);
+  }, selector);
+}
+
 test("wraps at spaces only, clear of the status", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(
@@ -430,16 +450,15 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   );
   const text = page.locator(".kit-copy-command__text");
   const words = text.locator("span");
-  const line = (await words.first().boundingBox())!.height;
-  expect((await text.boundingBox())!.height).toBeGreaterThan(line);
-  const charWidth = (await words.first().boundingBox())!.width / "git".length;
   const box = (await text.boundingBox())!;
-  for (const word of await words.all()) {
+  const charWidth = (await words.first().boundingBox())!.width / "git".length;
+  expect(await renderedLines(page, ".kit-copy-command__text")).not.toHaveLength(1);
+  for (const [i, word] of (await words.all()).entries()) {
     const length = ((await word.textContent()) ?? "").length;
-    const height = (await word.boundingBox())!.height;
+    const lines = await renderedLines(page, `.kit-copy-command__text span:nth-of-type(${i + 1})`);
     // Only a word longer than the box (a URL or token) may split mid-word.
-    if (length * charWidth > box.width) expect(height).toBeGreaterThanOrEqual(line);
-    else expect(height).toBe(line);
+    if (length * charWidth <= box.width) expect(lines).toHaveLength(1);
+    for (const l of lines) expect(l.right).toBeLessThanOrEqual(box.x + box.width + 0.5);
   }
   const cell = (await page.locator(".kit-copy-command__status").boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(cell.x);
@@ -447,16 +466,21 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   expect(Math.abs(cell.y + cell.height / 2 - (firstWord.y + firstWord.height / 2))).toBeLessThan(2);
 });
 
-test("indents wrapped lines by 2ch, except without wrapping", async ({ page }) => {
+test("indents every wrapped line by 2ch, except without wrapping", async ({ page }) => {
   await gotoPage(page, "copy-command");
-  const command = "git fetch --long-option-name origin main --another-option-name";
+  const command = `${"https://example.com/a/very/long/path/to/some/repository.git/".repeat(3)} git fetch origin`;
   await mountCommand(page, { command }, "360px");
-  const words = page.locator(".kit-copy-command__text span");
-  const first = (await words.first().boundingBox())!;
-  const ch = first.width / "git".length;
-  const boxes = await Promise.all((await words.all()).map((word) => word.boundingBox()));
-  const continued = boxes.find((b) => b!.y > first.y + 1)!;
-  expect(Math.abs(continued.x - first.x - 2 * ch)).toBeLessThan(1);
+  const indent = await page.locator(".kit-copy-command__text").evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:2ch";
+    el.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+  const lines = await renderedLines(page, ".kit-copy-command__text");
+  expect(lines.length).toBeGreaterThan(2);
+  for (const line of lines.slice(1)) expect(line.left - lines[0]!.left).toBeCloseTo(indent, 0);
   await mountCommand(page, { command, wrap: false }, "360px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("padding-left", "0px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("text-indent", "0px");
