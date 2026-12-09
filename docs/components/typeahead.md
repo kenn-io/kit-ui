@@ -6,13 +6,15 @@ search input with a match-highlighted option list. The input covers the
 trigger and takes its exact size, so opening never moves anything beside the
 control. Like a native select, the built-in trigger is as wide as its
 widest option label in real text, plus a little padding, so choosing never
-resizes it either: hidden copies of the 16 longest labels (by character
-count), the fallback label, and the multiple-choice label sit under the
-shown label and the browser measures them. The open list is exactly the
-trigger's width, so short labels get a narrow chip and list.
-`--typeahead-min-width` sets a floor and `--typeahead-max-width` a cap; a
-longer label ellipsizes, and the open list can be wider than the field. A
-`remote` list changes with each query, so it cannot reserve its labels.
+resizes it either: hidden copies of every label, the fallback, clear, and
+multiple-choice labels sit under the shown label and the browser measures
+them. The open list matches the chip's width. The default floor is 180px;
+set `--typeahead-min-width: 0` for a chip that fits its labels, and
+`--typeahead-max-width` caps it, ellipsizing a longer label. The hidden
+copies measure label text only, so options with meta, icons, or nesting can
+set `--typeahead-min-width` or `--typeahead-panel-min-width`. For a filter
+chip whose search replaces the chip, use the built-in trigger with
+`triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its labels.
 While the list is open, the trigger keeps the label it had when it opened,
 so no choice resizes the field; after the list closes, a remote label can.
 No width is pinned while open, so the field still follows its container and
@@ -225,9 +227,8 @@ it. A button with `aria-disabled="true"`, such as an `ariaDisabled`
 IconButton, does not open the list.
 
 You name the button. Put the current value in its accessible name, as the
-built-in trigger does. The popover is exactly the button's width, or at
-least `--typeahead-panel-min-width` when set (an icon button needs it), and
-hangs off the button.
+built-in trigger does. The popover is at least 240px wide, or
+`--typeahead-panel-min-width`, and hangs off the button.
 
 ## CSS knobs
 

@@ -312,14 +312,11 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
-  // Hidden copies of the longest labels the built-in trigger can show sit
-  // in the label's grid cell, so the trigger is as wide as its widest choice
-  // in real text, as a native select is, and choosing never resizes it.
-  // Character count picks the candidates and the browser measures them; the
-  // 16 longest cover proportional-font differences while keeping the DOM
-  // small for long lists. A remote list changes with every query, so only
-  // the fixed labels count there; the frozen open label covers the rest.
-  const SIZER_LIMIT = 16;
+  // Hidden copies of every label the built-in trigger can show sit in the
+  // label's grid cell, so the trigger is as wide as its widest choice in
+  // real text, as a native select is, and choosing never resizes it. A
+  // remote list changes with every query, so only the fixed labels count
+  // there; the frozen open label covers the rest.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   const sizerLabels = $derived.by(() => {
     if (trigger) return [];
@@ -333,11 +330,11 @@
       }
     };
     walk(options);
-    const longest = labels.sort((a, b) => b.length - a.length).slice(0, SIZER_LIMIT);
     // fallbackLabel is typed as required, but some callers leave it out.
-    const extras = [fallbackLabel, openLabel];
-    if (multiple) extras.push(multipleLabel.replace("{count}", String(Math.max(count, 2))));
-    return [...new Set([...longest, ...extras.filter((label): label is string => !!label)])];
+    labels.push(fallbackLabel, openLabel ?? "");
+    if (multiple) labels.push(multipleLabel.replace("{count}", String(Math.max(count, 2))));
+    if (allowClear) labels.push(clearLabel);
+    return [...new Set(labels.filter((label) => !!label))];
   });
 
   // The closed trigger's accessible name carries the current selection, so a
@@ -996,11 +993,18 @@
     padding: 2px;
   }
 
-  /* A caller's button sizes the component, and the list is exactly its width. */
+  /* A caller's button sizes the component, and the list needs its own width. */
   .kit-typeahead--custom-trigger {
     display: inline-flex;
     min-width: 0;
     max-width: none;
+  }
+
+  .kit-typeahead--custom-trigger .kit-typeahead__panel {
+    min-width: min(
+      var(--typeahead-panel-min-width, 240px),
+      var(--kit-typeahead-width-limit, calc(100vw - 16px))
+    );
   }
 
   .kit-typeahead__search {

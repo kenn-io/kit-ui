@@ -1102,35 +1102,6 @@ test.describe("trigger button the app renders", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   });
 
-  test("the list is exactly the button's width, with no floor", async ({ page }) => {
-    await gotoPage(page, "typeahead");
-    const button = appTrigger(page);
-    // Drop the demo's panel minimum so only the button sizes the list.
-    await page.locator(".kit-typeahead--custom-trigger").evaluate((el) => {
-      (el.parentElement as HTMLElement).style.removeProperty("--typeahead-panel-min-width");
-    });
-    await button.evaluate((el) => {
-      el.style.width = "120px";
-    });
-    await button.click();
-    const panel = page.locator(".kit-typeahead__panel");
-    await expect(panel).toBeVisible();
-    expect((await panel.boundingBox())!.width).toBeCloseTo(120, 0);
-  });
-
-  test("an explicit --typeahead-panel-min-width still widens the list", async ({ page }) => {
-    await gotoPage(page, "typeahead");
-    const button = appTrigger(page);
-    await button.click();
-    const panel = page.locator(".kit-typeahead__panel");
-    await expect(panel).toBeVisible();
-    const rootFontSize = await page.evaluate(() =>
-      parseFloat(getComputedStyle(document.documentElement).fontSize),
-    );
-    expect((await button.boundingBox())!.width).toBeLessThan(15 * rootFontSize);
-    expect((await panel.boundingBox())!.width).toBeCloseTo(15 * rootFontSize, 0);
-  });
-
   test("a trigger wider than the window keeps the list on screen", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 480 });
     await gotoPage(page, "typeahead");
@@ -1238,15 +1209,18 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
-  test("a long list keeps a few sizers and its longest label still sets the width", async ({
-    page,
-  }) => {
-    const longest = "A label much longer than the rest";
-    const many = Array.from({ length: 500 }, (_, i) => `Option ${i}`);
-    many.splice(250, 0, longest);
-    await mountChips(page, [{ labels: many }]);
-    // The 16 longest labels plus the fallback label.
-    expect(await page.locator("#chip-0 .kit-typeahead__sizer").count()).toBeLessThanOrEqual(17);
-    await expectCellFits(page, 0, longest);
+  test("a short wide label among many longer narrow ones sets the width", async ({ page }) => {
+    // Six W's are wider than any of these labels, though each has more
+    // characters, so picking sizers by character count drops it.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 24 }, (_, i) => `ill-${"i".repeat(4 + (i % 4))}-${i}`);
+    labels.splice(12, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    await expectCellFits(page, 0, wide);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("option", { name: wide, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipWidth(page, 0)).toBe(closed);
   });
 });
