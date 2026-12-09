@@ -3,24 +3,26 @@
 Filterable select: the closed state is a trigger button. Typing while it has focus
 opens the search with the typed character. Clicking, Enter, Space, Arrow Down, or Arrow Up opens an empty
 search input with a match-highlighted option list. The input covers the
-trigger and takes its exact size, so opening never moves anything beside the
-control. Like a native select, the built-in trigger is as wide as the widest
-row its list shows, plus a little padding, so choosing never resizes it
-either: hidden copies of each option's list row (drawn in the row's type with
-its label, any meta, the icon column, and a group's chevron and indent) and of
-the clear row sit beside the shown value and the browser measures them. The
-`triggerPrefix` adds no room beside a row, so a filter chip and its open list,
-which matches the chip's width, have no empty band beside the widest row. The
-prefix alone sets a floor so short rows never clip it, and the multiple-choice
-summary shows whole beside it. The prefix plus the fallback label is a floor too, so an unselected chip
-never clips its closed text; it never adds to the rows, and wider rows set the
-width. A custom or remote value
-that is no option sizes from the prefix plus its own text, and an open
-`multiple` control keeps the width of the value it opened with until the list
-closes. A longer chosen value ellipsizes and the prefix stays visible. Without
-a prefix, every option's label, the fallback, and the shown label also size the
-trigger in its own font, so a larger `--typeahead-control-font-size` never
-clips the chosen label. A list of more than 32 options measures each row once in the
+trigger, and opening never moves anything beside the control. Like a native
+select, the built-in trigger is as wide as the widest row its list shows, plus
+a little padding, so choosing never resizes it either: hidden copies of each
+option's list row (drawn in the row's type with its label, any meta, the icon
+column, and a group's chevron and indent) and of the clear row sit beside the
+shown value and the browser measures them. Every option's label and the
+fallback also size the trigger in its own font, so a larger
+`--typeahead-control-font-size` never clips the chosen label.
+
+With a `triggerPrefix`, the closed chip fits the prefix plus the widest row, so
+any choice shows whole beside it. No list row shows the prefix, so while open
+the search input and list drop its room: they keep the chip's left edge and are
+as wide as the widest row, never wider than the chip or narrower than
+`--typeahead-min-width`. The chip keeps its place in the layout underneath. The
+prefix plus the fallback label is a floor for the closed chip alone. A `remote`
+list keeps the closed width while open.
+
+A custom or remote value that is no option sizes the trigger from its own text,
+and an open `multiple` control keeps the width of the value it opened with
+until the list closes. A list of more than 32 options measures each row once in the
 fonts its copies use and keeps copies of only the 32 widest, so a very long
 list stays cheap to render and still fits its widest row in any font. In
 `multiple` mode the copies also leave room for the check column. The default
@@ -249,7 +251,7 @@ built-in trigger does. The popover is at least 240px wide, or
 
 `--typeahead-min-width` (180px preferred, capped by the available container width),
 `--typeahead-max-width` (300px),
-`--typeahead-panel-min-width` (0, the list is only as wide as the trigger),
+`--typeahead-panel-min-width` (0, the list is only as wide as the trigger, or the narrower search input of a prefixed one),
 `--typeahead-control-height` (`--control-height`), `--typeahead-control-padding` (0 8px),
 `--typeahead-control-font-size` (var(--font-size-xs)),
 `--typeahead-icon-width` (16px, reserved whenever `icon` is supplied, including empty slots).
@@ -259,7 +261,8 @@ built-in trigger does. The popover is at least 240px wide, or
 The option list is `position: fixed` via `floatingPopoverStyle` (shared
 popover contract): it escapes overflow-hidden ancestors, repositions on
 scroll/resize/filter changes, and flips above the trigger near the viewport
-bottom (override with `placement`). Its width pins to the trigger width so
+bottom (override with `placement`). Its width pins to the trigger width, or
+the narrower search input of a `triggerPrefix` chip, so
 long labels truncate instead of widening the menu. A compact trigger over
 long labels (a time zone picker) can set `--typeahead-panel-min-width` on the
 component; the list then opens at least that wide, positioned with its real
