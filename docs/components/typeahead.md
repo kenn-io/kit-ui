@@ -4,11 +4,15 @@ Filterable select: the closed state is a trigger button. Typing while it has foc
 opens the search with the typed character. Clicking, Enter, Space, Arrow Down, or Arrow Up opens an empty
 search input with a match-highlighted option list. The input covers the
 trigger and takes its exact size, so opening never moves anything beside the
-control. Like a native select, the built-in trigger reserves room for its
-longest option label, counted in M's (the widest letter) plus a little
-padding, so choosing never resizes it either. `--typeahead-max-width` still
-caps it; a longer label ellipsizes, and the open list can be wider than the
-field. A `remote` list changes with each query, so it cannot reserve its labels.
+control. Like a native select, the built-in trigger is as wide as its
+widest option label in real text, plus a little padding, so choosing never
+resizes it either: hidden copies of the 16 longest labels (by character
+count), the fallback label, and the multiple-choice label sit under the
+shown label and the browser measures them. The open list is exactly the
+trigger's width, so short labels get a narrow chip and list.
+`--typeahead-min-width` sets a floor and `--typeahead-max-width` a cap; a
+longer label ellipsizes, and the open list can be wider than the field. A
+`remote` list changes with each query, so it cannot reserve its labels.
 While the list is open, the trigger keeps the label it had when it opened,
 so no choice resizes the field; after the list closes, a remote label can.
 No width is pinned while open, so the field still follows its container and
@@ -221,8 +225,9 @@ it. A button with `aria-disabled="true"`, such as an `ariaDisabled`
 IconButton, does not open the list.
 
 You name the button. Put the current value in its accessible name, as the
-built-in trigger does. The popover is at least 240px wide, or
-`--typeahead-panel-min-width`, and hangs off the button.
+built-in trigger does. The popover is exactly the button's width, or at
+least `--typeahead-panel-min-width` when set (an icon button needs it), and
+hangs off the button.
 
 ## CSS knobs
 

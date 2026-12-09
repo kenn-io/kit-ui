@@ -312,31 +312,32 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
-  // A row of M's, the widest letter, as long as the longest label the
-  // built-in trigger can show. It sits invisibly under the current label, so
-  // the trigger is as wide as its longest choice, as a native select is, and
-  // choosing an option never resizes it. A remote list changes with every
-  // query, so only the fixed labels count there; the frozen open label
-  // covers the rest.
+  // Hidden copies of the longest labels the built-in trigger can show sit
+  // in the label's grid cell, so the trigger is as wide as its widest choice
+  // in real text, as a native select is, and choosing never resizes it.
+  // Character count picks the candidates and the browser measures them; the
+  // 16 longest cover proportional-font differences while keeping the DOM
+  // small for long lists. A remote list changes with every query, so only
+  // the fixed labels count there; the frozen open label covers the rest.
+  const SIZER_LIMIT = 16;
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
-  const reservedWidth = $derived.by(() => {
-    if (trigger) return "";
-    // fallbackLabel is typed as required, but some callers leave it out.
-    let longest = Math.max(fallbackLabel?.length ?? 0, triggerLabel?.length ?? 0);
+  const sizerLabels = $derived.by(() => {
+    if (trigger) return [];
+    const labels: string[] = [];
     let count = 0;
     const walk = (opts: TypeaheadOption[]) => {
       for (const option of opts) {
         count += 1;
-        if (!remote) longest = Math.max(longest, (option.displayLabel ?? option.label).length);
+        if (!remote) labels.push(option.displayLabel ?? option.label);
         if (option.children) walk(option.children);
       }
     };
     walk(options);
-    if (multiple) {
-      const label = multipleLabel.replace("{count}", String(Math.max(count, 2)));
-      longest = Math.max(longest, label.length);
-    }
-    return "M".repeat(longest);
+    const longest = labels.sort((a, b) => b.length - a.length).slice(0, SIZER_LIMIT);
+    // fallbackLabel is typed as required, but some callers leave it out.
+    const extras = [fallbackLabel, openLabel];
+    if (multiple) extras.push(multipleLabel.replace("{count}", String(Math.max(count, 2))));
+    return [...new Set([...longest, ...extras.filter((label): label is string => !!label)])];
   });
 
   // The closed trigger's accessible name carries the current selection, so a
@@ -694,8 +695,11 @@
             {#if selectedOption}{@render icon(selectedOption)}{/if}
           </span>
         {/if}
-        <span class="kit-typeahead__value-text" data-reserve={reservedWidth}>
+        <span class="kit-typeahead__value-text">
           <span class="kit-typeahead__value-label">{triggerLabel}</span>
+          {#each sizerLabels as label (label)}
+            <span class="kit-typeahead__sizer" aria-hidden="true">{label}</span>
+          {/each}
         </span>
       </span>
       <ChevronDownIcon
@@ -915,8 +919,8 @@
     flex: 0 0 auto;
   }
 
-  /* One grid cell holds the label and the reserved row of M's, so the
-     column takes the wider; minmax(0, …) still lets a capped trigger ellipsize. */
+  /* One grid cell holds the label and the hidden sizers, so the column
+     takes the widest; minmax(0, …) still lets a capped trigger ellipsize. */
   .kit-typeahead__value-text {
     display: grid;
     grid-template-columns: minmax(0, auto);
@@ -924,7 +928,7 @@
   }
 
   .kit-typeahead__value-label,
-  .kit-typeahead__value-text::after {
+  .kit-typeahead__sizer {
     grid-area: 1 / 1;
     min-width: 0;
     overflow: hidden;
@@ -932,13 +936,9 @@
     white-space: nowrap;
   }
 
-  /* The reserved M's, plus a little slack so the longest label never sits
-     tight against the chevron. Generated content, so they never join the
-     trigger's text or accessible name; the second declaration gives them
-     empty alternative text, as TopBar's reserved labels do. */
-  .kit-typeahead__value-text::after {
-    content: attr(data-reserve);
-    content: attr(data-reserve) / "";
+  /* The sizers add a little slack so the longest label never sits tight
+     against the chevron. aria-hidden keeps them out of the accessible name. */
+  .kit-typeahead__sizer {
     height: 0;
     padding-inline-end: var(--space-2);
     visibility: hidden;
@@ -996,18 +996,11 @@
     padding: 2px;
   }
 
-  /* A caller's button sizes the component, and the list needs its own width. */
+  /* A caller's button sizes the component, and the list is exactly its width. */
   .kit-typeahead--custom-trigger {
     display: inline-flex;
     min-width: 0;
     max-width: none;
-  }
-
-  .kit-typeahead--custom-trigger .kit-typeahead__panel {
-    min-width: min(
-      var(--typeahead-panel-min-width, 240px),
-      var(--kit-typeahead-width-limit, calc(100vw - 16px))
-    );
   }
 
   .kit-typeahead__search {

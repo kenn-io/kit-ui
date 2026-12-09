@@ -236,8 +236,9 @@
 
 <DemoSection
   title="Open from a button the app renders"
-  description="The trigger snippet hands an attachment to a button you render, such as an IconButton. The button stays put while the list is open, the search field moves into the popover, and Escape or a choice returns focus to the button."
-  code={`<Typeahead
+  description="The trigger snippet hands an attachment to a button you render, such as an IconButton. The button stays put while the list is open, the search field moves into the popover, and Escape or a choice returns focus to the button. The list is exactly the button's width, so an icon button sets --typeahead-panel-min-width."
+  code={`<div style="display: contents; --typeahead-panel-min-width: 15rem">
+<Typeahead
   options={zones}
   value={zone}
   fallbackLabel="Server time"
@@ -255,27 +256,30 @@
       </IconButton>
     </Tooltip>
   {/snippet}
-</Typeahead>`}
+</Typeahead>
+</div>`}
 >
-  <Typeahead
-    options={zones}
-    value={iconZone}
-    fallbackLabel="Server time"
-    placeholder="Time zone"
-    allowClear
-    clearLabel="Server time"
-    onselect={(v) => {
-      iconZone = v;
-    }}
-  >
-    {#snippet trigger({ attachment })}
-      <Tooltip text={iconZoneLabel}>
-        <IconButton ariaLabel={iconZoneLabel} title="" {@attach attachment}>
-          <GlobeIcon size={14} aria-hidden="true" />
-        </IconButton>
-      </Tooltip>
-    {/snippet}
-  </Typeahead>
+  <div style="display: contents; --typeahead-panel-min-width: 15rem">
+    <Typeahead
+      options={zones}
+      value={iconZone}
+      fallbackLabel="Server time"
+      placeholder="Time zone"
+      allowClear
+      clearLabel="Server time"
+      onselect={(v) => {
+        iconZone = v;
+      }}
+    >
+      {#snippet trigger({ attachment })}
+        <Tooltip text={iconZoneLabel}>
+          <IconButton ariaLabel={iconZoneLabel} title="" {@attach attachment}>
+            <GlobeIcon size={14} aria-hidden="true" />
+          </IconButton>
+        </Tooltip>
+      {/snippet}
+    </Typeahead>
+  </div>
   <span>value: <code data-demo="icon-zone-value">{iconZone || "(server time)"}</code></span>
 </DemoSection>
 
