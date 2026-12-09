@@ -7,7 +7,8 @@ trigger and takes its exact size, so opening never moves anything beside the
 control. Like a native select, the built-in trigger is as wide as its
 widest option label in real text, plus a little padding, so choosing never
 resizes it either: hidden copies of every trigger label, each option's
-list row (its label and any meta), and the fallback, clear, and
+list row (drawn in the row's type with its label, any meta, and a group's
+chevron and indent), and the fallback, clear, and
 multiple-choice labels sit under the shown label and the browser measures
 them. The trigger already holds the icon column, and in `multiple` mode the
 copies also leave room for the check column, so the open list, which matches

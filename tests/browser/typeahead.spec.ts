@@ -1123,12 +1123,21 @@ test.describe("trigger button the app renders", () => {
 // list opens at the trigger's width. Each case mounts its own Typeaheads in a
 // shrink-to-fit row with no width floor, so only the labels size them.
 test.describe("width from the labels", () => {
+  type Option = {
+    name: string;
+    label: string;
+    displayLabel?: string;
+    meta?: string;
+    children?: Option[];
+  };
   type Fixture = {
     labels: string[];
-    options?: { name: string; label: string; displayLabel?: string; meta?: string }[];
+    options?: Option[];
     value?: string;
     fallbackLabel?: string;
     multiple?: boolean;
+    allowCustom?: boolean;
+    style?: string;
   };
 
   async function mountChips(page: Page, fixtures: Fixture[]): Promise<void> {
@@ -1142,13 +1151,14 @@ test.describe("width from the labels", () => {
       fixtures.forEach((fixture, i) => {
         const target = document.createElement("div");
         target.id = `chip-${i}`;
-        target.style.cssText = `position:absolute;left:40px;top:${40 + i * 60}px;display:flex;--typeahead-min-width:0;--typeahead-max-width:none`;
+        target.style.cssText = `position:absolute;left:40px;top:${40 + i * 60}px;display:flex;--typeahead-min-width:0;--typeahead-max-width:none;${fixture.style ?? ""}`;
         document.body.append(target);
         let values: string[] = [];
         const chip = mountReactive(Typeahead, target, {
           options: fixture.options ?? fixture.labels.map((label) => ({ name: label, label })),
           value: fixture.value ?? "",
           multiple: fixture.multiple ?? false,
+          allowCustom: fixture.allowCustom ?? false,
           values,
           fallbackLabel: fixture.fallbackLabel ?? "Any",
           placeholder: `Chip ${i}`,
@@ -1270,5 +1280,72 @@ test.describe("width from the labels", () => {
       });
       for (const part of fit) expect(part.fits, part.text!).toBe(true);
     }
+  });
+
+  async function expectRowsFit(page: Page): Promise<void> {
+    const rows = page.locator(".kit-typeahead__option");
+    await expect(rows.first()).toBeVisible();
+    const fit = await rows.evaluateAll((els) =>
+      els.flatMap((row) => {
+        const rowBox = row.getBoundingClientRect();
+        return [
+          ...row.querySelectorAll(".kit-typeahead__option-label, .kit-typeahead__option-meta"),
+        ].map((el) => ({
+          text: el.textContent!.trim(),
+          fits:
+            el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= rowBox.right,
+        }));
+      }),
+    );
+    expect(fit.length).toBeGreaterThan(0);
+    for (const part of fit) expect(part.fits, part.text).toBe(true);
+  }
+
+  test("reopening a chip whose custom label outgrows every option keeps its width", async ({
+    page,
+  }) => {
+    await mountChips(page, [
+      { labels: ["web", "api"], value: "a-much-longer-custom-value", allowCustom: true },
+    ]);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0: a-much-longer-custom-value" }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("the list fits its widest row when the control uses smaller type", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["web", "a-rather-long-project-name-here", "api"],
+        fallbackLabel: "",
+        style: "--typeahead-control-font-size:8px",
+      },
+    ]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await expectRowsFit(page);
+  });
+
+  test("group and nested rows fit their text beside the disclosure and indent", async ({
+    page,
+  }) => {
+    // A nested group's indent and chevron, and a deeper leaf's indent, each
+    // add more than the trigger's own padding and chevron leave spare.
+    const wide = "W".repeat(24);
+    const options = [
+      {
+        name: "root",
+        label: "root",
+        children: [
+          { name: "group", label: wide, children: [{ name: "a", label: "a" }] },
+          { name: "b", label: "b", children: [{ name: "leaf", label: wide }] },
+        ],
+      },
+    ];
+    await mountChips(page, [{ labels: [], options, fallbackLabel: "" }]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await expectRowsFit(page);
   });
 });

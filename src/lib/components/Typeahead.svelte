@@ -313,37 +313,40 @@
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
   // Hidden sizers sit in the label's grid cell: every label the built-in
-  // trigger can show, plus each option's list row (its label and any meta;
-  // the trigger already reserves the icon column). The trigger is as wide as
-  // the widest in real text, as a native select is, so choosing never
-  // resizes it and the list, opened at its width, fits every row. A remote
-  // list changes with every query, so only the fixed labels count there; the
-  // frozen open label covers the rest.
+  // trigger can show, plus each option's list row, drawn in the row's type
+  // with its label, any meta, and a group's chevron and indent (the trigger
+  // already reserves the icon column). The trigger is as wide as the widest,
+  // as a native select is, so choosing never resizes it and the list, opened
+  // at its width, fits every row. A remote list changes with every query, so
+  // only the fixed labels count there; a wider shown label, such as a remote
+  // or custom one, holds its own width open and closed.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
+  type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const found = new Map<string, { label: string; meta?: string }>();
-    const add = (label: string | undefined, meta?: string) => {
-      if (label || meta)
-        found.set(`${label ?? ""}\u0000${meta ?? ""}`, { label: label ?? "", meta });
+    const found = new Map<string, Sizer>();
+    const add = (sizer: Sizer) => {
+      if (!sizer.label && !sizer.meta) return;
+      const { label, meta, row } = sizer;
+      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
     };
     let count = 0;
-    const walk = (opts: TypeaheadOption[]) => {
+    const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
         count += 1;
+        const group = option.children !== undefined;
         if (!remote) {
-          add(option.displayLabel ?? option.label);
-          add(option.label, option.meta);
+          add({ label: option.displayLabel ?? option.label });
+          add({ label: option.label, meta: option.meta, row: { depth, group } });
         }
-        if (option.children) walk(option.children);
+        if (option.children) walk(option.children, depth + 1);
       }
     };
-    walk(options);
+    walk(options, 0);
     // fallbackLabel is typed as required, but some callers leave it out.
-    add(fallbackLabel);
-    add(openLabel);
-    if (multiple) add(multipleLabel.replace("{count}", String(Math.max(count, 2))));
-    if (allowClear) add(clearLabel);
+    add({ label: fallbackLabel });
+    if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });
+    if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
     return [...found];
   });
 
@@ -705,7 +708,13 @@
         <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
           <span class="kit-typeahead__value-label">{triggerLabel}</span>
           {#each sizers as [key, sizer] (key)}
-            <span class="kit-typeahead__sizer" aria-hidden="true"
+            <span
+              class="kit-typeahead__sizer"
+              class:kit-typeahead__sizer--row={sizer.row}
+              class:kit-typeahead__sizer--group={sizer.row?.group}
+              class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
+              style:--typeahead-depth={sizer.row?.depth}
+              aria-hidden="true"
               >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
                   >{sizer.meta}</span
                 >{/if}</span
@@ -958,6 +967,33 @@
   /* A row's meta follows its label after the row's gap. */
   .kit-typeahead__sizer-meta {
     margin-inline-start: 6px;
+  }
+
+  /* A row sizer takes the list row's type, and a deeper row's extra indent
+     past the trigger's own padding, which matches a top-level row's. */
+  .kit-typeahead__sizer--row {
+    font-size: var(--font-size-xs);
+  }
+
+  .kit-typeahead__sizer--nested {
+    padding-inline-start: calc(
+      var(--space-7) + (var(--typeahead-depth) - 1) * var(--space-6) - 8px
+    );
+  }
+
+  /* A group row adds its chevron and gap before a bolder label. */
+  .kit-typeahead__sizer--group {
+    font-weight: var(--font-weight-semibold, 600);
+  }
+
+  .kit-typeahead__sizer--group::before {
+    content: "";
+    display: inline-block;
+    width: calc(12px + var(--space-2));
+  }
+
+  .kit-typeahead__sizer--group .kit-typeahead__sizer-meta {
+    margin-inline-start: var(--space-2);
   }
 
   /* A multiple-choice row also carries the check column and its gap, so the
