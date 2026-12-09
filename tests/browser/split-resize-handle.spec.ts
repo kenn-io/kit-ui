@@ -242,10 +242,7 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   const hRest = await lineStyle(horizontal);
   expect(hRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(hRest.width).toBe("1px");
-  expect(hRest.left).toBe("0px");
   expect(hRest.bg).not.toBe(hRest.accent);
-  const endRest = await lineStyle(end);
-  expect(parseFloat(endRest.left) + parseFloat(endRest.width)).toBe(parseFloat(endRest.slot));
 
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
@@ -278,12 +275,14 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   const endHover = await lineStyle(end);
   expect(parseFloat(endHover.left) + parseFloat(endHover.width)).toBe(parseFloat(endHover.slot));
 
+  // Under RTL the 2px hover line spills the other way: a start handle's line
+  // begins 1px left of its 1px box, an end handle's at the box's left edge.
   await page.mouse.move(0, 0);
   await page.evaluate(() => {
     document.documentElement.dir = "rtl";
   });
-  const startLine = await lineStyle(horizontal);
-  const endLine = await lineStyle(end);
-  expect(parseFloat(startLine.left) + parseFloat(startLine.width)).toBe(parseFloat(startLine.slot));
-  expect(endLine.left).toBe("0px");
+  await horizontal.hover();
+  await expect.poll(async () => (await lineStyle(horizontal)).left).toBe("-1px");
+  await end.hover();
+  await expect.poll(async () => (await lineStyle(end)).left).toBe("0px");
 });

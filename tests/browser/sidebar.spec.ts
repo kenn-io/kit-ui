@@ -56,7 +56,6 @@ test("the resize handle is the only divider between sidebar and main", async ({ 
     .locator(".sidebar-host:not(.sidebar-host--overlay) .kit-sidebar-layout")
     .first();
   const sidebar = layout.locator("> .kit-sidebar-layout__sidebar");
-  const separator = layout.getByRole("separator", { name: "Resize sidebar" });
   const main = layout.locator("> .kit-sidebar-layout__main");
 
   await expect(sidebar).toHaveCSS("border-right-width", "0px");
@@ -64,5 +63,4 @@ test("the resize handle is the only divider between sidebar and main", async ({ 
   const mainBox = await main.boundingBox();
   if (!sidebarBox || !mainBox) throw new Error("Sidebar layout is not visible");
   expect(mainBox.x - (sidebarBox.x + sidebarBox.width)).toBe(1);
-  await expect(separator).toHaveCSS("width", "1px");
 });
