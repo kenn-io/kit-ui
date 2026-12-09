@@ -418,23 +418,97 @@ test("renders nothing for no commands and skips blank ones", async ({ page }) =>
   await expect(page.locator(".kit-copy-command__row")).toHaveCount(1);
 });
 
+type Line = { left: number; right: number; top: number };
+
+// One entry per rendered line of `selector`'s contents, top to bottom.
+async function renderedLines(page: Page, selector: string): Promise<Line[]> {
+  return page.evaluate((selector) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(selector)!);
+    const lines: Line[] = [];
+    for (const rect of range.getClientRects()) {
+      if (rect.width === 0) continue;
+      const line = lines.find((l) => Math.abs(l.top - rect.top) < 8);
+      if (line) {
+        line.left = Math.min(line.left, rect.left);
+        line.right = Math.max(line.right, rect.right);
+      } else lines.push({ left: rect.left, right: rect.right, top: rect.top });
+    }
+    return lines.sort((a, b) => a.top - b.top);
+  }, selector);
+}
+
+// The width of one character of command text.
+async function charWidth(page: Page): Promise<number> {
+  return page
+    .locator(".kit-copy-command__text")
+    .first()
+    .evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:1ch";
+      el.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    });
+}
+
 test("wraps at spaces only, clear of the status", async ({ page }) => {
   await gotoPage(page, "copy-command");
   await mountCommand(
     page,
-    { command: "git fetch --long-option-name origin main --another-option-name" },
+    {
+      command:
+        "git fetch --long-option-name --another-option-name origin https://example.com/a/very/long/path/to/some/repository.git",
+    },
     "360px",
   );
   const text = page.locator(".kit-copy-command__text");
   const words = text.locator("span");
-  const line = (await words.first().boundingBox())!.height;
-  expect((await text.boundingBox())!.height).toBeGreaterThan(line);
-  for (const word of await words.all()) expect((await word.boundingBox())!.height).toBe(line);
   const box = (await text.boundingBox())!;
+  const ch = await charWidth(page);
+  expect(await renderedLines(page, ".kit-copy-command__text")).not.toHaveLength(1);
+  for (const [i, word] of (await words.all()).entries()) {
+    const length = ((await word.textContent()) ?? "").length;
+    const lines = await renderedLines(page, `.kit-copy-command__text span:nth-of-type(${i + 1})`);
+    // Only a word longer than the box (a URL or token) may split mid-word.
+    if (length * ch <= box.width - 2 * ch) expect(lines).toHaveLength(1);
+    for (const l of lines) expect(l.right).toBeLessThanOrEqual(box.x + box.width + 0.5);
+  }
   const cell = (await page.locator(".kit-copy-command__status").boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(cell.x);
   const firstWord = (await words.first().boundingBox())!;
   expect(Math.abs(cell.y + cell.height / 2 - (firstWord.y + firstWord.height / 2))).toBeLessThan(2);
+  // A long first word also stays left of the status.
+  await mountCommand(page, { command: `${"x".repeat(90)} git fetch` }, "360px");
+  const first = (await page.locator(".kit-copy-command__status").boundingBox())!;
+  for (const l of await renderedLines(page, ".kit-copy-command__text"))
+    expect(l.right).toBeLessThanOrEqual(first.x);
+});
+
+test("indents every wrapped line by 2ch", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  const command = `${"https://example.com/a/very/long/path/to/some/repository.git/".repeat(3)} git fetch origin`;
+  await mountCommand(page, { command }, "360px");
+  const ch = await charWidth(page);
+  const lines = await renderedLines(page, ".kit-copy-command__text");
+  expect(lines.length).toBeGreaterThan(2);
+  for (const line of lines.slice(1)) expect(line.left - lines[0]!.left).toBeCloseTo(2 * ch, 0);
+  // Leading spaces put the long word's spaces on its last line, so earlier lines are fragments.
+  await mountCommand(page, { command: `  ${"x".repeat(90)}` }, "180px");
+  const left = (await page.locator(".kit-copy-command__text").boundingBox())!.x;
+  const spaced = await renderedLines(page, ".kit-copy-command__text");
+  expect(spaced.length).toBeGreaterThan(2);
+  for (const line of spaced.slice(0, -1)) expect(line.left - left).toBeCloseTo(2 * ch, 0);
+});
+
+test("keeps leading spaces at their own width", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "  git status" });
+  const ch = await charWidth(page);
+  const lines = await renderedLines(page, ".kit-copy-command__text");
+  expect(lines).toHaveLength(1);
+  expect(lines[0]!.right - lines[0]!.left).toBeCloseTo("  git status".length * ch, 0);
 });
 
 test("hides the icon at rest and shows it on hover", async ({ page }) => {
