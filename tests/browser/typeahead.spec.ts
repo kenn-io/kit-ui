@@ -1118,3 +1118,344 @@ test.describe("trigger button the app renders", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(360);
   });
 });
+
+// The built-in trigger is as wide as its widest label in real text, and the
+// list opens at the trigger's width. Each case mounts its own Typeaheads in a
+// shrink-to-fit row with no width floor, so only the labels size them.
+test.describe("width from the labels", () => {
+  type Option = {
+    name: string;
+    label: string;
+    displayLabel?: string;
+    meta?: string;
+    children?: Option[];
+  };
+  type Fixture = {
+    labels: string[];
+    options?: Option[];
+    value?: string;
+    fallbackLabel?: string;
+    multiple?: boolean;
+    allowCustom?: boolean;
+    style?: string;
+  };
+
+  async function mountChips(page: Page, fixtures: Fixture[]): Promise<void> {
+    await gotoPage(page, "typeahead");
+    await page.evaluate(async (fixtures) => {
+      const [{ mountReactive }, { default: Typeahead }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/Typeahead.svelte"),
+      ]);
+      document.body.replaceChildren();
+      fixtures.forEach((fixture, i) => {
+        const target = document.createElement("div");
+        target.id = `chip-${i}`;
+        target.style.cssText = `position:absolute;left:40px;top:${40 + i * 60}px;display:flex;--typeahead-min-width:0;--typeahead-max-width:none;${fixture.style ?? ""}`;
+        document.body.append(target);
+        let values: string[] = [];
+        const chip = mountReactive(Typeahead, target, {
+          options: fixture.options ?? fixture.labels.map((label) => ({ name: label, label })),
+          value: fixture.value ?? "",
+          multiple: fixture.multiple ?? false,
+          allowCustom: fixture.allowCustom ?? false,
+          values,
+          fallbackLabel: fixture.fallbackLabel ?? "Any",
+          placeholder: `Chip ${i}`,
+          onselect: (next: string) => {
+            if (!fixture.multiple) return void chip.update({ value: next });
+            values = values.includes(next) ? values.filter((v) => v !== next) : [...values, next];
+            chip.update({ values });
+          },
+        });
+      });
+    }, fixtures);
+  }
+
+  const chipWidth = async (page: Page, i: number) =>
+    (await page.locator(`#chip-${i} .kit-typeahead`).boundingBox())!.width;
+
+  // The label cell is the widest label's text plus the --space-2 slack.
+  async function expectCellFits(page: Page, i: number, widest: string): Promise<void> {
+    const { cell, text, slack } = await page.evaluate(
+      ({ i, widest }) => {
+        const cell = document.querySelector(`#chip-${i} .kit-typeahead__value-text`)!;
+        const probe = document.createElement("span");
+        probe.textContent = widest;
+        probe.style.cssText = "position:absolute;white-space:nowrap";
+        cell.append(probe);
+        const text = probe.getBoundingClientRect().width;
+        probe.remove();
+        const slack = parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--space-2"),
+        );
+        return { cell: cell.getBoundingClientRect().width, text, slack };
+      },
+      { i, widest },
+    );
+    expect(cell).toBeCloseTo(text + slack, 0);
+  }
+
+  test("a chip is as wide as its widest label's real text", async ({ page }) => {
+    // Four W's are wider than eight i's in any proportional font; a reserve
+    // counted in characters gets this backwards.
+    await mountChips(page, [
+      { labels: ["WWWW"], fallbackLabel: "" },
+      { labels: ["iiiiiiii"], fallbackLabel: "" },
+    ]);
+    expect(await chipWidth(page, 0)).toBeGreaterThan(await chipWidth(page, 1));
+
+    await expectCellFits(page, 0, "WWWW");
+  });
+
+  test("a chip keeps its width when chosen and while open, and its list matches it", async ({
+    page,
+  }) => {
+    await mountChips(page, [{ labels: ["web", "api", "docs-site"], fallbackLabel: "All" }]);
+    await expectCellFits(page, 0, "docs-site");
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0: All" }).click();
+    const panel = page.locator(".kit-typeahead__panel");
+    await expect(panel).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+    expect((await panel.boundingBox())!.width).toBeCloseTo(closed, 0);
+    await page.getByRole("option", { name: "docs-site", exact: true }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole("button", { name: "Chip 0: docs-site" })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("a short wide label among many longer narrow ones sets the width", async ({ page }) => {
+    // Six W's are wider than any of these labels, though each has more
+    // characters, so picking sizers by character count drops it.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 24 }, (_, i) => `ill-${"i".repeat(4 + (i % 4))}-${i}`);
+    labels.splice(12, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    await expectCellFits(page, 0, wide);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("option", { name: wide, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${wide}` })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  // A long list keeps at most its 32 widest trigger labels and 32 widest
+  // rows as sizers, plus the fixed fallback, clear, and multiple-choice
+  // labels.
+  const sizerCount = (page: Page, i: number) =>
+    page.locator(`#chip-${i} .kit-typeahead__sizer`).count();
+
+  test("a very long list sizes from a few of its widest labels", async ({ page }) => {
+    const widestLabel = "project-with-the-longest-name";
+    const labels = Array.from({ length: 3000 }, (_, i) => `project-${i}`);
+    labels.splice(1500, 0, widestLabel);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expectCellFits(page, 0, widestLabel);
+  });
+
+  test("a very long list keeps a short run of wide capitals that outgrows longer labels", async ({
+    page,
+  }) => {
+    // Twelve narrow letters each, so every one has twice the characters of
+    // the six W's and is still narrower.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 3000 }, (_, i) =>
+      i.toString(2).padStart(12, "0").replaceAll("0", "i").replaceAll("1", "l"),
+    );
+    labels.splice(2000, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expectCellFits(page, 0, wide);
+  });
+
+  test("a very long proportional list keeps a short label wider than every longer one", async ({
+    page,
+  }) => {
+    // Each Q is wider than a digit, so seven of them outgrow every
+    // eight-digit label, though they have fewer characters and no letter a
+    // per-character estimate would count wide.
+    const wide = "QQQQQQQ";
+    const labels = Array.from({ length: 40 }, (_, i) => String(10_000_000 + i));
+    labels.splice(20, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:Arial" }]);
+    await expectCellFits(page, 0, wide);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("combobox").fill("Q");
+    await page.getByRole("option", { name: wide, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${wide}` })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("a very long monospace list keeps a long narrow label that outgrows wider-looking ones", async ({
+    page,
+  }) => {
+    // In a monospace font every character is as wide as any other, so the
+    // eighteen narrow letters outgrow each nine-character label, though
+    // weighted per letter, every one of those looks wider.
+    const narrow = "ill".repeat(6);
+    const labels = Array.from({ length: 3000 }, (_, i) => `WWWWW${String(i).padStart(4, "0")}`);
+    labels.splice(1000, 0, narrow);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:monospace" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expectCellFits(page, 0, narrow);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("combobox").fill(narrow);
+    await page.getByRole("option", { name: narrow, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${narrow}` })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("a very long list re-ranks its labels when the font family changes without a font load", async ({
+    page,
+  }) => {
+    // In monospace the eight-digit labels are widest, so the six W's are
+    // left out; in Arial the W's are widest. No font loads between the two.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 3000 }, (_, i) => String(10_000_000 + i));
+    labels.splice(1500, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:monospace" }]);
+    await page.evaluate(() => {
+      document.getElementById("chip-0")!.style.fontFamily = "Arial";
+    });
+    await expect.poll(() => sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expect
+      .poll(async () => {
+        try {
+          await expectCellFits(page, 0, wide);
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .toBe(true);
+  });
+
+  test("a multiple-choice list fits its widest row beside the check column", async ({ page }) => {
+    const labels = ["web", "WWWWWWWWWW", "api"];
+    await mountChips(page, [{ labels, fallbackLabel: "", multiple: true }]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    for (const label of labels) {
+      const option = page.getByRole("option", { name: label, exact: true });
+      const fits = await option
+        .locator(".kit-typeahead__option-label")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth);
+      expect(fits, label).toBe(true);
+    }
+  });
+
+  test("a row whose label or meta outgrows every trigger label fits the list", async ({ page }) => {
+    // The trigger shows only "B" or "C", so measuring trigger text alone
+    // opens a list too narrow for these rows. Each chip has one wide part,
+    // so the meta chip fits only if the meta is measured.
+    await mountChips(page, [
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "web" },
+          { name: "b", label: "WWWWWWWWWWWW", displayLabel: "B" },
+        ],
+        fallbackLabel: "",
+      },
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "web" },
+          { name: "c", label: "api", displayLabel: "C", meta: "WWWWWWWWWW" },
+        ],
+        fallbackLabel: "",
+      },
+    ]);
+    for (const i of [0, 1]) {
+      await page.getByRole("button", { name: `Chip ${i}` }).click();
+      await expectRowsFit(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    }
+  });
+
+  async function expectRowsFit(page: Page): Promise<void> {
+    const rows = page.locator(".kit-typeahead__option");
+    await expect(rows.first()).toBeVisible();
+    const fit = await rows.evaluateAll((els) =>
+      els.flatMap((row) => {
+        const rowBox = row.getBoundingClientRect();
+        return [
+          ...row.querySelectorAll(".kit-typeahead__option-label, .kit-typeahead__option-meta"),
+        ].map((el) => ({
+          text: el.textContent!.trim(),
+          fits:
+            el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= rowBox.right,
+        }));
+      }),
+    );
+    expect(fit.length).toBeGreaterThan(0);
+    for (const part of fit) expect(part.fits, part.text).toBe(true);
+  }
+
+  test("reopening a chip whose custom label outgrows every option keeps its width", async ({
+    page,
+  }) => {
+    await mountChips(page, [
+      { labels: ["web", "api"], value: "a-much-longer-custom-value", allowCustom: true },
+    ]);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0: a-much-longer-custom-value" }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("the list fits its widest row when the control uses smaller type", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["web", "a-rather-long-project-name-here", "api"],
+        fallbackLabel: "",
+        style: "--typeahead-control-font-size:8px",
+      },
+    ]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await expectRowsFit(page);
+  });
+
+  test("group and nested rows fit their text beside the disclosure and indent", async ({
+    page,
+  }) => {
+    // A group's chevron, and a leaf's indent two levels down, each add more
+    // than the trigger's own padding and chevron leave spare. Each has its
+    // own chip, so a wide group can't size the list for a broken indent.
+    const wide = "W".repeat(24);
+    await mountChips(page, [
+      {
+        labels: [],
+        options: [{ name: "group", label: wide, children: [{ name: "a", label: "a" }] }],
+        fallbackLabel: "",
+      },
+      {
+        labels: [],
+        options: [
+          {
+            name: "root",
+            label: "root",
+            children: [{ name: "b", label: "b", children: [{ name: "leaf", label: wide }] }],
+          },
+        ],
+        fallbackLabel: "",
+      },
+    ]);
+    for (const i of [0, 1]) {
+      await page.getByRole("button", { name: `Chip ${i}` }).click();
+      await expectRowsFit(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    }
+  });
+});

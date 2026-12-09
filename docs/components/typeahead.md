@@ -4,11 +4,23 @@ Filterable select: the closed state is a trigger button. Typing while it has foc
 opens the search with the typed character. Clicking, Enter, Space, Arrow Down, or Arrow Up opens an empty
 search input with a match-highlighted option list. The input covers the
 trigger and takes its exact size, so opening never moves anything beside the
-control. Like a native select, the built-in trigger reserves room for its
-longest option label, counted in M's (the widest letter) plus a little
-padding, so choosing never resizes it either. `--typeahead-max-width` still
-caps it; a longer label ellipsizes, and the open list can be wider than the
-field. A `remote` list changes with each query, so it cannot reserve its labels.
+control. Like a native select, the built-in trigger is as wide as its
+widest option label in real text, plus a little padding, so choosing never
+resizes it either: hidden copies of every trigger label, each option's
+list row (drawn in the row's type with its label, any meta, and a group's
+chevron and indent), and the fallback, clear, and
+multiple-choice labels sit under the shown label and the browser measures
+them. A list of more than 32 options measures each label and row once in the
+fonts its copies use and keeps copies of only the 32 widest of each, so a very
+long list stays cheap to render and still fits its widest label in any font. The trigger already holds the icon column, and in `multiple` mode the
+copies also leave room for the check column, so the open list, which matches
+the chip's width, fits its widest row. The default floor is 180px; set
+`--typeahead-min-width: 0` for a chip that fits its labels, and
+`--typeahead-max-width` caps it, ellipsizing a longer label. Nested rows'
+indent isn't measured, so a deep tree can set `--typeahead-min-width` or
+`--typeahead-panel-min-width`. For a filter
+chip whose search replaces the chip, use the built-in trigger with
+`triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its labels.
 While the list is open, the trigger keeps the label it had when it opened,
 so no choice resizes the field; after the list closes, a remote label can.
 No width is pinned while open, so the field still follows its container and
