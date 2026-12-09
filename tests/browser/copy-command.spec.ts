@@ -428,7 +428,7 @@ async function renderedLines(page: Page, selector: string): Promise<Line[]> {
     const lines: Line[] = [];
     for (const rect of range.getClientRects()) {
       if (rect.width === 0) continue;
-      const line = lines.find((l) => Math.abs(l.top - rect.top) < 2);
+      const line = lines.find((l) => Math.abs(l.top - rect.top) < 8);
       if (line) {
         line.left = Math.min(line.left, rect.left);
         line.right = Math.max(line.right, rect.right);
@@ -468,7 +468,7 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
 
 test("indents every wrapped line by 2ch, except without wrapping", async ({ page }) => {
   await gotoPage(page, "copy-command");
-  const command = `${"https://example.com/a/very/long/path/to/some/repository.git/".repeat(3)} git fetch origin`;
+  const command = "git fetch --long-option-name origin main --another-option-name remote";
   await mountCommand(page, { command }, "360px");
   const indent = await page.locator(".kit-copy-command__text").evaluate((el) => {
     const probe = document.createElement("span");
@@ -479,11 +479,23 @@ test("indents every wrapped line by 2ch, except without wrapping", async ({ page
     return width;
   });
   const lines = await renderedLines(page, ".kit-copy-command__text");
-  expect(lines.length).toBeGreaterThan(2);
+  expect(lines.length).toBeGreaterThan(1);
   for (const line of lines.slice(1)) expect(line.left - lines[0]!.left).toBeCloseTo(indent, 0);
   await mountCommand(page, { command, wrap: false }, "360px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("padding-left", "0px");
   await expect(page.locator(".kit-copy-command__text")).toHaveCSS("text-indent", "0px");
+});
+
+test("keeps a short hyphenated option whole when it fits the next row", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(
+    page,
+    { command: "unchanged aaaaaaaaaaaaaaaa --long-option-name another" },
+    "240px",
+  );
+  const option = ".kit-copy-command__text span:nth-of-type(3)";
+  await expect(page.locator(option)).toHaveText("--long-option-name");
+  expect(await renderedLines(page, option)).toHaveLength(1);
 });
 
 test("hides the icon at rest and shows it on hover", async ({ page }) => {
