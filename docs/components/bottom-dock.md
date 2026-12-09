@@ -46,14 +46,14 @@ trap focus, lock body scrolling, or listen for Escape.
 ```
 
 The resize handle is the panel's top edge, so the dock draws no top border. Its
-pointer target reaches 2px past each side of the line. Dragging upward or
-pressing ArrowUp increases the dock height; dragging downward or pressing
-ArrowDown decreases it. The component accepts CSS lengths for its initial,
-minimum, and maximum heights, so full-page and container-sized hosts can use the
-same contract. CSS enforces the limits, while `aria-valuenow` reports the
-rendered pixel height. `BottomDock` resolves valid CSS length-percentage
-expressions, including `%`, viewport units, CSS variables, and `calc()`, through
-its live layout box. The resulting minimum and maximum are exposed through
+pointer target reaches 2px past each side of the line. Dragging upward or pressing
+ArrowUp increases the dock height; dragging downward or pressing ArrowDown
+decreases it. The component accepts CSS lengths for its initial, minimum, and
+maximum heights, so full-page and container-sized hosts can use the same
+contract. CSS enforces the limits, while `aria-valuenow` reports the rendered
+pixel height. `BottomDock` resolves valid CSS length-percentage expressions,
+including `%`, viewport units, CSS variables, and `calc()`, through its live
+layout box. The resulting minimum and maximum are exposed through
 `aria-valuemin` and `aria-valuemax`, keeping all separator range values in the
 same pixel unit. Bounds refresh when the props, containing block, viewport, or
 ancestor class/style/theme context changes without requiring the dock itself to

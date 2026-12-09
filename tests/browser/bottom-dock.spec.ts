@@ -110,8 +110,7 @@ test("accepts a grab up to 2px above the dock's top line", async ({ page }) => {
   const x = box.x + box.width / 2;
   const y = box.y - 2;
 
-  // The dock clips its content, so a clip without room for the handle's reach
-  // would hide the grab area above the line.
+  // Any clip on the dock section would cut off the grab area above the line.
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y - 40);
