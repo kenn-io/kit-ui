@@ -193,11 +193,12 @@
 ></button>
 
 <style>
-  /* Every split in every app reserves the same slot: --split-handle-size from
-     brand.json. There is deliberately no class prop, and the thickness is
-     !important, so a consumer cannot restyle one handle; kit-ui-check's
-     split-handle-override rule rejects the attempt. Consumers only place the
-     handle (display, position, z-index). */
+  /* Every split in every app takes the same 1px of layout: --split-handle-size
+     from brand.json, so the panes on both sides touch the line. There is
+     deliberately no class prop, and the thickness is !important, so a consumer
+     cannot restyle one handle; kit-ui-check's split-handle-override rule
+     rejects the attempt. Consumers only place the handle (display, position,
+     z-index). */
   .kit-split-resize-handle {
     --press-transform: none;
 
@@ -211,9 +212,10 @@
     flex: none;
   }
 
-  /* The visible divider sits inside the 4px slot: a 1px hairline at rest,
-     widening to a 2px muted tint on hover and 2px --accent-blue only while
-     dragging or keyboard-focused. */
+  /* The handle's box is the visible divider: a 1px hairline at rest, widening
+     to a 2px muted tint on hover and 2px --accent-blue only while dragging or
+     keyboard-focused. The extra pixel spills into the pane on the side `edge`
+     names (below, for a vertical handle). */
   .kit-split-resize-handle::before {
     content: "";
     position: absolute;
@@ -222,7 +224,7 @@
     transition: background var(--transition-fast) ease;
   }
 
-  /* A thin line is hard to grab. Extend the pointer target 2px past both
+  /* A 1px line is hard to grab. Extend the pointer target 2px past both
      edges with a transparent pseudo-element; it hit-tests as the button but
      paints nothing, so the visible line stays slim. */
   .kit-split-resize-handle::after {
@@ -257,7 +259,7 @@
   .kit-split-resize-handle--vertical::before {
     left: 0;
     right: 0;
-    top: 2px;
+    top: 0;
     height: 1px;
   }
 
@@ -284,7 +286,6 @@
   .kit-split-resize-handle--vertical:hover:not(:disabled)::before,
   .kit-split-resize-handle--vertical:focus-visible::before,
   .kit-split-resize-handle--vertical.kit-split-resize-handle--dragging::before {
-    top: 1px;
     height: 2px;
   }
 
@@ -294,13 +295,8 @@
   }
 
   /* A table column's edge is a hairline next to the cell borders, not a
-   * pane divider. The pointer target still reaches 4px past each side. */
-  .kit-split-resize-handle--horizontal.kit-split-resize-handle--column {
-    width: 1px !important;
-    min-width: 1px !important;
-    max-width: 1px !important;
-  }
-
+   * pane divider: it never widens, and its pointer target reaches 4px past
+   * each side. */
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--column::before,
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--column:hover:not(:disabled)::before,
   .kit-split-resize-handle--horizontal.kit-split-resize-handle--column:focus-visible::before,

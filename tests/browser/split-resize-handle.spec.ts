@@ -1,6 +1,31 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
+test("lets the panes on both sides touch the 1px line", async ({ page }) => {
+  await gotoPage(page, "split-resize");
+
+  // Each demo host holds a pane, the handle, and a pane, in that order.
+  const children = (testId: string) =>
+    page.getByTestId(testId).evaluate((host) =>
+      [...host.children].map((child) => {
+        const { x, y, width, height } = child.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+
+  const [left, hHandle, right] = await children("horizontal-split");
+  if (!left || !hHandle || !right) throw new Error("Horizontal split is missing a child");
+  expect(hHandle.width).toBe(1);
+  expect(hHandle.x).toBe(left.x + left.width);
+  expect(right.x).toBe(hHandle.x + hHandle.width);
+
+  const [top, vHandle, bottom] = await children("vertical-split");
+  if (!top || !vHandle || !bottom) throw new Error("Vertical split is missing a child");
+  expect(vHandle.height).toBe(1);
+  expect(vHandle.y).toBe(top.y + top.height);
+  expect(bottom.y).toBe(vHandle.y + vHandle.height);
+});
+
 test("resizes horizontal and vertical panes on their active axes", async ({ page }) => {
   await gotoPage(page, "split-resize");
 
@@ -164,8 +189,8 @@ test("draws every handle at the shared thickness, whatever an app stylesheet say
 
   const horizontal = page.getByRole("separator", { name: "Resize left pane" });
   const vertical = page.getByRole("separator", { name: "Resize top pane" });
-  await expect(horizontal).toHaveCSS("width", "4px");
-  await expect(vertical).toHaveCSS("height", "4px");
+  await expect(horizontal).toHaveCSS("width", "1px");
+  await expect(vertical).toHaveCSS("height", "1px");
 });
 
 test("accepts a grab just outside the visible line", async ({ page }) => {
@@ -213,14 +238,11 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
       };
     });
 
-  // Resting pane handles stay transparent on their 4px box and draw a 1px hairline.
+  // Resting pane handles stay transparent on their 1px box and draw a 1px hairline.
   const hRest = await lineStyle(horizontal);
   expect(hRest.hostBg).toBe("rgba(0, 0, 0, 0)");
   expect(hRest.width).toBe("1px");
-  expect(hRest.left).toBe("0px");
   expect(hRest.bg).not.toBe(hRest.accent);
-  const endRest = await lineStyle(end);
-  expect(parseFloat(endRest.left) + parseFloat(endRest.width)).toBe(parseFloat(endRest.slot));
 
   const vRest = await lineStyle(vertical);
   expect(vRest.hostBg).toBe("rgba(0, 0, 0, 0)");
@@ -242,23 +264,25 @@ test("draws a 1px resting hairline that widens to a muted 2px hover and 2px acce
   expect(hHover.bg).not.toBe(hRest.bg);
   expect(hHover.bg).not.toBe(hHover.accent);
 
-  // Dragging promotes the 2px line to full --accent-blue while keeping the 4px box.
+  // Dragging promotes the 2px line to full --accent-blue while keeping the 1px box.
   await page.mouse.down();
   await expect.poll(async () => (await lineStyle(horizontal)).bg).toBe(hHover.accent);
   expect((await lineStyle(horizontal)).width).toBe("2px");
-  await expect(horizontal).toHaveCSS("width", "4px");
+  await expect(horizontal).toHaveCSS("width", "1px");
   await page.mouse.up();
   await end.hover();
   await expect.poll(async () => (await lineStyle(end)).width).toBe("2px");
   const endHover = await lineStyle(end);
   expect(parseFloat(endHover.left) + parseFloat(endHover.width)).toBe(parseFloat(endHover.slot));
 
+  // Under RTL the 2px hover line spills the other way: a start handle's line
+  // begins 1px left of its 1px box, an end handle's at the box's left edge.
   await page.mouse.move(0, 0);
   await page.evaluate(() => {
     document.documentElement.dir = "rtl";
   });
-  const startLine = await lineStyle(horizontal);
-  const endLine = await lineStyle(end);
-  expect(parseFloat(startLine.left) + parseFloat(startLine.width)).toBe(parseFloat(startLine.slot));
-  expect(endLine.left).toBe("0px");
+  await horizontal.hover();
+  await expect.poll(async () => (await lineStyle(horizontal)).left).toBe("-1px");
+  await end.hover();
+  await expect.poll(async () => (await lineStyle(end)).left).toBe("0px");
 });

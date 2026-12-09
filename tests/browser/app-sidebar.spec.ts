@@ -844,8 +844,11 @@ test("the edge stops at the narrowest width that shows all the text", async ({ p
   // a word would no longer fit, then stays put however far the pointer goes.
   await dragEdgeTo(page, 240);
   let fullAt = 240;
+  const edgeBox = await edge(page).boundingBox();
+  if (!edgeBox) throw new Error("sidebar edge not laid out");
+  const half = edgeBox.width / 2;
   for (let x = 239; x > 56; x -= 1) {
-    await page.mouse.move(x - 2, 400);
+    await page.mouse.move(x - half, 400);
     const width = await sidebarWidth(page);
     if (width !== x) break;
     fullAt = x;
