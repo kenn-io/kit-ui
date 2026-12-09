@@ -1123,13 +1123,13 @@ test.describe("trigger button the app renders", () => {
 // list opens at the trigger's width. Each case mounts its own Typeaheads in a
 // shrink-to-fit row with no width floor, so only the labels size them.
 test.describe("width from the labels", () => {
-  type Fixture = { labels: string[]; value?: string; fallbackLabel?: string };
+  type Fixture = { labels: string[]; value?: string; fallbackLabel?: string; multiple?: boolean };
 
   async function mountChips(page: Page, fixtures: Fixture[]): Promise<void> {
     await gotoPage(page, "typeahead");
     await page.evaluate(async (fixtures) => {
-      const [{ mount }, { default: Typeahead }] = await Promise.all([
-        import("/node_modules/.vite/deps/svelte.js"),
+      const [{ mountReactive }, { default: Typeahead }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
         import("/src/lib/components/Typeahead.svelte"),
       ]);
       document.body.replaceChildren();
@@ -1138,19 +1138,18 @@ test.describe("width from the labels", () => {
         target.id = `chip-${i}`;
         target.style.cssText = `position:absolute;left:40px;top:${40 + i * 60}px;display:flex;--typeahead-min-width:0;--typeahead-max-width:none`;
         document.body.append(target);
-        let value = fixture.value ?? "";
-        mount(Typeahead, {
-          target,
-          props: {
-            options: fixture.labels.map((label) => ({ name: label, label })),
-            get value() {
-              return value;
-            },
-            fallbackLabel: fixture.fallbackLabel ?? "Any",
-            placeholder: `Chip ${i}`,
-            onselect: (next: string) => {
-              value = next;
-            },
+        let values: string[] = [];
+        const chip = mountReactive(Typeahead, target, {
+          options: fixture.labels.map((label) => ({ name: label, label })),
+          value: fixture.value ?? "",
+          multiple: fixture.multiple ?? false,
+          values,
+          fallbackLabel: fixture.fallbackLabel ?? "Any",
+          placeholder: `Chip ${i}`,
+          onselect: (next: string) => {
+            if (!fixture.multiple) return void chip.update({ value: next });
+            values = values.includes(next) ? values.filter((v) => v !== next) : [...values, next];
+            chip.update({ values });
           },
         });
       });
@@ -1206,6 +1205,7 @@ test.describe("width from the labels", () => {
     expect((await panel.boundingBox())!.width).toBeCloseTo(closed, 0);
     await page.getByRole("option", { name: "docs-site", exact: true }).click();
     await expect(panel).toBeHidden();
+    await expect(page.getByRole("button", { name: "Chip 0: docs-site" })).toBeVisible();
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
@@ -1221,6 +1221,20 @@ test.describe("width from the labels", () => {
     await page.getByRole("button", { name: "Chip 0" }).click();
     await page.getByRole("option", { name: wide, exact: true }).click();
     await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${wide}` })).toBeVisible();
     expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("a multiple-choice list fits its widest row beside the check column", async ({ page }) => {
+    const labels = ["web", "WWWWWWWWWW", "api"];
+    await mountChips(page, [{ labels, fallbackLabel: "", multiple: true }]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    for (const label of labels) {
+      const option = page.getByRole("option", { name: label, exact: true });
+      const fits = await option
+        .locator(".kit-typeahead__option-label")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth);
+      expect(fits, label).toBe(true);
+    }
   });
 });

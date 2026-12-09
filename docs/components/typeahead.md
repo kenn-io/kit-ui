@@ -10,7 +10,8 @@ resizes it either: hidden copies of every label, the fallback, clear, and
 multiple-choice labels sit under the shown label and the browser measures
 them. The open list matches the chip's width. The default floor is 180px;
 set `--typeahead-min-width: 0` for a chip that fits its labels, and
-`--typeahead-max-width` caps it, ellipsizing a longer label. The hidden
+`--typeahead-max-width` caps it, ellipsizing a longer label. In `multiple`
+mode they also leave room for the list's check column. Otherwise the hidden
 copies measure label text only, so options with meta, icons, or nesting can
 set `--typeahead-min-width` or `--typeahead-panel-min-width`. For a filter
 chip whose search replaces the chip, use the built-in trigger with

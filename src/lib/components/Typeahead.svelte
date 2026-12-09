@@ -692,7 +692,7 @@
             {#if selectedOption}{@render icon(selectedOption)}{/if}
           </span>
         {/if}
-        <span class="kit-typeahead__value-text">
+        <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
           <span class="kit-typeahead__value-label">{triggerLabel}</span>
           {#each sizerLabels as label (label)}
             <span class="kit-typeahead__sizer" aria-hidden="true">{label}</span>
@@ -939,6 +939,12 @@
     height: 0;
     padding-inline-end: var(--space-2);
     visibility: hidden;
+  }
+
+  /* A multiple-choice row also carries the check column and its gap, so the
+     chip, and the list at its width, keeps room for them. */
+  .kit-typeahead__value-text--check .kit-typeahead__sizer {
+    padding-inline-end: calc(var(--space-2) + 12px + 6px);
   }
 
   .kit-typeahead__prefix {
