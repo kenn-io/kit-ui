@@ -312,29 +312,39 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
-  // Hidden copies of every label the built-in trigger can show sit in the
-  // label's grid cell, so the trigger is as wide as its widest choice in
-  // real text, as a native select is, and choosing never resizes it. A
-  // remote list changes with every query, so only the fixed labels count
-  // there; the frozen open label covers the rest.
+  // Hidden sizers sit in the label's grid cell: every label the built-in
+  // trigger can show, plus each option's list row (its label and any meta;
+  // the trigger already reserves the icon column). The trigger is as wide as
+  // the widest in real text, as a native select is, so choosing never
+  // resizes it and the list, opened at its width, fits every row. A remote
+  // list changes with every query, so only the fixed labels count there; the
+  // frozen open label covers the rest.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
-  const sizerLabels = $derived.by(() => {
+  const sizers = $derived.by(() => {
     if (trigger) return [];
-    const labels: string[] = [];
+    const found = new Map<string, { label: string; meta?: string }>();
+    const add = (label: string | undefined, meta?: string) => {
+      if (label || meta)
+        found.set(`${label ?? ""}\u0000${meta ?? ""}`, { label: label ?? "", meta });
+    };
     let count = 0;
     const walk = (opts: TypeaheadOption[]) => {
       for (const option of opts) {
         count += 1;
-        if (!remote) labels.push(option.displayLabel ?? option.label);
+        if (!remote) {
+          add(option.displayLabel ?? option.label);
+          add(option.label, option.meta);
+        }
         if (option.children) walk(option.children);
       }
     };
     walk(options);
     // fallbackLabel is typed as required, but some callers leave it out.
-    labels.push(fallbackLabel, openLabel ?? "");
-    if (multiple) labels.push(multipleLabel.replace("{count}", String(Math.max(count, 2))));
-    if (allowClear) labels.push(clearLabel);
-    return [...new Set(labels.filter((label) => !!label))];
+    add(fallbackLabel);
+    add(openLabel);
+    if (multiple) add(multipleLabel.replace("{count}", String(Math.max(count, 2))));
+    if (allowClear) add(clearLabel);
+    return [...found];
   });
 
   // The closed trigger's accessible name carries the current selection, so a
@@ -694,8 +704,12 @@
         {/if}
         <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
           <span class="kit-typeahead__value-label">{triggerLabel}</span>
-          {#each sizerLabels as label (label)}
-            <span class="kit-typeahead__sizer" aria-hidden="true">{label}</span>
+          {#each sizers as [key, sizer] (key)}
+            <span class="kit-typeahead__sizer" aria-hidden="true"
+              >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
+                  >{sizer.meta}</span
+                >{/if}</span
+            >
           {/each}
         </span>
       </span>
@@ -939,6 +953,11 @@
     height: 0;
     padding-inline-end: var(--space-2);
     visibility: hidden;
+  }
+
+  /* A row's meta follows its label after the row's gap. */
+  .kit-typeahead__sizer-meta {
+    margin-inline-start: 6px;
   }
 
   /* A multiple-choice row also carries the check column and its gap, so the

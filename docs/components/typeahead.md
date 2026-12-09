@@ -6,14 +6,16 @@ search input with a match-highlighted option list. The input covers the
 trigger and takes its exact size, so opening never moves anything beside the
 control. Like a native select, the built-in trigger is as wide as its
 widest option label in real text, plus a little padding, so choosing never
-resizes it either: hidden copies of every label, the fallback, clear, and
+resizes it either: hidden copies of every trigger label, each option's
+list row (its label and any meta), and the fallback, clear, and
 multiple-choice labels sit under the shown label and the browser measures
-them. The open list matches the chip's width. The default floor is 180px;
-set `--typeahead-min-width: 0` for a chip that fits its labels, and
-`--typeahead-max-width` caps it, ellipsizing a longer label. In `multiple`
-mode they also leave room for the list's check column. Otherwise the hidden
-copies measure label text only, so options with meta, icons, or nesting can
-set `--typeahead-min-width` or `--typeahead-panel-min-width`. For a filter
+them. The trigger already holds the icon column, and in `multiple` mode the
+copies also leave room for the check column, so the open list, which matches
+the chip's width, fits its widest row. The default floor is 180px; set
+`--typeahead-min-width: 0` for a chip that fits its labels, and
+`--typeahead-max-width` caps it, ellipsizing a longer label. Nested rows'
+indent isn't measured, so a deep tree can set `--typeahead-min-width` or
+`--typeahead-panel-min-width`. For a filter
 chip whose search replaces the chip, use the built-in trigger with
 `triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its labels.
 While the list is open, the trigger keeps the label it had when it opened,

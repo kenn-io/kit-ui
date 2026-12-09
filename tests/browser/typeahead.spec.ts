@@ -1123,7 +1123,13 @@ test.describe("trigger button the app renders", () => {
 // list opens at the trigger's width. Each case mounts its own Typeaheads in a
 // shrink-to-fit row with no width floor, so only the labels size them.
 test.describe("width from the labels", () => {
-  type Fixture = { labels: string[]; value?: string; fallbackLabel?: string; multiple?: boolean };
+  type Fixture = {
+    labels: string[];
+    options?: { name: string; label: string; displayLabel?: string; meta?: string }[];
+    value?: string;
+    fallbackLabel?: string;
+    multiple?: boolean;
+  };
 
   async function mountChips(page: Page, fixtures: Fixture[]): Promise<void> {
     await gotoPage(page, "typeahead");
@@ -1140,7 +1146,7 @@ test.describe("width from the labels", () => {
         document.body.append(target);
         let values: string[] = [];
         const chip = mountReactive(Typeahead, target, {
-          options: fixture.labels.map((label) => ({ name: label, label })),
+          options: fixture.options ?? fixture.labels.map((label) => ({ name: label, label })),
           value: fixture.value ?? "",
           multiple: fixture.multiple ?? false,
           values,
@@ -1235,6 +1241,34 @@ test.describe("width from the labels", () => {
         .locator(".kit-typeahead__option-label")
         .evaluate((el) => el.scrollWidth <= el.clientWidth);
       expect(fits, label).toBe(true);
+    }
+  });
+
+  test("a row whose label or meta outgrows every trigger label fits the list", async ({ page }) => {
+    // The trigger shows only "B" and "C", so measuring trigger text alone
+    // opens a list too narrow for these rows.
+    const options = [
+      { name: "a", label: "web" },
+      { name: "b", label: "WWWWWWWWWWWW", displayLabel: "B" },
+      { name: "c", label: "api", displayLabel: "C", meta: "WWWWWWWWWW" },
+    ];
+    await mountChips(page, [{ labels: [], options, fallbackLabel: "" }]);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const rows = await page.locator(".kit-typeahead__option").all();
+    expect(rows).toHaveLength(options.length);
+    for (const option of rows) {
+      const fit = await option.evaluate((row) => {
+        const rowBox = row.getBoundingClientRect();
+        return [
+          ...row.querySelectorAll(".kit-typeahead__option-label, .kit-typeahead__option-meta"),
+        ].map((el) => ({
+          text: el.textContent,
+          fits:
+            el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= rowBox.right,
+        }));
+      });
+      for (const part of fit) expect(part.fits, part.text!).toBe(true);
     }
   });
 });
