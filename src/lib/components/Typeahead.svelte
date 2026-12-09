@@ -6,6 +6,42 @@
   } from "./typeahead.js";
 
   export type { TypeaheadInputAttributes, TypeaheadOption, TypeaheadTriggerProps };
+
+  // A list longer than this sizes the trigger from this many of its widest
+  // labels and rows rather than all of them.
+  const SIZER_CAP = 32;
+  const NARROW = new Set("iljtfI1.,:;'!| ");
+  const WIDE = new Set("mwMW@");
+
+  // A label's width in average characters: narrow letters count half, wide
+  // ones half again, so a short run of capitals still outranks a longer
+  // narrow label.
+  function estimateWidth(text: string | undefined): number {
+    let width = 0;
+    for (const char of text ?? "") width += NARROW.has(char) ? 0.5 : WIDE.has(char) ? 1.5 : 1;
+    return width;
+  }
+
+  // A list row adds its meta after a gap, an indent per level, and a group's
+  // chevron.
+  function estimateRowWidth(sizer: {
+    label: string;
+    meta?: string;
+    row: { depth: number; group: boolean };
+  }): number {
+    const { label, meta, row } = sizer;
+    return (
+      estimateWidth(label) +
+      (meta ? 1 + estimateWidth(meta) : 0) +
+      row.depth * 3 +
+      (row.group ? 2 : 0)
+    );
+  }
+
+  function widest<T>(candidates: [number, T][]): [number, T][] {
+    if (candidates.length <= SIZER_CAP) return candidates;
+    return candidates.sort((a, b) => b[0] - a[0]).slice(0, SIZER_CAP);
+  }
 </script>
 
 <script lang="ts">
@@ -317,32 +353,40 @@
   // with its label, any meta, and a group's chevron and indent (the trigger
   // already reserves the icon column). The trigger is as wide as the widest,
   // as a native select is, so choosing never resizes it and the list, opened
-  // at its width, fits every row. A remote list changes with every query, so
+  // at its width, fits every row. A long list keeps only the labels and rows
+  // that look widest by a per-character estimate, so a few thousand options
+  // don't each add hidden nodes. A remote list changes with every query, so
   // only the fixed labels count there; a wider shown label, such as a remote
   // or custom one, holds its own width open and closed.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const found = new Map<string, Sizer>();
-    const add = (sizer: Sizer) => {
-      if (!sizer.label && !sizer.meta) return;
-      const { label, meta, row } = sizer;
-      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
-    };
+    const labels: [number, Sizer][] = [];
+    const rows: [number, Sizer][] = [];
     let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
         count += 1;
         const group = option.children !== undefined;
         if (!remote) {
-          add({ label: option.displayLabel ?? option.label });
-          add({ label: option.label, meta: option.meta, row: { depth, group } });
+          const label = option.displayLabel ?? option.label;
+          labels.push([estimateWidth(label), { label }]);
+          const row = { label: option.label, meta: option.meta, row: { depth, group } };
+          rows.push([estimateRowWidth(row), row]);
         }
         if (option.children) walk(option.children, depth + 1);
       }
     };
     walk(options, 0);
+    const found = new Map<string, Sizer>();
+    const add = (sizer: Sizer) => {
+      if (!sizer.label && !sizer.meta) return;
+      const { label, meta, row } = sizer;
+      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
+    };
+    for (const [, sizer] of widest(labels)) add(sizer);
+    for (const [, sizer] of widest(rows)) add(sizer);
     // fallbackLabel is typed as required, but some callers leave it out.
     add({ label: fallbackLabel });
     if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });

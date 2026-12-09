@@ -10,7 +10,8 @@ resizes it either: hidden copies of every trigger label, each option's
 list row (drawn in the row's type with its label, any meta, and a group's
 chevron and indent), and the fallback, clear, and
 multiple-choice labels sit under the shown label and the browser measures
-them. The trigger already holds the icon column, and in `multiple` mode the
+them. A list of more than 32 options sizes from its widest labels and rows by
+a per-character estimate, so a very long list stays cheap to render. The trigger already holds the icon column, and in `multiple` mode the
 copies also leave room for the check column, so the open list, which matches
 the chip's width, fits its widest row. The default floor is 180px; set
 `--typeahead-min-width: 0` for a chip that fits its labels, and

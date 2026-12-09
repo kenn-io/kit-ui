@@ -1241,6 +1241,35 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
+  // A long list keeps at most 32 trigger labels and 32 rows as sizers, plus
+  // the fixed fallback, clear, and multiple-choice labels.
+  const sizerCount = (page: Page, i: number) =>
+    page.locator(`#chip-${i} .kit-typeahead__sizer`).count();
+
+  test("a very long list sizes from a few of its widest labels", async ({ page }) => {
+    const widestLabel = "project-with-the-longest-name";
+    const labels = Array.from({ length: 3000 }, (_, i) => `project-${i}`);
+    labels.splice(1500, 0, widestLabel);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(64);
+    await expectCellFits(page, 0, widestLabel);
+  });
+
+  test("a very long list keeps a short run of wide capitals that outgrows longer labels", async ({
+    page,
+  }) => {
+    // Twelve narrow letters each, so every one has twice the characters of
+    // the six W's and is still narrower.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 3000 }, (_, i) =>
+      i.toString(2).padStart(12, "0").replaceAll("0", "i").replaceAll("1", "l"),
+    );
+    labels.splice(2000, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(64);
+    await expectCellFits(page, 0, wide);
+  });
+
   test("a multiple-choice list fits its widest row beside the check column", async ({ page }) => {
     const labels = ["web", "WWWWWWWWWW", "api"];
     await mountChips(page, [{ labels, fallbackLabel: "", multiple: true }]);
