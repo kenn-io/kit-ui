@@ -355,9 +355,10 @@
   // prefix, so no row adds it. The prefix alone sets a floor so short rows
   // never clip it, the multiple-choice summary shows whole beside it, and a
   // custom or remote value sizes from the prefix plus its own text. The
-  // fallback label sizes it only when the list has no rows; otherwise it
-  // ellipsizes. Without a prefix, every option's label, the fallback, and the
-  // shown label size the trigger too, in its own font.
+  // prefix plus the fallback label is a floor too, so the closed text of an
+  // unselected chip never clips; it never adds to the rows. Without a prefix,
+  // every option's label, the fallback, and the shown label size the trigger
+  // too, in its own font.
   // A custom value is no option row, so it sizes the chip itself. While open,
   // the value the list opened with keeps doing so, whatever is chosen since.
   const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
@@ -480,12 +481,13 @@
     for (const sizer of ranked) add(sizer);
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
     const prefixed = Boolean(triggerPrefix);
-    // A prefixed chip takes its width from its rows; its labels show beside
-    // the prefix, so they size it only where no row does. Without a prefix the
-    // shown label, the fallback, and the summary size it as on any trigger.
+    // A prefixed chip takes its width from its rows, with the prefix and
+    // fallback as a floor; its shown label sizes it only where no row does.
+    // Without a prefix the shown label, the fallback, and the summary size it
+    // as on any trigger.
     if (prefixed) add({ label: "", prefixed });
     // fallbackLabel is typed as required, but some callers leave it out.
-    if (fallbackLabel && (!prefixed || rows.length === 0)) add({ label: fallbackLabel, prefixed });
+    if (fallbackLabel) add({ label: fallbackLabel, prefixed });
     if (multiple) {
       for (const n of prefixed ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
         add({ label: multipleLabel.replace("{count}", String(n)), prefixed });

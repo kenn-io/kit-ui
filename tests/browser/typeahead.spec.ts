@@ -1348,18 +1348,45 @@ test.describe("width from the labels", () => {
     expect(state).toMatchObject({ label: false, prefix: false });
   });
 
-  test("short rows set a prefixed chip's width whatever the fallback says", async ({ page }) => {
+  test("the prefix and fallback are a width floor, never added to the rows", async ({ page }) => {
+    const fallbackLabel = "Every project in every workspace we have";
+    const longRows: Option[] = [
+      { name: "a", label: "a" },
+      {
+        name: "b",
+        label: "a project name much longer than the fallback text and its prefix put together",
+      },
+    ];
     await mountChips(page, [
-      { labels: [], options: shortRows, fallbackLabel: "", triggerPrefix: "Project: " },
+      // Floor reference: no rows, so only prefix + fallback size the chip.
+      { labels: [], options: [], fallbackLabel, triggerPrefix: "Project: " },
+      { labels: [], options: shortRows, fallbackLabel, triggerPrefix: "Project: " },
+      { labels: [], options: longRows, fallbackLabel, triggerPrefix: "Project: " },
+      { labels: [], options: longRows, fallbackLabel: "", triggerPrefix: "Project: " },
+    ]);
+    // Short rows: the chip is exactly as wide as prefix + fallback.
+    expect(Math.abs((await chipWidth(page, 1)) - (await chipWidth(page, 0)))).toBeLessThan(1);
+    // Rows wider than the floor: the chip is as wide as the rows alone.
+    expect(await chipWidth(page, 2)).toBeGreaterThan(await chipWidth(page, 0));
+    expect(Math.abs((await chipWidth(page, 2)) - (await chipWidth(page, 3)))).toBeLessThan(1);
+    // The unselected chip shows its fallback whole beside the prefix.
+    for (const i of [0, 1, 2]) {
+      expect(await clippedText(page, i)).toMatchObject({ label: false, prefix: false });
+    }
+  });
+
+  test("an unselected prefixed filter keeps its fallback whole with short rows", async ({
+    page,
+  }) => {
+    await mountChips(page, [
       {
         labels: [],
         options: shortRows,
-        fallbackLabel: "Every project in every workspace we have",
+        fallbackLabel: "All projects",
         triggerPrefix: "Project: ",
       },
     ]);
-    expect(Math.abs((await chipWidth(page, 0)) - (await chipWidth(page, 1)))).toBeLessThan(1);
-    expect((await clippedText(page, 1)).prefix).toBe(false);
+    expect(await clippedText(page, 0)).toMatchObject({ label: false, prefix: false });
   });
 
   test("a trigger with no prefix shows a chosen label whole under a larger control font", async ({

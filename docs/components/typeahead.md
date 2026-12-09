@@ -12,8 +12,9 @@ the clear row sit beside the shown value and the browser measures them. The
 `triggerPrefix` adds no room beside a row, so a filter chip and its open list,
 which matches the chip's width, have no empty band beside the widest row. The
 prefix alone sets a floor so short rows never clip it, and the multiple-choice
-summary shows whole beside it. The fallback label sizes a prefixed chip only
-when the list has no rows; with rows it ellipsizes. A custom or remote value
+summary shows whole beside it. The prefix plus the fallback label is a floor too, so an unselected chip
+never clips its closed text; it never adds to the rows, and wider rows set the
+width. A custom or remote value
 that is no option sizes from the prefix plus its own text, and an open
 `multiple` control keeps the width of the value it opened with until the list
 closes. A longer chosen value ellipsizes and the prefix stays visible. Without
