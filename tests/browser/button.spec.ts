@@ -415,12 +415,20 @@ test("children that render nothing add no gap beside a label", async ({ page }) 
     mountReactive(Fixture, host, {});
   });
   const widths = await page
-    .locator("[data-false-conditionals] .kit-button")
+    .locator("[data-false-conditionals] [data-beside-label] .kit-button")
     .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
   expect(widths).toHaveLength(2);
   // Without a label wrapper beside them, empty children match main, whose
   // insets differ from a label-only button by under a pixel.
   expect(Math.abs(widths[1]! - widths[0]!)).toBeLessThan(1);
+
+  // Beside a trailing icon or text, empty children add no gap or inset.
+  const trailing = await page
+    .locator("[data-false-conditionals] [data-beside-trailing] .kit-button")
+    .evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().width));
+  expect(trailing).toHaveLength(4);
+  expect(trailing[1]).toBe(trailing[0]);
+  expect(trailing[3]).toBe(trailing[2]);
 });
 
 test.describe("button glyph safety", () => {

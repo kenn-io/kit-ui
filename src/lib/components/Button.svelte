@@ -269,7 +269,8 @@
    * and trailing classes keep text-node trailing content (such as an arrow)
    * from triggering the end inset on the label. */
   .kit-button > :global(svg:first-child),
-  .kit-button > .kit-button__children > .kit-button__children-text > :global(svg:first-child) {
+  .kit-button > .kit-button__children > .kit-button__children-text > :global(svg:first-child),
+  .kit-button > .kit-button__children:has(> .kit-button__children-text:empty) + :global(svg) {
     margin-inline-start: min(
       0px,
       max(var(--kit-button-icon-floor), calc(-1 * var(--kit-button-curve-start)))
@@ -344,6 +345,12 @@
     > .kit-button__children-text {
     display: contents;
     white-space: inherit;
+  }
+
+  /* Children that render nothing leave no flex item, so they add no gap or
+   * inset beside trailing content. */
+  .kit-button__children:has(> .kit-button__children-text:empty) {
+    display: none;
   }
 
   /* Busy: the button keeps its resting box, colors, and focus. The class is
