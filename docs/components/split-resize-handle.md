@@ -27,7 +27,9 @@ Read the token, for example to reserve room for an absolutely positioned
 handle, with `var(--split-handle-size)`.
 
 The handle takes 1px of layout (`--split-handle-size`), so the panes on both
-sides touch its line, and its pointer target reaches 2px past each side. It paints
+sides touch its line, and its pointer target reaches 2px past each side. A parent
+that clips its overflow, such as `BottomDock`, cuts off the reach on that side;
+see [BottomDock](bottom-dock.md) for its inward reach. It paints
 a 1px hairline at rest (`--border-muted`), a 2px muted accent tint on hover, and a
 2px `--accent-blue` line while dragging or keyboard-focused.
 The 2px line spills 1px into the following pane by default. Use `edge="end"`
