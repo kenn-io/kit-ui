@@ -31,7 +31,10 @@ async function mountNestedRepositoryTypeahead(
                 label: "kenn-io",
                 children: [
                   { name: "github.com/kenn-io/forge", label: "Forge" },
-                  { name: "github.com/kenn-io/agentsview", label: "agentsview" },
+                  {
+                    name: "github.com/kenn-io/agentsview",
+                    label: "agentsview",
+                  },
                 ],
               },
             ],
@@ -436,7 +439,9 @@ test("the clear row chooses none in multiple mode", async ({ page }) => {
   await list.getByRole("option", { name: /^docs/ }).click();
   await page.keyboard.press("Escape");
 
-  const trigger = page.getByRole("button", { name: "Filter labels…: 2 selected" });
+  const trigger = page.getByRole("button", {
+    name: "Filter labels…: 2 selected",
+  });
   await trigger.click();
   await list.getByRole("option", { name: "Any label" }).click();
   await expect(page.locator('[data-demo="labels-value"]')).toHaveText("(none)");
@@ -480,7 +485,9 @@ test("a vetoed selection keeps the list open and shows the error row", async ({ 
   // options: they stay selectable so the user can retry, which is where the
   // caller clears the error.
   await expect(page.locator(".kit-typeahead__status--error")).toHaveAttribute("role", "alert");
-  const release = page.locator(".kit-typeahead__option", { hasText: "release" });
+  const release = page.locator(".kit-typeahead__option", {
+    hasText: "release",
+  });
   await expect(release).toBeVisible();
   await release.click();
   await expect(page.locator('[data-demo="branch-value"]')).toHaveText("release");
@@ -504,7 +511,10 @@ test("a long error scrolls with the options inside the panel's height", async ({
     mount(Typeahead, {
       target,
       props: {
-        options: Array.from({ length: 12 }, (_, i) => ({ name: `opt-${i}`, label: `Option ${i}` })),
+        options: Array.from({ length: 12 }, (_, i) => ({
+          name: `opt-${i}`,
+          label: `Option ${i}`,
+        })),
         value: "",
         fallbackLabel: "None",
         placeholder: "Pick one…",
@@ -559,7 +569,9 @@ test("popup semantics match flat and grouped option shapes", async ({ page }) =>
   await gotoPage(page, "typeahead");
 
   await page.getByRole("button", { name: "Filter repositories…" }).click();
-  const flatInput = page.getByRole("combobox", { name: "Filter repositories…" });
+  const flatInput = page.getByRole("combobox", {
+    name: "Filter repositories…",
+  });
   await expect(flatInput).toHaveAttribute("aria-haspopup", "listbox");
   const flatListId = await flatInput.getAttribute("aria-controls");
   await expect(page.locator(`[id="${flatListId}"]`)).toHaveAttribute("role", "listbox");
@@ -662,7 +674,9 @@ test("nested repository groups expose deep levels and parent navigation", async 
   await mountNestedRepositoryTypeahead(page);
   const fixture = page.locator("#nested-typeahead-fixture");
   await fixture.getByRole("button", { name: "Filter nested repositories…" }).click();
-  const input = fixture.getByRole("combobox", { name: "Filter nested repositories…" });
+  const input = fixture.getByRole("combobox", {
+    name: "Filter nested repositories…",
+  });
   const organization = fixture.getByRole("treeitem", { name: "kenn-io" });
   const forge = fixture.getByRole("treeitem", { name: "Forge" });
   await expect(organization).toHaveAttribute("aria-level", "2");
@@ -681,7 +695,9 @@ test("filtering nested repository groups keeps ancestry and selects the leaf", a
     await mountNestedRepositoryTypeahead(page, { highlightFirstOption });
     const fixture = page.locator("#nested-typeahead-fixture");
     await fixture.getByRole("button", { name: "Filter nested repositories…" }).click();
-    const input = fixture.getByRole("combobox", { name: "Filter nested repositories…" });
+    const input = fixture.getByRole("combobox", {
+      name: "Filter nested repositories…",
+    });
     if (highlightFirstOption) {
       await expect(fixture.getByRole("treeitem", { name: "Forge", exact: true })).toHaveClass(
         /highlighted/,
@@ -751,7 +767,10 @@ for (const { remote, expanded, query, selected } of [
       expanded,
     );
     await expect(
-      page.getByRole("treeitem", { name: expanded ? "Alpha" : 'Use "unmatched"', exact: true }),
+      page.getByRole("treeitem", {
+        name: expanded ? "Alpha" : 'Use "unmatched"',
+        exact: true,
+      }),
     ).toBeVisible();
     await input.press("Enter");
     await expect(page.locator("body")).toHaveAttribute("data-value", selected);
@@ -843,7 +862,10 @@ test("a wider list stays inside the viewport beside the right edge", async ({ pa
       target,
       props: {
         options: [
-          { name: "America/Argentina/Buenos_Aires", label: "America/Argentina/Buenos_Aires" },
+          {
+            name: "America/Argentina/Buenos_Aires",
+            label: "America/Argentina/Buenos_Aires",
+          },
           { name: "Europe/Berlin", label: "Europe/Berlin" },
         ],
         value: "Europe/Berlin",
@@ -854,7 +876,10 @@ test("a wider list stays inside the viewport beside the right edge", async ({ pa
     });
   });
 
-  const trigger = page.getByRole("button", { name: "Time zone: Europe/Berlin", exact: true });
+  const trigger = page.getByRole("button", {
+    name: "Time zone: Europe/Berlin",
+    exact: true,
+  });
   await expect(trigger).toBeVisible();
   await trigger.click();
   const panel = page.locator(".kit-typeahead__panel");
@@ -924,7 +949,10 @@ test("optional icons follow options and the selected value through search", asyn
     .evaluateAll((labels) => labels.map((el) => el.getBoundingClientRect().left));
   expect(labelPositions).toHaveLength(3);
   expect(new Set(labelPositions).size).toBe(1);
-  const emptyOption = picker.getByRole("option", { name: "Custom", exact: true });
+  const emptyOption = picker.getByRole("option", {
+    name: "Custom",
+    exact: true,
+  });
   await expect(emptyOption.locator("svg")).toHaveCount(0);
   await emptyOption.click();
   await expect(picker.getByRole("button", { name: "Search agents: Custom" })).toBeVisible();
@@ -1312,6 +1340,31 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
+  test("a very long list re-ranks its labels when the font family changes without a font load", async ({
+    page,
+  }) => {
+    // In monospace the eight-digit labels are widest, so the six W's are
+    // left out; in Arial the W's are widest. No font loads between the two.
+    const wide = "WWWWWW";
+    const labels = Array.from({ length: 3000 }, (_, i) => String(10_000_000 + i));
+    labels.splice(1500, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:monospace" }]);
+    await page.evaluate(() => {
+      document.getElementById("chip-0")!.style.fontFamily = "Arial";
+    });
+    await expect.poll(() => sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expect
+      .poll(async () => {
+        try {
+          await expectCellFits(page, 0, wide);
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .toBe(true);
+  });
+
   test("a multiple-choice list fits its widest row beside the check column", async ({ page }) => {
     const labels = ["web", "WWWWWWWWWW", "api"];
     await mountChips(page, [{ labels, fallbackLabel: "", multiple: true }]);
@@ -1378,7 +1431,11 @@ test.describe("width from the labels", () => {
     page,
   }) => {
     await mountChips(page, [
-      { labels: ["web", "api"], value: "a-much-longer-custom-value", allowCustom: true },
+      {
+        labels: ["web", "api"],
+        value: "a-much-longer-custom-value",
+        allowCustom: true,
+      },
     ]);
     const closed = await chipWidth(page, 0);
     await page.getByRole("button", { name: "Chip 0: a-much-longer-custom-value" }).click();
@@ -1420,7 +1477,13 @@ test.describe("width from the labels", () => {
           {
             name: "root",
             label: "root",
-            children: [{ name: "b", label: "b", children: [{ name: "leaf", label: wide }] }],
+            children: [
+              {
+                name: "b",
+                label: "b",
+                children: [{ name: "leaf", label: wide }],
+              },
+            ],
           },
         ],
         fallbackLabel: "",

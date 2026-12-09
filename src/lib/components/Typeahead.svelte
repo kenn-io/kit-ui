@@ -383,6 +383,31 @@
     document.fonts.addEventListener("loadingdone", bump);
     return () => document.fonts.removeEventListener("loadingdone", bump);
   });
+  // A font or theme switch that loads no font still changes what the probes
+  // measure. Each probe holds text, so its size moves with its font.
+  $effect(() => {
+    if (!longList || !labelEl || !rowProbe || !groupProbe) return;
+    const probes = [labelEl, rowProbe, groupProbe];
+    const fonts = () =>
+      probes
+        .flatMap((probe) =>
+          [probe, probe.firstElementChild].flatMap((el) =>
+            el ? [fontOf(getComputedStyle(el))] : [],
+          ),
+        )
+        .join("|");
+    let seen = fonts();
+    const observer = new ResizeObserver(() => {
+      const now = fonts();
+      if (now !== seen) {
+        seen = now;
+        // Re-rank after this frame's resize pass, not inside it.
+        requestAnimationFrame(() => (fontLoads += 1));
+      }
+    });
+    for (const probe of probes) observer.observe(probe);
+    return () => observer.disconnect();
+  });
 
   // A row's label and meta in their fonts, the meta's gap, a group's chevron,
   // and a nested row's indent past a top-level one, as the row sizers draw
@@ -816,12 +841,12 @@
             <span
               bind:this={rowProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
-              aria-hidden="true"><span class="kit-typeahead__sizer-meta"></span></span
+              aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
             >
             <span
               bind:this={groupProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer--group kit-typeahead__sizer-probe"
-              aria-hidden="true"><span class="kit-typeahead__sizer-meta"></span></span
+              aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
             >
           {/if}
         </span>
