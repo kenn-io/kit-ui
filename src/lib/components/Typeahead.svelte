@@ -8,39 +8,48 @@
   export type { TypeaheadInputAttributes, TypeaheadOption, TypeaheadTriggerProps };
 
   // A list longer than this sizes the trigger from this many of its widest
-  // labels and rows rather than all of them.
+  // labels and rows, by each of two counts, rather than all of them.
   const SIZER_CAP = 32;
   const NARROW = new Set("iljtfI1.,:;'!| ");
   const WIDE = new Set("mwMW@");
 
   // A label's width in average characters: narrow letters count half, wide
   // ones half again, so a short run of capitals still outranks a longer
-  // narrow label.
-  function estimateWidth(text: string | undefined): number {
+  // narrow label. Unweighted, every character counts one, as in a monospace
+  // font.
+  function estimateWidth(text: string | undefined, weighted: boolean): number {
     let width = 0;
-    for (const char of text ?? "") width += NARROW.has(char) ? 0.5 : WIDE.has(char) ? 1.5 : 1;
+    for (const char of text ?? "") {
+      width += !weighted ? 1 : NARROW.has(char) ? 0.5 : WIDE.has(char) ? 1.5 : 1;
+    }
     return width;
   }
 
   // A list row adds its meta after a gap, an indent per level, and a group's
   // chevron.
-  function estimateRowWidth(sizer: {
-    label: string;
-    meta?: string;
-    row: { depth: number; group: boolean };
-  }): number {
+  function estimateRowWidth(
+    sizer: { label: string; meta?: string; row: { depth: number; group: boolean } },
+    weighted: boolean,
+  ): number {
     const { label, meta, row } = sizer;
     return (
-      estimateWidth(label) +
-      (meta ? 1 + estimateWidth(meta) : 0) +
+      estimateWidth(label, weighted) +
+      (meta ? 1 + estimateWidth(meta, weighted) : 0) +
       row.depth * 3 +
       (row.group ? 2 : 0)
     );
   }
 
-  function widest<T>(candidates: [number, T][]): [number, T][] {
-    if (candidates.length <= SIZER_CAP) return candidates;
-    return candidates.sort((a, b) => b[0] - a[0]).slice(0, SIZER_CAP);
+  // The widest by the weighted count and the widest by raw character count,
+  // so whatever the font, the label it draws widest is among them.
+  function widest<T>(candidates: [number, number, T][]): T[] {
+    if (candidates.length <= SIZER_CAP) return candidates.map(([, , item]) => item);
+    const top = (i: 0 | 1) =>
+      [...candidates]
+        .sort((a, b) => b[i] - a[i])
+        .slice(0, SIZER_CAP)
+        .map(([, , item]) => item);
+    return [...new Set([...top(0), ...top(1)])];
   }
 </script>
 
@@ -354,16 +363,16 @@
   // already reserves the icon column). The trigger is as wide as the widest,
   // as a native select is, so choosing never resizes it and the list, opened
   // at its width, fits every row. A long list keeps only the labels and rows
-  // that look widest by a per-character estimate, so a few thousand options
-  // don't each add hidden nodes. A remote list changes with every query, so
+  // that look widest by a per-character estimate or by character count, so a
+  // few thousand options don't each add hidden nodes. A remote list changes with every query, so
   // only the fixed labels count there; a wider shown label, such as a remote
   // or custom one, holds its own width open and closed.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const labels: [number, Sizer][] = [];
-    const rows: [number, Sizer][] = [];
+    const labels: [number, number, Sizer][] = [];
+    const rows: [number, number, Sizer][] = [];
     let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
@@ -371,9 +380,9 @@
         const group = option.children !== undefined;
         if (!remote) {
           const label = option.displayLabel ?? option.label;
-          labels.push([estimateWidth(label), { label }]);
+          labels.push([estimateWidth(label, true), estimateWidth(label, false), { label }]);
           const row = { label: option.label, meta: option.meta, row: { depth, group } };
-          rows.push([estimateRowWidth(row), row]);
+          rows.push([estimateRowWidth(row, true), estimateRowWidth(row, false), row]);
         }
         if (option.children) walk(option.children, depth + 1);
       }
@@ -385,8 +394,8 @@
       const { label, meta, row } = sizer;
       found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
     };
-    for (const [, sizer] of widest(labels)) add(sizer);
-    for (const [, sizer] of widest(rows)) add(sizer);
+    for (const sizer of widest(labels)) add(sizer);
+    for (const sizer of widest(rows)) add(sizer);
     // fallbackLabel is typed as required, but some callers leave it out.
     add({ label: fallbackLabel });
     if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });

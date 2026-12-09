@@ -1241,8 +1241,9 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
-  // A long list keeps at most 32 trigger labels and 32 rows as sizers, plus
-  // the fixed fallback, clear, and multiple-choice labels.
+  // A long list keeps at most 32 trigger labels and 32 rows by each of two
+  // counts as sizers, plus the fixed fallback, clear, and multiple-choice
+  // labels.
   const sizerCount = (page: Page, i: number) =>
     page.locator(`#chip-${i} .kit-typeahead__sizer`).count();
 
@@ -1251,7 +1252,7 @@ test.describe("width from the labels", () => {
     const labels = Array.from({ length: 3000 }, (_, i) => `project-${i}`);
     labels.splice(1500, 0, widestLabel);
     await mountChips(page, [{ labels, fallbackLabel: "" }]);
-    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(64);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
     await expectCellFits(page, 0, widestLabel);
   });
 
@@ -1266,8 +1267,29 @@ test.describe("width from the labels", () => {
     );
     labels.splice(2000, 0, wide);
     await mountChips(page, [{ labels, fallbackLabel: "" }]);
-    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(64);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
     await expectCellFits(page, 0, wide);
+  });
+
+  test("a very long monospace list keeps a long narrow label that outgrows wider-looking ones", async ({
+    page,
+  }) => {
+    // In a monospace font every character is as wide as any other, so the
+    // eighteen narrow letters outgrow each nine-character label, though
+    // weighted per letter, every one of those looks wider.
+    const narrow = "ill".repeat(6);
+    const labels = Array.from({ length: 3000 }, (_, i) => `WWWWW${String(i).padStart(4, "0")}`);
+    labels.splice(1000, 0, narrow);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:monospace" }]);
+    expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
+    await expectCellFits(page, 0, narrow);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("combobox").fill(narrow);
+    await page.getByRole("option", { name: narrow, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${narrow}` })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
   });
 
   test("a multiple-choice list fits its widest row beside the check column", async ({ page }) => {
@@ -1284,30 +1306,32 @@ test.describe("width from the labels", () => {
   });
 
   test("a row whose label or meta outgrows every trigger label fits the list", async ({ page }) => {
-    // The trigger shows only "B" and "C", so measuring trigger text alone
-    // opens a list too narrow for these rows.
-    const options = [
-      { name: "a", label: "web" },
-      { name: "b", label: "WWWWWWWWWWWW", displayLabel: "B" },
-      { name: "c", label: "api", displayLabel: "C", meta: "WWWWWWWWWW" },
-    ];
-    await mountChips(page, [{ labels: [], options, fallbackLabel: "" }]);
-    await page.getByRole("button", { name: "Chip 0" }).click();
-    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
-    const rows = await page.locator(".kit-typeahead__option").all();
-    expect(rows).toHaveLength(options.length);
-    for (const option of rows) {
-      const fit = await option.evaluate((row) => {
-        const rowBox = row.getBoundingClientRect();
-        return [
-          ...row.querySelectorAll(".kit-typeahead__option-label, .kit-typeahead__option-meta"),
-        ].map((el) => ({
-          text: el.textContent,
-          fits:
-            el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= rowBox.right,
-        }));
-      });
-      for (const part of fit) expect(part.fits, part.text!).toBe(true);
+    // The trigger shows only "B" or "C", so measuring trigger text alone
+    // opens a list too narrow for these rows. Each chip has one wide part,
+    // so the meta chip fits only if the meta is measured.
+    await mountChips(page, [
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "web" },
+          { name: "b", label: "WWWWWWWWWWWW", displayLabel: "B" },
+        ],
+        fallbackLabel: "",
+      },
+      {
+        labels: [],
+        options: [
+          { name: "a", label: "web" },
+          { name: "c", label: "api", displayLabel: "C", meta: "WWWWWWWWWW" },
+        ],
+        fallbackLabel: "",
+      },
+    ]);
+    for (const i of [0, 1]) {
+      await page.getByRole("button", { name: `Chip ${i}` }).click();
+      await expectRowsFit(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
     }
   });
 
