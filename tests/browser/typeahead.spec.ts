@@ -1241,8 +1241,8 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
-  // A long list keeps at most 32 trigger labels and 32 rows by each of two
-  // counts as sizers, plus the fixed fallback, clear, and multiple-choice
+  // A long list keeps at most its 32 widest trigger labels and 32 widest
+  // rows as sizers, plus the fixed fallback, clear, and multiple-choice
   // labels.
   const sizerCount = (page: Page, i: number) =>
     page.locator(`#chip-${i} .kit-typeahead__sizer`).count();
@@ -1269,6 +1269,26 @@ test.describe("width from the labels", () => {
     await mountChips(page, [{ labels, fallbackLabel: "" }]);
     expect(await sizerCount(page, 0)).toBeLessThanOrEqual(128);
     await expectCellFits(page, 0, wide);
+  });
+
+  test("a very long proportional list keeps a short label wider than every longer one", async ({
+    page,
+  }) => {
+    // Each Q is wider than a digit, so seven of them outgrow every
+    // eight-digit label, though they have fewer characters and no letter a
+    // per-character estimate would count wide.
+    const wide = "QQQQQQQ";
+    const labels = Array.from({ length: 40 }, (_, i) => String(10_000_000 + i));
+    labels.splice(20, 0, wide);
+    await mountChips(page, [{ labels, fallbackLabel: "", style: "font-family:Arial" }]);
+    await expectCellFits(page, 0, wide);
+    const closed = await chipWidth(page, 0);
+    await page.getByRole("button", { name: "Chip 0" }).click();
+    await page.getByRole("combobox").fill("Q");
+    await page.getByRole("option", { name: wide, exact: true }).click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    await expect(page.getByRole("button", { name: `Chip 0: ${wide}` })).toBeVisible();
+    expect(await chipWidth(page, 0)).toBe(closed);
   });
 
   test("a very long monospace list keeps a long narrow label that outgrows wider-looking ones", async ({
@@ -1384,21 +1404,33 @@ test.describe("width from the labels", () => {
   test("group and nested rows fit their text beside the disclosure and indent", async ({
     page,
   }) => {
-    // A nested group's indent and chevron, and a deeper leaf's indent, each
-    // add more than the trigger's own padding and chevron leave spare.
+    // A group's chevron, and a leaf's indent two levels down, each add more
+    // than the trigger's own padding and chevron leave spare. Each has its
+    // own chip, so a wide group can't size the list for a broken indent.
     const wide = "W".repeat(24);
-    const options = [
+    await mountChips(page, [
       {
-        name: "root",
-        label: "root",
-        children: [
-          { name: "group", label: wide, children: [{ name: "a", label: "a" }] },
-          { name: "b", label: "b", children: [{ name: "leaf", label: wide }] },
-        ],
+        labels: [],
+        options: [{ name: "group", label: wide, children: [{ name: "a", label: "a" }] }],
+        fallbackLabel: "",
       },
-    ];
-    await mountChips(page, [{ labels: [], options, fallbackLabel: "" }]);
-    await page.getByRole("button", { name: "Chip 0" }).click();
-    await expectRowsFit(page);
+      {
+        labels: [],
+        options: [
+          {
+            name: "root",
+            label: "root",
+            children: [{ name: "b", label: "b", children: [{ name: "leaf", label: wide }] }],
+          },
+        ],
+        fallbackLabel: "",
+      },
+    ]);
+    for (const i of [0, 1]) {
+      await page.getByRole("button", { name: `Chip ${i}` }).click();
+      await expectRowsFit(page);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    }
   });
 });

@@ -8,48 +8,32 @@
   export type { TypeaheadInputAttributes, TypeaheadOption, TypeaheadTriggerProps };
 
   // A list longer than this sizes the trigger from this many of its widest
-  // labels and rows, by each of two counts, rather than all of them.
+  // labels and rows, measured in their fonts, rather than all of them.
   const SIZER_CAP = 32;
-  const NARROW = new Set("iljtfI1.,:;'!| ");
-  const WIDE = new Set("mwMW@");
 
-  // A label's width in average characters: narrow letters count half, wide
-  // ones half again, so a short run of capitals still outranks a longer
-  // narrow label. Unweighted, every character counts one, as in a monospace
-  // font.
-  function estimateWidth(text: string | undefined, weighted: boolean): number {
-    let width = 0;
-    for (const char of text ?? "") {
-      width += !weighted ? 1 : NARROW.has(char) ? 0.5 : WIDE.has(char) ? 1.5 : 1;
-    }
-    return width;
+  let measureContext: CanvasRenderingContext2D | null | undefined;
+
+  // One shared canvas context measures text in a computed font.
+  function textWidth(text: string | undefined, font: string): number {
+    if (!text) return 0;
+    measureContext ??= document.createElement("canvas").getContext("2d");
+    if (!measureContext) return 0;
+    measureContext.font = font;
+    return measureContext.measureText(text).width;
   }
 
-  // A list row adds its meta after a gap, an indent per level, and a group's
-  // chevron.
-  function estimateRowWidth(
-    sizer: { label: string; meta?: string; row: { depth: number; group: boolean } },
-    weighted: boolean,
-  ): number {
-    const { label, meta, row } = sizer;
-    return (
-      estimateWidth(label, weighted) +
-      (meta ? 1 + estimateWidth(meta, weighted) : 0) +
-      row.depth * 3 +
-      (row.group ? 2 : 0)
-    );
+  function fontOf(style: CSSStyleDeclaration): string {
+    return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   }
 
-  // The widest by the weighted count and the widest by raw character count,
-  // so whatever the font, the label it draws widest is among them.
-  function widest<T>(candidates: [number, number, T][]): T[] {
-    if (candidates.length <= SIZER_CAP) return candidates.map(([, , item]) => item);
-    const top = (i: 0 | 1) =>
-      [...candidates]
-        .sort((a, b) => b[i] - a[i])
-        .slice(0, SIZER_CAP)
-        .map(([, , item]) => item);
-    return [...new Set([...top(0), ...top(1)])];
+  // The widest SIZER_CAP of a long list's candidates, each measured once.
+  function widest<T>(items: T[], width: (item: T) => number): T[] {
+    if (items.length <= SIZER_CAP) return items;
+    return items
+      .map((item) => [width(item), item] as const)
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, SIZER_CAP)
+      .map(([, item]) => item);
   }
 </script>
 
@@ -362,40 +346,93 @@
   // with its label, any meta, and a group's chevron and indent (the trigger
   // already reserves the icon column). The trigger is as wide as the widest,
   // as a native select is, so choosing never resizes it and the list, opened
-  // at its width, fits every row. A long list keeps only the labels and rows
-  // that look widest by a per-character estimate or by character count, so a
-  // few thousand options don't each add hidden nodes. A remote list changes with every query, so
-  // only the fixed labels count there; a wider shown label, such as a remote
-  // or custom one, holds its own width open and closed.
+  // at its width, fits every row. A long list measures each label and row
+  // once in the fonts its sizers use and keeps only the widest, so a few
+  // thousand options don't each add hidden nodes. A remote list changes with
+  // every query, so only the fixed labels count there; a wider shown label,
+  // such as a remote or custom one, holds its own width open and closed.
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
   type Sizer = { label: string; meta?: string; row?: { depth: number; group: boolean } };
-  const sizers = $derived.by(() => {
-    if (trigger) return [];
-    const labels: [number, number, Sizer][] = [];
-    const rows: [number, number, Sizer][] = [];
+  const candidates = $derived.by(() => {
+    const labels: Sizer[] = [];
+    const rows: Sizer[] = [];
     let count = 0;
     const walk = (opts: TypeaheadOption[], depth: number) => {
       for (const option of opts) {
         count += 1;
-        const group = option.children !== undefined;
         if (!remote) {
-          const label = option.displayLabel ?? option.label;
-          labels.push([estimateWidth(label, true), estimateWidth(label, false), { label }]);
-          const row = { label: option.label, meta: option.meta, row: { depth, group } };
-          rows.push([estimateRowWidth(row, true), estimateRowWidth(row, false), row]);
+          labels.push({ label: option.displayLabel ?? option.label });
+          const group = option.children !== undefined;
+          rows.push({ label: option.label, meta: option.meta, row: { depth, group } });
         }
         if (option.children) walk(option.children, depth + 1);
       }
     };
-    walk(options, 0);
+    if (!trigger) walk(options, 0);
+    return { labels, rows, count };
+  });
+  const longList = $derived(candidates.labels.length > SIZER_CAP);
+  let labelEl = $state<HTMLSpanElement>();
+  let rowProbe = $state<HTMLSpanElement>();
+  let groupProbe = $state<HTMLSpanElement>();
+  // A web font that finishes loading changes what a long list measures.
+  let fontLoads = $state(0);
+  $effect(() => {
+    if (!longList) return;
+    const bump = () => (fontLoads += 1);
+    document.fonts.addEventListener("loadingdone", bump);
+    return () => document.fonts.removeEventListener("loadingdone", bump);
+  });
+
+  // A row's label and meta in their fonts, the meta's gap, a group's chevron,
+  // and a nested row's indent past a top-level one, as the row sizers draw
+  // them, read from an empty row and group row.
+  function rowWidth(rowProbe: HTMLElement, groupProbe: HTMLElement): (sizer: Sizer) => number {
+    const kind = (probe: HTMLElement) => {
+      const meta = getComputedStyle(probe.firstElementChild!);
+      return {
+        font: fontOf(getComputedStyle(probe)),
+        metaFont: fontOf(meta),
+        gap: parseFloat(meta.marginInlineStart),
+      };
+    };
+    const plain = kind(rowProbe);
+    const grouped = kind(groupProbe);
+    const chevron = parseFloat(getComputedStyle(groupProbe, "::before").width);
+    const style = getComputedStyle(rowProbe);
+    const step = parseFloat(style.getPropertyValue("--space-6"));
+    const indent = parseFloat(style.getPropertyValue("--space-7")) - 8;
+    return ({ label, meta, row }) => {
+      const { font, metaFont, gap } = row?.group ? grouped : plain;
+      return (
+        textWidth(label, font) +
+        (meta ? gap + textWidth(meta, metaFont) : 0) +
+        (row?.group ? chevron : 0) +
+        (row && row.depth > 0 ? indent + (row.depth - 1) * step : 0)
+      );
+    };
+  }
+
+  const sizers = $derived.by(() => {
+    if (trigger) return [];
+    const { labels, rows, count } = candidates;
+    let ranked: Sizer[] = [];
+    if (!longList) ranked = [...labels, ...rows];
+    else if (labelEl && rowProbe && groupProbe) {
+      void fontLoads;
+      const labelFont = fontOf(getComputedStyle(labelEl));
+      ranked = [
+        ...widest(labels, ({ label }) => textWidth(label, labelFont)),
+        ...widest(rows, rowWidth(rowProbe, groupProbe)),
+      ];
+    }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
       if (!sizer.label && !sizer.meta) return;
       const { label, meta, row } = sizer;
       found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
     };
-    for (const sizer of widest(labels)) add(sizer);
-    for (const sizer of widest(rows)) add(sizer);
+    for (const sizer of ranked) add(sizer);
     // fallbackLabel is typed as required, but some callers leave it out.
     add({ label: fallbackLabel });
     if (multiple) add({ label: multipleLabel.replace("{count}", String(Math.max(count, 2))) });
@@ -759,7 +796,7 @@
           </span>
         {/if}
         <span class="kit-typeahead__value-text" class:kit-typeahead__value-text--check={multiple}>
-          <span class="kit-typeahead__value-label">{triggerLabel}</span>
+          <span bind:this={labelEl} class="kit-typeahead__value-label">{triggerLabel}</span>
           {#each sizers as [key, sizer] (key)}
             <span
               class="kit-typeahead__sizer"
@@ -773,6 +810,20 @@
                 >{/if}</span
             >
           {/each}
+          {#if longList}
+            <!-- Empty, out-of-flow copies of a row and a group row, whose
+                 computed fonts and spacing measure a long list's rows. -->
+            <span
+              bind:this={rowProbe}
+              class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
+              aria-hidden="true"><span class="kit-typeahead__sizer-meta"></span></span
+            >
+            <span
+              bind:this={groupProbe}
+              class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer--group kit-typeahead__sizer-probe"
+              aria-hidden="true"><span class="kit-typeahead__sizer-meta"></span></span
+            >
+          {/if}
         </span>
       </span>
       <ChevronDownIcon
@@ -1047,6 +1098,10 @@
 
   .kit-typeahead__sizer--group .kit-typeahead__sizer-meta {
     margin-inline-start: var(--space-2);
+  }
+
+  .kit-typeahead__sizer-probe {
+    position: absolute;
   }
 
   /* A multiple-choice row also carries the check column and its gap, so the
