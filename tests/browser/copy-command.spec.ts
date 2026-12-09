@@ -451,7 +451,14 @@ test("wraps at spaces only, clear of the status", async ({ page }) => {
   const text = page.locator(".kit-copy-command__text");
   const words = text.locator("span");
   const box = (await text.boundingBox())!;
-  const charWidth = (await words.first().boundingBox())!.width / "git".length;
+  const charWidth = await text.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:1ch";
+    el.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
   expect(await renderedLines(page, ".kit-copy-command__text")).not.toHaveLength(1);
   for (const [i, word] of (await words.all()).entries()) {
     const length = ((await word.textContent()) ?? "").length;
@@ -495,6 +502,26 @@ test("adds no blank row when the text nearly fills the box", async ({ page }) =>
     const lines = await renderedLines(page, ".kit-copy-command__text");
     expect((await text.boundingBox())!.height).toBeCloseTo(lines.length * lineHeight, 0);
   }
+});
+
+test("keeps leading spaces at their own width", async ({ page }) => {
+  await gotoPage(page, "copy-command");
+  await mountCommand(page, { command: "  git status" });
+  const lines = await renderedLines(page, ".kit-copy-command__text");
+  const [indent, ch] = await page.locator(".kit-copy-command__text").evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:1ch";
+    el.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return [
+      el.querySelector("span")!.getBoundingClientRect().left - el.getBoundingClientRect().left,
+      width,
+    ];
+  });
+  expect(lines).toHaveLength(1);
+  expect(indent).toBeCloseTo(2 * ch, 0);
+  expect(lines[0]!.right - lines[0]!.left).toBeCloseTo("  git status".length * ch, 0);
 });
 
 test("keeps a short hyphenated option whole when it fits the next row", async ({ page }) => {

@@ -130,7 +130,7 @@
         onkeydown={(event) => keydown(event, text, key)}
       >
         <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}
-          >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else}<span
+          >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else if word}<span
                   >{word}</span
                 >{/if}{/each}{:else}{text}{/if}</code
         >
