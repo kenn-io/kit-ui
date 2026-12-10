@@ -12,13 +12,6 @@ shown value and the browser measures them. Every option's label and the
 fallback also size the trigger in its own font, so a larger
 `--typeahead-control-font-size` never clips the chosen label.
 
-With a `triggerPrefix`, the closed chip fits the prefix plus the widest row, so
-any choice shows whole beside it. The open search input keeps that width. No
-list row shows the prefix, so the list drops its room: it keeps the chip's left
-edge and is as wide as the widest row, never wider than the chip or narrower
-than `--typeahead-min-width`. The prefix plus the fallback label is a floor for
-the chip, not the list. A `remote` list keeps the chip's width.
-
 A custom or remote value that is no option sizes the trigger from its own text,
 and an open `multiple` control keeps the width of the value it opened with
 until the list closes. A list of more than 32 options measures each row once in the
@@ -28,9 +21,7 @@ list stays cheap to render and still fits its widest row in any font. In
 floor is 180px; set `--typeahead-min-width: 0` for a chip that fits its labels, and
 `--typeahead-max-width` caps it, ellipsizing a longer value. Nested rows'
 indent isn't measured, so a deep tree can set `--typeahead-min-width` or
-`--typeahead-panel-min-width`. For a filter
-chip whose search replaces the chip, use the built-in trigger with
-`triggerPrefix`. A `remote` list changes with each query, so it cannot reserve its rows; its shown value, and a custom value, sets the width instead.
+`--typeahead-panel-min-width`. A `remote` list changes with each query, so it cannot reserve its rows; its shown value, and a custom value, sets the width instead.
 While the list is open, the trigger keeps the label it had when it opened,
 so no choice resizes the field; after the list closes, a remote label can.
 No width is pinned while open, so the field still follows its container and
@@ -60,6 +51,26 @@ values, veto, meta text) and grouped options.
 />
 ```
 
+## Filter chips
+
+Set `triggerPrefix` to make the built-in trigger a filter chip, such as
+`triggerPrefix="Project:"`:
+
+- With nothing picked, the chip shows the label alone, without its trailing
+  colon: "Project". Nothing picked means `value` is `""` (even if an "All"
+  option is named `""`), `values` is empty with `multiple`, or the chip can't
+  name the value.
+- With a pick, the chip shows it alone, such as "docs-site", in the accent color
+  with an accent border.
+- The accessible name has both, such as "Project: docs-site", or "Project: All
+  projects" from `fallbackLabel` with nothing picked.
+- The chip fits its widest row or its label, so picking doesn't resize it.
+- Open, the search input and list cover the chip and share one width: the
+  chip's, or the widest row's where that is wider, as past
+  `--typeahead-max-width` or with `remote` results. The box stays inside the
+  viewport and nothing beside the chip moves. It can grow while open but never
+  shrinks. With `panelAnchor`, both take the anchor's left edge and width.
+
 ## Props
 
 | Prop                   | Type                                                            | Default              | Notes                                                                                                                                      |
@@ -83,7 +94,7 @@ values, veto, meta text) and grouped options.
 | `customLabel`          | `string`                                                        | `Use "{query}"`      | Label of the custom-value row; `{query}` is replaced with the trimmed query                                                                |
 | `placement`            | `"auto" \| "top" \| "bottom"`                                   | `"auto"`             | Force the list above/below; auto flips near the viewport bottom                                                                            |
 | `panelAnchor`          | `HTMLElement`                                                   | —                    | Element whose left edge and width align the panel                                                                                          |
-| `triggerPrefix`        | `string`                                                        | —                    | Dim text before the value on the closed trigger                                                                                            |
+| `triggerPrefix`        | `string`                                                        | —                    | Label of a filter chip; see [Filter chips](#filter-chips)                                                                                  |
 | `loading`              | `boolean`                                                       | `false`              | Replaces option rows with `loadingLabel` (async sources)                                                                                   |
 | `loadingLabel`         | `string`                                                        | `"Loading…"`         |                                                                                                                                            |
 | `remote`               | `boolean`                                                       | `false`              | Disables local option filtering for caller-supplied remote results                                                                         |
@@ -250,7 +261,7 @@ built-in trigger does. The popover is at least 240px wide, or
 
 `--typeahead-min-width` (180px preferred, capped by the available container width),
 `--typeahead-max-width` (300px),
-`--typeahead-panel-min-width` (0, the list is only as wide as the trigger, or the widest row of a prefixed one),
+`--typeahead-panel-min-width` (0, the list is only as wide as the trigger, or a filter chip's widest row),
 `--typeahead-control-height` (`--control-height`), `--typeahead-control-padding` (0 8px),
 `--typeahead-control-font-size` (var(--font-size-xs)),
 `--typeahead-icon-width` (16px, reserved whenever `icon` is supplied, including empty slots).
@@ -260,9 +271,9 @@ built-in trigger does. The popover is at least 240px wide, or
 The option list is `position: fixed` via `floatingPopoverStyle` (shared
 popover contract): it escapes overflow-hidden ancestors, repositions on
 scroll/resize/filter changes, and flips above the trigger near the viewport
-bottom (override with `placement`). Its width pins to the trigger width, or
-the widest row of a `triggerPrefix` chip, so
-long labels truncate instead of widening the menu. A compact trigger over
+bottom (override with `placement`). Its width pins to the trigger width, so
+long labels truncate instead of widening the menu; a [filter chip](#filter-chips)'s
+list widens to its rows. A compact trigger over
 long labels (a time zone picker) can set `--typeahead-panel-min-width` on the
 component; the list then opens at least that wide, positioned with its real
 width so it slides left to stay inside the viewport rather than hanging past

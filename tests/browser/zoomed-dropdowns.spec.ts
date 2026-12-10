@@ -127,8 +127,7 @@ for (const component of ["SelectDropdown", "Typeahead", "Menu", "FilterDropdown"
 
   // WebKit's Linux ports do not implement Element.currentCSSZoom. The menu
   // must still take the trigger's width and position instead of collapsing
-  // to its content when the property reads undefined. A prefixed Typeahead's
-  // list fits its rows instead, down to the default 180px minimum.
+  // to its content when the property reads undefined.
   test(`${component} keeps its width and position without currentCSSZoom`, async ({ page }) => {
     await page.addInitScript(() => {
       delete (Element.prototype as { currentCSSZoom?: number }).currentCSSZoom;
@@ -142,8 +141,7 @@ for (const component of ["SelectDropdown", "Typeahead", "Menu", "FilterDropdown"
     const menuBounds = await menu(page, component).boundingBox();
     if (!triggerBounds || !menuBounds) throw new Error("Control did not render");
     expect(Math.abs(menuBounds.x - triggerBounds.x)).toBeLessThan(2);
-    const minWidth = component === "Typeahead" ? 180 : triggerBounds.width;
-    expect(menuBounds.width).toBeGreaterThanOrEqual(minWidth - 1);
+    expect(menuBounds.width).toBeGreaterThanOrEqual(triggerBounds.width - 1);
     expect(menuBounds.y + menuBounds.height).toBeLessThanOrEqual(triggerBounds.y + 1);
     await choice(page, component).click();
     await expect(page.locator("#zoomed-control")).toHaveAttribute("data-value", "deep");

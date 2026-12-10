@@ -44,7 +44,7 @@
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { tick, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
-  import { floatingPopoverStyle } from "../utils/floating-position.js";
+  import { floatingPopoverPosition } from "../utils/floating-position.js";
   import { highlightSegments } from "../utils/highlight.js";
   import { isComposingKey } from "../utils/ime.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -90,7 +90,9 @@
     placement?: "auto" | "top" | "bottom";
     /** Align the panel's left edge and width with this element. */
     panelAnchor?: HTMLElement;
-    /** Dim text rendered before the value on the closed trigger. */
+    /** Makes the built-in trigger a filter chip. It shows this text, less a
+     * trailing colon, until something is picked, then the pick alone in the
+     * active style. */
     triggerPrefix?: string;
     /** Replace the option rows with a loading row (async option sources). */
     loading?: boolean;
@@ -164,6 +166,11 @@
   let openWasCustom = $state<boolean>();
   let panelEl = $state<HTMLDivElement>();
   let panelStyle = $state("");
+  // Places a filter chip's search input at the list's left edge and width.
+  let inputStyle = $state("");
+  // The widest row a filter chip's list has shown since it opened. It only
+  // grows, so searching never narrows the box.
+  let rowsWidth = 0;
   // Guards the focusout dismissal during the trigger→input focus handoff.
   let opening = false;
   // Group rows the user has toggled away from their initial state.
@@ -187,35 +194,23 @@
     setSize: number;
   }
 
-  // A chip makes room for its prefix, which no list row shows, so its list
-  // narrows to the widest row sizer less that prefix. Returns nothing where the
-  // list takes the search input's width.
-  function rowsWidth(): number | undefined {
-    // Remote results have no row sizers to narrow to.
-    if (!inputEl || trigger || remote) return;
-    const prefix = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__prefix");
-    const cell = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__value-text");
-    const rowSizers = cell?.querySelectorAll<HTMLElement>(
-      ".kit-typeahead__sizer--row:not(.kit-typeahead__sizer-probe)",
-    );
-    if (!containerEl || !prefix || !cell || !rowSizers?.length) return;
-    const widestRow = Math.max(...[...rowSizers].map((sizer) => sizer.scrollWidth));
-    const prefixWidth = prefix.offsetWidth + 4;
-    const chrome = containerEl.offsetWidth - cell.offsetWidth;
-    // The input's CSS keeps a width within the chip and at or above
-    // --typeahead-min-width, so try it there and put the input back.
-    inputEl.style.width = `${widestRow - prefixWidth + chrome}px`;
-    const { width } = inputEl.getBoundingClientRect();
-    inputEl.style.width = "";
+  // The list's unwrapped width, with the panel's padding and border.
+  function listWidth(panel: HTMLElement): number {
+    const list = panel.querySelector<HTMLElement>(".kit-typeahead__list");
+    if (!list) return 0;
+    list.style.width = "max-content";
+    // offsetWidth rounds, so allow a pixel.
+    const width = list.offsetWidth + 1 + panel.offsetWidth - list.parentElement!.clientWidth;
+    list.style.width = "";
     return width;
   }
 
   // Fixed positioning (same contract as SelectDropdown) so the list is
   // never clipped by an overflow-hidden ancestor. The list is as wide as the
-  // search input over the trigger (see rowsWidth for a prefixed one) so long
-  // labels keep truncating instead of widening the menu, unless
+  // trigger so long labels keep truncating instead of widening the menu, unless
   // `--typeahead-panel-min-width` asks for more room (a compact trigger over
-  // long option labels). The wider list is positioned with its
+  // long option labels). A filter chip's list also widens to its widest row,
+  // and its search input moves with it. A wider list is positioned with its
   // real width, so it slides left to stay inside the viewport instead of
   // hanging past the right edge.
   function positionPanel(): void {
@@ -225,13 +220,15 @@
     // pre-zoom-aware maths; dividing by undefined would NaN the whole style
     // and leave the panel unpositioned and unsized.
     const zoom = panelEl.currentCSSZoom ?? 1;
-    // A caller's button stays visible while open, so the list hangs off it.
-    const rect = ((trigger ? triggerEl : inputEl) ?? containerEl).getBoundingClientRect();
+    // A caller's button stays visible while open, so the list hangs off it. A
+    // filter chip's input moves from here, so its container marks the spot.
+    const spot = trigger ? triggerEl : filterChip ? containerEl : inputEl;
+    const rect = (spot ?? containerEl).getBoundingClientRect();
     const horizontalRect = panelAnchor?.getBoundingClientRect() ?? rect;
     const anchor = new DOMRect(
       horizontalRect.left / zoom,
       rect.top / zoom,
-      ((!panelAnchor && rowsWidth()) || horizontalRect.width) / zoom,
+      horizontalRect.width / zoom,
       rect.height / zoom,
     );
     const viewportWidth = window.innerWidth / zoom;
@@ -242,8 +239,11 @@
     panelEl.style.setProperty("--kit-typeahead-width-limit", widthLimit);
     const minWidth = parseFloat(getComputedStyle(panelEl).minWidth) || 0;
     // A trigger wider than the window must not drag the list off screen.
-    const width = Math.min(Math.max(anchor.width, minWidth), maxWidth);
-    panelStyle = `${floatingPopoverStyle({
+    const wanted = Math.max(anchor.width, minWidth, panelAnchor ? 0 : rowsWidth);
+    const clamped = Math.min(wanted, maxWidth);
+    // A filter chip's box never rounds below the chip it covers.
+    const width = filterChip ? Math.ceil(clamped) : Math.round(clamped);
+    const { left, top } = floatingPopoverPosition({
       trigger: anchor,
       viewportWidth,
       viewportHeight: window.innerHeight / zoom,
@@ -251,13 +251,19 @@
       popoverHeight: panelEl.offsetHeight,
       triggerGap: trigger ? 4 : 2,
       placement: placement === "top" ? "above" : placement === "bottom" ? "below" : "auto",
-    })}; width: ${Math.round(width)}px; --kit-typeahead-width-limit: ${widthLimit}`;
+    });
+    panelStyle = `left: ${left}px; top: ${top}px; width: ${width}px; --kit-typeahead-width-limit: ${widthLimit}`;
+    if (filterChip) {
+      inputStyle = `left: ${left}px; top: ${anchor.top}px; width: ${width}px; height: ${anchor.height}px`;
+    }
   }
 
-  // Options that arrive or change while open can change the widest row.
+  // Rows that arrive or change while open can change the widest one.
   $effect(() => {
-    void sizers;
-    if (open) positionPanel();
+    void [rows, customValue, listShown, value, values];
+    if (!open || !panelEl) return;
+    if (filterChip) rowsWidth = Math.max(rowsWidth, listWidth(panelEl));
+    positionPanel();
   });
 
   // Filtering/expansion changes the panel's height — keep the flip/clamp
@@ -372,6 +378,18 @@
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
           (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
   );
+  // A `triggerPrefix` makes a filter chip. "" is nothing picked, even when an
+  // "All" option has that name, as is a value the chip cannot name.
+  const filterChip = $derived(!trigger && triggerPrefix !== "");
+  const chipLabel = $derived(triggerPrefix.trim().replace(/\s*:$/, ""));
+  const picked = $derived(
+    (multiple && values.length > 1) ||
+      (shownValue !== "" &&
+        (selectedOption !== undefined ||
+          allowCustom ||
+          (remote && selectedLabelCache.has(shownValue)))),
+  );
+  const shownText = $derived(filterChip && !picked ? chipLabel : displayValue);
   // Hidden sizers sit in the value's grid cell: each option's list row, and
   // the clear row, drawn in the row's type with its label, any meta, the
   // icon column, and a group's chevron and indent, and each option's trigger
@@ -381,18 +399,15 @@
   // thousand options don't each add hidden nodes. A remote list changes with
   // every query, so no row counts there; its shown value holds its own width
   // open and closed instead.
-  // With a prefix every sizer draws it first, so any choice shows whole beside
-  // it. The open list drops that room (see rowsWidth).
   // A custom value is no option row, so it sizes the chip itself. While open,
   // the value the list opened with keeps doing so, whatever is chosen since.
   const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
   const openCustom = $derived(open && openWasCustom !== undefined ? openWasCustom : isCustom);
-  const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : displayValue);
+  const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : shownText);
   type Sizer = {
     label: string;
     meta?: string;
     row?: { depth: number; group: boolean };
-    prefixed?: boolean;
   };
   const candidates = $derived.by(() => {
     const labels: Sizer[] = [];
@@ -496,26 +511,23 @@
         ];
       }
     }
-    const prefixed = Boolean(triggerPrefix);
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
-      if (!sizer.label && !sizer.meta && !prefixed) return;
       const { label, meta, row } = sizer;
-      found.set(JSON.stringify([label, meta, row?.depth, row?.group]), { ...sizer, prefixed });
+      if (label || meta) found.set(JSON.stringify([label, meta, row?.depth, row?.group]), sizer);
     };
     for (const sizer of ranked) add(sizer);
     if (allowClear) add({ label: clearLabel, row: { depth: 0, group: false } });
-    // The prefix alone, so short rows never clip it.
-    if (prefixed) add({ label: "" });
-    // fallbackLabel is typed as required, but some callers leave it out.
-    if (fallbackLabel) add({ label: fallbackLabel });
+    // What the trigger shows with nothing picked. fallbackLabel is typed as
+    // required, but some callers leave it out.
+    add({ label: (filterChip ? chipLabel : fallbackLabel) ?? "" });
     if (multiple) {
-      for (const n of prefixed ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
+      for (const n of filterChip ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
         add({ label: multipleLabel.replace("{count}", String(n)) });
       }
     }
-    // A prefixed chip's shown label sizes it only where no option does.
-    if (!prefixed || remote || openCustom) add({ label: triggerLabel });
+    // A filter chip's shown text sizes it only where no option does.
+    if (!filterChip || remote || openCustom) add({ label: triggerLabel });
     return [...found];
   });
 
@@ -557,7 +569,7 @@
   async function openDropdown(initialQuery = "") {
     if (disabled) return;
     updateQuery(initialQuery);
-    openLabel = displayValue;
+    openLabel = shownText;
     openWasCustom = isCustom;
     open = true;
     // The trigger button hides as the input mounts over it; focus briefly
@@ -579,6 +591,8 @@
     open = false;
     openLabel = undefined;
     openWasCustom = undefined;
+    inputStyle = "";
+    rowsWidth = 0;
     updateQuery("");
     // Invalidate in-flight selections: a slow onselect from this (or an
     // earlier) open instance must not close a menu the user reopens later.
@@ -823,6 +837,8 @@
     bind:this={inputEl}
     class="kit-typeahead__input"
     class:kit-typeahead__input--over-trigger={!trigger}
+    class:kit-typeahead__input--placed={inputStyle !== ""}
+    style={inputStyle ? `${inputAttributes.style ?? ""}; ${inputStyle}` : inputAttributes.style}
     type="text"
     role="combobox"
     value={query}
@@ -862,6 +878,7 @@
       bind:this={triggerEl}
       class="kit-typeahead__trigger kit-control-states"
       class:kit-typeahead__trigger--holding={open}
+      class:kit-typeahead__trigger--picked={filterChip && picked}
       type="button"
       onclick={() => void openDropdown()}
       onkeydown={handleTriggerKeydown}
@@ -876,8 +893,7 @@
           class:kit-typeahead__value-text--icon={icon}
         >
           <span class="kit-typeahead__shown">
-            {#if triggerPrefix}<span class="kit-typeahead__prefix">{triggerPrefix}</span>{/if}
-            {#if icon}
+            {#if icon && (!filterChip || picked)}
               <span class="kit-typeahead__icon" aria-hidden="true">
                 {#if selectedOption}{@render icon(selectedOption)}{/if}
               </span>
@@ -888,11 +904,8 @@
             <span
               class="kit-typeahead__sizer"
               class:kit-typeahead__sizer--row={sizer.row}
-              class:kit-typeahead__sizer--selectable={sizer.row && triggerPrefix}
               class:kit-typeahead__sizer--group={sizer.row?.group}
               class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
-              class:kit-typeahead__sizer--prefixed={sizer.prefixed}
-              data-prefix={sizer.prefixed ? triggerPrefix : undefined}
               style:--typeahead-depth={sizer.row?.depth}
               aria-hidden="true"
               >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
@@ -906,7 +919,6 @@
             <span
               bind:this={rowProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
-              class:kit-typeahead__sizer--selectable={triggerPrefix}
               aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
             >
             <span
@@ -1118,6 +1130,18 @@
     cursor: default;
   }
 
+  /* A filter chip with a pick, in FilterDropdown's active colors. */
+  .kit-typeahead__trigger.kit-typeahead__trigger--picked {
+    color: var(--accent-blue);
+    border-color: var(--accent-blue);
+  }
+
+  /* Its blue border can't also show focus. */
+  .kit-typeahead__trigger.kit-typeahead__trigger--picked:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 1px;
+  }
+
   .kit-typeahead__value {
     flex: 1;
     min-width: 0;
@@ -1137,7 +1161,7 @@
   /* One grid cell holds the shown value and the hidden sizers, so the column
      is as wide as the widest sizer; minmax(0, …) still lets a capped trigger
      ellipsize. The shown row adds no width of its own: it fills the column
-     and clips, so a long prefix and value never widen the trigger. The cell
+     and clips, so a long value never widens the trigger. The cell
      grows into free chip space, so a minimum width gives the label room. */
   .kit-typeahead__value-text {
     display: grid;
@@ -1175,9 +1199,6 @@
   /* The sizers add a little slack so the longest label never sits tight
      against the chevron. aria-hidden keeps them out of the accessible name. */
   .kit-typeahead__sizer {
-    /* Its own width, even past the cell, is what rowsWidth reads. */
-    justify-self: start;
-    max-width: 100%;
     height: 0;
     padding-inline-end: var(--space-2);
     visibility: hidden;
@@ -1192,13 +1213,6 @@
      past the trigger's own padding, which matches a top-level row's. */
   .kit-typeahead__sizer--row {
     font-size: var(--font-size-xs);
-  }
-
-  /* A prefixed chip's open list is sized by its rows, so they measure at
-     the selected weight, the widest a row gets: choosing the widest row
-     never clips it on reopening. */
-  .kit-typeahead__sizer--selectable {
-    font-weight: var(--font-weight-semibold, 600);
   }
 
   .kit-typeahead__sizer--nested {
@@ -1229,16 +1243,6 @@
     padding-inline-start: calc(var(--sizer-icon, 0px) + var(--sizer-indent, 0px));
   }
 
-  /* A prefixed sizer draws the prefix and its gap before the label, in the
-     trigger's type. */
-  .kit-typeahead__sizer--prefixed::before {
-    content: attr(data-prefix);
-    display: inline-block;
-    margin-inline-end: 4px;
-    font-size: var(--typeahead-control-font-size, var(--font-size-xs));
-    font-weight: normal;
-  }
-
   .kit-typeahead__sizer-probe {
     position: absolute;
   }
@@ -1247,11 +1251,6 @@
      chip, and the list at its width, keeps room for them. */
   .kit-typeahead__value-text--check .kit-typeahead__sizer {
     padding-inline-end: calc(var(--space-2) + 12px + 6px);
-  }
-
-  .kit-typeahead__prefix {
-    flex-shrink: 0;
-    color: var(--text-muted);
   }
 
   :global(.kit-typeahead__chevron) {
@@ -1278,8 +1277,14 @@
     position: absolute;
     inset: 0;
     height: 100%;
-    min-width: min(100%, var(--typeahead-min-width, 180px));
-    max-width: 100%;
+  }
+
+  /* A filter chip's input is fixed over the chip, beside its list, so a wider
+     one moves nothing and no overflow-hidden ancestor clips it. */
+  .kit-typeahead__input--placed {
+    position: fixed;
+    inset: auto;
+    z-index: var(--z-popover);
   }
 
   .kit-typeahead__input::placeholder {
