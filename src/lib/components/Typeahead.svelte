@@ -187,13 +187,12 @@
     setSize: number;
   }
 
-  // A closed chip makes room for its prefix, which no list row shows, so the
-  // open search input narrows to the widest row sizer less that prefix. The
-  // hidden trigger keeps the chip's width, so nothing beside it moves.
-  function sizeInput(): void {
+  // A chip makes room for its prefix, which no list row shows, so its list
+  // narrows to the widest row sizer less that prefix. Returns nothing where the
+  // list takes the search input's width.
+  function rowsWidth(): number | undefined {
     // Remote results have no row sizers to narrow to.
     if (!inputEl || trigger || remote) return;
-    inputEl.style.width = "";
     const prefix = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__prefix");
     const cell = triggerEl?.querySelector<HTMLElement>(".kit-typeahead__value-text");
     const rowSizers = cell?.querySelectorAll<HTMLElement>(
@@ -203,15 +202,20 @@
     const widestRow = Math.max(...[...rowSizers].map((sizer) => sizer.scrollWidth));
     const prefixWidth = prefix.offsetWidth + 4;
     const chrome = containerEl.offsetWidth - cell.offsetWidth;
-    // CSS keeps this within the chip and at or above --typeahead-min-width.
+    // The input's CSS keeps a width within the chip and at or above
+    // --typeahead-min-width, so try it there and put the input back.
     inputEl.style.width = `${widestRow - prefixWidth + chrome}px`;
+    const { width } = inputEl.getBoundingClientRect();
+    inputEl.style.width = "";
+    return width;
   }
 
   // Fixed positioning (same contract as SelectDropdown) so the list is
   // never clipped by an overflow-hidden ancestor. The list is as wide as the
-  // search input over the trigger so long labels keep truncating instead of widening the menu,
-  // unless `--typeahead-panel-min-width` asks for more room (a compact
-  // trigger over long option labels). The wider list is positioned with its
+  // search input over the trigger (see rowsWidth for a prefixed one) so long
+  // labels keep truncating instead of widening the menu, unless
+  // `--typeahead-panel-min-width` asks for more room (a compact trigger over
+  // long option labels). The wider list is positioned with its
   // real width, so it slides left to stay inside the viewport instead of
   // hanging past the right edge.
   function positionPanel(): void {
@@ -221,14 +225,13 @@
     // pre-zoom-aware maths; dividing by undefined would NaN the whole style
     // and leave the panel unpositioned and unsized.
     const zoom = panelEl.currentCSSZoom ?? 1;
-    sizeInput();
     // A caller's button stays visible while open, so the list hangs off it.
     const rect = ((trigger ? triggerEl : inputEl) ?? containerEl).getBoundingClientRect();
     const horizontalRect = panelAnchor?.getBoundingClientRect() ?? rect;
     const anchor = new DOMRect(
       horizontalRect.left / zoom,
       rect.top / zoom,
-      horizontalRect.width / zoom,
+      ((!panelAnchor && rowsWidth()) || horizontalRect.width) / zoom,
       rect.height / zoom,
     );
     const viewportWidth = window.innerWidth / zoom;
@@ -379,7 +382,7 @@
   // every query, so no row counts there; its shown value holds its own width
   // open and closed instead.
   // With a prefix every sizer draws it first, so any choice shows whole beside
-  // it. The open search input and list drop that room (see sizeInput).
+  // it. The open list drops that room (see rowsWidth).
   // A custom value is no option row, so it sizes the chip itself. While open,
   // the value the list opened with keeps doing so, whatever is chosen since.
   const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
@@ -1172,7 +1175,7 @@
   /* The sizers add a little slack so the longest label never sits tight
      against the chevron. aria-hidden keeps them out of the accessible name. */
   .kit-typeahead__sizer {
-    /* Its own width, even past the cell, is what sizeInput reads. */
+    /* Its own width, even past the cell, is what rowsWidth reads. */
     justify-self: start;
     max-width: 100%;
     height: 0;

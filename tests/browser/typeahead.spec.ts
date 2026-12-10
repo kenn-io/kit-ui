@@ -1258,6 +1258,8 @@ test.describe("width from the labels", () => {
 
   const inputWidth = async (page: Page) =>
     (await page.locator(".kit-typeahead__input").boundingBox())!.width;
+  const listWidth = async (page: Page) =>
+    (await page.locator(".kit-typeahead__panel").boundingBox())!.width;
 
   for (const count of [2, 40]) {
     test(`a prefixed chip with ${count} options shows any choice whole at one width`, async ({
@@ -1291,7 +1293,7 @@ test.describe("width from the labels", () => {
       }
     });
 
-    test(`opening a prefixed chip with ${count} options narrows it to the widest row`, async ({
+    test(`opening a prefixed chip with ${count} options narrows only its list`, async ({
       page,
     }) => {
       const options: Option[] = [
@@ -1329,13 +1331,13 @@ test.describe("width from the labels", () => {
       await page.locator("#chip-0 .kit-typeahead__trigger").click();
       const panel = page.locator(".kit-typeahead__panel");
       await expect(panel).toBeVisible();
-      const open = await inputWidth(page);
-      // Narrower by the prefix and its gap, give or take rounding.
-      expect(Math.abs(closed - open - prefix - 4)).toBeLessThan(2);
+      const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+      expect(input.width).toBe(closed);
+      expect(input.x).toBe(left);
       const list = (await panel.boundingBox())!;
-      expect(Math.abs(list.width - open)).toBeLessThan(1);
+      // Narrower by the prefix and its gap, give or take rounding.
+      expect(Math.abs(closed - list.width - prefix - 4)).toBeLessThan(2);
       expect(Math.abs(list.x - left)).toBeLessThan(1);
-      expect((await page.locator(".kit-typeahead__input").boundingBox())!.x).toBe(left);
       // No empty band beside the widest row, past the 4px of panel padding.
       const band = list.width - 4 - (await widestRowWidth(page));
       expect(band).toBeGreaterThanOrEqual(0);
@@ -1344,9 +1346,10 @@ test.describe("width from the labels", () => {
       expect(await chipWidth(page, 0)).toBe(closed);
       expect(await sibling.boundingBox()).toEqual(beside);
 
-      // Searching leaves the width alone.
+      // Searching leaves both widths alone.
       await page.getByRole("combobox").fill("p0");
-      expect(await inputWidth(page)).toBe(open);
+      expect(await inputWidth(page)).toBe(closed);
+      expect(await listWidth(page)).toBe(list.width);
 
       await page.keyboard.press("Escape");
       await expect(panel).toBeHidden();
@@ -1355,7 +1358,7 @@ test.describe("width from the labels", () => {
     });
   }
 
-  test("the open search keeps the chip's minimum width", async ({ page }) => {
+  test("the open list keeps the chip's minimum width", async ({ page }) => {
     await mountChips(page, [
       {
         labels: [],
@@ -1367,6 +1370,7 @@ test.describe("width from the labels", () => {
     await page.locator("#chip-0 .kit-typeahead__trigger").click();
     await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
     expect(await inputWidth(page)).toBe(180);
+    expect(await listWidth(page)).toBe(180);
   });
 
   test("a chip capped by its maximum width opens no wider than the cap", async ({ page }) => {
@@ -1496,7 +1500,7 @@ test.describe("width from the labels", () => {
     expect(state).toMatchObject({ label: false, prefix: false });
   });
 
-  test("the prefix and fallback are a floor for the closed chip alone", async ({ page }) => {
+  test("the prefix and fallback are a floor for the chip, not its list", async ({ page }) => {
     const fallbackLabel = "Every project in every workspace we have";
     await mountChips(page, [
       // Floor reference: no rows, so only prefix + fallback size the chip.
@@ -1506,10 +1510,11 @@ test.describe("width from the labels", () => {
     const closed = await chipWidth(page, 1);
     expect(Math.abs(closed - (await chipWidth(page, 0)))).toBeLessThan(1);
     expect(await clippedText(page, 1)).toMatchObject({ label: false, prefix: false });
-    // The open search follows the rows, not the fallback.
+    // The open list follows the rows, not the fallback.
     await page.locator("#chip-1 .kit-typeahead__trigger").click();
     await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
-    expect(await inputWidth(page)).toBeLessThan(closed / 2);
+    expect(await inputWidth(page)).toBeCloseTo(closed, 0);
+    expect(await listWidth(page)).toBeLessThan(closed / 2);
   });
 
   test("an unselected prefixed filter keeps its fallback whole with short rows", async ({
