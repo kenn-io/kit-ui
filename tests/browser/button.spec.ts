@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { contrastOf, gotoPage, resolvedStyle, setTheme } from "./helpers";
+import { contrastOf, gotoPage, resolvedStyle, setTheme, useTheme } from "./helpers";
 
 test("focusable disabled buttons match native disabled colors in forced colors", async ({
   page,
@@ -283,6 +283,41 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
     const spread = Math.max(...tops) - Math.min(...tops);
     expect(spread, JSON.stringify({ size, tops })).toBeLessThan(0.1);
   }
+});
+
+test.describe("glyph edges at a fractional x", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("label and children text keep the edges of their first and last glyphs in pebble", async ({
+    page,
+  }) => {
+    await gotoPage(page, "button");
+    await useTheme(page, "pebble");
+    await page.evaluate(() => document.fonts.ready);
+    for (const [selector, textSelector] of [
+      ['.button-matrix .kit-button:has-text("info soft")', ".kit-button__label-text"],
+      ['[data-baseline-size="md"] .kit-button >> nth=1', ".kit-button__children-text"],
+    ] as const) {
+      await page.locator(selector).evaluate((button, textSel) => {
+        document.querySelector("[data-ink-clip-probe]")?.remove();
+        const probe = button.cloneNode(true) as HTMLButtonElement;
+        probe.dataset["inkClipProbe"] = "";
+        probe.style.position = "fixed";
+        probe.style.left = "300.75px";
+        probe.style.top = "100px";
+        probe.style.zIndex = "99999";
+        const text = probe.querySelector(textSel);
+        if (text) text.textContent = "Import";
+        document.body.append(probe);
+      }, textSelector);
+      const probe = page.locator("[data-ink-clip-probe]");
+      const clipped = await probe.screenshot({ scale: "device" });
+      await probe.locator(textSelector).evaluate((text) => {
+        text.style.overflow = "visible";
+      });
+      const visible = await probe.screenshot({ scale: "device" });
+      expect(clipped.equals(visible), `${textSelector} clipped its glyph edges`).toBe(true);
+    }
+  });
 });
 
 test("element children keep their own layout and all render", async ({ page }) => {

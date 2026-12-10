@@ -540,12 +540,6 @@
     gap: var(--space-4);
   }
 
-  .glyph-safety :global(.kit-button__label) {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .glyph-safety :global(.glyph-safety__constrained .kit-button__label) {
     max-width: 52px;
   }
