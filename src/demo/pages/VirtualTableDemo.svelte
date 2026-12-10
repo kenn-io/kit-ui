@@ -203,6 +203,16 @@
   let gridActive = $state(-1);
   let gridRange = $state<[number, number]>([0, 0]);
   let gridOpened = $state<number>();
+  let gridScroller = $state<HTMLElement>();
+  // The app's own key: Space marks the active row.
+  const gridMarked = new SvelteSet<number>();
+  function gridKey(event: KeyboardEvent): void {
+    const review = gridRows[gridActive];
+    if (event.key !== " " || !review) return;
+    event.preventDefault();
+    if (gridMarked.has(review.id)) gridMarked.delete(review.id);
+    else gridMarked.add(review.id);
+  }
   const gridSorter = new TableSort<Review>(
     {
       id: (r) => r.id,
@@ -603,7 +613,7 @@ table.refresh();`}
 
 <DemoSection
   title="A keyboard grid"
-  description="With grid, the table is one Tab stop and keeps an active row. The arrow keys, Page Up, Page Down, Home, and End move it and scroll it into view; Enter opens it; pressing a row makes it active. Up from the first row moves to the header: Left and Right pick a column, Enter sorts it, Shift+Left or Shift+Right resizes it, and Down returns to the rows. rowHeight fixes every row's height, so rows are not measured. Project and Tokens share the spare width two to one (fill={2} and fill={1}). Rows load 500 at a time as you near the end, and rowCount tells assistive technology the whole list has 10,000."
+  description="With grid, the table is one Tab stop and keeps an active row. The arrow keys, Page Up, Page Down, Home, and End move it and scroll it into view; Enter opens it; pressing a row makes it active. Up from the first row moves to the header: Left and Right pick a column, Enter sorts it, Shift+Left or Shift+Right resizes it, and Down returns to the rows. rowHeight fixes every row's height, so rows are not measured. Project and Tokens share the spare width two to one (fill={2} and fill={1}). Rows load 500 at a time as you near the end, and rowCount tells assistive technology the whole list has 10,000. The app's onkeydown marks the active row with Space; in the header, Space sorts instead. Back to top uses the bound scroller."
   code={`<VirtualTable
   items={loaded}
   rowKey={(r) => r.id}
@@ -630,10 +640,12 @@ table.refresh();`}
       rowKey={(r) => r.id}
       grid
       bind:activeIndex={gridActive}
+      bind:scroller={gridScroller}
       rowHeight={36}
       rowCount={reviews.length}
       ariaLabel="Reviews grid"
       onactivate={(review) => (gridOpened = review.id)}
+      onkeydown={gridKey}
       onrangechange={gridRangeChanged}
     >
       {#snippet header()}
@@ -642,7 +654,7 @@ table.refresh();`}
         <TableHeaderCell label="Tokens" numeric sort={gridSorter} column="tokens" fill={1} />
       {/snippet}
       {#snippet row(review)}
-        <tr>
+        <tr data-marked={gridMarked.has(review.id) || undefined}>
           <td class="num">#{review.id}</td>
           <td>{review.project}</td>
           <td class="num">{review.tokens.toLocaleString()}</td>
@@ -650,12 +662,19 @@ table.refresh();`}
       {/snippet}
     </VirtualTable>
   </div>
+  <Button
+    size="sm"
+    surface="outline"
+    label="Back to top"
+    onclick={() => gridScroller?.scrollTo({ top: 0 })}
+  />
   <p
     class="resize-readout"
     data-testid="grid-readout"
     data-active={gridActive}
     data-range={gridRange.join("-")}
     data-loaded={gridLoaded}
+    data-marked={gridMarked.size}
     aria-live="polite"
   >
     {gridOpened === undefined ? "Press Enter on a row to open it." : `Opened #${gridOpened}`}

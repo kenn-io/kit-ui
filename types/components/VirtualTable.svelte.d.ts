@@ -60,8 +60,9 @@ declare function $$render<T>(): {
         activeIndex?: number;
         /** With `grid`, Enter on the active row. */
         onactivate?: (item: T, index: number) => void;
-        /** Runs before the grid's own keys; call `preventDefault()` to handle a
-         * key yourself. */
+        /** Runs before the grid's own keys in the rows; call `preventDefault()`
+         * to handle a key yourself. While the header is active, its keys come
+         * first. */
         onkeydown?: KeyboardEventHandler<HTMLTableElement>;
         /** The rendered rows changed: rows `start` up to, not including, `end`. */
         onrangechange?: (start: number, end: number) => void;
@@ -72,6 +73,10 @@ declare function $$render<T>(): {
          * so far, for assistive technology; -1 when unknown. Defaults to
          * `items.length`. */
         rowCount?: number;
+        /** The element that scrolls the rows (bindable, read only): the table's
+         * own wrapper, or with `scroll="page"` the page's scroller. Bind it to
+         * read and restore a scroll position of your own. */
+        scroller?: HTMLElement;
         class?: string;
     };
     exports: {
@@ -80,7 +85,7 @@ declare function $$render<T>(): {
         moveTo: (index: number) => void;
         focus: (options?: FocusOptions) => void;
     };
-    bindings: "activeIndex";
+    bindings: "activeIndex" | "scroller";
     slots: {};
     events: {};
 };
@@ -88,7 +93,7 @@ declare class __sveltets_Render<T> {
     props(): ReturnType<typeof $$render<T>>['props'];
     events(): ReturnType<typeof $$render<T>>['events'];
     slots(): ReturnType<typeof $$render<T>>['slots'];
-    bindings(): "activeIndex";
+    bindings(): "activeIndex" | "scroller";
     exports(): {
         refresh: () => void;
         scrollToIndex: (index: number, offset?: number) => void;

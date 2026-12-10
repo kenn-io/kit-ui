@@ -251,3 +251,47 @@ test("a grid with an active row and an active header passes axe", async ({ page 
   expect(await activeRole(table)).toBe("th");
   expect(await run()).toEqual([]);
 });
+
+test("the app's keys come first in the rows, the header's while it is active", async ({ page }) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(table.locator("tbody tr[data-marked]")).toHaveCount(1);
+  await expect(table.locator("tbody tr[data-marked]")).toContainText("#0");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Space");
+  await expect(table.getByRole("columnheader", { name: "Project" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  // Space sorted the column; it did not mark or unmark a row.
+  await expect(readout(page)).toHaveAttribute("data-marked", "1");
+});
+
+test("the bound scroller scrolls the rows", async ({ page }) => {
+  await gotoPage(page, "virtual-table");
+  const table = grid(page);
+  await table.scrollIntoViewIfNeeded();
+  await scroller(table).evaluate((el) => {
+    el.scrollTop = 80 * 36;
+  });
+  await page.getByRole("button", { name: "Back to top" }).click();
+  await expect.poll(() => scroller(table).evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("the active row's tint gives way to the app's own row styles", async ({ page }) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  const active = table.locator("tbody tr[data-kit-active]");
+  const tint = await active.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(tint).not.toBe("rgba(0, 0, 0, 0)");
+  // A class of the app's, however specific, wins over the tint.
+  await active.evaluate((el) => {
+    const style = document.createElement("style");
+    style.textContent = ".app-row { background: rgb(1, 2, 3); }";
+    document.head.append(style);
+    el.classList.add("app-row");
+  });
+  await expect(active).toHaveCSS("background-color", "rgb(1, 2, 3)");
+});

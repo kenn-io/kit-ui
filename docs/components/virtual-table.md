@@ -62,6 +62,7 @@ whose rows are options, not cells.
 | `onrangechange`     | `(start: number, end: number) => void`    | —                          | The rendered rows changed: rows `start` up to, not including, `end`, overscan included. Use it to load the next page as the end nears, or to fetch details for the rows on screen                                                                                             |
 | `rowHeight`         | `number`                                  | —                          | Every row's height in px, when the app fixes it (one-line rows). Rows are not measured, and the window is exact. Style the rows to that height                                                                                                                                |
 | `rowCount`          | `number`                                  | `items.length`             | How many rows the whole list has when `items` holds only those loaded so far; -1 when unknown. Sets `aria-rowcount`                                                                                                                                                           |
+| `scroller`          | `HTMLElement` (bindable, read only)       | —                          | The element that scrolls the rows: the table's own wrapper, or with `scroll="page"` the page's scroller. Bind it to read and restore a scroll position of your own                                                                                                            |
 | `class`             | `string`                                  | `""`                       | Applied to the scroll wrapper                                                                                                                                                                                                                                                 |
 
 Other attributes, such as `id`, `aria-busy`, and event handlers, go to the
@@ -116,9 +117,13 @@ since the arrow keys reach them.
 </VirtualTable>
 ```
 
-- `onkeydown` runs first. Call `preventDefault()` to replace a key, as an app
-  does to load the next page before moving past its last loaded row, or to
-  add keys such as j and k with `moveTo`.
+- In the rows, `onkeydown` runs first. Call `preventDefault()` to replace a
+  key, as an app does to load the next page before moving past its last
+  loaded row, or to add keys such as j and k with `moveTo`. While the header
+  is active, its keys come first, so Space presses a sort button rather than
+  acting on a row; other keys still reach `onkeydown`.
+- Bind `scroller` to the element that scrolls the rows to read or restore a
+  scroll position of your own.
 - `activeIndex` is bindable. Setting it marks a row without scrolling, so an
   app restoring a scroll position keeps it; call `moveTo(index)` to also bring
   the row into view, and `focus()` to focus the table.

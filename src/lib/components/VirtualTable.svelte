@@ -74,8 +74,9 @@
     activeIndex?: number;
     /** With `grid`, Enter on the active row. */
     onactivate?: (item: T, index: number) => void;
-    /** Runs before the grid's own keys; call `preventDefault()` to handle a
-     * key yourself. */
+    /** Runs before the grid's own keys in the rows; call `preventDefault()`
+     * to handle a key yourself. While the header is active, its keys come
+     * first. */
     onkeydown?: KeyboardEventHandler<HTMLTableElement>;
     /** The rendered rows changed: rows `start` up to, not including, `end`. */
     onrangechange?: (start: number, end: number) => void;
@@ -86,6 +87,10 @@
      * so far, for assistive technology; -1 when unknown. Defaults to
      * `items.length`. */
     rowCount?: number;
+    /** The element that scrolls the rows (bindable, read only): the table's
+     * own wrapper, or with `scroll="page"` the page's scroller. Bind it to
+     * read and restore a scroll position of your own. */
+    scroller?: HTMLElement;
     class?: string;
   }
 
@@ -112,6 +117,7 @@
     onrangechange = undefined,
     rowHeight = undefined,
     rowCount = undefined,
+    scroller = $bindable(),
     class: className = "",
     ...rest
   }: Props = $props();
@@ -136,7 +142,6 @@
   }
 
   let body: HTMLTableSectionElement | undefined;
-  let scroller: HTMLElement | undefined;
   let scrollTop = $state(0);
   let viewport = $state(0);
   let columns = $state(1);
@@ -809,6 +814,18 @@
     return Math.max(1, Math.floor((area.bottom - area.top) / Math.max(1, height)));
   }
 
+  // Keys the header handles while one of its cells is active.
+  const HEADER_KEYS = new Set([
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "Home",
+    "End",
+    "Enter",
+    " ",
+  ]);
+
   function headerKey(event: KeyboardEvent): void {
     const cells = headerCells();
     const cell = cells[activeColumn];
@@ -851,10 +868,14 @@
   }
 
   function handleKeydown(event: KeyboardEvent & { currentTarget: EventTarget & HTMLTableElement }) {
+    const own = grid && event.target === event.currentTarget;
+    const plain = !event.altKey && !event.ctrlKey && !event.metaKey;
+    // While the header is active its keys come first, so a key such as Space
+    // presses its sort button rather than acting on a row.
+    if (own && plain && activeColumn >= 0 && HEADER_KEYS.has(event.key)) return headerKey(event);
     onkeydown?.(event);
-    if (!grid || event.defaultPrevented || event.target !== event.currentTarget) return;
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (activeColumn >= 0) return headerKey(event);
+    if (!own || !plain || event.defaultPrevented) return;
+    if (activeColumn >= 0) return;
     const last = items.length - 1;
     const current = Math.min(Math.max(-1, activeIndex), last);
     let next: number;
@@ -1070,8 +1091,10 @@
 
   /* A grid's active row and header cell: the row is tinted like a
    * VirtualList's active option, and the header cell carries the focus ring
-   * while the table has keyboard focus. */
-  :global(.kit-table tbody tr[data-kit-active]) {
+   * while the table has keyboard focus. The tint has no specificity, so any
+   * row style of the app's wins; stripes and hover leave the active row to
+   * it (Table). */
+  :global(:where(.kit-table tbody tr[data-kit-active])) {
     background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
   }
 
