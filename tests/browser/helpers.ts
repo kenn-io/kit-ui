@@ -1,28 +1,73 @@
 import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
 
+// A host network event on Linux can emit several netlink notifications in a
+// short burst, aborting consecutive loads before the interface settles.
+const MAX_NETWORK_CHANGE_RETRIES = 3;
+
+function isNetworkChanged(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("net::ERR_NETWORK_CHANGED");
+}
+
+async function loadGallery(
+  page: Page,
+  initialLoad: () => Promise<unknown>,
+  alreadyLoaded: boolean,
+): Promise<void> {
+  let navigated = alreadyLoaded;
+  for (let attempt = 0; attempt <= MAX_NETWORK_CHANGE_RETRIES; attempt++) {
+    const canRetry = attempt < MAX_NETWORK_CHANGE_RETRIES;
+    let networkChanged = false;
+    let navigationInterrupted = false;
+    let onNetworkChange: (() => void) | null = null;
+    const onRequestFailed = (request: Request) => {
+      if (request.failure()?.errorText === "net::ERR_NETWORK_CHANGED") {
+        networkChanged = true;
+        onNetworkChange?.();
+      }
+    };
+    page.on("requestfailed", onRequestFailed);
+    try {
+      try {
+        if (navigated) await page.reload();
+        else {
+          await initialLoad();
+          navigated = true;
+        }
+      } catch (error) {
+        if (!canRetry || !isNetworkChanged(error)) throw error;
+        navigationInterrupted = true;
+      }
+
+      if (!navigationInterrupted && !networkChanged) {
+        if (!canRetry) {
+          await page.locator(".content__heading").waitFor();
+          return;
+        }
+        const aborted = new Promise<"aborted">((resolve) => {
+          onNetworkChange = () => resolve("aborted");
+        });
+        const ready = page.locator(".content__heading").waitFor();
+        const outcome = await Promise.race([ready.then(() => "ready" as const), aborted]);
+        onNetworkChange = null;
+        if (outcome === "ready") return;
+      }
+    } finally {
+      page.off("requestfailed", onRequestFailed);
+    }
+
+    if (!canRetry) break;
+  }
+  await page.locator(".content__heading").waitFor();
+}
+
 /** Open a gallery page by its hash id and wait for it to render. */
 export async function gotoPage(page: Page, id: string): Promise<void> {
-  let networkChanged = false;
-  let navigationInterrupted = false;
-  const onRequestFailed = (request: Request) => {
-    if (request.failure()?.errorText === "net::ERR_NETWORK_CHANGED") networkChanged = true;
-  };
-  page.on("requestfailed", onRequestFailed);
-  try {
-    await page.goto(`/#${id}`);
-  } catch (error) {
-    if (!(error instanceof Error && error.message.includes("net::ERR_NETWORK_CHANGED"))) {
-      throw error;
-    }
-    navigationInterrupted = true;
-  } finally {
-    page.off("requestfailed", onRequestFailed);
-  }
-  // Chromium can abort module imports with ERR_NETWORK_CHANGED even when goto succeeds.
-  // Reload once before component assertions; a second failure stays visible.
-  if (navigationInterrupted) await page.goto(`/#${id}`);
-  else if (networkChanged) await page.reload();
-  await page.locator(".content__heading").waitFor();
+  await loadGallery(page, () => page.goto(`/#${id}`), false);
+}
+
+/** Reload the current gallery page and wait for it to render. */
+export async function reloadPage(page: Page): Promise<void> {
+  await loadGallery(page, () => page.reload(), true);
 }
 
 /** Set a demo `<input type="range">` and flush the bound state. */
