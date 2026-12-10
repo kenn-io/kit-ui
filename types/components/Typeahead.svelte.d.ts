@@ -40,7 +40,9 @@ interface Props {
     placement?: "auto" | "top" | "bottom";
     /** Align the panel's left edge and width with this element. */
     panelAnchor?: HTMLElement;
-    /** Dim text rendered before the value on the closed trigger. */
+    /** Makes the built-in trigger a filter chip. It shows this text, less a
+     * trailing colon, until something is picked, then the pick alone in the
+     * active style. */
     triggerPrefix?: string;
     /** Replace the option rows with a loading row (async option sources). */
     loading?: boolean;

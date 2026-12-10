@@ -1035,6 +1035,25 @@ test.describe("trigger button the app renders", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(trigger.y);
   });
 
+  test("the popover hangs off the button inside a scaled toolbar", async ({ page }) => {
+    await gotoPage(page, "typeahead");
+    await page.locator(".kit-typeahead--custom-trigger").evaluate((el) => {
+      (el as HTMLElement).style.cssText =
+        "position: fixed; left: 200px; top: 100px; transform: scale(0.8);";
+    });
+    const button = appTrigger(page);
+    const trigger = (await button.boundingBox())!;
+    await button.click();
+    const panel = page.locator(".kit-typeahead__panel");
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeCloseTo(trigger.x, 0);
+    expect(box.y).toBeCloseTo(trigger.y + trigger.height + 4 * 0.8, 0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
   test("Escape on the button after Shift+Tab closes only the list", async ({ page }) => {
     await gotoPage(page, "typeahead");
     const button = appTrigger(page);
@@ -1153,6 +1172,8 @@ test.describe("width from the labels", () => {
         import("/src/lib/components/Typeahead.svelte"),
       ]);
       document.body.replaceChildren();
+      const chips: unknown[] = [];
+      Object.assign(window, { chips });
       fixtures.forEach((fixture, i) => {
         const target = document.createElement("div");
         target.id = `chip-${i}`;
@@ -1177,9 +1198,20 @@ test.describe("width from the labels", () => {
             chip.update({ values });
           },
         });
+        chips.push(chip);
       });
     }, fixtures);
   }
+
+  // Changes a mounted chip's props, as its app would.
+  const updateChip = (page: Page, i: number, props: Record<string, unknown>) =>
+    page.evaluate(
+      ({ i, props }) =>
+        (window as unknown as { chips: { update: (next: object) => void }[] }).chips[i]!.update(
+          props,
+        ),
+      { i, props },
+    );
 
   const chipWidth = async (page: Page, i: number) =>
     (await page.locator(`#chip-${i} .kit-typeahead`).boundingBox())!.width;
@@ -1238,19 +1270,14 @@ test.describe("width from the labels", () => {
     );
 
   // Whether each closed chip's own text overflows its box: the label
-  // ellipsizes, the prefix is cut off, or the shown row spills.
+  // ellipsizes or the shown row spills.
   const clippedText = (page: Page, i: number) =>
     page.evaluate((i) => {
       const chip = document.querySelector(`#chip-${i} .kit-typeahead`)!;
       const shown = chip.querySelector<HTMLElement>(".kit-typeahead__shown")!;
       const label = chip.querySelector<HTMLElement>(".kit-typeahead__value-label")!;
-      const prefix = chip.querySelector<HTMLElement>(".kit-typeahead__prefix");
       return {
         label: label.scrollWidth > label.clientWidth,
-        prefix: prefix
-          ? prefix.scrollWidth > prefix.clientWidth ||
-            prefix.getBoundingClientRect().right > shown.getBoundingClientRect().right + 0.5
-          : false,
         shown: shown.scrollWidth > shown.clientWidth,
         width: label.clientWidth,
       };
@@ -1258,178 +1285,330 @@ test.describe("width from the labels", () => {
 
   const inputWidth = async (page: Page) =>
     (await page.locator(".kit-typeahead__input").boundingBox())!.width;
+  const listWidth = async (page: Page) =>
+    (await page.locator(".kit-typeahead__panel").boundingBox())!.width;
+
+  // A filter chip's trigger text, and whether it wears the active style.
+  const chipState = (page: Page, i: number) =>
+    page.locator(`#chip-${i} .kit-typeahead__trigger`).evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--accent-blue)";
+      el.parentElement!.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      for (const animation of el.getAnimations()) animation.finish();
+      const style = getComputedStyle(el);
+      return {
+        text: el.querySelector<HTMLElement>(".kit-typeahead__shown")!.textContent!.trim(),
+        active: style.color === accent && style.borderTopColor === accent,
+      };
+    });
+
+  async function addSibling(page: Page) {
+    await page.evaluate(() => {
+      const sibling = document.createElement("span");
+      sibling.id = "sibling";
+      sibling.textContent = "next";
+      document.getElementById("chip-0")!.append(sibling);
+    });
+    return page.locator("#sibling");
+  }
+
+  test("a filter chip with nothing picked shows its label only", async ({ page }) => {
+    await mountChips(page, [
+      { labels: ["web"], triggerPrefix: "Project:", fallbackLabel: "All projects" },
+      // An "All" option named "" is nothing picked too.
+      {
+        labels: [],
+        options: [
+          { name: "", label: "All projects" },
+          { name: "web", label: "web" },
+        ],
+        triggerPrefix: "Project: ",
+      },
+      { labels: ["web"], triggerPrefix: "Project:", multiple: true },
+    ]);
+    for (const [i, fallback] of ["All projects", "Any", "Any"].entries()) {
+      expect(await chipState(page, i)).toEqual({ text: "Project", active: false });
+      await expect(page.locator(`#chip-${i} .kit-typeahead__trigger`)).toHaveAccessibleName(
+        `Project: ${fallback}`,
+      );
+    }
+  });
+
+  test("a filter chip shows a value it cannot name as picked", async ({ page }) => {
+    const value = "a-project-the-options-do-not-list";
+    await mountChips(page, [
+      // Restored from a URL before any remote results.
+      { labels: [], remote: true, value, triggerPrefix: "Project:" },
+      // Options still loading.
+      { labels: [], value, triggerPrefix: "Project:" },
+      // The pick is gone from the options.
+      { labels: ["web"], multiple: true, values: [value], triggerPrefix: "Project:" },
+    ]);
+    for (const i of [0, 1, 2]) {
+      expect(await chipState(page, i)).toEqual({ text: value, active: true });
+      expect(await clippedText(page, i)).toMatchObject({ label: false, shown: false });
+      await expect(page.locator(`#chip-${i} .kit-typeahead__trigger`)).toHaveAccessibleName(
+        `Project: ${value}`,
+      );
+    }
+  });
+
+  test("a filter chip with several picks says which filter it is", async ({ page }) => {
+    await mountChips(page, [
+      { labels: [], options: shortRows, multiple: true, triggerPrefix: "Project:" },
+    ]);
+    const closed = await chipWidth(page, 0);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await page.getByRole("option", { name: "a", exact: true }).click();
+    await page.getByRole("option", { name: "b", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipState(page, 0)).toEqual({ text: "Project: 2", active: true });
+    expect((await clippedText(page, 0)).label).toBe(false);
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("changing the prefix of an open control switches its box", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["an-unusually-long-project-name-that-outgrows-the-chip"],
+        triggerPrefix: "Project:",
+        style: "--typeahead-max-width:100px",
+      },
+    ]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+    expect(wide).toBeGreaterThan(200);
+
+    await updateChip(page, 0, { triggerPrefix: "" });
+    await expect.poll(() => inputWidth(page)).toBe(100);
+    expect(await listWidth(page)).toBe(100);
+    await expect(page.getByRole("combobox")).toHaveCSS("position", "absolute");
+
+    await updateChip(page, 0, { triggerPrefix: "Project:" });
+    await expect.poll(() => inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
+  });
+
+  test("a remote filter chip keeps its width while a search loads", async ({ page }) => {
+    const options = [{ name: "a", label: "an-unusually-long-server-project-name-with-a-tail" }];
+    await mountChips(page, [{ labels: [], options, remote: true, triggerPrefix: "Project:" }]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+
+    await updateChip(page, 0, { loading: true, options: [] });
+    await expect(page.locator(".kit-typeahead__status")).toBeVisible();
+    expect(await inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
+
+    await updateChip(page, 0, { loading: false, options: [{ name: "b", label: "b" }] });
+    await expect.poll(() => inputWidth(page)).toBeLessThan(wide);
+  });
+
+  const manyProjects = (count: number, widest: string): Option[] => [
+    { name: widest, label: widest, meta: "1,204" },
+    ...Array.from({ length: count - 1 }, (_, i) => ({ name: `p${i}`, label: `p${i}`, meta: "1" })),
+  ];
 
   for (const count of [2, 40]) {
-    test(`a prefixed chip with ${count} options shows any choice whole at one width`, async ({
+    test(`a filter chip with ${count} options shows only the pick, whole, at one width`, async ({
       page,
     }) => {
       const widest = "an-unusually-long-project-name-with-wide-glyphs-WWWW";
-      const options: Option[] = [
-        { name: "widest", label: widest, meta: "1,204" },
-        ...Array.from({ length: count - 1 }, (_, i) => ({
-          name: `p${i}`,
-          label: `p${i}`,
-          meta: "1",
-        })),
-      ];
       await mountChips(page, [
-        { labels: [], options, triggerPrefix: "Project: ", fallbackLabel: "Any" },
+        { labels: [], options: manyProjects(count, widest), triggerPrefix: "Project:" },
       ]);
+      const sibling = await addSibling(page);
+      const beside = await sibling.boundingBox();
       const closed = await chipWidth(page, 0);
-      const trigger = page.locator("#chip-0 .kit-typeahead__trigger");
       for (const label of ["p0", widest]) {
-        await trigger.click();
+        await page.locator("#chip-0 .kit-typeahead__trigger").click();
         await page.getByRole("option", { name: new RegExp(`^${label}`) }).click();
         await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
-        await expect(page.locator("#chip-0 .kit-typeahead__value-label")).toHaveText(label);
-        expect(await clippedText(page, 0)).toMatchObject({
-          label: false,
-          prefix: false,
-          shown: false,
-        });
+        await expect(page.getByRole("button", { name: `Project: ${label}` })).toBeVisible();
+        expect(await chipState(page, 0)).toEqual({ text: label, active: true });
+        expect(await clippedText(page, 0)).toMatchObject({ label: false, shown: false });
         expect(await chipWidth(page, 0)).toBe(closed);
+        expect(await sibling.boundingBox()).toEqual(beside);
       }
     });
 
-    test(`opening a prefixed chip with ${count} options narrows it to the widest row`, async ({
-      page,
-    }) => {
-      const options: Option[] = [
-        { name: "widest", label: "an-unusually-long-project-name", meta: "1,204" },
-        ...Array.from({ length: count - 1 }, (_, i) => ({
-          name: `p${i}`,
-          label: `p${i}`,
-          meta: "1",
-        })),
-      ];
-      await mountChips(page, [
-        {
-          labels: [],
-          options,
-          value: "widest",
-          triggerPrefix: "Project: ",
-          fallbackLabel: "Any",
-        },
-      ]);
-      await page.evaluate(() => {
-        const sibling = document.createElement("span");
-        sibling.id = "sibling";
-        sibling.textContent = "next";
-        document.getElementById("chip-0")!.append(sibling);
+    // The chip's maximum width leaves it narrower than the widest row.
+    for (const cap of ["none", "140px"]) {
+      test(`an open filter chip with ${count} options and a ${cap} cap draws one box over its spot`, async ({
+        page,
+      }) => {
+        await mountChips(page, [
+          {
+            labels: [],
+            options: manyProjects(count, "an-unusually-long-project-name"),
+            triggerPrefix: "Project:",
+            style: `--typeahead-max-width:${cap}`,
+          },
+        ]);
+        const sibling = await addSibling(page);
+        const beside = await sibling.boundingBox();
+        const chip = (await page.locator("#chip-0 .kit-typeahead").boundingBox())!;
+
+        await page.locator("#chip-0 .kit-typeahead__trigger").click();
+        const panel = page.locator(".kit-typeahead__panel");
+        await expect(panel).toBeVisible();
+        const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+        const list = (await panel.boundingBox())!;
+        expect(input.x).toBeCloseTo(chip.x, 0);
+        expect(input.y).toBeCloseTo(chip.y, 0);
+        expect(list.x).toBeCloseTo(input.x, 0);
+        expect(list.width).toBeCloseTo(input.width, 0);
+        expect(input.width).toBeGreaterThanOrEqual(chip.width - 0.5);
+        const row = await widestRowWidth(page);
+        expect(list.width - 4).toBeGreaterThanOrEqual(row);
+        // No empty band: the box is the chip's width or hugs the widest row.
+        expect(list.width).toBeLessThan(Math.max(chip.width, row + 4) + 4);
+        await expectRowsFit(page);
+        expect(await sibling.boundingBox()).toEqual(beside);
+
+        await page.keyboard.press("Escape");
+        await expect(panel).toBeHidden();
+        expect(await chipWidth(page, 0)).toBe(chip.width);
+        expect(await sibling.boundingBox()).toEqual(beside);
       });
-      const sibling = page.locator("#sibling");
-      const beside = (await sibling.boundingBox())!;
-      const chip = page.locator("#chip-0 .kit-typeahead");
-      const left = (await chip.boundingBox())!.x;
-      const closed = await chipWidth(page, 0);
-      const prefix = await page
-        .locator("#chip-0 .kit-typeahead__prefix")
-        .evaluate((el) => el.getBoundingClientRect().width);
-
-      await page.locator("#chip-0 .kit-typeahead__trigger").click();
-      const panel = page.locator(".kit-typeahead__panel");
-      await expect(panel).toBeVisible();
-      const open = await inputWidth(page);
-      // Narrower by the prefix and its gap, give or take rounding.
-      expect(Math.abs(closed - open - prefix - 4)).toBeLessThan(2);
-      const list = (await panel.boundingBox())!;
-      expect(Math.abs(list.width - open)).toBeLessThan(1);
-      expect(Math.abs(list.x - left)).toBeLessThan(1);
-      expect((await page.locator(".kit-typeahead__input").boundingBox())!.x).toBe(left);
-      // No empty band beside the widest row, past the 4px of panel padding.
-      const band = list.width - 4 - (await widestRowWidth(page));
-      expect(band).toBeGreaterThanOrEqual(0);
-      expect(band).toBeLessThanOrEqual(20);
-      await expectRowsFit(page);
-      expect(await chipWidth(page, 0)).toBe(closed);
-      expect(await sibling.boundingBox()).toEqual(beside);
-
-      // Searching leaves the width alone.
-      await page.getByRole("combobox").fill("p0");
-      expect(await inputWidth(page)).toBe(open);
-
-      await page.keyboard.press("Escape");
-      await expect(panel).toBeHidden();
-      expect(await chipWidth(page, 0)).toBe(closed);
-      expect(await sibling.boundingBox()).toEqual(beside);
-    });
+    }
   }
 
-  test("the open search keeps the chip's minimum width", async ({ page }) => {
+  test("an open filter chip beside the right edge stays inside the window", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["an-unusually-long-project-name-that-outgrows-the-chip"],
+        triggerPrefix: "Project:",
+        style: "left:auto;right:8px;width:120px;--typeahead-max-width:120px",
+      },
+    ]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+    const list = (await page.locator(".kit-typeahead__panel").boundingBox())!;
+    expect(input.width).toBeGreaterThan(120);
+    expect(list.width).toBeCloseTo(input.width, 0);
+    expect(list.x).toBeCloseTo(input.x, 0);
+    expect(input.x + input.width).toBeLessThanOrEqual(1280 - 8 + 0.5);
+    await expectRowsFit(page);
+  });
+
+  test("the open filter chip keeps its minimum width", async ({ page }) => {
     await mountChips(page, [
       {
         labels: [],
         options: [{ name: "a", label: "a" }],
-        triggerPrefix: "Project: ",
+        triggerPrefix: "Project:",
         style: "width:400px;--typeahead-min-width:180px",
       },
     ]);
     await page.locator("#chip-0 .kit-typeahead__trigger").click();
     await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
     expect(await inputWidth(page)).toBe(180);
+    expect(await listWidth(page)).toBe(180);
   });
 
-  test("a chip capped by its maximum width opens no wider than the cap", async ({ page }) => {
+  test("filtering a filter chip to a short row leaves no unused band", async ({ page }) => {
     await mountChips(page, [
       {
-        labels: [],
-        options: [{ name: "a", label: "a project name far wider than the cap on this chip" }],
-        triggerPrefix: "Project: ",
-        style: "--typeahead-max-width:160px",
+        labels: ["an-unusually-long-project-name-that-outgrows-the-chip", "web"],
+        triggerPrefix: "Project:",
+        style: "--typeahead-max-width:100px",
       },
     ]);
     await page.locator("#chip-0 .kit-typeahead__trigger").click();
-    const panel = page.locator(".kit-typeahead__panel");
-    await expect(panel).toBeVisible();
-    expect(await inputWidth(page)).toBe(160);
-    expect((await panel.boundingBox())!.width).toBeCloseTo(160, 0);
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+    expect(wide).toBeGreaterThan(200);
+
+    await page.getByRole("combobox").fill("web");
+    await expect.poll(() => inputWidth(page)).toBe(100);
+    expect(await listWidth(page)).toBe(100);
+
+    await page.getByRole("combobox").fill("");
+    await expect.poll(() => inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
   });
 
-  test("a remote chip with a clear row opens at its closed width", async ({ page }) => {
+  for (const triggerPrefix of ["Project:", undefined]) {
+    const kind = triggerPrefix ? "filter chip" : "plain trigger";
+    test(`an open ${kind} stays on its spot inside a transformed toolbar`, async ({ page }) => {
+      await mountChips(page, [
+        { labels: ["web", "docs"], triggerPrefix, style: "transform:translate(190px,30px)" },
+      ]);
+      const trigger = page.locator("#chip-0 .kit-typeahead__trigger");
+      const chip = (await trigger.boundingBox())!;
+      await trigger.click();
+      const panel = page.locator(".kit-typeahead__panel");
+      await expect(panel).toBeVisible();
+      const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+      const list = (await panel.boundingBox())!;
+      expect(input.x).toBeCloseTo(chip.x, 0);
+      expect(input.y).toBeCloseTo(chip.y, 0);
+      expect(list.x).toBeCloseTo(chip.x, 0);
+      expect(list.y).toBeCloseTo(chip.y + chip.height + 2, 0);
+    });
+  }
+
+  for (const triggerPrefix of ["Project:", undefined]) {
+    const kind = triggerPrefix ? "filter chip" : "plain trigger";
+    test(`an open ${kind} covers its spot inside a scaled toolbar`, async ({ page }) => {
+      const fixture = { labels: ["web", "docs"], triggerPrefix, style: "transform:scale(0.8)" };
+      await mountChips(page, [
+        fixture,
+        { ...fixture, style: "left:240px;top:40px;transform:scale(0.8)" },
+      ]);
+      const neighbor = page.locator("#chip-0 .kit-typeahead");
+      const beside = await neighbor.boundingBox();
+      const trigger = page.locator("#chip-1 .kit-typeahead__trigger");
+      const chip = (await trigger.boundingBox())!;
+      await trigger.click();
+      const panel = page.locator(".kit-typeahead__panel");
+      await expect(panel).toBeVisible();
+      const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+      const list = (await panel.boundingBox())!;
+      expect(input.x).toBeCloseTo(chip.x, 0);
+      expect(input.y).toBeCloseTo(chip.y, 0);
+      expect(input.height).toBeCloseTo(chip.height, 0);
+      expect(list.x).toBeCloseTo(input.x, 0);
+      expect(list.width).toBeCloseTo(input.width, 0);
+      // The 2px gap scales with the toolbar.
+      expect(list.y).toBeCloseTo(chip.y + chip.height + 2 * 0.8, 0);
+      expect(await neighbor.boundingBox()).toEqual(beside);
+      await page.getByRole("option", { name: "docs" }).click();
+      await expect(panel).toBeHidden();
+      await expect(trigger).toContainText("docs");
+    });
+  }
+
+  test("a remote filter chip widens its box to results wider than the chip", async ({ page }) => {
     await mountChips(page, [
       {
-        labels: [],
-        options: [
-          { name: "a", label: "an-unusually-long-server-project-name-with-a-long-tail" },
-          { name: "b", label: "another-server-project" },
-          { name: "c", label: "web" },
-        ],
-        value: "a",
+        labels: ["an-unusually-long-server-project-name-with-a-long-tail", "web"],
         remote: true,
         allowClear: true,
         clearLabel: "All",
-        triggerPrefix: "Project: ",
-        style: "--typeahead-min-width:100px",
+        triggerPrefix: "Project:",
       },
     ]);
     const closed = await chipWidth(page, 0);
-    const panel = page.locator(".kit-typeahead__panel");
-    for (let opening = 0; opening < 2; opening += 1) {
-      await page.locator("#chip-0 .kit-typeahead__trigger").click();
-      await expect(panel).toBeVisible();
-      expect(await inputWidth(page)).toBeCloseTo(closed, 0);
-      expect((await panel.boundingBox())!.width).toBeCloseTo(closed, 0);
-      await page.keyboard.press("Escape");
-      await expect(panel).toBeHidden();
-      expect(await chipWidth(page, 0)).toBe(closed);
-    }
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    expect(await inputWidth(page)).toBeGreaterThan(closed);
+    expect(await listWidth(page)).toBeCloseTo(await inputWidth(page), 0);
+    await expectRowsFit(page);
+    expect(await chipWidth(page, 0)).toBe(closed);
   });
 
   const shortRows: Option[] = [
     { name: "a", label: "a" },
     { name: "b", label: "b" },
   ];
-
-  test("short rows keep the prefix visible before and after choosing", async ({ page }) => {
-    await mountChips(page, [
-      { labels: [], options: shortRows, triggerPrefix: "Project: ", fallbackLabel: "" },
-    ]);
-    expect((await clippedText(page, 0)).prefix).toBe(false);
-    await page.locator("#chip-0 .kit-typeahead__trigger").click();
-    await page.getByRole("option", { name: "a" }).click();
-    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
-    expect((await clippedText(page, 0)).prefix).toBe(false);
-  });
 
   test("a chosen label fills the free space of a chip held open by its minimum width", async ({
     page,
@@ -1451,7 +1630,7 @@ test.describe("width from the labels", () => {
     await page.getByRole("option", { name: "alpha" }).click();
     await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
     expect(await chipWidth(page, 0)).toBe(closed);
-    expect(await clippedText(page, 0)).toMatchObject({ label: false, prefix: false });
+    expect((await clippedText(page, 0)).label).toBe(false);
     // The label's box spans the chip's free space, not just its own text.
     const free = await page.evaluate(() => {
       const chip = document.querySelector("#chip-0 .kit-typeahead")!;
@@ -1482,7 +1661,7 @@ test.describe("width from the labels", () => {
     expect(await chipWidth(page, 0)).toBe(closed);
   });
 
-  test("a custom value wider than the rows shows whole beside its prefix", async ({ page }) => {
+  test("a custom value wider than the rows shows whole on its chip", async ({ page }) => {
     await mountChips(page, [
       {
         labels: [],
@@ -1492,38 +1671,7 @@ test.describe("width from the labels", () => {
         triggerPrefix: "Project: ",
       },
     ]);
-    const state = await clippedText(page, 0);
-    expect(state).toMatchObject({ label: false, prefix: false });
-  });
-
-  test("the prefix and fallback are a floor for the closed chip alone", async ({ page }) => {
-    const fallbackLabel = "Every project in every workspace we have";
-    await mountChips(page, [
-      // Floor reference: no rows, so only prefix + fallback size the chip.
-      { labels: [], options: [], fallbackLabel, triggerPrefix: "Project: " },
-      { labels: [], options: shortRows, fallbackLabel, triggerPrefix: "Project: " },
-    ]);
-    const closed = await chipWidth(page, 1);
-    expect(Math.abs(closed - (await chipWidth(page, 0)))).toBeLessThan(1);
-    expect(await clippedText(page, 1)).toMatchObject({ label: false, prefix: false });
-    // The open search follows the rows, not the fallback.
-    await page.locator("#chip-1 .kit-typeahead__trigger").click();
-    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
-    expect(await inputWidth(page)).toBeLessThan(closed / 2);
-  });
-
-  test("an unselected prefixed filter keeps its fallback whole with short rows", async ({
-    page,
-  }) => {
-    await mountChips(page, [
-      {
-        labels: [],
-        options: shortRows,
-        fallbackLabel: "All projects",
-        triggerPrefix: "Project: ",
-      },
-    ]);
-    expect(await clippedText(page, 0)).toMatchObject({ label: false, prefix: false });
+    expect((await clippedText(page, 0)).label).toBe(false);
   });
 
   test("a trigger with no prefix shows a chosen label whole under a larger control font", async ({

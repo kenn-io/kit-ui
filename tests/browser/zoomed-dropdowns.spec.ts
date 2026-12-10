@@ -126,9 +126,8 @@ for (const component of ["SelectDropdown", "Typeahead", "Menu", "FilterDropdown"
   }
 
   // WebKit's Linux ports do not implement Element.currentCSSZoom. The menu
-  // must still take its anchor's width and position instead of collapsing
-  // to its content when the property reads undefined. A prefixed Typeahead
-  // anchors to its search input, which is narrower than the closed trigger.
+  // must still take the trigger's width and position instead of collapsing
+  // to its content when the property reads undefined.
   test(`${component} keeps its width and position without currentCSSZoom`, async ({ page }) => {
     await page.addInitScript(() => {
       delete (Element.prototype as { currentCSSZoom?: number }).currentCSSZoom;
@@ -140,11 +139,9 @@ for (const component of ["SelectDropdown", "Typeahead", "Menu", "FilterDropdown"
     await control.click();
     await expect(menu(page, component)).toBeVisible();
     const menuBounds = await menu(page, component).boundingBox();
-    const anchorBounds =
-      component === "Typeahead" ? await page.getByRole("combobox").boundingBox() : triggerBounds;
-    if (!triggerBounds || !anchorBounds || !menuBounds) throw new Error("Control did not render");
+    if (!triggerBounds || !menuBounds) throw new Error("Control did not render");
     expect(Math.abs(menuBounds.x - triggerBounds.x)).toBeLessThan(2);
-    expect(menuBounds.width).toBeGreaterThanOrEqual(anchorBounds.width - 1);
+    expect(menuBounds.width).toBeGreaterThanOrEqual(triggerBounds.width - 1);
     expect(menuBounds.y + menuBounds.height).toBeLessThanOrEqual(triggerBounds.y + 1);
     await choice(page, component).click();
     await expect(page.locator("#zoomed-control")).toHaveAttribute("data-value", "deep");
