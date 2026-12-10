@@ -204,16 +204,25 @@
     return width;
   }
 
-  // Where `left: 0; top: 0` puts a fixed element here: the viewport's corner,
-  // or that of a transformed ancestor.
-  function fixedOrigin(el: HTMLElement): DOMRect {
+  // Where `left: 0; top: 0` puts a fixed element here, and how many viewport
+  // pixels each of its CSS pixels covers. An ancestor's zoom or transform
+  // moves the one and changes the other, so measure both. Engines whose rects
+  // ignore zoom measure 1.
+  function fixedSpace(el: HTMLElement) {
     const { left, top } = el.style;
     el.style.left = "0px";
     el.style.top = "0px";
     const origin = el.getBoundingClientRect();
+    el.style.left = "100px";
+    el.style.top = "100px";
+    const moved = el.getBoundingClientRect();
     el.style.left = left;
     el.style.top = top;
-    return origin;
+    return {
+      origin,
+      scaleX: (moved.left - origin.left) / 100 || 1,
+      scaleY: (moved.top - origin.top) / 100 || 1,
+    };
   }
 
   // Fixed positioning (same contract as SelectDropdown) so the list is
@@ -226,25 +235,24 @@
   // hanging past the right edge.
   function positionPanel(): void {
     if (!containerEl || !panelEl) return;
-    // Fixed offsets and offsetWidth/Height use the menu's unzoomed CSS units.
-    // Engines without currentCSSZoom (WebKit's Linux ports) get the
-    // pre-zoom-aware maths; dividing by undefined would NaN the whole style
-    // and leave the panel unpositioned and unsized.
-    const zoom = panelEl.currentCSSZoom ?? 1;
+    // Fixed offsets and offsetWidth/Height are in the menu's own CSS pixels,
+    // so divide viewport measurements by its scale. The input shares the
+    // panel's ancestors, so one measurement places both.
+    const { origin, scaleX, scaleY } = fixedSpace(panelEl);
     // A caller's button stays visible while open, so the list hangs off it. A
     // filter chip's input moves from here, so its container marks the spot.
     const spot = trigger ? triggerEl : filterChip ? containerEl : inputEl;
     const rect = (spot ?? containerEl).getBoundingClientRect();
     const horizontalRect = panelAnchor?.getBoundingClientRect() ?? rect;
     const anchor = new DOMRect(
-      horizontalRect.left / zoom,
-      rect.top / zoom,
-      horizontalRect.width / zoom,
-      rect.height / zoom,
+      horizontalRect.left / scaleX,
+      rect.top / scaleY,
+      horizontalRect.width / scaleX,
+      rect.height / scaleY,
     );
-    const viewportWidth = window.innerWidth / zoom;
-    // CSS vw ignores ancestor zoom, so the stylesheet's width cap reads this
-    // instead. Set it before measuring so min-width resolves against it.
+    const viewportWidth = window.innerWidth / scaleX;
+    // CSS vw ignores ancestor zoom and scale, so the stylesheet's width cap
+    // reads this instead. Set it before measuring so min-width resolves against it.
     const maxWidth = Math.max(0, viewportWidth - 16);
     const widthLimit = `${maxWidth}px`;
     panelEl.style.setProperty("--kit-typeahead-width-limit", widthLimit);
@@ -257,16 +265,14 @@
     const { left, top } = floatingPopoverPosition({
       trigger: anchor,
       viewportWidth,
-      viewportHeight: window.innerHeight / zoom,
+      viewportHeight: window.innerHeight / scaleY,
       popoverWidth: width,
       popoverHeight: panelEl.offsetHeight,
       triggerGap: trigger ? 4 : 2,
       placement: placement === "top" ? "above" : placement === "bottom" ? "below" : "auto",
     });
-    // The input shares the panel's ancestors, so one origin places both.
-    const origin = fixedOrigin(panelEl);
-    const x = left - origin.left / zoom;
-    const y = origin.top / zoom;
+    const x = left - origin.left / scaleX;
+    const y = origin.top / scaleY;
     panelStyle = `left: ${x}px; top: ${top - y}px; width: ${width}px; --kit-typeahead-width-limit: ${widthLimit}`;
     if (filterChip) {
       inputStyle = `left: ${x}px; top: ${anchor.top - y}px; width: ${width}px; height: ${anchor.height}px`;
@@ -1311,7 +1317,7 @@
     box-sizing: border-box;
     /* Never wider than the viewport minus the popover edge gaps, so the
        positioning clamp can always keep the list on screen. positionPanel
-       sets the limit in zoom-corrected pixels; 100vw covers first paint. */
+       sets the limit in scale-corrected pixels; 100vw covers first paint. */
     min-width: min(
       var(--typeahead-panel-min-width, 0px),
       var(--kit-typeahead-width-limit, calc(100vw - 16px))

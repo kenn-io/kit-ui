@@ -1035,6 +1035,25 @@ test.describe("trigger button the app renders", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(trigger.y);
   });
 
+  test("the popover hangs off the button inside a scaled toolbar", async ({ page }) => {
+    await gotoPage(page, "typeahead");
+    await page.locator(".kit-typeahead--custom-trigger").evaluate((el) => {
+      (el as HTMLElement).style.cssText =
+        "position: fixed; left: 200px; top: 100px; transform: scale(0.8);";
+    });
+    const button = appTrigger(page);
+    const trigger = (await button.boundingBox())!;
+    await button.click();
+    const panel = page.locator(".kit-typeahead__panel");
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeCloseTo(trigger.x, 0);
+    expect(box.y).toBeCloseTo(trigger.y + trigger.height + 4 * 0.8, 0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
   test("Escape on the button after Shift+Tab closes only the list", async ({ page }) => {
     await gotoPage(page, "typeahead");
     const button = appTrigger(page);
@@ -1447,6 +1466,37 @@ test.describe("width from the labels", () => {
       expect(input.y).toBeCloseTo(chip.y, 0);
       expect(list.x).toBeCloseTo(chip.x, 0);
       expect(list.y).toBeCloseTo(chip.y + chip.height + 2, 0);
+    });
+  }
+
+  for (const triggerPrefix of ["Project:", undefined]) {
+    const kind = triggerPrefix ? "filter chip" : "plain trigger";
+    test(`an open ${kind} covers its spot inside a scaled toolbar`, async ({ page }) => {
+      const fixture = { labels: ["web", "docs"], triggerPrefix, style: "transform:scale(0.8)" };
+      await mountChips(page, [
+        fixture,
+        { ...fixture, style: "left:240px;top:40px;transform:scale(0.8)" },
+      ]);
+      const neighbor = page.locator("#chip-0 .kit-typeahead");
+      const beside = await neighbor.boundingBox();
+      const trigger = page.locator("#chip-1 .kit-typeahead__trigger");
+      const chip = (await trigger.boundingBox())!;
+      await trigger.click();
+      const panel = page.locator(".kit-typeahead__panel");
+      await expect(panel).toBeVisible();
+      const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+      const list = (await panel.boundingBox())!;
+      expect(input.x).toBeCloseTo(chip.x, 0);
+      expect(input.y).toBeCloseTo(chip.y, 0);
+      expect(input.height).toBeCloseTo(chip.height, 0);
+      expect(list.x).toBeCloseTo(input.x, 0);
+      expect(list.width).toBeCloseTo(input.width, 0);
+      // The 2px gap scales with the toolbar.
+      expect(list.y).toBeCloseTo(chip.y + chip.height + 2 * 0.8, 0);
+      expect(await neighbor.boundingBox()).toEqual(beside);
+      await page.getByRole("option", { name: "docs" }).click();
+      await expect(panel).toBeHidden();
+      await expect(trigger).toContainText("docs");
     });
   }
 
