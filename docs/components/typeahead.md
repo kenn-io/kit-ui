@@ -58,17 +58,19 @@ Set `triggerPrefix` to make the built-in trigger a filter chip, such as
 
 - With nothing picked, the chip shows the label alone, without its trailing
   colon: "Project". Nothing picked means `value` is `""` (even if an "All"
-  option is named `""`), `values` is empty with `multiple`, or the chip can't
-  name the value.
+  option is named `""`), or `values` is empty with `multiple`.
 - With a pick, the chip shows it alone, such as "docs-site", in the accent color
-  with an accent border.
+  with an accent border. A value with no label, such as one restored from a URL
+  before `remote` results arrive, shows as is.
+- With several picks, the chip shows the label and their number, such as
+  "Project: 2", in place of `multipleLabel`.
 - The accessible name has both, such as "Project: docs-site", or "Project: All
   projects" from `fallbackLabel` with nothing picked.
 - The chip fits its widest row or its label, so picking doesn't resize it.
 - Open, the search input and list cover the chip and share one width: the
   chip's, or the widest listed row's where that is wider, as past
   `--typeahead-max-width` or with `remote` results. The width follows the rows
-  as you search. The box stays inside the viewport and nothing beside the chip
+  as you search, and holds while `loading`. The box stays inside the viewport and nothing beside the chip
   moves. With `panelAnchor`, both take the anchor's left edge and width.
 
 ## Props

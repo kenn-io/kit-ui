@@ -1172,6 +1172,8 @@ test.describe("width from the labels", () => {
         import("/src/lib/components/Typeahead.svelte"),
       ]);
       document.body.replaceChildren();
+      const chips: unknown[] = [];
+      Object.assign(window, { chips });
       fixtures.forEach((fixture, i) => {
         const target = document.createElement("div");
         target.id = `chip-${i}`;
@@ -1196,9 +1198,20 @@ test.describe("width from the labels", () => {
             chip.update({ values });
           },
         });
+        chips.push(chip);
       });
     }, fixtures);
   }
+
+  // Changes a mounted chip's props, as its app would.
+  const updateChip = (page: Page, i: number, props: Record<string, unknown>) =>
+    page.evaluate(
+      ({ i, props }) =>
+        (window as unknown as { chips: { update: (next: object) => void }[] }).chips[i]!.update(
+          props,
+        ),
+      { i, props },
+    );
 
   const chipWidth = async (page: Page, i: number) =>
     (await page.locator(`#chip-${i} .kit-typeahead`).boundingBox())!.width;
@@ -1321,6 +1334,79 @@ test.describe("width from the labels", () => {
         `Project: ${fallback}`,
       );
     }
+  });
+
+  test("a filter chip shows a value it cannot name as picked", async ({ page }) => {
+    const value = "a-project-the-options-do-not-list";
+    await mountChips(page, [
+      // Restored from a URL before any remote results.
+      { labels: [], remote: true, value, triggerPrefix: "Project:" },
+      // Options still loading.
+      { labels: [], value, triggerPrefix: "Project:" },
+      // The pick is gone from the options.
+      { labels: ["web"], multiple: true, values: [value], triggerPrefix: "Project:" },
+    ]);
+    for (const i of [0, 1, 2]) {
+      expect(await chipState(page, i)).toEqual({ text: value, active: true });
+      expect(await clippedText(page, i)).toMatchObject({ label: false, shown: false });
+      await expect(page.locator(`#chip-${i} .kit-typeahead__trigger`)).toHaveAccessibleName(
+        `Project: ${value}`,
+      );
+    }
+  });
+
+  test("a filter chip with several picks says which filter it is", async ({ page }) => {
+    await mountChips(page, [
+      { labels: [], options: shortRows, multiple: true, triggerPrefix: "Project:" },
+    ]);
+    const closed = await chipWidth(page, 0);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await page.getByRole("option", { name: "a", exact: true }).click();
+    await page.getByRole("option", { name: "b", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".kit-typeahead__panel")).toBeHidden();
+    expect(await chipState(page, 0)).toEqual({ text: "Project: 2", active: true });
+    expect((await clippedText(page, 0)).label).toBe(false);
+    expect(await chipWidth(page, 0)).toBe(closed);
+  });
+
+  test("changing the prefix of an open control switches its box", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["an-unusually-long-project-name-that-outgrows-the-chip"],
+        triggerPrefix: "Project:",
+        style: "--typeahead-max-width:100px",
+      },
+    ]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+    expect(wide).toBeGreaterThan(200);
+
+    await updateChip(page, 0, { triggerPrefix: "" });
+    await expect.poll(() => inputWidth(page)).toBe(100);
+    expect(await listWidth(page)).toBe(100);
+    await expect(page.getByRole("combobox")).toHaveCSS("position", "absolute");
+
+    await updateChip(page, 0, { triggerPrefix: "Project:" });
+    await expect.poll(() => inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
+  });
+
+  test("a remote filter chip keeps its width while a search loads", async ({ page }) => {
+    const options = [{ name: "a", label: "an-unusually-long-server-project-name-with-a-tail" }];
+    await mountChips(page, [{ labels: [], options, remote: true, triggerPrefix: "Project:" }]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+
+    await updateChip(page, 0, { loading: true, options: [] });
+    await expect(page.locator(".kit-typeahead__status")).toBeVisible();
+    expect(await inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
+
+    await updateChip(page, 0, { loading: false, options: [{ name: "b", label: "b" }] });
+    await expect.poll(() => inputWidth(page)).toBeLessThan(wide);
   });
 
   const manyProjects = (count: number, widest: string): Option[] => [

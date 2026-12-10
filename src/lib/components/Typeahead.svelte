@@ -239,10 +239,10 @@
     // so divide viewport measurements by its scale. The input shares the
     // panel's ancestors, so one measurement places both.
     const { origin, scaleX, scaleY } = fixedSpace(panelEl);
-    // A caller's button stays visible while open, so the list hangs off it. A
-    // filter chip's input moves from here, so its container marks the spot.
-    const spot = trigger ? triggerEl : filterChip ? containerEl : inputEl;
-    const rect = (spot ?? containerEl).getBoundingClientRect();
+    // A caller's button stays visible while open, so the list hangs off it.
+    // Otherwise the container marks the spot: the input covers it, except a
+    // filter chip's, which moves.
+    const rect = ((trigger && triggerEl) || containerEl).getBoundingClientRect();
     const horizontalRect = panelAnchor?.getBoundingClientRect() ?? rect;
     const anchor = new DOMRect(
       horizontalRect.left / scaleX,
@@ -274,16 +274,18 @@
     const x = left - origin.left / scaleX;
     const y = origin.top / scaleY;
     panelStyle = `left: ${x}px; top: ${top - y}px; width: ${width}px; --kit-typeahead-width-limit: ${widthLimit}`;
-    if (filterChip) {
-      inputStyle = `left: ${x}px; top: ${anchor.top - y}px; width: ${width}px; height: ${anchor.height}px`;
-    }
+    inputStyle = filterChip
+      ? `left: ${x}px; top: ${anchor.top - y}px; width: ${width}px; height: ${anchor.height}px`
+      : "";
   }
 
   // Rows that arrive or change while open can change the widest one.
   $effect(() => {
     void [rows, query, customValue, listShown, value, values];
     if (!open || !panelEl) return;
-    if (filterChip) rowsWidth = listWidth(panelEl);
+    // A loading row stands in for the list, so keep the last rows' width.
+    if (!filterChip) rowsWidth = 0;
+    else if (!loading) rowsWidth = listWidth(panelEl);
     positionPanel();
   });
 
@@ -389,28 +391,34 @@
   // choice, or none when there are several.
   const shownValue = $derived(multiple ? (values.length === 1 ? values[0]! : "") : value);
   const selectedOption = $derived(shownValue === "" ? undefined : findByName(options, shownValue));
+  // A `triggerPrefix` makes a filter chip.
+  const filterChip = $derived(!trigger && triggerPrefix !== "");
   // A custom value has no matching option — show it verbatim so the closed
-  // trigger doesn't look unselected.
+  // trigger doesn't look unselected. A filter chip does so for any value it
+  // can't name, since that value still filters.
+  const showsRaw = $derived((allowCustom || filterChip) && shownValue !== "");
   const displayValue = $derived(
     multiple && values.length > 1
       ? multipleLabel.replace("{count}", String(values.length))
       : (selectedOption?.displayLabel ??
           selectedOption?.label ??
           (remote ? selectedLabelCache.get(shownValue)?.label : undefined) ??
-          (allowCustom && shownValue !== "" ? shownValue : fallbackLabel)),
+          (showsRaw ? shownValue : fallbackLabel)),
   );
-  // A `triggerPrefix` makes a filter chip. "" is nothing picked, even when an
-  // "All" option has that name, as is a value the chip cannot name.
-  const filterChip = $derived(!trigger && triggerPrefix !== "");
   const chipLabel = $derived(triggerPrefix.trim().replace(/\s*:$/, ""));
-  const picked = $derived(
-    (multiple && values.length > 1) ||
-      (shownValue !== "" &&
-        (selectedOption !== undefined ||
-          allowCustom ||
-          (remote && selectedLabelCache.has(shownValue)))),
+  // "" is nothing picked, even when an "All" option has that name.
+  const picked = $derived((multiple && values.length > 1) || shownValue !== "");
+  // Several picks name no filter, so a chip counts them after its label.
+  const chipCount = (n: number) => `${chipLabel}: ${n}`;
+  const shownText = $derived(
+    !filterChip
+      ? displayValue
+      : !picked
+        ? chipLabel
+        : multiple && values.length > 1
+          ? chipCount(values.length)
+          : displayValue,
   );
-  const shownText = $derived(filterChip && !picked ? chipLabel : displayValue);
   // Hidden sizers sit in the value's grid cell: each option's list row, and
   // the clear row, drawn in the row's type with its label, any meta, the
   // icon column, and a group's chevron and indent, and each option's trigger
@@ -422,7 +430,7 @@
   // open and closed instead.
   // A custom value is no option row, so it sizes the chip itself. While open,
   // the value the list opened with keeps doing so, whatever is chosen since.
-  const isCustom = $derived(allowCustom && shownValue !== "" && !selectedOption);
+  const isCustom = $derived(showsRaw && !selectedOption);
   const openCustom = $derived(open && openWasCustom !== undefined ? openWasCustom : isCustom);
   const triggerLabel = $derived(open && openLabel !== undefined ? openLabel : shownText);
   type Sizer = {
@@ -544,7 +552,7 @@
     add({ label: (filterChip ? chipLabel : fallbackLabel) ?? "" });
     if (multiple) {
       for (const n of filterChip ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
-        add({ label: multipleLabel.replace("{count}", String(n)) });
+        add({ label: filterChip ? chipCount(n) : multipleLabel.replace("{count}", String(n)) });
       }
     }
     // A filter chip's shown text sizes it only where no option does.
