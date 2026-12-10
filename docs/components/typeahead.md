@@ -66,10 +66,10 @@ Set `triggerPrefix` to make the built-in trigger a filter chip, such as
   projects" from `fallbackLabel` with nothing picked.
 - The chip fits its widest row or its label, so picking doesn't resize it.
 - Open, the search input and list cover the chip and share one width: the
-  chip's, or the widest row's where that is wider, as past
-  `--typeahead-max-width` or with `remote` results. The box stays inside the
-  viewport and nothing beside the chip moves. It can grow while open but never
-  shrinks. With `panelAnchor`, both take the anchor's left edge and width.
+  chip's, or the widest listed row's where that is wider, as past
+  `--typeahead-max-width` or with `remote` results. The width follows the rows
+  as you search. The box stays inside the viewport and nothing beside the chip
+  moves. With `panelAnchor`, both take the anchor's left edge and width.
 
 ## Props
 

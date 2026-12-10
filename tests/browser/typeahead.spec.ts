@@ -1366,11 +1366,6 @@ test.describe("width from the labels", () => {
         await expectRowsFit(page);
         expect(await sibling.boundingBox()).toEqual(beside);
 
-        // Searching leaves the width alone.
-        await page.getByRole("combobox").fill("p0");
-        expect(await inputWidth(page)).toBe(input.width);
-        expect(await listWidth(page)).toBe(list.width);
-
         await page.keyboard.press("Escape");
         await expect(panel).toBeHidden();
         expect(await chipWidth(page, 0)).toBe(chip.width);
@@ -1412,6 +1407,48 @@ test.describe("width from the labels", () => {
     expect(await inputWidth(page)).toBe(180);
     expect(await listWidth(page)).toBe(180);
   });
+
+  test("filtering a filter chip to a short row leaves no unused band", async ({ page }) => {
+    await mountChips(page, [
+      {
+        labels: ["an-unusually-long-project-name-that-outgrows-the-chip", "web"],
+        triggerPrefix: "Project:",
+        style: "--typeahead-max-width:100px",
+      },
+    ]);
+    await page.locator("#chip-0 .kit-typeahead__trigger").click();
+    await expect(page.locator(".kit-typeahead__panel")).toBeVisible();
+    const wide = await inputWidth(page);
+    expect(wide).toBeGreaterThan(200);
+
+    await page.getByRole("combobox").fill("web");
+    await expect.poll(() => inputWidth(page)).toBe(100);
+    expect(await listWidth(page)).toBe(100);
+
+    await page.getByRole("combobox").fill("");
+    await expect.poll(() => inputWidth(page)).toBe(wide);
+    expect(await listWidth(page)).toBe(wide);
+  });
+
+  for (const triggerPrefix of ["Project:", undefined]) {
+    const kind = triggerPrefix ? "filter chip" : "plain trigger";
+    test(`an open ${kind} stays on its spot inside a transformed toolbar`, async ({ page }) => {
+      await mountChips(page, [
+        { labels: ["web", "docs"], triggerPrefix, style: "transform:translate(190px,30px)" },
+      ]);
+      const trigger = page.locator("#chip-0 .kit-typeahead__trigger");
+      const chip = (await trigger.boundingBox())!;
+      await trigger.click();
+      const panel = page.locator(".kit-typeahead__panel");
+      await expect(panel).toBeVisible();
+      const input = (await page.locator(".kit-typeahead__input").boundingBox())!;
+      const list = (await panel.boundingBox())!;
+      expect(input.x).toBeCloseTo(chip.x, 0);
+      expect(input.y).toBeCloseTo(chip.y, 0);
+      expect(list.x).toBeCloseTo(chip.x, 0);
+      expect(list.y).toBeCloseTo(chip.y + chip.height + 2, 0);
+    });
+  }
 
   test("a remote filter chip widens its box to results wider than the chip", async ({ page }) => {
     await mountChips(page, [

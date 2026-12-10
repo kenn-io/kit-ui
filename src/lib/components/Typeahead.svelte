@@ -168,8 +168,7 @@
   let panelStyle = $state("");
   // Places a filter chip's search input at the list's left edge and width.
   let inputStyle = $state("");
-  // The widest row a filter chip's list has shown since it opened. It only
-  // grows, so searching never narrows the box.
+  // The widest row a filter chip's list is showing.
   let rowsWidth = 0;
   // Guards the focusout dismissal during the trigger→input focus handoff.
   let opening = false;
@@ -203,6 +202,18 @@
     const width = list.offsetWidth + 1 + panel.offsetWidth - list.parentElement!.clientWidth;
     list.style.width = "";
     return width;
+  }
+
+  // Where `left: 0; top: 0` puts a fixed element here: the viewport's corner,
+  // or that of a transformed ancestor.
+  function fixedOrigin(el: HTMLElement): DOMRect {
+    const { left, top } = el.style;
+    el.style.left = "0px";
+    el.style.top = "0px";
+    const origin = el.getBoundingClientRect();
+    el.style.left = left;
+    el.style.top = top;
+    return origin;
   }
 
   // Fixed positioning (same contract as SelectDropdown) so the list is
@@ -252,17 +263,21 @@
       triggerGap: trigger ? 4 : 2,
       placement: placement === "top" ? "above" : placement === "bottom" ? "below" : "auto",
     });
-    panelStyle = `left: ${left}px; top: ${top}px; width: ${width}px; --kit-typeahead-width-limit: ${widthLimit}`;
+    // The input shares the panel's ancestors, so one origin places both.
+    const origin = fixedOrigin(panelEl);
+    const x = left - origin.left / zoom;
+    const y = origin.top / zoom;
+    panelStyle = `left: ${x}px; top: ${top - y}px; width: ${width}px; --kit-typeahead-width-limit: ${widthLimit}`;
     if (filterChip) {
-      inputStyle = `left: ${left}px; top: ${anchor.top}px; width: ${width}px; height: ${anchor.height}px`;
+      inputStyle = `left: ${x}px; top: ${anchor.top - y}px; width: ${width}px; height: ${anchor.height}px`;
     }
   }
 
   // Rows that arrive or change while open can change the widest one.
   $effect(() => {
-    void [rows, customValue, listShown, value, values];
+    void [rows, query, customValue, listShown, value, values];
     if (!open || !panelEl) return;
-    if (filterChip) rowsWidth = Math.max(rowsWidth, listWidth(panelEl));
+    if (filterChip) rowsWidth = listWidth(panelEl);
     positionPanel();
   });
 
