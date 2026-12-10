@@ -309,9 +309,26 @@ for (const theme of [
 
     // Gap from the button's top edge to the cap height of "M", and from its
     // baseline to the button's bottom edge, for every button in each size row.
+    // Canvas text metrics round to whole pixels, so probes laid out in the
+    // text's font give the cap height and the baseline's place in a glyph box.
     const results = await rows.evaluateAll((elements) => {
-      const context = document.createElement("canvas").getContext("2d");
-      if (!context) throw new Error("canvas context is unavailable");
+      const fontMetrics = (source: HTMLElement) => {
+        const style = getComputedStyle(source);
+        const probe = document.createElement("div");
+        probe.style.cssText = `position:absolute;top:0;left:0;font:${style.font};line-height:normal;white-space:nowrap`;
+        probe.innerHTML =
+          '<span>H</span><span style="display:inline-block;width:0;height:0"></span>' +
+          '<span style="display:block;text-box:trim-both cap alphabetic">H</span>';
+        document.body.append(probe);
+        const [glyph, marker, cap] = [...probe.children] as HTMLElement[];
+        const metrics = {
+          baselineFromGlyphTop:
+            marker!.getBoundingClientRect().top - glyph!.getBoundingClientRect().top,
+          capHeight: cap!.getBoundingClientRect().height,
+        };
+        probe.remove();
+        return metrics;
+      };
       return elements.map((row) => ({
         size: row.getAttribute("data-baseline-size"),
         buttons: [...row.querySelectorAll<HTMLElement>(".kit-button")].map((button) => {
@@ -321,17 +338,16 @@ for (const theme of [
             const index = text.data.indexOf("Merge");
             const parent = text.parentElement;
             if (index < 0 || !parent?.checkVisibility()) continue;
-            const style = getComputedStyle(parent);
-            context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-            const metrics = context.measureText("H");
+            const metrics = fontMetrics(parent);
             const range = document.createRange();
             range.setStart(text, index);
             range.setEnd(text, index + 1);
-            const glyph = range.getBoundingClientRect();
             const box = button.getBoundingClientRect();
-            const baseline = glyph.bottom - metrics.fontBoundingBoxDescent;
-            const capTop = baseline - metrics.actualBoundingBoxAscent;
-            return { above: capTop - box.top, below: box.bottom - baseline };
+            const baseline = range.getBoundingClientRect().top + metrics.baselineFromGlyphTop;
+            return {
+              above: baseline - metrics.capHeight - box.top,
+              below: box.bottom - baseline,
+            };
           }
           throw new Error("button text is missing");
         }),
