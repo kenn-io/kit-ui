@@ -357,7 +357,7 @@ test("children that render nothing add no gap beside trailing content", async ({
 });
 
 test.describe("button glyph safety", () => {
-  async function measureGlyph(page: Page, button: Locator, glyph: "o" | "g") {
+  async function measureGlyph(page: Page, button: Locator, glyph: "M" | "g") {
     const geometry = await button.evaluate((element, targetGlyph) => {
       const text = element.querySelector<HTMLElement>(".kit-button__label-text");
       const node = text?.firstChild;
@@ -445,17 +445,10 @@ test.describe("button glyph safety", () => {
         while ((rowMax[top - 1] ?? 0) >= 8) top -= 1;
         while ((rowMax[bottom + 1] ?? 0) >= 8) bottom += 1;
 
-        let componentWeight = 0;
-        let weightedPosition = 0;
-        for (let row = top; row <= bottom; row += 1) {
-          const weight = rowWeight[row] ?? 0;
-          componentWeight += weight;
-          weightedPosition += (row + 0.5) * weight;
-        }
-
         return {
           height: bounds.buttonHeight,
-          opticalOffset: weightedPosition / componentWeight - buttonCenter,
+          inkAbove: top - bounds.buttonTopFraction,
+          inkBelow: bounds.buttonTopFraction + bounds.buttonHeight - (bottom + 1),
           paintWeight: rowWeight.reduce((sum, weight) => sum + (weight ?? 0), 0),
         };
       },
@@ -481,7 +474,7 @@ test.describe("button glyph safety", () => {
     "graphite",
     "quiet",
   ] as const) {
-    test(`centers lowercase ink and keeps descenders inside clipped labels in ${theme}`, async ({
+    test(`centers capital ink and keeps descenders inside clipped labels in ${theme}`, async ({
       page,
     }) => {
       await gotoPage(page, "button");
@@ -497,7 +490,6 @@ test.describe("button glyph safety", () => {
         ).toEqual([24, 24, 24, 24, 28, 28, 28]);
       }
 
-      const infoSoft = page.locator(".button-matrix .kit-button", { hasText: "info soft" });
       const merge = glyphSafetyButtons.nth(1);
 
       await page.evaluate((themeName) => {
@@ -507,21 +499,6 @@ test.describe("button glyph safety", () => {
       await page.evaluate(() => document.fonts.ready);
 
       for (const phase of [0, 0.5]) {
-        const lowercaseProbe = await infoSoft.evaluate((source, top) => {
-          document.querySelector('[data-production-button-probe="lowercase"]')?.remove();
-          const button = source.cloneNode(true) as HTMLButtonElement;
-          button.dataset["productionButtonProbe"] = "lowercase";
-          button.style.position = "fixed";
-          button.style.left = "300px";
-          button.style.top = `${top}px`;
-          button.style.zIndex = "99999";
-          document.body.append(button);
-          return button.dataset["productionButtonProbe"];
-        }, 100 + phase);
-        const lowercaseButton = page.locator(`[data-production-button-probe="${lowercaseProbe}"]`);
-        const lowercase = await measureGlyph(page, lowercaseButton, "o");
-        expect(lowercase.height).toBe(24);
-
         const mergeProbe = await merge.evaluate((source, top) => {
           document.querySelector('[data-production-button-probe="descender"]')?.remove();
           const button = source.cloneNode(true) as HTMLButtonElement;
@@ -548,11 +525,13 @@ test.describe("button glyph safety", () => {
           (visible.paintWeight - clipped.paintWeight) / visible.paintWeight,
         );
         expect(clippedPaintLoss).toBeLessThan(0.001);
-        // Raster weights vary by font engine; a whole-pixel drift is a layout regression.
+        const capital = await measureGlyph(page, mergeButton, "M");
+        expect(capital.height).toBe(24);
+        // Antialiased edges round to whole rows; a gap off by more than a pixel is a layout regression.
         expect(
-          Math.abs(lowercase.opticalOffset),
-          JSON.stringify({ theme, phase, lowercase, clippedPaintLoss }),
-        ).toBeLessThan(1);
+          Math.abs(capital.inkAbove - capital.inkBelow),
+          JSON.stringify({ theme, phase, capital, clippedPaintLoss }),
+        ).toBeLessThanOrEqual(1);
       }
 
       await page

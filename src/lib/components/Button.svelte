@@ -317,7 +317,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     text-box-trim: trim-both;
-    text-box-edge: ex alphabetic;
+    text-box-edge: cap alphabetic;
   }
 
   .kit-button__short-label {
