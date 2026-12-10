@@ -1,9 +1,12 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { HTMLTableAttributes } from "svelte/elements";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollerOf } from "./virtual.js";
 
-  interface BaseProps {
+  /** Other attributes, such as `id`, `role`, `aria-*`, and event handlers, go
+   * to the <table>. */
+  interface BaseProps extends Omit<HTMLTableAttributes, "class" | "children"> {
     /** Body rows — <tr> elements. With `bare`, everything inside the <table>. */
     children: Snippet;
     ariaLabel?: string;
@@ -49,6 +52,8 @@
     ariaLabel = undefined,
     bare = false,
     class: className = "",
+    unsorted: _unsorted = false,
+    ...rest
   }: Props = $props();
 
   let wrapperEl = $state<HTMLDivElement>();
@@ -107,7 +112,7 @@
 </script>
 
 {#if bare}
-  <table class={className || undefined} aria-label={ariaLabel}>
+  <table {...rest} class={className || undefined} aria-label={ariaLabel}>
     {@render children()}
   </table>
 {:else}
@@ -135,6 +140,7 @@
           : undefined}
     >
       <table
+        {...rest}
         bind:this={tableEl}
         class="kit-table"
         class:kit-table--zebra={zebra}
@@ -213,6 +219,12 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: auto;
+  }
+
+  /* A table that takes focus, as a keyboard grid does, draws its ring inside
+   * the wrapper, which clips anything past its edge. */
+  .kit-table:focus-visible {
+    outline-offset: -2px;
   }
 
   .kit-table--sticky thead {

@@ -26,10 +26,12 @@ interface BaseProps {
      * "Resize the {label} column" in English; pass a translated string. */
     resizeLabel?: string;
     /** VirtualTable: the column takes the width the other columns leave in
-     * the table's box, and at least `minWidth`. It has no resize handle, and
-     * `width` and `maxWidth` do not apply to it. Without a filling column,
-     * the last column takes the spare width. */
-    fill?: boolean;
+     * the table's box, and at least `minWidth`. Several filling columns
+     * share it by their numbers (`true` counts as 1), as `fr` tracks share a
+     * CSS grid. A filling column has no resize handle, and `width` and
+     * `maxWidth` do not apply to it. Without a filling column, the last
+     * column takes the spare width. */
+    fill?: boolean | number;
     class?: string;
 }
 type Props = BaseProps & ({

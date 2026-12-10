@@ -35,6 +35,13 @@ export interface ColumnResize {
     width: number;
 }
 export declare const columnSizingContext: unique symbol;
+/** Whether a table's header cells sit in a keyboard grid (VirtualTable
+ * `grid`), whose arrow keys reach them, so their sort buttons and resize
+ * handles leave the Tab order. */
+export interface TableGrid {
+    readonly grid: boolean;
+}
+export declare const tableGridContext: unique symbol;
 /** Default resize limits, as in gpui-kit's columns. */
 export declare const DEFAULT_MIN_COLUMN_WIDTH = 20;
 export declare const DEFAULT_MAX_COLUMN_WIDTH = 1200;

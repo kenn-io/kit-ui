@@ -1,5 +1,8 @@
 import type { Snippet } from "svelte";
-interface BaseProps {
+import type { HTMLTableAttributes } from "svelte/elements";
+/** Other attributes, such as `id`, `role`, `aria-*`, and event handlers, go
+ * to the <table>. */
+interface BaseProps extends Omit<HTMLTableAttributes, "class" | "children"> {
     /** Body rows — <tr> elements. With `bare`, everything inside the <table>. */
     children: Snippet;
     ariaLabel?: string;

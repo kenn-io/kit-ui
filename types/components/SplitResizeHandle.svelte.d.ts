@@ -23,6 +23,9 @@ interface Props {
     onResizeStart?: (event: KeyboardEvent | PointerEvent) => void;
     onResize?: (event: SplitResizeEvent) => void;
     onResizeEnd?: (event: SplitResizeEvent) => void;
+    /** -1 takes the handle out of the Tab order, for a keyboard grid whose
+     * arrow keys reach the column instead (VirtualTable `grid`). */
+    tabIndex?: number;
 }
 declare const SplitResizeHandle: import("svelte").Component<Props, {}, "">;
 type SplitResizeHandle = ReturnType<typeof SplitResizeHandle>;

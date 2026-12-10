@@ -12,7 +12,9 @@
     columnSizingContext,
     DEFAULT_MAX_COLUMN_WIDTH,
     DEFAULT_MIN_COLUMN_WIDTH,
+    tableGridContext,
     type ColumnSizing,
+    type TableGrid,
   } from "./table-columns.js";
   import type { SortDirection, TableSortControl } from "./table-sort.js";
 
@@ -41,10 +43,12 @@
      * "Resize the {label} column" in English; pass a translated string. */
     resizeLabel?: string;
     /** VirtualTable: the column takes the width the other columns leave in
-     * the table's box, and at least `minWidth`. It has no resize handle, and
-     * `width` and `maxWidth` do not apply to it. Without a filling column,
-     * the last column takes the spare width. */
-    fill?: boolean;
+     * the table's box, and at least `minWidth`. Several filling columns
+     * share it by their numbers (`true` counts as 1), as `fr` tracks share a
+     * CSS grid. A filling column has no resize handle, and `width` and
+     * `maxWidth` do not apply to it. Without a filling column, the last
+     * column takes the spare width. */
+    fill?: boolean | number;
     class?: string;
   }
 
@@ -80,6 +84,10 @@
 
   // Present inside a VirtualTable, which owns the column widths.
   const sizing = getContext<ColumnSizing | undefined>(columnSizingContext);
+  // In a keyboard grid the arrow keys reach this cell, so its controls are
+  // not Tab stops of their own.
+  const tableGrid = getContext<TableGrid | undefined>(tableGridContext);
+  const controlTabIndex = $derived(tableGrid?.grid ? -1 : undefined);
   let cell = $state<HTMLTableCellElement>();
   const shownWidth = $derived.by(() => {
     void sizing?.version;
@@ -125,10 +133,15 @@
   data-kit-width={width}
   data-kit-min-width={minWidth}
   data-kit-max-width={maxWidth}
-  data-kit-fill={fill ? "" : undefined}
+  data-kit-fill={fill === true ? "1" : fill ? String(fill) : undefined}
 >
   {#if isSortable}
-    <button class="kit-th__sort-btn kit-control-states" type="button" {onclick}>
+    <button
+      class="kit-th__sort-btn kit-control-states"
+      type="button"
+      tabindex={controlTabIndex}
+      {onclick}
+    >
       <span class="kit-th__label">
         {#if label}{label}{/if}
         {#if children}{@render children()}{/if}
@@ -158,6 +171,7 @@
         ariaValueMin={bounds.min}
         ariaValueMax={bounds.max}
         ariaValueNow={Math.round(shownWidth)}
+        tabIndex={controlTabIndex}
         onResizeStart={() => cell && sizing.resizeStart(cell)}
         onResize={(event) => cell && sizing.resize(cell, event.delta)}
         onResizeEnd={() => cell && sizing.resizeEnd(cell)}

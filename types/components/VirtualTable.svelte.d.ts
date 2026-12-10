@@ -1,13 +1,15 @@
 import type { Snippet } from "svelte";
+import type { HTMLTableAttributes, KeyboardEventHandler } from "svelte/elements";
 import { type ColumnResize } from "./table-columns.js";
 declare function $$render<T>(): {
-    props: {
+    props: Omit<HTMLTableAttributes, "children" | "class" | "onkeydown"> & {
         /** Every row's data; only the rows on screen are rendered. */
         items: T[];
         /** Header cells — <TableHeaderCell> (or <th>) elements. */
         header: Snippet;
-        /** Renders exactly one `<tr>` for `items[index]`. */
-        row: Snippet<[T, number]>;
+        /** Renders exactly one `<tr>` for `items[index]`. With `grid`, the third
+         * argument is whether the row is the active one. */
+        row: Snippet<[T, number, boolean]>;
         /** A `<tr>` shown in the body when `items` is empty. */
         empty?: Snippet;
         /** Stable identity of a row, for keyed rendering and for keeping its
@@ -45,13 +47,40 @@ declare function $$render<T>(): {
          * column, for an app to keep its width. Automatic sizing, including
          * refitting to a new table width, never calls it. */
         oncolumnresize?: (change: ColumnResize) => void;
+        /** Make the table an ARIA grid that is one Tab stop and keeps an active
+         * row: the arrow keys, Page Up, Page Down, Home, and End move it and
+         * scroll it into view, Enter calls `onactivate`, and pressing a row makes
+         * it active. Up from the first row moves to the header, where Left and
+         * Right move between columns, Enter or Space presses the column's sort
+         * button, and Shift+Left or Shift+Right resizes it. Header buttons and
+         * resize handles leave the Tab order. Give a grid an `ariaLabel`. */
+        grid?: boolean;
+        /** With `grid`, the active row's index (bindable); -1 for none. Setting it
+         * does not scroll; call `moveTo` to also bring the row into view. */
+        activeIndex?: number;
+        /** With `grid`, Enter on the active row. */
+        onactivate?: (item: T, index: number) => void;
+        /** Runs before the grid's own keys; call `preventDefault()` to handle a
+         * key yourself. */
+        onkeydown?: KeyboardEventHandler<HTMLTableElement>;
+        /** The rendered rows changed: rows `start` up to, not including, `end`. */
+        onrangechange?: (start: number, end: number) => void;
+        /** Every row's height in px, when the app fixes it, as one-line rows do.
+         * Rows are not measured, and the window is exact. */
+        rowHeight?: number;
+        /** How many rows the whole list has when `items` holds only those loaded
+         * so far, for assistive technology; -1 when unknown. Defaults to
+         * `items.length`. */
+        rowCount?: number;
         class?: string;
     };
     exports: {
         refresh: () => void;
         scrollToIndex: (index: number, offset?: number) => void;
+        moveTo: (index: number) => void;
+        focus: (options?: FocusOptions) => void;
     };
-    bindings: "";
+    bindings: "activeIndex";
     slots: {};
     events: {};
 };
@@ -59,10 +88,12 @@ declare class __sveltets_Render<T> {
     props(): ReturnType<typeof $$render<T>>['props'];
     events(): ReturnType<typeof $$render<T>>['events'];
     slots(): ReturnType<typeof $$render<T>>['slots'];
-    bindings(): "";
+    bindings(): "activeIndex";
     exports(): {
         refresh: () => void;
         scrollToIndex: (index: number, offset?: number) => void;
+        moveTo: (index: number) => void;
+        focus: (options?: FocusOptions) => void;
     };
 }
 interface $$IsomorphicComponent {

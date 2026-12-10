@@ -195,6 +195,30 @@
   );
   const sortedFiles = $derived(fileSorter.sort(files));
   let kindFills = $state(false);
+
+  // A keyboard grid over rows that arrive in pages of 500, as a server
+  // pages them: rowCount names the whole list while items holds the loaded part.
+  const GRID_PAGE = 500;
+  let gridLoaded = $state(GRID_PAGE);
+  let gridActive = $state(-1);
+  let gridRange = $state<[number, number]>([0, 0]);
+  let gridOpened = $state<number>();
+  const gridSorter = new TableSort<Review>(
+    {
+      id: (r) => r.id,
+      project: (r) => r.project,
+      tokens: { value: (r) => r.tokens, firstDirection: "desc" },
+    },
+    { key: "id" },
+  );
+  const gridRows = $derived(gridSorter.sort(reviews.slice(0, gridLoaded)));
+  function gridRangeChanged(start: number, end: number): void {
+    gridRange = [start, end];
+    // Load the next page while the last loaded rows are still a screen away.
+    if (end >= gridLoaded - 20 && gridLoaded < reviews.length) {
+      gridLoaded = Math.min(reviews.length, gridLoaded + GRID_PAGE);
+    }
+  }
 </script>
 
 <DemoSection
@@ -578,6 +602,67 @@ table.refresh();`}
 {/snippet}
 
 <DemoSection
+  title="A keyboard grid"
+  description="With grid, the table is one Tab stop and keeps an active row. The arrow keys, Page Up, Page Down, Home, and End move it and scroll it into view; Enter opens it; pressing a row makes it active. Up from the first row moves to the header: Left and Right pick a column, Enter sorts it, Shift+Left or Shift+Right resizes it, and Down returns to the rows. rowHeight fixes every row's height, so rows are not measured. Project and Tokens share the spare width two to one (fill={2} and fill={1}). Rows load 500 at a time as you near the end, and rowCount tells assistive technology the whole list has 10,000."
+  code={`<VirtualTable
+  items={loaded}
+  rowKey={(r) => r.id}
+  grid
+  bind:activeIndex
+  rowHeight={36}
+  rowCount={10000}
+  ariaLabel="Reviews grid"
+  onactivate={(review) => open(review)}
+  onrangechange={(start, end) => loadMoreNear(end)}
+>
+  {#snippet header()}
+    <TableHeaderCell label="ID" numeric sort={sorter} column="id" />
+    <TableHeaderCell label="Project" sort={sorter} column="project" />
+  {/snippet}
+  {#snippet row(review, index, active)}
+    <tr><td>#{review.id}</td><td>{review.project}</td></tr>
+  {/snippet}
+</VirtualTable>`}
+>
+  <div class="host grid-host" data-testid="virtual-table-grid">
+    <VirtualTable
+      items={gridRows}
+      rowKey={(r) => r.id}
+      grid
+      bind:activeIndex={gridActive}
+      rowHeight={36}
+      rowCount={reviews.length}
+      ariaLabel="Reviews grid"
+      onactivate={(review) => (gridOpened = review.id)}
+      onrangechange={gridRangeChanged}
+    >
+      {#snippet header()}
+        <TableHeaderCell label="ID" numeric sort={gridSorter} column="id" />
+        <TableHeaderCell label="Project" sort={gridSorter} column="project" fill={2} />
+        <TableHeaderCell label="Tokens" numeric sort={gridSorter} column="tokens" fill={1} />
+      {/snippet}
+      {#snippet row(review)}
+        <tr>
+          <td class="num">#{review.id}</td>
+          <td>{review.project}</td>
+          <td class="num">{review.tokens.toLocaleString()}</td>
+        </tr>
+      {/snippet}
+    </VirtualTable>
+  </div>
+  <p
+    class="resize-readout"
+    data-testid="grid-readout"
+    data-active={gridActive}
+    data-range={gridRange.join("-")}
+    data-loaded={gridLoaded}
+    aria-live="polite"
+  >
+    {gridOpened === undefined ? "Press Enter on a row to open it." : `Opened #${gridOpened}`}
+  </p>
+</DemoSection>
+
+<DemoSection
   title="Localized resize handles"
   description="Each resize handle's accessible name defaults to the English &quot;Resize the &lbrace;label&rbrace; column&quot;. Pass a translated resizeLabel on the header cell so screen readers announce it in the app's language. Focus a header's right edge to hear it."
   code={`<VirtualTable {items} unsorted ariaLabel="Prüfungen">
@@ -606,6 +691,16 @@ table.refresh();`}
 </DemoSection>
 
 <style>
+  /* One-line rows of the fixed height the grid's rowHeight promises. */
+  .grid-host :global(tbody > tr:not(.kit-virtual-table__spacer)) {
+    height: 36px;
+  }
+
+  .grid-host :global(tbody td) {
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
   .host--short {
     height: 220px;
   }

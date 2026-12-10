@@ -219,25 +219,32 @@ header must sort.
 | `bare`         | `boolean`          | `false`                | Render only a plain `<table>` with `class` and `ariaLabel`; `children` holds its whole content, and `header`, `scroll`, `stickyHeader` and `zebra` do not apply |
 | `class`        | `string`           | `""`                   | Applied to the scroll wrapper; with `bare`, to the table                                                                                                        |
 
+Other attributes, such as `id`, `role`, `aria-*`, and event handlers, go to the
+`<table>`.
+
 ## TableHeaderCell props
 
-| Prop            | Type                      | Default | Notes                                                                                              |
-| --------------- | ------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `label`         | `string`                  | —       | Header text (or use `children`)                                                                    |
-| `children`      | `Snippet`                 | —       | Custom header content                                                                              |
-| `sort`          | `TableSortControl`        | —       | A `TableSort`; replaces `sortable`, `sortDirection`, `onsort`                                      |
-| `column`        | `string`                  | —       | This column's key in `sort`; required with `sort`                                                  |
-| `sortable`      | `boolean`                 | `false` | Render the sort button for server-sorted data                                                      |
-| `sortDirection` | `"asc" \| "desc" \| null` | `null`  | This column's current direction; sets `aria-sort`                                                  |
-| `onsort`        | `() => void`              | —       | Click handler; toggle direction in your state                                                      |
-| `numeric`       | `boolean`                 | `false` | Right-align (numbers, costs, durations)                                                            |
-| `width`         | `number`                  | —       | VirtualTable: the column's starting width in px ([Column widths](virtual-table.md#column-widths))  |
-| `minWidth`      | `number`                  | `20`    | VirtualTable: the narrowest a resize or fit makes the column                                       |
-| `maxWidth`      | `number`                  | `1200`  | VirtualTable: the widest a resize or fit makes the column                                          |
-| `resizable`     | `boolean`                 | `true`  | VirtualTable: show the resize handle on the cell's right edge                                      |
-| `resizeLabel`   | `string`                  | —       | VirtualTable: the resize handle's accessible name; defaults to English "Resize the {label} column" |
-| `fill`          | `boolean`                 | `false` | VirtualTable: the column takes the spare width ([Filling column](virtual-table.md#filling-column)) |
-| `class`         | `string`                  | `""`    |                                                                                                    |
+| Prop            | Type                      | Default | Notes                                                                                                                                                   |
+| --------------- | ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`         | `string`                  | —       | Header text (or use `children`)                                                                                                                         |
+| `children`      | `Snippet`                 | —       | Custom header content                                                                                                                                   |
+| `sort`          | `TableSortControl`        | —       | A `TableSort`; replaces `sortable`, `sortDirection`, `onsort`                                                                                           |
+| `column`        | `string`                  | —       | This column's key in `sort`; required with `sort`                                                                                                       |
+| `sortable`      | `boolean`                 | `false` | Render the sort button for server-sorted data                                                                                                           |
+| `sortDirection` | `"asc" \| "desc" \| null` | `null`  | This column's current direction; sets `aria-sort`                                                                                                       |
+| `onsort`        | `() => void`              | —       | Click handler; toggle direction in your state                                                                                                           |
+| `numeric`       | `boolean`                 | `false` | Right-align (numbers, costs, durations)                                                                                                                 |
+| `width`         | `number`                  | —       | VirtualTable: the column's starting width in px ([Column widths](virtual-table.md#column-widths))                                                       |
+| `minWidth`      | `number`                  | `20`    | VirtualTable: the narrowest a resize or fit makes the column                                                                                            |
+| `maxWidth`      | `number`                  | `1200`  | VirtualTable: the widest a resize or fit makes the column                                                                                               |
+| `resizable`     | `boolean`                 | `true`  | VirtualTable: show the resize handle on the cell's right edge                                                                                           |
+| `resizeLabel`   | `string`                  | —       | VirtualTable: the resize handle's accessible name; defaults to English "Resize the {label} column"                                                      |
+| `fill`          | `boolean \| number`       | `false` | VirtualTable: the column takes the spare width; a number is its share among several filling columns ([Filling column](virtual-table.md#filling-column)) |
+
+In a VirtualTable [keyboard grid](virtual-table.md#keyboard-grid), the sort
+button and resize handle leave the Tab order; the grid's arrow keys reach the
+header instead.
+| `class` | `string` | `""` | |
 
 ## TableSort
 
