@@ -295,3 +295,34 @@ test("the active row's tint gives way to the app's own row styles", async ({ pag
   });
   await expect(active).toHaveCSS("background-color", "rgb(1, 2, 3)");
 });
+
+test("pressing a control in a row leaves the header, even when the control stops the press", async ({
+  page,
+}) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  expect(await activeRole(table)).toBe("th");
+  // A row control that keeps its press to itself, as selection checkboxes do.
+  await table
+    .getByRole("row", { name: /^#2(?!\d)/ })
+    .locator("td")
+    .nth(1)
+    .evaluate((cell) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Row control";
+      button.addEventListener("pointerdown", (event) => event.stopPropagation());
+      cell.append(button);
+    });
+  await table.getByRole("button", { name: "Row control" }).click();
+  await table.focus();
+  await expect(table.locator("thead th[data-kit-active]")).toHaveCount(0);
+  // Space reaches the app's key again instead of pressing a sort button.
+  await page.keyboard.press("Space");
+  await expect(readout(page)).toHaveAttribute("data-marked", "1");
+  await expect(table.getByRole("columnheader", { name: "ID" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+});

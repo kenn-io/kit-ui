@@ -948,6 +948,14 @@
       refresh();
     };
     untrack(updateWindow);
+    // A press anywhere in the rows, a row's own controls included, leaves the
+    // header, so the keys act on the rows again. Controls often keep their
+    // press from bubbling, so this listens as the press travels down.
+    const rows = body;
+    const leaveHeader = () => {
+      if (grid && activeColumn >= 0) activeColumn = -1;
+    };
+    rows.addEventListener("pointerdown", leaveHeader, true);
     // The window updates in the scroll event itself, before the next paint,
     // so overscan only has to cover what the compositor scrolls ahead.
     target.addEventListener("scroll", updateWindow, { passive: true });
@@ -1008,6 +1016,7 @@
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(applyFrame);
       applyFrame = 0;
+      rows.removeEventListener("pointerdown", leaveHeader, true);
       target.removeEventListener("scroll", updateWindow);
       window.removeEventListener("resize", resized);
       sizes.disconnect();
