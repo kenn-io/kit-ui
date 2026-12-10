@@ -285,6 +285,71 @@ test("label, shortLabel, and plain-text children share one baseline", async ({ p
   }
 });
 
+for (const theme of [
+  "default",
+  "control-room",
+  "terminal",
+  "zine",
+  "pebble",
+  "gallery",
+  "arctic",
+  "ember",
+  "graphite",
+  "quiet",
+] as const) {
+  test(`centers capital letters in every button size in ${theme}`, async ({ page }) => {
+    await gotoPage(page, "button");
+    await page.evaluate((themeName) => {
+      if (themeName === "default") delete document.documentElement.dataset["kitTheme"];
+      else document.documentElement.dataset["kitTheme"] = themeName;
+    }, theme);
+    await page.evaluate(() => document.fonts.ready);
+    const rows = page.locator('[data-demo="button-baseline"] [data-baseline-size]');
+    await expect(rows).toHaveCount(3);
+
+    // Gap from the button's top edge to the cap height of "M", and from its
+    // baseline to the button's bottom edge, for every button in each size row.
+    const results = await rows.evaluateAll((elements) => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) throw new Error("canvas context is unavailable");
+      return elements.map((row) => ({
+        size: row.getAttribute("data-baseline-size"),
+        buttons: [...row.querySelectorAll<HTMLElement>(".kit-button")].map((button) => {
+          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node as Text;
+            const index = text.data.indexOf("Merge");
+            const parent = text.parentElement;
+            if (index < 0 || !parent?.checkVisibility()) continue;
+            const style = getComputedStyle(parent);
+            context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const metrics = context.measureText("H");
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + 1);
+            const glyph = range.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            const baseline = glyph.bottom - metrics.fontBoundingBoxDescent;
+            const capTop = baseline - metrics.actualBoundingBoxAscent;
+            return { above: capTop - box.top, below: box.bottom - baseline };
+          }
+          throw new Error("button text is missing");
+        }),
+      }));
+    });
+
+    for (const { size, buttons } of results) {
+      expect(buttons).toHaveLength(4);
+      for (const gaps of buttons) {
+        expect(
+          Math.abs(gaps.above - gaps.below),
+          JSON.stringify({ theme, size, gaps }),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+}
+
 test("element children keep their own layout and all render", async ({ page }) => {
   await gotoPage(page, "button");
   const demo = page.locator('[data-demo="button-element-children"]');
@@ -357,7 +422,7 @@ test("children that render nothing add no gap beside trailing content", async ({
 });
 
 test.describe("button glyph safety", () => {
-  async function measureGlyph(page: Page, button: Locator, glyph: "o" | "g") {
+  async function measureGlyph(page: Page, button: Locator, glyph: "M" | "g") {
     const geometry = await button.evaluate((element, targetGlyph) => {
       const text = element.querySelector<HTMLElement>(".kit-button__label-text");
       const node = text?.firstChild;
@@ -445,17 +510,10 @@ test.describe("button glyph safety", () => {
         while ((rowMax[top - 1] ?? 0) >= 8) top -= 1;
         while ((rowMax[bottom + 1] ?? 0) >= 8) bottom += 1;
 
-        let componentWeight = 0;
-        let weightedPosition = 0;
-        for (let row = top; row <= bottom; row += 1) {
-          const weight = rowWeight[row] ?? 0;
-          componentWeight += weight;
-          weightedPosition += (row + 0.5) * weight;
-        }
-
         return {
           height: bounds.buttonHeight,
-          opticalOffset: weightedPosition / componentWeight - buttonCenter,
+          inkAbove: top - bounds.buttonTopFraction,
+          inkBelow: bounds.buttonTopFraction + bounds.buttonHeight - (bottom + 1),
           paintWeight: rowWeight.reduce((sum, weight) => sum + (weight ?? 0), 0),
         };
       },
@@ -481,7 +539,7 @@ test.describe("button glyph safety", () => {
     "graphite",
     "quiet",
   ] as const) {
-    test(`centers lowercase ink and keeps descenders inside clipped labels in ${theme}`, async ({
+    test(`centers capital ink and keeps descenders inside clipped labels in ${theme}`, async ({
       page,
     }) => {
       await gotoPage(page, "button");
@@ -497,7 +555,6 @@ test.describe("button glyph safety", () => {
         ).toEqual([24, 24, 24, 24, 28, 28, 28]);
       }
 
-      const infoSoft = page.locator(".button-matrix .kit-button", { hasText: "info soft" });
       const merge = glyphSafetyButtons.nth(1);
 
       await page.evaluate((themeName) => {
@@ -507,21 +564,6 @@ test.describe("button glyph safety", () => {
       await page.evaluate(() => document.fonts.ready);
 
       for (const phase of [0, 0.5]) {
-        const lowercaseProbe = await infoSoft.evaluate((source, top) => {
-          document.querySelector('[data-production-button-probe="lowercase"]')?.remove();
-          const button = source.cloneNode(true) as HTMLButtonElement;
-          button.dataset["productionButtonProbe"] = "lowercase";
-          button.style.position = "fixed";
-          button.style.left = "300px";
-          button.style.top = `${top}px`;
-          button.style.zIndex = "99999";
-          document.body.append(button);
-          return button.dataset["productionButtonProbe"];
-        }, 100 + phase);
-        const lowercaseButton = page.locator(`[data-production-button-probe="${lowercaseProbe}"]`);
-        const lowercase = await measureGlyph(page, lowercaseButton, "o");
-        expect(lowercase.height).toBe(24);
-
         const mergeProbe = await merge.evaluate((source, top) => {
           document.querySelector('[data-production-button-probe="descender"]')?.remove();
           const button = source.cloneNode(true) as HTMLButtonElement;
@@ -548,11 +590,13 @@ test.describe("button glyph safety", () => {
           (visible.paintWeight - clipped.paintWeight) / visible.paintWeight,
         );
         expect(clippedPaintLoss).toBeLessThan(0.001);
-        // Raster weights vary by font engine; a whole-pixel drift is a layout regression.
+        const capital = await measureGlyph(page, mergeButton, "M");
+        expect(capital.height).toBe(24);
+        // Antialiased edges round to whole rows; a gap off by more than a pixel is a layout regression.
         expect(
-          Math.abs(lowercase.opticalOffset),
-          JSON.stringify({ theme, phase, lowercase, clippedPaintLoss }),
-        ).toBeLessThan(1);
+          Math.abs(capital.inkAbove - capital.inkBelow),
+          JSON.stringify({ theme, phase, capital, clippedPaintLoss }),
+        ).toBeLessThanOrEqual(1);
       }
 
       await page

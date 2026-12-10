@@ -53,22 +53,25 @@ async function paintedVerticalCenter(button: Locator, selector: string): Promise
       context.drawImage(withoutTargetImage, 0, 0);
       const backgroundPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
 
-      let totalWeight = 0;
-      let weightedPosition = 0;
+      // Midpoint of the painted rows. Weighting by color contrast would pull a
+      // multicolor mark toward its darker parts.
+      let top = -1;
+      let bottom = -1;
       for (let y = 0; y < canvas.height; y += 1) {
         for (let x = 0; x < canvas.width; x += 1) {
           const offset = (y * canvas.width + x) * 4;
           const red = renderedPixels[offset]! - backgroundPixels[offset]!;
           const green = renderedPixels[offset + 1]! - backgroundPixels[offset + 1]!;
           const blue = renderedPixels[offset + 2]! - backgroundPixels[offset + 2]!;
-          const weight = Math.sqrt(red * red + green * green + blue * blue);
-          totalWeight += weight;
-          weightedPosition += (y + 0.5) * weight;
+          if (Math.max(Math.abs(red), Math.abs(green), Math.abs(blue)) < 8) continue;
+          if (top < 0) top = y;
+          bottom = y;
+          break;
         }
       }
 
-      if (totalWeight === 0) throw new Error(`no painted pixels found for ${selector}`);
-      return weightedPosition / totalWeight;
+      if (top < 0) throw new Error(`no painted pixels found for ${selector}`);
+      return (top + bottom + 1) / 2;
     },
     {
       renderedUrl: `data:image/png;base64,${rendered.toString("base64")}`,
@@ -134,13 +137,29 @@ test("provider buttons use the large kit action geometry and type", async ({ pag
   expect(await actionSystemStyle(provider)).toEqual(systemStyle);
 });
 
-test("provider button label shares the Google mark optical center", async ({ page }) => {
+test("provider button label capitals share the Google mark optical center", async ({ page }) => {
   await gotoPage(page, "provider-brand");
   await page.evaluate(() => document.fonts.ready);
 
   const provider = page.locator(".kit-provider-button--google").first();
   const markCenter = await paintedVerticalCenter(provider, ".kit-provider-brand-mark");
-  const labelCenter = await paintedVerticalCenter(provider, ".kit-button__label-text");
+  // Midpoint between the label's cap height and baseline, relative to the button.
+  const labelCenter = await provider.evaluate((button) => {
+    const text = button.querySelector<HTMLElement>(".kit-button__label-text");
+    const node = text?.firstChild;
+    if (!text || !(node instanceof Text)) throw new Error("label text node is missing");
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) throw new Error("canvas context is unavailable");
+    const style = getComputedStyle(text);
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const metrics = context.measureText("H");
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, 1);
+    const baseline = range.getBoundingClientRect().bottom - metrics.fontBoundingBoxDescent;
+    const top = button.getBoundingClientRect().top;
+    return baseline - metrics.actualBoundingBoxAscent / 2 - top;
+  });
 
   expect(
     Math.abs(labelCenter - markCenter),
