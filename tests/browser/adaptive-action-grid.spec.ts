@@ -578,7 +578,7 @@ test.describe("filled layout", () => {
 
   async function expectNoTruncation(page: Page): Promise<void> {
     const clipped = await page
-      .locator(".filled-action-grid .kit-button__label")
+      .locator(".filled-action-grid .kit-button__label-text")
       .evaluateAll((labels) => labels.filter((l) => l.scrollWidth > l.clientWidth + 1).length);
     expect(clipped).toBe(0);
   }
