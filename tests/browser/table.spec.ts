@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { contrastBetween, gotoPage, luminanceOf, setTheme } from "./helpers.js";
+import { contrastBetween, gotoPage, luminanceOf, reloadPage, setTheme } from "./helpers.js";
 
 test.beforeEach(async ({ page }) => {
   await gotoPage(page, "table");
@@ -300,10 +300,9 @@ const rowCases: RowCase[] = [
 ];
 
 test("a row's text centers on its buttons", async ({ page }) => {
-  for (const rowCase of rowCases) {
+  for (const [index, rowCase] of rowCases.entries()) {
     await test.step(rowCase.name, async () => {
-      await page.reload();
-      await gotoPage(page, "table");
+      if (index > 0) await reloadPage(page);
       await rowCase.prepare?.(page);
       const offsets = await labelOffsets(page, rowCase.table, rowCase.target, rowCase.row);
       expect(offsets.length, rowCase.name).toBeGreaterThan(0);

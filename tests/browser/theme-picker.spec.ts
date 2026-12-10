@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { gotoPage, resolvedStyle } from "./helpers.js";
+import { gotoPage, reloadPage, resolvedStyle } from "./helpers.js";
 
 const root = (page: Page) => page.locator("html");
 const picker = (page: Page) => page.getByRole("radiogroup", { name: "Theme", exact: true });
@@ -13,7 +13,7 @@ test("choosing a theme applies it, and the choice survives a reload", async ({ p
   await picker(page).getByRole("radio", { name: "Manila" }).check();
   await expect(root(page)).toHaveAttribute("data-kit-theme", "manila");
 
-  await page.reload();
+  await reloadPage(page);
   await expect(root(page)).toHaveAttribute("data-kit-theme", "manila");
   await expect(picker(page).getByRole("radio", { name: "Manila" })).toBeChecked();
 
@@ -62,7 +62,7 @@ test("a picker given a value reports the choice and leaves the page's theme alon
   await expect(root(page)).not.toHaveAttribute("data-kit-theme");
 
   // Nothing was written to the theme store, so a reload starts unthemed.
-  await page.reload();
+  await reloadPage(page);
   await expect(picker(page).getByRole("radio", { name: "Default" })).toBeChecked();
   await expect(root(page)).not.toHaveAttribute("data-kit-theme");
 });
