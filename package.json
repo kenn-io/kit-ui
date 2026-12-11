@@ -58,6 +58,10 @@
       "types": "./types/utils/debounce.d.ts",
       "default": "./src/lib/utils/debounce.ts"
     },
+    "./utils/diff": {
+      "types": "./types/utils/diff.d.ts",
+      "default": "./src/lib/utils/diff.ts"
+    },
     "./utils/focus-trap": {
       "types": "./types/utils/focus-trap.d.ts",
       "default": "./src/lib/utils/focus-trap.ts"
@@ -74,6 +78,10 @@
       "types": "./types/utils/markdown.d.ts",
       "default": "./src/lib/utils/markdown.ts"
     },
+    "./utils/markdown-diff": {
+      "types": "./types/utils/markdown-diff.d.ts",
+      "default": "./src/lib/utils/markdown-diff.ts"
+    },
     "./utils/markdown-images": {
       "types": "./types/utils/markdown-images.d.ts",
       "default": "./src/lib/utils/markdown-images.ts"
@@ -81,6 +89,10 @@
     "./utils/markdown-mermaid": {
       "types": "./types/utils/markdown-mermaid.d.ts",
       "default": "./src/lib/utils/markdown-mermaid.ts"
+    },
+    "./utils/markdown-rich-preview": {
+      "types": "./types/utils/markdown-rich-preview.d.ts",
+      "default": "./src/lib/utils/markdown-rich-preview.ts"
     },
     "./utils/media-gallery": {
       "types": "./types/utils/media-gallery.d.ts",

@@ -50,6 +50,8 @@ export type { IconButtonSize, IconButtonSurface, IconButtonTone, } from "./compo
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";
+export { default as MarkdownDiff } from "./components/MarkdownDiff.svelte";
+export type { MarkdownDiffBlockContext, MarkdownDiffHandle, MarkdownDiffViewMode, } from "./components/markdown-diff.js";
 export { default as MediaViewer } from "./components/MediaViewer.svelte";
 export { default as Menu } from "./components/Menu.svelte";
 export { default as MenuContent } from "./components/MenuContent.svelte";
@@ -135,6 +137,7 @@ export { contrastRatio, mixHexColors, parseHexColor, readableInk, relativeLumina
 export { DEFAULT_HASH_PALETTE, hashColor } from "./utils/color-hash.js";
 export { createPalette, PALETTES, seriesDashArray, seriesPattern, seriesSwatchBackground, type Palette, type PaletteName, type PaletteOptions, type PaletteOrder, type SeriesDash, type SeriesFill, type SeriesMarker, type SeriesPattern, type SeriesStyle, } from "./utils/palette.js";
 export { debounce, type DebouncedFn } from "./utils/debounce.js";
+export { parseUnifiedDiffHunks, type DiffFileInput, type DiffFileStatus, type DiffHunk, type DiffLine, type DiffViewMode, type NormalizedDiffFile, } from "./utils/diff.js";
 export { trapFocus } from "./utils/focus-trap.js";
 export { isComposingKey } from "./utils/ime.js";
 export { autoReposition, dismissable, type DismissableOptions } from "./utils/popover.js";
@@ -144,7 +147,9 @@ export { backdropCloses, escapeLayer } from "./utils/overlay.js";
 export { formatCost, formatCount, formatDuration, formatInitials, formatNumber, formatTokenCount, } from "./utils/format.js";
 export { createRefreshScheduler, DEFAULT_REFRESH_INTERVAL_MS, formatRefreshAge, type RefreshReason, type RefreshScheduler, } from "./utils/refresh.js";
 export { appShortcuts, createShortcutManager, formatShortcutKeys, initShortcuts, isMacPlatform, parseShortcut, ROOT_SCOPE, shortcutMatches, type ParsedShortcut, type RegisteredShortcut, type ShortcutManager, type ShortcutOptions, } from "./utils/shortcuts.js";
-export { applyShikiStyles, codeFenceLanguage, createMarkdownRenderer, escapeHtml, highlightCode, renderMarkdown, renderMarkdownSync, DEFAULT_MARKDOWN_ALERT_LABELS, type MarkdownAlertKind, type MarkdownRenderer, type MarkdownRendererOptions, } from "./utils/markdown.js";
+export { applyShikiStyles, codeFenceLanguage, createMarkdownRenderer, escapeHtml, extractMarkdownDefinitionLines, highlightCode, renderMarkdown, renderMarkdownBlocks, renderMarkdownSync, DEFAULT_MARKDOWN_ALERT_LABELS, type MarkdownAlertKind, type MarkdownRenderer, type MarkdownRendererOptions, type RenderedMarkdownBlock, } from "./utils/markdown.js";
+export { finalizeMarkdownDiffHtml, renderMarkdownDiff, renderMarkdownSplitDiff, type MarkdownDiffOptions, type MarkdownDiffSide, type MarkdownSplitDiffResult, } from "./utils/markdown-diff.js";
+export { buildMarkdownRichPreview, resolveMarkdownAnchorSplitLines, type MarkdownAnchorTarget, type MarkdownBlockRenderer, type MarkdownRichPreview, type MarkdownRichPreviewBlock, type MarkdownRichPreviewOptions, type MarkdownRichPreviewSource, } from "./utils/markdown-rich-preview.js";
 export { initMarkdownImageViewer, type MarkdownImageViewerController, type MarkdownImageViewerOptions, } from "./utils/markdown-images.js";
 export { closeMediaViewerGallery, collectMediaViewerGallery, openMediaViewerGallery, registerMediaViewerItem, unregisterMediaViewerItem, type MediaViewerItem, type MediaViewerLabels, type MediaViewerVideoItem, type MediaViewerVideoState, type OpenMediaViewerOptions, } from "./utils/media-gallery.js";
 export { actualPixelSize, attachPanZoom, type PanZoom, type PanZoomLimits, type PanZoomOptions, type PanZoomView, } from "./utils/pan-zoom.js";

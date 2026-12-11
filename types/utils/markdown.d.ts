@@ -23,6 +23,7 @@
  * re-applies the token colors through CSSOM after the markup is inserted,
  * because such a policy ignores `style` attributes parsed from markup.
  */
+import type { UponSanitizeAttributeHook } from "dompurify";
 import { Marked, type Tokens, type TokenizerAndRendererExtension, type TokenizerObject } from "marked";
 export declare const SHIKI_MAX_HIGHLIGHTED_FENCES = 20;
 export declare const SHIKI_MAX_DISTINCT_LANGUAGES = 8;
@@ -105,6 +106,12 @@ export interface MarkdownRendererOptions {
      * English default. */
     alertLabels?: Partial<Record<MarkdownAlertKind, string>>;
 }
+export interface RenderedMarkdownBlock {
+    key: string;
+    startLine: number;
+    endLine: number;
+    html: string;
+}
 export interface MarkdownRenderer {
     /** Render with shiki-highlighted fences (loads grammars on demand). */
     render(raw: string): Promise<string>;
@@ -113,14 +120,34 @@ export interface MarkdownRenderer {
      * fall back to escaped plain text. */
     renderSync(raw: string): string;
 }
+export interface MarkdownBlockRenderer {
+    /** Render synchronously into top-level blocks tagged with 1-based source
+     * line ranges (used by `buildMarkdownRichPreview`). Fences stay plain so
+     * output never depends on prior async grammar loads. */
+    renderBlocks(raw: string): RenderedMarkdownBlock[];
+    /** Extract reference link definition lines (`[id]: url`) from `raw` so
+     * sliced subsets of a document can resolve references accurately. */
+    extractDefinitionLines(raw: string): string[];
+}
+export declare function hardenMarkdownLinkRel(node: Element): void;
+export declare const allowKennLinkAttribute: UponSanitizeAttributeHook;
+/** Filter an app-supplied `allowedAttributes` list to inert `data-*` names.
+ * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
+ * never diverge. */
+export declare function filterAllowedDataAttributes(names: readonly string[] | undefined, logPrefix?: string): string[];
 /** Build a renderer with app-specific options. Create one per app (or
  * per distinct option set) and reuse it — each instance owns a Marked
  * instance and an LRU render cache bounded by 8 * 1024 * 1024 source
  * characters, measured by string.length in UTF-16 code units. */
-export declare function createMarkdownRenderer(options?: MarkdownRendererOptions): MarkdownRenderer;
+export declare function createMarkdownRenderer(options?: MarkdownRendererOptions): MarkdownRenderer & MarkdownBlockRenderer;
 /** Render markdown with the default (no app extensions) renderer. */
 export declare function renderMarkdown(raw: string): Promise<string>;
 /** Synchronous variant of {@link renderMarkdown} — see
  * {@link MarkdownRenderer.renderSync} for the highlighting caveat. */
 export declare function renderMarkdownSync(raw: string): string;
+/** Render markdown synchronously into line-mapped blocks using the default
+ * renderer. */
+export declare function renderMarkdownBlocks(raw: string): RenderedMarkdownBlock[];
+/** Extract reference link definition lines using the default renderer. */
+export declare function extractMarkdownDefinitionLines(raw: string): string[];
 export {};
