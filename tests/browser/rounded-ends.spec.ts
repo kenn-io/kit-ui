@@ -198,3 +198,22 @@ test("pill MenuTrigger adds curve space to text triggers", async ({ page }) => {
   expect(metrics.paddingLeft).toBeCloseTo(8 + curve, 0);
   expect(metrics.paddingRight).toBeCloseTo(8 + curve, 0);
 });
+
+test("a pill label's own font does not change its rounded-end inset", async ({ page }) => {
+  await gotoPage(page, "button");
+  const label = rowButton(page, "pill", "rounded-ends__label-only").locator(".kit-button__label");
+  const inset = () => label.evaluate((n) => parseFloat(getComputedStyle(n).marginInlineStart));
+  const before = await inset();
+  await label.evaluate((n) => ((n as HTMLElement).style.fontSize = "24px"));
+  expect(await inset()).toBeCloseTo(before, 1);
+});
+
+test("a tall FilterDropdown badge keeps its trailing floor", async ({ page }) => {
+  await gotoPage(page, "filter-dropdown");
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty("--kit-control-height", "40px"),
+  );
+  const badge = page.locator(".kit-filter-dropdown__badge:last-child").first();
+  const end = await badge.evaluate((n) => parseFloat(getComputedStyle(n).marginInlineEnd));
+  expect(end).toBeCloseTo(0, 1);
+});
