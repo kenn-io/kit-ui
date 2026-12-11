@@ -9,7 +9,7 @@ interface Props {
     file: DiffFileInput | null | undefined;
     /** Whether this diff is active/visible; inactive non-virtualized diffs defer rendering. */
     active?: boolean | undefined;
-    /** Generation key forwarded to `contextScheduler` (e.g. PR/commit identity). */
+    /** Generation key scoping cached file context and forwarded to `contextScheduler` (e.g. PR/commit identity). */
     contextPrefetchIdentity?: string | undefined;
     viewMode?: DiffViewMode | undefined;
     wordWrap?: boolean | undefined;

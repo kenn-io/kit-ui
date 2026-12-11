@@ -74,11 +74,38 @@ test.describe("PierreFileDiff component", () => {
     await expect(container.locator('[data-line-type="context-expanded"]').first()).toBeVisible();
     await expect(container).toContainText("export interface Task");
 
-    // Switching to split view renders two side-by-side code columns.
+    // Expanded unchanged lines are keyboard-focusable and selectable in unified view.
+    const expandedUnifiedTarget = container
+      .locator('[data-column-number][data-diff-new-line="1"] [data-kit-diff-line-number]')
+      .first();
+    await expect(expandedUnifiedTarget).toHaveAttribute("role", "button");
+    await expect(expandedUnifiedTarget).toHaveAttribute("tabindex", "0");
+    await expandedUnifiedTarget.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Lines 1–1")).toBeVisible();
+
+    // Switching to split view renders two side-by-side code columns and preserves
+    // keyboard selection on expanded lines in both old and new columns.
     await page.getByRole("radio", { name: "Split" }).click();
     const splitPre = container.locator('pre[data-diff][data-diff-type="split"]');
     await expect(splitPre).toBeVisible();
     expect(await container.locator("pre[data-diff] > code").count()).toBe(2);
+
+    const expandedSplitOldTarget = container
+      .locator(
+        'code[data-deletions] [data-column-number][data-diff-old-line="2"] [data-kit-diff-line-number]',
+      )
+      .first();
+    const expandedSplitNewTarget = container
+      .locator(
+        'code[data-additions] [data-column-number][data-diff-new-line="2"] [data-kit-diff-line-number]',
+      )
+      .first();
+    await expect(expandedSplitOldTarget).toHaveAttribute("role", "button");
+    await expect(expandedSplitNewTarget).toHaveAttribute("role", "button");
+    await expandedSplitOldTarget.focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByText("Lines 2–2")).toBeVisible();
 
     // Theme switching updates Pierre's rendered surface background color.
     await setTheme(page, { dark: false });
@@ -86,5 +113,45 @@ test.describe("PierreFileDiff component", () => {
     await setTheme(page, { dark: true });
     const darkBg = await splitPre.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(lightBg).not.toBe(darkBg);
+  });
+
+  test("skips automatic syntax prefetch when highlighting is disabled, invalidates cache on identity change, and announces load errors", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, { target: document.body });
+    });
+
+    const fixture = page.getByTestId("context-fixture");
+    const container = fixture.locator("diffs-container");
+    const loadCalls = page.getByTestId("load-calls");
+
+    // Plain-text diff renders immediately without triggering automatic syntax-context prefetch.
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+    await expect(loadCalls).toHaveText("0");
+
+    // Manual expansion still loads full context for commit-a.
+    await container.locator("[data-expand-button]").first().click();
+    await expect(loadCalls).toHaveText("1");
+    await expect(container).toContainText("// commit-a-line-1");
+
+    // Switching contextPrefetchIdentity with identical path/patch invalidates cached context.
+    await page.getByRole("button", { name: "Switch to commit-b" }).click();
+    await expect(container.locator("[data-expand-button]").first()).toBeVisible();
+    await container.locator("[data-expand-button]").first().click();
+    await expect(loadCalls).toHaveText("2");
+    await expect(container).toContainText("// commit-b-line-1");
+    await expect(container).not.toContainText("// commit-a-line-1");
+
+    // Context loading failures are announced via role="alert".
+    await page.getByRole("button", { name: "Switch to failing commit" }).click();
+    await container.locator("[data-expand-button]").first().click();
+    const alert = fixture.getByRole("alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("context fetch failed");
   });
 });

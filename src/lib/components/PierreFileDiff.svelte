@@ -57,13 +57,14 @@
   import {
     diffTokenizeMaxLineLength,
     getSharedPierreDiffWorkerPool,
+    syntaxHighlightingDisabledForAutomation,
   } from "../utils/pierre-worker-pool.js";
 
   interface Props {
     file: DiffFileInput | null | undefined;
     /** Whether this diff is active/visible; inactive non-virtualized diffs defer rendering. */
     active?: boolean | undefined;
-    /** Generation key forwarded to `contextScheduler` (e.g. PR/commit identity). */
+    /** Generation key scoping cached file context and forwarded to `contextScheduler` (e.g. PR/commit identity). */
     contextPrefetchIdentity?: string | undefined;
     viewMode?: DiffViewMode | undefined;
     wordWrap?: boolean | undefined;
@@ -327,9 +328,14 @@
   });
 
   const renderFile = $derived(file ? diffFileWithPatch(file) : diffFileWithPatch(emptyFile));
-  const fileKey = $derived(`${renderFile.path}\0${renderFile.old_path}\0${renderFile.patch}`);
+  const fileKey = $derived(
+    `${contextPrefetchIdentity}\0${renderFile.path}\0${renderFile.old_path}\0${renderFile.patch}`,
+  );
   const fileHunks = $derived(effectiveDiffHunks(renderFile));
   const resolvedThemeType = $derived<ThemeTypes>(explicitThemeType ?? observedThemeType);
+  const syntaxHighlightingDisabled = $derived(
+    disableSyntaxHighlighting ?? syntaxHighlightingDisabledForAutomation(),
+  );
   const activeWorkerPool = $derived<WorkerPoolManager | undefined>(
     !mounted || !workerPoolReady || disableSyntaxHighlighting === true
       ? undefined
@@ -356,7 +362,8 @@
   );
   const emptyTextualDiff = $derived(!renderFile.patch.trim() || !hasRenderablePierreDiff);
   const needsFullContextForSyntax = $derived(
-    Boolean(loadFileContext) &&
+    !syntaxHighlightingDisabled &&
+      Boolean(loadFileContext) &&
       hasCollapsedContext(renderFile) &&
       sparseContextMayDistortSyntax(renderFile),
   );
@@ -1387,6 +1394,48 @@
         }
       }
     }
+    for (const pairs of renderedLineRows.values()) {
+      for (const pair of pairs) {
+        if (pair.content.hasAttribute("data-diff-path")) continue;
+        applyRenderedLineTarget(pair, split);
+      }
+    }
+  }
+
+  function applyRenderedLineTarget(pair: RenderedLinePair, split: boolean): void {
+    const lineNumber = Number.parseInt(pair.content.getAttribute("data-line") ?? "", 10);
+    if (!Number.isFinite(lineNumber)) return;
+    const lineType = pair.content.getAttribute("data-line-type");
+    const altLineNumber = Number.parseInt(pair.content.getAttribute("data-alt-line") ?? "", 10);
+
+    let side: PierreSide;
+    const attributes: Record<string, string> = {};
+    if (split) {
+      side = pair.side ?? "additions";
+      if (side === "deletions") {
+        attributes["data-diff-old-line"] = String(lineNumber);
+      } else {
+        attributes["data-diff-new-line"] = String(lineNumber);
+      }
+    } else if (lineType === "change-deletion") {
+      side = "deletions";
+      attributes["data-diff-old-line"] = String(lineNumber);
+    } else {
+      side = "additions";
+      attributes["data-diff-new-line"] = String(lineNumber);
+      if (Number.isFinite(altLineNumber)) {
+        attributes["data-diff-old-line"] = String(altLineNumber);
+      }
+    }
+
+    pair.content.tabIndex = -1;
+    configureLineNumberKeyboardTarget(pair.gutter, side, attributes);
+    pair.content.setAttribute("data-diff-path", renderFile.path);
+    pair.gutter.setAttribute("data-diff-path", renderFile.path);
+    for (const [name, value] of Object.entries(attributes)) {
+      pair.content.setAttribute(name, value);
+      pair.gutter.setAttribute(name, value);
+    }
   }
 
   function configureLineNumberKeyboardTarget(
@@ -1927,7 +1976,10 @@
   </div>
 
   {#if contextError}
-    <div class="kit-pierre-diff__context-error">{contextErrorPrefix} {contextError}</div>
+    <div class="kit-pierre-diff__context-error" role="alert">
+      {contextErrorPrefix}
+      {contextError}
+    </div>
   {/if}
 
   {#if footer}
