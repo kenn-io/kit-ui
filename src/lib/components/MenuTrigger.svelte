@@ -135,11 +135,6 @@
     inherits: false;
     initial-value: 0px;
   }
-  @property --kit-menu-trigger-corner {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
   .kit-menu__trigger {
     --kit-menu-trigger-py: 5px;
     --kit-menu-trigger-px: 8px;
@@ -152,9 +147,11 @@
         ) /
         2
     );
-    --kit-menu-trigger-corner: min(var(--kit-menu-trigger-radius), var(--kit-menu-trigger-half));
     --kit-menu-trigger-ratio: tan(
-      atan2(var(--kit-menu-trigger-corner), var(--kit-menu-trigger-half))
+      atan2(
+        min(var(--kit-menu-trigger-radius), var(--kit-menu-trigger-half)),
+        var(--kit-menu-trigger-half)
+      )
     );
     --kit-menu-trigger-curve: calc(
       var(--kit-menu-trigger-half) * var(--kit-menu-trigger-ratio) * var(--kit-menu-trigger-ratio) *

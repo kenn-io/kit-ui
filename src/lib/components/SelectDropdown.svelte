@@ -288,11 +288,6 @@
     inherits: false;
     initial-value: 0px;
   }
-  @property --kit-select-dropdown-corner {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
   .kit-select-dropdown {
     position: relative;
     min-width: 150px;
@@ -304,12 +299,11 @@
     --kit-select-dropdown-height: var(--kit-control-height, var(--control-height));
     --kit-select-dropdown-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-select-dropdown-half: calc(var(--kit-select-dropdown-height) / 2);
-    --kit-select-dropdown-corner: min(
-      var(--kit-select-dropdown-radius),
-      var(--kit-select-dropdown-half)
-    );
     --kit-select-dropdown-ratio: tan(
-      atan2(var(--kit-select-dropdown-corner), var(--kit-select-dropdown-half))
+      atan2(
+        min(var(--kit-select-dropdown-radius), var(--kit-select-dropdown-half)),
+        var(--kit-select-dropdown-half)
+      )
     );
     --kit-select-dropdown-curve: calc(
       var(--kit-select-dropdown-half) * var(--kit-select-dropdown-ratio) *

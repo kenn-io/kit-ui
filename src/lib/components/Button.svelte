@@ -148,16 +148,6 @@
     inherits: false;
     initial-value: 0px;
   }
-  @property --kit-button-corner-start {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
-  @property --kit-button-corner-end {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
   .kit-button {
     /* The fill of the neutral and danger outline and the neutral soft
      * surfaces: a theme's raised fill at rest, so the button stands lighter
@@ -179,8 +169,8 @@
      * gets that room back; an edge icon pulls in by the same amount, clamped
      * to its concentric floor so small stroke icons stay balanced with the
      * label instead of crowding the curve. tan(atan2(a, b)) divides two
-     * lengths into a plain number; its inputs are registered lengths so they
-     * reach it in px, which WebKitGTK needs to resolve 1lh, em, and rem there. */
+     * lengths into a plain number; the half-height is a registered length so it
+     * reaches it in px, which WebKitGTK needs to resolve 1lh, em, and rem there. */
     --kit-button-half: calc(
       max(
           var(--kit-button-min-height),
@@ -188,10 +178,12 @@
         ) /
         2
     );
-    --kit-button-corner-start: min(var(--kit-button-radius-start), var(--kit-button-half));
-    --kit-button-corner-end: min(var(--kit-button-radius-end), var(--kit-button-half));
-    --kit-button-ratio-start: tan(atan2(var(--kit-button-corner-start), var(--kit-button-half)));
-    --kit-button-ratio-end: tan(atan2(var(--kit-button-corner-end), var(--kit-button-half)));
+    --kit-button-ratio-start: tan(
+      atan2(min(var(--kit-button-radius-start), var(--kit-button-half)), var(--kit-button-half))
+    );
+    --kit-button-ratio-end: tan(
+      atan2(min(var(--kit-button-radius-end), var(--kit-button-half)), var(--kit-button-half))
+    );
     --kit-button-curve-start: calc(
       var(--kit-button-half) * var(--kit-button-ratio-start) * var(--kit-button-ratio-start) *
         (1 - pi / 4)

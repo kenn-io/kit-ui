@@ -119,17 +119,13 @@
     inherits: false;
     initial-value: 0px;
   }
-  @property --kit-segmented-corner {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
   .kit-segmented {
     --kit-segmented-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-segmented-height: var(--kit-control-height, 24px);
     --kit-segmented-half: calc(var(--kit-segmented-height) / 2);
-    --kit-segmented-corner: min(var(--kit-segmented-radius), var(--kit-segmented-half));
-    --kit-segmented-ratio: tan(atan2(var(--kit-segmented-corner), var(--kit-segmented-half)));
+    --kit-segmented-ratio: tan(
+      atan2(min(var(--kit-segmented-radius), var(--kit-segmented-half)), var(--kit-segmented-half))
+    );
     --kit-segmented-curve: calc(
       var(--kit-segmented-half) * var(--kit-segmented-ratio) * var(--kit-segmented-ratio) *
         (1 - pi / 4)

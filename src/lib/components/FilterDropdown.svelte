@@ -502,11 +502,6 @@
     inherits: true;
     initial-value: 0px;
   }
-  @property --kit-filter-dropdown-corner {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
   .kit-filter-dropdown {
     position: relative;
     min-width: 0;
@@ -524,12 +519,11 @@
         ) /
         2
     );
-    --kit-filter-dropdown-corner: min(
-      var(--kit-filter-dropdown-radius),
-      var(--kit-filter-dropdown-half)
-    );
     --kit-filter-dropdown-ratio: tan(
-      atan2(var(--kit-filter-dropdown-corner), var(--kit-filter-dropdown-half))
+      atan2(
+        min(var(--kit-filter-dropdown-radius), var(--kit-filter-dropdown-half)),
+        var(--kit-filter-dropdown-half)
+      )
     );
     --kit-filter-dropdown-curve: calc(
       var(--kit-filter-dropdown-half) * var(--kit-filter-dropdown-ratio) *
