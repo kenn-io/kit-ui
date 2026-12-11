@@ -57,7 +57,7 @@ whose rows are options, not cells.
 | `grid`              | `boolean`                                 | `false`                    | Make the table an ARIA grid with an active row ([Keyboard grid](#keyboard-grid))                                                                                                                                                                                              |
 | `activeIndex`       | `number` (bindable)                       | `-1`                       | With `grid`, the active row's index; -1 for none. Setting it does not scroll; `moveTo` does                                                                                                                                                                                   |
 | `onactivate`        | `(item: T, index: number) => void`        | —                          | With `grid`, Enter on the active row                                                                                                                                                                                                                                          |
-| `onkeydown`         | `KeyboardEventHandler<HTMLTableElement>`  | —                          | Runs before the grid's own keys; call `preventDefault()` to handle a key yourself                                                                                                                                                                                             |
+| `onkeydown`         | `KeyboardEventHandler<HTMLTableElement>`  | —                          | Runs before the grid's own keys while the table itself has focus; call `preventDefault()` to handle a key yourself. Controls in the header and rows keep their own keys                                                                                                       |
 | `onrangechange`     | `(start: number, end: number) => void`    | —                          | The rendered rows changed: rows `start` up to, not including, `end`, overscan included. Use it to load the next page as the end nears, or to fetch details for the rows on screen                                                                                             |
 | `rowHeight`         | `number`                                  | —                          | Every row's height in px, when the app fixes it (one-line rows). Rows are not measured, and the window is exact. Style the rows to that height                                                                                                                                |
 | `rowCount`          | `number`                                  | `items.length`             | How many rows the whole list has when `items` holds only those loaded so far; -1 when unknown. Sets `aria-rowcount`                                                                                                                                                           |
@@ -73,14 +73,14 @@ A table of rows people move through and open, such as a message list, sets
 `grid`. The table becomes an ARIA grid that is a single Tab stop and keeps an
 active row, which `aria-activedescendant` names:
 
-| Key                     | Rows                                                            | Header                                       |
-| ----------------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| Down, Up                | Next or previous row; Up from the first row moves to the header | Down returns to the active row               |
-| Page Down, Page Up      | By the rows that fit in view                                    | —                                            |
-| Home, End               | First or last row                                               | First or last column                         |
-| Left, Right             | —                                                               | Previous or next column                      |
-| Enter                   | `onactivate` for the active row                                 | Presses the column's sort button (Space too) |
-| Shift+Left, Shift+Right | —                                                               | Resizes the column by 24px                   |
+| Key                     | Rows                                                                  | Header                                                                |
+| ----------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Down, Up                | Next or previous row; Up from the first row moves focus to the header | Down returns focus to the active row                                  |
+| Page Down, Page Up      | By the rows that fit in view                                          | —                                                                     |
+| Home, End               | First or last row                                                     | First or last column                                                  |
+| Left, Right             | —                                                                     | Previous or next column                                               |
+| Enter                   | `onactivate` for the active row                                       | Activates the column's control (Space too); Shift+Enter fits a column |
+| Shift+Left, Shift+Right | —                                                                     | Resizes the column by 24px                                            |
 
 A key moves the active row and scrolls it into view below the sticky header.
 Pressing a row makes it active and focuses the table without scrolling, so
@@ -116,11 +116,12 @@ since the arrow keys reach them.
 </VirtualTable>
 ```
 
-- In the rows, `onkeydown` runs first. Call `preventDefault()` to replace a
-  key, as an app does to load the next page before moving past its last
-  loaded row, or to add keys such as j and k with `moveTo`. While the header
-  is active, its keys come first, so Space presses a sort button rather than
-  acting on a row; other keys still reach `onkeydown`.
+- While the table itself has focus, `onkeydown` runs before the grid's row
+  keys. Call `preventDefault()` to replace a key, as an app does to load the
+  next page before moving past its last loaded row, or to add keys such as j
+  and k with `moveTo`. Interactive controls in the header and rows keep their
+  own focus and keys, so Space on a header sort button sorts rather than
+  acting on a row.
 - Bind `scroller` to the element that scrolls the rows to read or restore a
   scroll position of your own.
 - `activeIndex` is bindable. Setting it marks a row without scrolling, so an
@@ -129,10 +130,10 @@ since the arrow keys reach them.
 - `aria-activedescendant` names the active row only while it is rendered. A
   row scrolled out of the window is named again once a key or `moveTo` brings
   it back. Rows without an `id` get one.
-- The active row and header cell carry `data-kit-active`; kit-ui tints the
-  row like a [VirtualList](virtual-list.md)'s active option and rings the
-  header cell while the table has keyboard focus. The `row` snippet's
-  `active` argument styles the row in the app's own way.
+- The active row carries `data-kit-active`; kit-ui tints it like a
+  [VirtualList](virtual-list.md)'s active option. The `row` snippet's `active`
+  argument styles the row in the app's own way. Header cells and controls use
+  real focus and keep their native focus ring.
 - A list that shrinks past the active row makes its last row active.
 - Selecting several rows, and keys such as Space for selection, belong to
   the app's `onkeydown`.

@@ -49,19 +49,20 @@ declare function $$render<T>(): {
         /** Make the table an ARIA grid that is one Tab stop and keeps an active
          * row: the arrow keys, Page Up, Page Down, Home, and End move it and
          * scroll it into view, Enter calls `onactivate`, and pressing a row makes
-         * it active. Up from the first row moves to the header, where Left and
-         * Right move between columns, Enter or Space presses the column's sort
-         * button, and Shift+Left or Shift+Right resizes it. Header buttons and
-         * resize handles leave the Tab order. Give a grid an `aria-label`. */
+         * it active. Up from the first row moves focus to the header, where Left
+         * and Right move between columns, Enter or Space activates the column's
+         * control, Shift+Left or Shift+Right resizes it, and Shift+Enter fits it.
+         * Header buttons and resize handles leave the Tab order. Give a grid an
+         * `aria-label`. */
         grid?: boolean;
         /** With `grid`, the active row's index (bindable); -1 for none. Setting it
          * does not scroll; call `moveTo` to also bring the row into view. */
         activeIndex?: number;
         /** With `grid`, Enter on the active row. */
         onactivate?: (item: T, index: number) => void;
-        /** Runs before the grid's own keys in the rows; call `preventDefault()`
-         * to handle a key yourself. While the header is active, its keys come
-         * first. */
+        /** Runs before the grid's own keys while the table itself has focus; call
+         * `preventDefault()` to handle a key yourself. Interactive controls in the
+         * header and rows keep their own keys. */
         onkeydown?: KeyboardEventHandler<HTMLTableElement>;
         /** The rendered rows changed: rows `start` up to, not including, `end`. */
         onrangechange?: (start: number, end: number) => void;

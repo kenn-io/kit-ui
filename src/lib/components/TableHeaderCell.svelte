@@ -128,6 +128,7 @@
   bind:this={cell}
   class={["kit-th", { "kit-th--numeric": numeric, "kit-th--sized": sizing }, className]}
   scope="col"
+  tabindex={tableGrid?.grid && !isSortable ? -1 : undefined}
   aria-sort={ariaSort}
   data-kit-column={column ?? label}
   data-kit-width={width}

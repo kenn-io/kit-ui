@@ -64,19 +64,20 @@
     /** Make the table an ARIA grid that is one Tab stop and keeps an active
      * row: the arrow keys, Page Up, Page Down, Home, and End move it and
      * scroll it into view, Enter calls `onactivate`, and pressing a row makes
-     * it active. Up from the first row moves to the header, where Left and
-     * Right move between columns, Enter or Space presses the column's sort
-     * button, and Shift+Left or Shift+Right resizes it. Header buttons and
-     * resize handles leave the Tab order. Give a grid an `aria-label`. */
+     * it active. Up from the first row moves focus to the header, where Left
+     * and Right move between columns, Enter or Space activates the column's
+     * control, Shift+Left or Shift+Right resizes it, and Shift+Enter fits it.
+     * Header buttons and resize handles leave the Tab order. Give a grid an
+     * `aria-label`. */
     grid?: boolean;
     /** With `grid`, the active row's index (bindable); -1 for none. Setting it
      * does not scroll; call `moveTo` to also bring the row into view. */
     activeIndex?: number;
     /** With `grid`, Enter on the active row. */
     onactivate?: (item: T, index: number) => void;
-    /** Runs before the grid's own keys in the rows; call `preventDefault()`
-     * to handle a key yourself. While the header is active, its keys come
-     * first. */
+    /** Runs before the grid's own keys while the table itself has focus; call
+     * `preventDefault()` to handle a key yourself. Interactive controls in the
+     * header and rows keep their own keys. */
     onkeydown?: KeyboardEventHandler<HTMLTableElement>;
     /** The rendered rows changed: rows `start` up to, not including, `end`. */
     onrangechange?: (start: number, end: number) => void;
@@ -577,6 +578,7 @@
     cancelAnimationFrame(applyFrame);
     applyFrame = 0;
     measureVersion += 1;
+    schedulePendingReveal();
   }
 
   const dataRows = (): HTMLTableRowElement[] =>
@@ -601,6 +603,7 @@
     // render or the table appears. A refit that found the list empty runs
     // now that rows are back.
     if (refitting || unsized(headerCells())) requestSizing();
+    if (pendingReveal !== null) schedulePendingReveal();
   }
 
   // Read rendered row heights, from the gap between consecutive row tops so
@@ -653,11 +656,6 @@
 
   // ---- Keyboard grid ----
 
-  // The header cell the arrow keys moved to, or -1 while a row is active.
-  let activeColumn = $state(-1);
-  // The id aria-activedescendant names: the active row's or header cell's,
-  // once it is rendered.
-  let activeId = $state<string | undefined>();
   const tableGrid: TableGrid = {
     get grid() {
       return grid;
@@ -669,9 +667,14 @@
   const INTERACTIVE =
     "a[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable='false']), [role='button'], [role='link'], [role='checkbox'], [role='menuitem'], [tabindex]:not([tabindex='-1'])";
 
-  // A row the app rendered without an id gets one, so aria-activedescendant
-  // can name it. The mark tells those ids apart from the app's own, which a
-  // row keeps.
+  // The focusable control inside a header cell (excluding its resize handle),
+  // or the cell itself when it has none.
+  const HEADER_CONTROL =
+    "a[href], button:not(.kit-split-resize-handle), input, select, textarea, [role='button'], [role='checkbox']";
+
+  // A row the app rendered without an id gets one while active, so
+  // aria-activedescendant can name it. The mark tells those ids apart from the
+  // app's own, which a row keeps.
   const OWN_ID = "data-kit-row-id";
 
   function toggleAttribute(el: Element, name: string, on: boolean): void {
@@ -686,37 +689,43 @@
     return el.id;
   }
 
-  // Mark the active row or header cell and point aria-activedescendant at
-  // it. Only rendered rows can be named; an active row scrolled out of the
+  function clearOwnId(el: Element): void {
+    if (!el.hasAttribute(OWN_ID)) return;
+    el.removeAttribute("id");
+    el.removeAttribute(OWN_ID);
+  }
+
+  // Mark the active row and point aria-activedescendant at it while rendered.
+  // Only the active row gets a synthetic id; an active row scrolled out of the
   // window is named again when it comes back.
   function syncGrid(): void {
     if (!body) return;
+    const table = body.parentElement as HTMLTableElement;
     const rows = dataRows();
-    const cells = headerCells();
-    if (activeColumn >= cells.length) activeColumn = cells.length - 1;
     let id: string | undefined;
     const start = slice.start;
     rows.forEach((tr, i) => {
-      const active = grid && activeColumn < 0 && start + i === activeIndex;
+      const active = grid && start + i === activeIndex;
       toggleAttribute(tr, "data-kit-active", active);
-      if (!grid) return;
-      const rowId = ensureId(tr, `${uid}-row-${start + i}`);
-      if (active) id = rowId;
+      if (active) {
+        id = ensureId(tr, `${uid}-row-${start + i}`);
+      } else {
+        clearOwnId(tr);
+      }
     });
-    cells.forEach((cell, i) => {
-      const active = grid && i === activeColumn;
-      toggleAttribute(cell, "data-kit-active", active);
-      if (!grid) return;
-      const cellId = ensureId(cell, `${uid}-column-${i}`);
-      if (active) id = cellId;
-    });
-    if (activeId !== id) activeId = id;
+    if (!grid) {
+      if (rest["aria-activedescendant"] === undefined) {
+        table.removeAttribute("aria-activedescendant");
+      }
+      return;
+    }
+    if (id) setAttribute(table, "aria-activedescendant", id);
+    else table.removeAttribute("aria-activedescendant");
   }
 
   $effect(() => {
     void grid;
     void activeIndex;
-    void activeColumn;
     untrack(syncGrid);
   });
 
@@ -725,15 +734,20 @@
     if (activeIndex >= items.length) activeIndex = items.length - 1;
   });
 
+  let lastRangeStart = -1;
+  let lastRangeEnd = -1;
   $effect(() => {
     const { start, end } = slice;
+    if (start === lastRangeStart && end === lastRangeEnd) return;
+    lastRangeStart = start;
+    lastRangeEnd = end;
     untrack(() => onrangechange?.(start, end));
   });
 
-  // The part of the scroller's view that shows rows, in viewport
-  // coordinates: below the sticky header. A header out of view, in a table
-  // the page scrolls past, sticks to the top of the view once the rows
-  // scroll in, so the rows start its height below the top.
+  // The part of the scroller's view that shows rows, in viewport coordinates:
+  // below the sticky header. While the header is stuck in view, use its actual
+  // bottom edge; otherwise account for where it will stick (view top plus any
+  // positive sticky offset).
   function rowArea(): { top: number; bottom: number } | undefined {
     if (!body || !scroller) return undefined;
     let top = 0;
@@ -742,10 +756,17 @@
       top = scroller.getBoundingClientRect().top + scroller.clientTop;
       bottom = top + scroller.clientHeight;
     }
-    const head = (body.parentElement as HTMLTableElement).tHead;
+    const table = body.parentElement as HTMLTableElement;
+    const head = table.tHead;
     if (stickyHeader && head) {
-      const box = head.getBoundingClientRect();
-      top = box.top >= top && box.bottom <= bottom ? Math.max(top, box.bottom) : top + box.height;
+      const headBox = head.getBoundingClientRect();
+      const tableTop = table.getBoundingClientRect().top;
+      if (headBox.top > tableTop + 0.5 && headBox.bottom > top && headBox.top < bottom) {
+        top = Math.max(top, headBox.bottom);
+      } else {
+        const stickyTop = parseFloat(getComputedStyle(head).top) || 0;
+        top += Math.max(0, stickyTop) + headBox.height;
+      }
     }
     return { top, bottom };
   }
@@ -770,44 +791,73 @@
     return scroller.scrollTop - before;
   }
 
-  // A row moved to before it rendered was placed by estimated heights, and
-  // a header out of view can stick lower than expected. So the row is placed
-  // again each frame until it has rendered and stays put, for at most a few
-  // frames. The person scrolling, touching, or pressing stops it, and so
-  // does another row becoming active.
+  // Variable-height rows moved to before they render or measure are placed by
+  // estimated heights first, then corrected once their DOM renders and
+  // ResizeObserver measures them. Fixed-height and already-measured rows skip
+  // this completely. User input or an external scroll cancels it.
   const SETTLE_INPUTS = ["wheel", "touchstart", "pointerdown"] as const;
-  let settleFrame = 0;
-  function stopSettling(): void {
-    cancelAnimationFrame(settleFrame);
-    settleFrame = 0;
-    for (const input of SETTLE_INPUTS) window.removeEventListener(input, stopSettling, true);
+  let pendingReveal: number | null = null;
+  let pendingScrollTop = 0;
+  let pendingPasses = 0;
+  let pendingFrame = 0;
+
+  function clearPendingReveal(): void {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = 0;
+    if (pendingReveal === null) return;
+    pendingReveal = null;
+    for (const input of SETTLE_INPUTS) window.removeEventListener(input, clearPendingReveal, true);
   }
-  function settle(index: number): void {
-    stopSettling();
+
+  function schedulePendingReveal(): void {
+    if (pendingReveal === null || pendingFrame !== 0) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      if (pendingReveal === null || activeIndex !== pendingReveal || !body || !scroller) {
+        clearPendingReveal();
+        return;
+      }
+      if (Math.abs(scroller.scrollTop - pendingScrollTop) > 1) {
+        clearPendingReveal();
+        return;
+      }
+      const target = pendingReveal;
+      const moved = reveal(target);
+      pendingScrollTop = scroller.scrollTop;
+      pendingPasses += 1;
+      const rendered = dataRows()[target - slice.start] !== undefined;
+      const isMeasured = measured.get(target) !== undefined;
+      if ((rendered && isMeasured && Math.abs(moved) < 1) || pendingPasses >= 12) {
+        clearPendingReveal();
+      } else if (!rendered || Math.abs(moved) >= 1) {
+        schedulePendingReveal();
+      }
+    });
+  }
+
+  function startPendingReveal(index: number): void {
+    clearPendingReveal();
+    if (!scroller) return;
+    pendingReveal = index;
+    pendingScrollTop = scroller.scrollTop;
+    pendingPasses = 0;
     for (const input of SETTLE_INPUTS) {
-      window.addEventListener(input, stopSettling, { capture: true, passive: true });
+      window.addEventListener(input, clearPendingReveal, { capture: true, passive: true });
     }
-    let steady = 0;
-    let passes = 0;
-    const place = () => {
-      settleFrame = 0;
-      if (activeIndex !== index || !body) return stopSettling();
-      const rendered = dataRows()[index - slice.start] !== undefined;
-      steady = Math.abs(reveal(index)) < 1 && rendered ? steady + 1 : 0;
-      passes += 1;
-      if (steady >= 2 || passes >= 12) return stopSettling();
-      settleFrame = requestAnimationFrame(place);
-    };
-    settleFrame = requestAnimationFrame(place);
+    schedulePendingReveal();
   }
 
   /** Make row `index` active and scroll it into view, as the arrow keys do. */
   export function moveTo(index: number): void {
     if (items.length === 0) return;
-    activeColumn = -1;
-    activeIndex = Math.min(Math.max(0, index), items.length - 1);
-    reveal(activeIndex);
-    settle(activeIndex);
+    clearPendingReveal();
+    const target = Math.min(Math.max(0, index), items.length - 1);
+    activeIndex = target;
+    const tr = dataRows()[target - slice.start];
+    const needsSettle =
+      fixedHeight === undefined && (tr === undefined || measured.get(target) === undefined);
+    reveal(target);
+    if (needsSettle) startPendingReveal(target);
   }
 
   /** Move keyboard focus to the table. */
@@ -823,28 +873,25 @@
     return Math.max(1, Math.floor((area.bottom - area.top) / Math.max(1, height)));
   }
 
-  // Keys the header handles while one of its cells is active.
-  const HEADER_KEYS = new Set([
-    "ArrowLeft",
-    "ArrowRight",
-    "ArrowUp",
-    "ArrowDown",
-    "Home",
-    "End",
-    "Enter",
-    " ",
-  ]);
-
-  // The table keeps focus while a header cell is active, so the browser
-  // scrolls nothing to show it: a table wider than its box scrolls sideways,
-  // and a header that does not stick can scroll away.
-  function revealHeader(): void {
-    headerCells()[activeColumn]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  function headerTarget(cell: HTMLTableCellElement): HTMLElement {
+    const control = cell.querySelector<HTMLElement>(HEADER_CONTROL);
+    if (control) return control;
+    setAttribute(cell, "tabindex", "-1");
+    return cell;
   }
 
-  function headerKey(event: KeyboardEvent): void {
+  function focusHeader(cell: HTMLTableCellElement | undefined): void {
+    if (!cell) return;
+    headerTarget(cell).focus({ preventScroll: true });
+    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function headerKey(event: KeyboardEvent, table: HTMLTableElement, target: HTMLElement): void {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const cell = target.closest("th");
     const cells = headerCells();
-    const cell = cells[activeColumn];
+    const col = cell ? cells.indexOf(cell) : -1;
+    if (col < 0) return;
     const last = cells.length - 1;
     switch (event.key) {
       case "ArrowLeft":
@@ -852,47 +899,60 @@
         const step = event.key === "ArrowLeft" ? -1 : 1;
         if (event.shiftKey) {
           // Resize as the column's handle does from the keyboard.
-          if (cell?.querySelector(".kit-split-resize-handle")) {
-            sizingApi.resizeStart(cell);
-            sizingApi.resize(cell, step * 24);
-            sizingApi.resizeEnd(cell);
+          if (cell!.querySelector(".kit-split-resize-handle")) {
+            sizingApi.resizeStart(cell!);
+            sizingApi.resize(cell!, step * 24);
+            sizingApi.resizeEnd(cell!);
+            cell!.scrollIntoView({ block: "nearest", inline: "nearest" });
           }
-        } else activeColumn = Math.min(last, Math.max(0, activeColumn + step));
+        } else {
+          focusHeader(cells[Math.min(last, Math.max(0, col + step))]);
+        }
         break;
       }
       case "Home":
-        activeColumn = 0;
+        if (event.shiftKey) return;
+        focusHeader(cells[0]);
         break;
       case "End":
-        activeColumn = last;
+        if (event.shiftKey) return;
+        focusHeader(cells[last]);
         break;
       case "ArrowDown":
+        if (event.shiftKey) return;
+        table.focus({ preventScroll: true });
         if (items.length > 0) moveTo(Math.max(0, activeIndex));
-        else activeColumn = -1;
         break;
       case "ArrowUp":
+        if (event.shiftKey) return;
         // The header is the first row.
         break;
       case "Enter":
-      case " ":
-        cell?.querySelector<HTMLElement>("button:not(.kit-split-resize-handle)")?.click();
+        if (!event.shiftKey || !cell!.querySelector(".kit-split-resize-handle")) return;
+        sizingApi.fit(cell!);
         break;
       default:
         return;
     }
     event.preventDefault();
-    revealHeader();
   }
 
   function handleKeydown(event: KeyboardEvent & { currentTarget: EventTarget & HTMLTableElement }) {
-    const own = grid && event.target === event.currentTarget;
-    const plain = !event.altKey && !event.ctrlKey && !event.metaKey;
-    // While the header is active its keys come first, so a key such as Space
-    // presses its sort button rather than acting on a row.
-    if (own && plain && activeColumn >= 0 && HEADER_KEYS.has(event.key)) return headerKey(event);
+    if (!grid) {
+      onkeydown?.(event);
+      return;
+    }
+    const table = event.currentTarget;
+    const target = event.target as HTMLElement | null;
+    const head = table.tHead;
+    if (head && target && head.contains(target)) {
+      headerKey(event, table, target);
+      return;
+    }
+    // Interactive content inside a row keeps its own keys.
+    if (target !== table) return;
     onkeydown?.(event);
-    if (!own || !plain || event.defaultPrevented) return;
-    if (activeColumn >= 0) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const last = items.length - 1;
     const current = Math.min(Math.max(-1, activeIndex), last);
     let next: number;
@@ -903,8 +963,7 @@
       case "ArrowUp":
         if (current === 0 || (last < 0 && headerCells().length > 0)) {
           event.preventDefault();
-          activeColumn = 0;
-          revealHeader();
+          focusHeader(headerCells()[0]);
           return;
         }
         next = Math.max(0, current - 1);
@@ -948,7 +1007,6 @@
     if (control && tr.contains(control)) return;
     const index = dataRows().indexOf(tr);
     if (index < 0) return;
-    activeColumn = -1;
     activeIndex = slice.start + index;
     event.currentTarget.focus({ preventScroll: true });
   }
@@ -966,14 +1024,6 @@
       refresh();
     };
     untrack(updateWindow);
-    // A press anywhere in the rows, a row's own controls included, leaves the
-    // header, so the keys act on the rows again. Controls often keep their
-    // press from bubbling, so this listens as the press travels down.
-    const rows = body;
-    const leaveHeader = () => {
-      if (grid && activeColumn >= 0) activeColumn = -1;
-    };
-    rows.addEventListener("pointerdown", leaveHeader, true);
     // The window updates in the scroll event itself, before the next paint,
     // so overscan only has to cover what the compositor scrolls ahead.
     target.addEventListener("scroll", updateWindow, { passive: true });
@@ -996,7 +1046,9 @@
     sizes.observe(viewportEl);
     if (frame) sizes.observe(frame);
     rowObserver = new ResizeObserver(() => {
-      if (!measureRows() || applyFrame !== 0) return;
+      const changed = measureRows();
+      if (pendingReveal !== null) schedulePendingReveal();
+      if (!changed || applyFrame !== 0) return;
       const next = windowOf();
       if (next.start !== slice.start || next.end !== slice.end)
         applyFrame = requestAnimationFrame(applyHeights);
@@ -1034,8 +1086,7 @@
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(applyFrame);
       applyFrame = 0;
-      stopSettling();
-      rows.removeEventListener("pointerdown", leaveHeader, true);
+      clearPendingReveal();
       target.removeEventListener("scroll", updateWindow);
       window.removeEventListener("resize", resized);
       sizes.disconnect();
@@ -1063,7 +1114,7 @@
   class={className}
   role={grid ? "grid" : rest.role}
   tabindex={grid ? (rest.tabindex ?? 0) : rest.tabindex}
-  aria-activedescendant={grid ? activeId : rest["aria-activedescendant"]}
+  aria-activedescendant={grid ? undefined : rest["aria-activedescendant"]}
   aria-rowcount={rowCount === -1 ? -1 : (rowCount ?? items.length) + 1}
   onkeydown={handleKeydown}
   onpointerdown={handlePointerdown}
@@ -1075,11 +1126,7 @@
     <tr class={SPACER} aria-hidden="true" style={SPACER_ROW}></tr>
   {/if}
   {#each items.slice(slice.start, slice.end) as item, i (rowKeyOf(item, slice.start + i))}
-    {@render row(
-      item,
-      slice.start + i,
-      grid && activeColumn < 0 && slice.start + i === activeIndex,
-    )}
+    {@render row(item, slice.start + i, grid && slice.start + i === activeIndex)}
   {/each}
   <!-- Only a table with no items is empty; a window scrolled out of view
        renders no rows, not the empty row. -->
@@ -1117,16 +1164,15 @@
     overflow-wrap: anywhere;
   }
 
-  /* A grid's active row and header cell: the row is tinted like a
-   * VirtualList's active option, and the header cell carries the focus ring
-   * while the table has keyboard focus. The tint has no specificity, so any
-   * row style of the app's wins; stripes and hover leave the active row to
-   * it (Table). */
+  /* A grid's active row is tinted like a VirtualList's active option. The tint
+   * has no specificity, so any row style of the app's wins; stripes and hover
+   * leave the active row to it (Table). Unsortable header cells focused via
+   * keyboard take an inset focus ring inside the clipped cell. */
   :global(:where(.kit-table tbody tr[data-kit-active])) {
     background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
   }
 
-  :global(.kit-table:focus-visible th[data-kit-active]) {
+  :global(.kit-table th:focus-visible) {
     outline: var(--focus-ring);
     outline-offset: -2px;
   }
