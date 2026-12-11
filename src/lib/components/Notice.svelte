@@ -91,8 +91,9 @@
     --kit-notice-accent: var(--accent-blue);
 
     display: grid;
-    /* The action takes what the message leaves past a readable minimum. */
-    grid-template-columns: auto minmax(min(12em, 50%), 1fr) minmax(0, auto);
+    /* The message and the action share the row, each growing toward its
+       one-line width; the message takes whatever room is left. */
+    grid-template-columns: max-content minmax(0, auto) minmax(0, max-content);
     align-items: start;
     gap: var(--space-4);
     padding: var(--space-5);
@@ -214,6 +215,14 @@
     border: 0;
   }
 
+  /* The action overhangs its message line by this much on each side; the
+     row's padding grows by it so a wrapped label keeps the same room. */
+  .kit-notice[data-variant="inline"]:has(> :global(.kit-notice__action)) {
+    padding-block: calc(
+      var(--space-2) + max(0px, (var(--control-height-sm) - var(--font-size-sm) * 1.5) / 2)
+    );
+  }
+
   .kit-notice[data-variant="inline"] .kit-notice__content {
     position: relative;
   }
@@ -271,6 +280,10 @@
 
     .kit-notice[data-variant="inline"] {
       row-gap: var(--space-4);
+    }
+
+    .kit-notice[data-variant="inline"]:has(> :global(.kit-notice__action)) {
+      padding-block: var(--space-2);
     }
 
     /* [data-variant] outranks the inline margin above. */

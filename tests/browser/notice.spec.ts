@@ -194,6 +194,39 @@ test("an action label takes the room the message doesn't need", async ({ page })
   expect(await isClipped(text)).toBe(false);
 });
 
+// A 12em floor under "Sync stopped." pushed the label's last words onto a
+// second line with 200px of the row still empty.
+test("a long action label stays on one line beside a short message", async ({ page }) => {
+  await gotoPage(page, "notice");
+  const notice = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Sync stopped." });
+  const button = notice.getByRole("button");
+  const oneLine = (await button.boundingBox())!.height;
+  const text = await lengthenAction(notice);
+  expect((await button.boundingBox())!.height).toBe(oneLine);
+  expect(await isClipped(text)).toBe(false);
+});
+
+// A wrapped label left 1px between the button's border and the row's edge.
+test("a wrapped action keeps the inline row's padding", async ({ page }) => {
+  await gotoPage(page, "notice");
+  const notice = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Sync stopped." });
+  await notice.evaluate((element) => (element.style.width = "400px"));
+  const button = notice.getByRole("button");
+  const oneLine = (await button.boundingBox())!.height;
+  await lengthenAction(notice);
+  const row = (await notice.boundingBox())!;
+  const box = (await button.boundingBox())!;
+  expect(box.height).toBeGreaterThan(oneLine);
+  expect(box.y - row.y).toBeGreaterThanOrEqual(3.5);
+  expect(row.y + row.height - (box.y + box.height)).toBeGreaterThanOrEqual(3.5);
+});
+
 test("a short action label adds no tooltip", async ({ page }) => {
   await gotoPage(page, "notice");
   const button = page.locator(".notice-demo .kit-notice").first().getByRole("button");
