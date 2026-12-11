@@ -876,8 +876,8 @@ describe("hand-rolled components", () => {
 
   test("folder browser: kit classes and unrelated file lists are exempt", () => {
     const source = svelte(
-      `.kit-folder-browser { display: flex; } .file-list { overflow: auto; } .folder-list { display: block; }`,
-      `<div class="kit-folder-browser kit-folder-browser__frame"></div><ul class="file-list"></ul><ul class="folder-list"></ul>`,
+      `.kit-folder-browser { display: flex; } .file-list { overflow: auto; }`,
+      `<TextInput ariaLabel="Folder path" /><button>Open</button><div class="kit-folder-browser kit-folder-browser__frame"></div><ul class="file-list"></ul>`,
     );
     expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(0);
   });
