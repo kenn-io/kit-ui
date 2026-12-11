@@ -120,6 +120,23 @@ test("clearing typed text returns to the tab it left", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "7d" })).toHaveClass(/active/);
 });
 
+test("switching tabs drops typed text so Enter cannot apply it", async ({ page }) => {
+  const { host, dialog, field } = await openRangePicker(page);
+  await field.fill("Jun 1 to 10");
+  await dialog.getByRole("radio", { name: "Calendar" }).click();
+  await expect(field).toHaveValue("");
+  await field.press("Enter");
+  await expect(dialog.getByRole("radio", { name: "Calendar" })).toBeChecked();
+
+  await field.fill("last 30 days");
+  await expect(dialog.getByRole("button", { name: "30d" })).toHaveClass(/active/);
+  await dialog.getByRole("radio", { name: "Custom" }).click();
+  await expect(field).toHaveValue("");
+  await field.press("Enter");
+  await expect(dialog.getByRole("radio", { name: "Custom" })).toBeChecked();
+  await expect(host.locator("output")).toHaveText('{"mode":"relative","days":7}');
+});
+
 test("a range starting after maxDate is no match", async ({ page }) => {
   const { host, dialog, field } = await openRangePicker(page);
   await field.fill("next month");

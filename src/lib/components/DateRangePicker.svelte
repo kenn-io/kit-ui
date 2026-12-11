@@ -520,8 +520,10 @@
           options={tabs}
           value={tab}
           onchange={(v) => {
+            // Choosing a tab takes over from typed text, so Enter can't
+            // apply a preview the user moved away from.
+            clearPhrase();
             tab = v as RangeMode;
-            tabBeforeTyping = null;
           }}
         />
       </div>

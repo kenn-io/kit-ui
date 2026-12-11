@@ -440,8 +440,19 @@ function joinPair(leftText: string, rightText: string, ctx: Ctx): Span | null {
     // Settle the year before checking a weekday prefix against it.
     const same = parseSpan(leftText, ctx, hint, false);
     if (!same || (!same.explicitYear && same.from > right.to)) {
+      // A start after the end either crosses New Year ("Dec 20 to Jan 5
+      // 2027") or was typed backwards ("Oct 20 to Sep 10 2025"). Take the
+      // year before only when that is the shorter range, or when the start
+      // doesn't exist in the written year (Feb 29).
       const before = parseSpan(leftText, ctx, hint - 1, false);
-      if (before && !before.explicitYear && before.from <= right.to) hint--;
+      if (
+        before &&
+        !before.explicitYear &&
+        before.from <= right.to &&
+        (!same || daysBetween(before.from, right.to) < daysBetween(right.from, same.to))
+      ) {
+        hint--;
+      }
     }
   }
   const left = parseSpan(leftText, ctx, hint);

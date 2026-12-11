@@ -133,6 +133,10 @@ describe("ranges", () => {
     expect(parse("Feb 29 to Mar 1 2028")).toEqual(range("2028-02-29", "2028-03-01"));
     expect(parse("Feb 29 to Jan 5 2025")).toEqual(range("2024-02-29", "2025-01-05"));
     expect(parse("Thu Dec 31 to Jan 5 2027")).toEqual(range("2026-12-31", "2027-01-05"));
+    // Ends typed backwards within the written year swap there rather than
+    // reaching back into the year before.
+    expect(parse("Oct 20 to Sep 10 2025")).toEqual(range("2025-09-10", "2025-10-20"));
+    expect(parse("Feb 29 to Jan 5 2028")).toEqual(range("2028-01-05", "2028-02-29"));
     // Sep 10 2025 is a Wednesday.
     expect(parse("Thu Sep 10 to Oct 20 2025")).toEqual(none);
     // A relative end names no year to borrow.
