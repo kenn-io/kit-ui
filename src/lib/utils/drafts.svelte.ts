@@ -14,10 +14,7 @@ export class Drafts {
   constructor(name: string) {
     this.#prefix = `kit-ui:draft:${encodeURIComponent(name)}:`;
     if (typeof window !== "undefined") {
-      window.addEventListener("storage", (event) => {
-        if (event.key !== null && !event.key.startsWith(this.#prefix)) return;
-        this.#tick++;
-      });
+      window.addEventListener("storage", () => this.#tick++);
     }
   }
 

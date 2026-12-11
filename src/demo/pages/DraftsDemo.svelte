@@ -102,7 +102,6 @@
   }
 
   .drafts-demo__box {
-    box-sizing: border-box;
     width: 100%;
     padding: var(--space-3) var(--space-5);
     background: var(--bg-surface);
