@@ -14,8 +14,8 @@
   } from "./table-columns.js";
   import { offsetOfIndex, RowHeights, scrollerOf, virtualSlice, visibleWindow } from "./virtual.js";
 
-  /** Other attributes, such as `id`, `aria-*`, and event handlers, go to the
-   * <table>. */
+  /** Other attributes, such as `aria-label` (the table's name), `id`, and
+   * event handlers, go to the <table>. */
   interface Props extends Omit<HTMLTableAttributes, "class" | "children" | "onkeydown"> {
     /** Every row's data; only the rows on screen are rendered. */
     items: T[];
@@ -48,7 +48,6 @@
     stickyHeader?: boolean;
     /** Stripe even rows. */
     zebra?: boolean;
-    ariaLabel?: string;
     /** Opts this table out of sorting, as on Table. */
     unsorted?: boolean;
     /** The width in px the content of column `column` needs, for fitting it
@@ -67,7 +66,7 @@
      * it active. Up from the first row moves to the header, where Left and
      * Right move between columns, Enter or Space presses the column's sort
      * button, and Shift+Left or Shift+Right resizes it. Header buttons and
-     * resize handles leave the Tab order. Give a grid an `ariaLabel`. */
+     * resize handles leave the Tab order. Give a grid an `aria-label`. */
     grid?: boolean;
     /** With `grid`, the active row's index (bindable); -1 for none. Setting it
      * does not scroll; call `moveTo` to also bring the row into view. */
@@ -106,7 +105,6 @@
     overscan = 8,
     stickyHeader = true,
     zebra = true,
-    ariaLabel = undefined,
     unsorted = false,
     fitColumn = undefined,
     oncolumnresize = undefined,
@@ -1040,7 +1038,6 @@
   {scroll}
   {stickyHeader}
   {zebra}
-  {ariaLabel}
   {unsorted}
   class={className}
   role={grid ? "grid" : rest.role}

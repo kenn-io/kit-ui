@@ -1,11 +1,10 @@
 import type { Snippet } from "svelte";
 import type { HTMLTableAttributes } from "svelte/elements";
-/** Other attributes, such as `id`, `role`, `aria-*`, and event handlers, go
- * to the <table>. */
+/** Other attributes, such as `aria-label` (the table's name), `id`, `role`,
+ * and event handlers, go to the <table>. */
 interface BaseProps extends Omit<HTMLTableAttributes, "class" | "children"> {
     /** Body rows — <tr> elements. With `bare`, everything inside the <table>. */
     children: Snippet;
-    ariaLabel?: string;
     /** Opts this table out of sorting. Every other table must sort:
      * kit-ui-check's `unsorted-table-header` rule requires sortable headers
      * unless this is set. */
@@ -24,9 +23,10 @@ type Props = BaseProps & ({
     zebra?: boolean;
     bare?: false;
 } | {
-    /** Render only a plain <table> carrying `class` and `ariaLabel`, so
-     * `children` can hold its own <thead>, several <tbody> groups or a
-     * <colgroup>. kit-ui's table styles do not apply. */
+    /** Render only a plain <table> carrying `class` and the other
+     * attributes, so `children` can hold its own <thead>, several
+     * <tbody> groups or a <colgroup>. kit-ui's table styles do not
+     * apply. */
     bare: true;
     header?: undefined;
     scroll?: undefined;

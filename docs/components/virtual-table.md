@@ -22,7 +22,7 @@ whose rows are options, not cells.
   );
 </script>
 
-<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} ariaLabel="Reviews">
+<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} aria-label="Reviews">
   {#snippet header()}
     <TableHeaderCell label="Project" sort={sorter} column="project" />
     <TableHeaderCell label="Completed" sort={sorter} column="completed" />
@@ -51,7 +51,6 @@ whose rows are options, not cells.
 | `overscan`          | `number`                                  | `8`                        | Rows rendered beyond each edge of the visible area. They also cover the frame before the window follows newly measured heights. With `ListEnd`, more overscan rows let loading start earlier; zero starts loading when the end enters view                                    |
 | `stickyHeader`      | `boolean`                                 | `true`                     | As on `Table`                                                                                                                                                                                                                                                                 |
 | `zebra`             | `boolean`                                 | `true`                     | As on `Table`; stripes follow the row index, not the rendered position                                                                                                                                                                                                        |
-| `ariaLabel`         | `string`                                  | —                          |                                                                                                                                                                                                                                                                               |
 | `unsorted`          | `boolean`                                 | `false`                    | As on `Table`; kit-ui-check reads it on `VirtualTable` too                                                                                                                                                                                                                    |
 | `fitColumn`         | `(column: number) => number \| undefined` | —                          | Content width in px for fitting a column; undefined measures sampled rows                                                                                                                                                                                                     |
 | `oncolumnresize`    | `(change: ColumnResize) => void`          | —                          | A person set a column's width (drag or arrow key that changed it, or a fit): `{ column, index, width }`. Automatic sizing never calls it                                                                                                                                      |
@@ -65,8 +64,8 @@ whose rows are options, not cells.
 | `scroller`          | `HTMLElement` (bindable, read only)       | —                          | The element that scrolls the rows: the table's own wrapper, or with `scroll="page"` the page's scroller. Bind it to read and restore a scroll position of your own                                                                                                            |
 | `class`             | `string`                                  | `""`                       | Applied to the scroll wrapper                                                                                                                                                                                                                                                 |
 
-Other attributes, such as `id`, `aria-busy`, and event handlers, go to the
-`<table>`.
+Other attributes, such as `aria-label` (the table's name), `id`, `aria-busy`, and
+event handlers, go to the `<table>`.
 
 ## Keyboard grid
 
@@ -98,7 +97,7 @@ since the arrow keys reach them.
   bind:activeIndex
   rowHeight={36}
   rowCount={total}
-  ariaLabel="Messages"
+  aria-label="Messages"
   onactivate={(message) => open(message)}
   onkeydown={(event) => {
     if (event.key === "j") {
@@ -241,7 +240,7 @@ A `TableHeaderCell` with `fill` takes whatever width the other columns leave
 in the table's box; several filling columns share it:
 
 ```svelte
-<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} ariaLabel="Files">
+<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} aria-label="Files">
   {#snippet header()}
     <TableHeaderCell label="Name" sort={sorter} column="name" fill minWidth={160} />
     <TableHeaderCell label="Size" numeric sort={sorter} column="size" />

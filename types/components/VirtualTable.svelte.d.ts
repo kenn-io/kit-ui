@@ -34,7 +34,6 @@ declare function $$render<T>(): {
         stickyHeader?: boolean;
         /** Stripe even rows. */
         zebra?: boolean;
-        ariaLabel?: string;
         /** Opts this table out of sorting, as on Table. */
         unsorted?: boolean;
         /** The width in px the content of column `column` needs, for fitting it
@@ -53,7 +52,7 @@ declare function $$render<T>(): {
          * it active. Up from the first row moves to the header, where Left and
          * Right move between columns, Enter or Space presses the column's sort
          * button, and Shift+Left or Shift+Right resizes it. Header buttons and
-         * resize handles leave the Tab order. Give a grid an `ariaLabel`. */
+         * resize handles leave the Tab order. Give a grid an `aria-label`. */
         grid?: boolean;
         /** With `grid`, the active row's index (bindable); -1 for none. Setting it
          * does not scroll; call `moveTo` to also bring the row into view. */
