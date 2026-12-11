@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Component } from "svelte";
   import {
-    Button,
     FlashBanner,
     getHighContrast,
     getThemeName,
@@ -223,14 +222,9 @@
   const activePage = $derived(pages.find((p) => p.id === activeId) ?? pages[0]!);
   const ActiveComponent = $derived(activePage.component);
 
-  // At phone width the page list collapses behind a button so the demo keeps
-  // the full viewport.
-  let navOpen = $state(false);
-
   function navigate(id: string) {
     activeId = id;
     location.hash = id;
-    navOpen = false;
   }
   let navFrameEl = $state<HTMLDivElement>();
   let contentEl = $state<HTMLElement>();
@@ -261,20 +255,10 @@
   <FlashBanner top="16px" />
 
   <div class="shell">
-    <aside class="sidebar" class:sidebar--open={navOpen}>
-      <div class="sidebar__head">
-        <div class="sidebar__brand">
-          <span class="sidebar__title">kit-ui</span>
-          <span class="sidebar__subtitle">component gallery</span>
-        </div>
-        <Button
-          class="sidebar__menu"
-          size="sm"
-          ariaExpanded={navOpen}
-          onclick={() => (navOpen = !navOpen)}
-        >
-          Navigation
-        </Button>
+    <aside class="sidebar">
+      <div class="sidebar__brand">
+        <span class="sidebar__title">kit-ui</span>
+        <span class="sidebar__subtitle">component gallery</span>
       </div>
       <div class="sidebar__filter">
         <SearchInput
@@ -351,17 +335,6 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-  }
-
-  .sidebar__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-
-  .sidebar__head :global(.sidebar__menu) {
-    display: none;
   }
 
   .sidebar__brand {
@@ -472,58 +445,5 @@
     font-size: var(--font-size-xl);
     font-weight: 700;
     margin: 0;
-  }
-
-  /* Phone: the sidebar becomes a header bar above the page instead of a
-   * 200px column that leaves the demo about 90px. */
-  @media (max-width: 640px) {
-    .shell {
-      flex-direction: column;
-    }
-
-    .sidebar {
-      width: auto;
-      border-right: 0;
-      border-bottom: 1px solid var(--border-default);
-      padding: 10px 16px;
-    }
-
-    .sidebar__head :global(.sidebar__menu) {
-      display: inline-flex;
-    }
-
-    .sidebar__brand {
-      padding: 0 0 0 0;
-    }
-
-    .sidebar__filter,
-    .sidebar__nav-frame {
-      display: none;
-    }
-
-    .sidebar--open .sidebar__filter {
-      display: block;
-      padding: 10px 0;
-    }
-
-    .sidebar--open .sidebar__nav-frame {
-      display: flex;
-      flex: none;
-      height: min(50dvh, 360px);
-    }
-
-    .content {
-      flex: 1;
-      min-height: 0;
-    }
-
-    .content__topbar {
-      padding: var(--space-4) 16px;
-    }
-
-    .content__body {
-      padding: 16px 16px 48px;
-      --kit-table-sticky-top: -16px;
-    }
   }
 </style>
