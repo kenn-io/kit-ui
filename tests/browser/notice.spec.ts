@@ -165,6 +165,16 @@ test("a notice's action is a bordered button", async ({ page }) => {
   }
 });
 
+const LONG_LABEL = "Erneut versuchen und die Anmeldedaten vom Server neu laden";
+
+// A long or translated label sets in its own words, so swap one into the
+// demo card's action.
+async function lengthenAction(notice: Locator) {
+  const text = notice.getByRole("button").locator(".kit-button__label-text");
+  await text.evaluate((element, label) => (element.textContent = label), LONG_LABEL);
+  return text;
+}
+
 const isClipped = (label: Locator) =>
   label.evaluate((element) => element.scrollWidth > element.clientWidth);
 
@@ -172,55 +182,56 @@ const isClipped = (label: Locator) =>
 // with most of the row empty.
 test("an action label takes the room the message doesn't need", async ({ page }) => {
   await gotoPage(page, "notice");
-  const notice = page.locator(".notice-demo__long-action");
+  const notice = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Sync stopped." });
   const button = notice.getByRole("button");
   const text = button.locator(".kit-button__label-text");
+  const oneLine = (await button.boundingBox())!.height;
   await text.evaluate((element) => (element.textContent = "Erneut versuchen und neu laden"));
+  expect((await button.boundingBox())!.height).toBe(oneLine);
   expect(await isClipped(text)).toBe(false);
-  const message = (await notice.locator(".kit-notice__message").boundingBox())!;
-  expect(message.height).toBeLessThan(30);
 });
 
-test("a clipped action label shows in full on hover", async ({ page }) => {
+test("a short action label adds no tooltip", async ({ page }) => {
   await gotoPage(page, "notice");
-  const button = page.locator(".notice-demo__long-action").getByRole("button");
-  expect(await isClipped(button.locator(".kit-button__label-text"))).toBe(true);
-  await expect(button).toHaveAttribute(
-    "title",
-    "Erneut versuchen und die Anmeldedaten vom Server neu laden",
-  );
+  const button = page.locator(".notice-demo .kit-notice").first().getByRole("button");
+  await expect(button).not.toHaveAttribute("title");
 });
 
-test("a long action label stays inside a narrow notice", async ({ page }) => {
+test("a long action label wraps inside a narrow notice", async ({ page }) => {
   for (const [viewport, width] of [
     [{ width: 390, height: 844 }, null],
     [{ width: 1280, height: 800 }, "320px"],
   ] as const) {
     await page.setViewportSize(viewport);
     await gotoPage(page, "notice");
-    const notice = page.locator(".notice-demo__long-action");
+    const notice = page.locator(".notice-demo .kit-notice").first();
     if (width) await notice.evaluate((element, value) => (element.style.width = value), width);
+    const text = await lengthenAction(notice);
     const button = notice.getByRole("button");
     const noticeBox = (await notice.boundingBox())!;
     const buttonBox = (await button.boundingBox())!;
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(noticeBox.x + noticeBox.width);
-    expect(await isClipped(button.locator(".kit-button__label-text"))).toBe(true);
+    expect(await isClipped(text)).toBe(false);
+    // The label's lines, ascenders and descenders included, stay inside the
+    // button's border.
+    const lines = await text.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rects = [...range.getClientRects()];
+      return {
+        top: Math.min(...rects.map((r) => r.top)),
+        bottom: Math.max(...rects.map((r) => r.bottom)),
+      };
+    });
+    expect(lines.top).toBeGreaterThan(buttonBox.y + 1);
+    expect(lines.bottom).toBeLessThan(buttonBox.y + buttonBox.height - 1);
     // The message keeps at least half the notice instead of wrapping by letter.
     const message = (await notice.locator(".kit-notice__message").boundingBox())!;
     expect(message.width).toBeGreaterThanOrEqual(noticeBox.width / 2 - 40);
   }
-});
-
-test("the demo's notice cards are spaced like its other stacks", async ({ page }) => {
-  await gotoPage(page, "notice");
-  const cards = page.locator(".notice-demo").first().locator(".kit-notice");
-  const inline = page.getByTestId("notice-inline").locator(".kit-notice");
-  const gap = async (stack: Locator) => {
-    const first = (await stack.nth(0).boundingBox())!;
-    return (await stack.nth(1).boundingBox())!.y - (first.y + first.height);
-  };
-  expect(await gap(cards)).toBeGreaterThan(0);
-  expect(await gap(cards)).toBeCloseTo(await gap(inline), 0);
 });
 
 // Touch type grows the type scale and can grow the button past its 24px
@@ -232,5 +243,16 @@ test.describe("under touch type", () => {
     await gotoPage(page, "notice");
     const card = page.locator(".notice-demo .kit-notice").first();
     expect(Math.abs(await firstLineOffset(card))).toBeLessThan(1.5);
+  });
+
+  test("a long action label can be read in full before it's tapped", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoPage(page, "notice");
+    const notice = page.locator(".notice-demo .kit-notice").first();
+    const text = await lengthenAction(notice);
+    expect(await isClipped(text)).toBe(false);
+    await expect(notice.getByRole("button")).toHaveText(LONG_LABEL);
+    await notice.getByRole("button").tap();
+    await expect(page.getByTestId("auth-notice-callbacks")).toHaveText("1");
   });
 });

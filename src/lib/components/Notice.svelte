@@ -82,13 +82,7 @@
     {/if}
   </div>
   {#if actionLabel && onaction}
-    <Button
-      size="sm"
-      class="kit-notice__action"
-      label={actionLabel}
-      title={actionLabel}
-      onclick={onaction}
-    />
+    <Button size="sm" class="kit-notice__action" label={actionLabel} onclick={onaction} />
   {/if}
 </div>
 
@@ -243,9 +237,24 @@
   }
 
   .kit-notice :global(.kit-notice__action) {
+    /* Room for the first and last lines of a wrapped label; a one-line
+       label still fits the 24px floor. */
+    --kit-button-py: var(--space-3);
     max-width: 100%;
     /* Centers the tone label's line on the button. */
     margin-block-start: calc((var(--font-size-xs) * 1.4 - var(--control-height-sm)) / 2);
+  }
+
+  /* A long label wraps instead of clipping, so it reads in full on touch,
+     where no hover can reveal it. */
+  .kit-notice :global(.kit-notice__action .kit-button__label) {
+    block-size: auto;
+  }
+
+  .kit-notice :global(.kit-notice__action .kit-button__label-text) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
 
   /* The action takes one message line's height in layout, so a one-line

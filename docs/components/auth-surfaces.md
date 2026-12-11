@@ -111,7 +111,7 @@ visual cue. A title appears above the message in either variant.
 | `children`    | `Snippet`       | —         | Rich body; wins over `message`                                    |
 | `icon`        | `Snippet`       | —         | Replaces the tone dot                                             |
 | `live`        | `boolean`       | `true`    | `false` renders a static `note` callout                           |
-| `actionLabel` | `string`        | —         | Shown with `onaction`                                             |
+| `actionLabel` | `string`        | —         | Shown with `onaction` as a small outline Button; long labels wrap |
 | `onaction`    | `() => void`    | —         |                                                                   |
 | `class`       | `string`        | `""`      |                                                                   |
 
