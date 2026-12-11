@@ -3,8 +3,10 @@ import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 let values: Map<string, string>;
 let storage: Storage;
+let windowEvents: EventTarget;
 
 beforeEach(() => {
   values = new Map();
@@ -23,11 +25,15 @@ beforeEach(() => {
     },
   };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
+  windowEvents = new EventTarget();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: windowEvents });
 });
 
 afterEach(() => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
+  if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+  else Reflect.deleteProperty(globalThis, "window");
 });
 
 test("persists separate strings, including whitespace, and discards empty text", () => {
@@ -130,6 +136,7 @@ test("memory overrides storage after failed writes until a successful write", as
   drafts.set("a", "stale");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
   storage.setItem(key, "other tab");
+  windowEvents.dispatchEvent(Object.assign(new Event("storage"), { key }));
   expect(drafts.get("a")).toBe("stale");
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
