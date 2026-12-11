@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import {
+    Disclosure,
     FlashBanner,
     getHighContrast,
     getThemeName,
     initTheme,
     KIT_THEMES,
+    MEDIA,
     overlayScrollbars,
     SearchInput,
     SelectDropdown,
@@ -220,9 +223,23 @@
   const activePage = $derived(pages.find((p) => p.id === activeId) ?? pages[0]!);
   const ActiveComponent = $derived(activePage.component);
 
+  // On phones the component list folds into a "Components" row above the demo.
+  const compact = new MediaQuery(MEDIA.compact);
+  let navOpen = $state(false);
+  let compactNavEl = $state<HTMLElement>();
+
+  // Leaving compact closes the list, so a return to compact starts closed.
+  $effect(() => {
+    if (!compact.current) navOpen = false;
+  });
+
   function navigate(id: string) {
     activeId = id;
     location.hash = id;
+    if (compact.current) {
+      navOpen = false;
+      compactNavEl?.querySelector("summary")?.focus();
+    }
   }
   let navFrameEl = $state<HTMLDivElement>();
   let contentEl = $state<HTMLElement>();
@@ -249,41 +266,58 @@
   </button>
 {/snippet}
 
+{#snippet brand()}
+  <div class="sidebar__brand">
+    <span class="sidebar__title">kit-ui</span>
+    <span class="sidebar__subtitle">component gallery</span>
+  </div>
+{/snippet}
+
+{#snippet navList()}
+  <div class="sidebar__filter">
+    <SearchInput
+      bind:value={filter}
+      placeholder="Filter components…"
+      ariaLabel="Filter components"
+      size="sm"
+      block
+    />
+  </div>
+  <div class="sidebar__nav-frame" bind:this={navFrameEl}>
+    <nav class="sidebar__nav" {@attach overlayScrollbars({ axis: "both", host: navFrameEl })}>
+      {#each visibleMeta as page (page.id)}
+        {@render navLink(page)}
+      {/each}
+      {#if visibleMeta.length > 0 && visibleComponents.length > 0}
+        <div class="sidebar__divider" aria-hidden="true"></div>
+      {/if}
+      {#each visibleComponents as page (page.id)}
+        {@render navLink(page)}
+      {/each}
+      {#if visibleMeta.length === 0 && visibleComponents.length === 0}
+        <span class="sidebar__empty">No matches</span>
+      {/if}
+    </nav>
+  </div>
+{/snippet}
+
 {#snippet gallery()}
   <FlashBanner top="16px" />
 
   <div class="shell">
-    <aside class="sidebar">
-      <div class="sidebar__brand">
-        <span class="sidebar__title">kit-ui</span>
-        <span class="sidebar__subtitle">component gallery</span>
-      </div>
-      <div class="sidebar__filter">
-        <SearchInput
-          bind:value={filter}
-          placeholder="Filter components…"
-          ariaLabel="Filter components"
-          size="sm"
-          block
-        />
-      </div>
-      <div class="sidebar__nav-frame" bind:this={navFrameEl}>
-        <nav class="sidebar__nav" {@attach overlayScrollbars({ axis: "both", host: navFrameEl })}>
-          {#each visibleMeta as page (page.id)}
-            {@render navLink(page)}
-          {/each}
-          {#if visibleMeta.length > 0 && visibleComponents.length > 0}
-            <div class="sidebar__divider" aria-hidden="true"></div>
-          {/if}
-          {#each visibleComponents as page (page.id)}
-            {@render navLink(page)}
-          {/each}
-          {#if visibleMeta.length === 0 && visibleComponents.length === 0}
-            <span class="sidebar__empty">No matches</span>
-          {/if}
-        </nav>
-      </div>
-    </aside>
+    {#if compact.current}
+      <header class="compact-nav" bind:this={compactNavEl}>
+        {@render brand()}
+        <Disclosure variant="plain" title="Components" bind:open={navOpen}>
+          {@render navList()}
+        </Disclosure>
+      </header>
+    {:else}
+      <aside class="sidebar">
+        {@render brand()}
+        {@render navList()}
+      </aside>
+    {/if}
 
     <main class="content" bind:this={contentEl}>
       <header class="content__topbar">
@@ -443,5 +477,42 @@
     font-size: var(--font-size-xl);
     font-weight: 700;
     margin: 0;
+  }
+
+  .compact-nav {
+    flex-shrink: 0;
+    padding: var(--space-4) 16px;
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-surface);
+  }
+
+  .compact-nav .sidebar__brand {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding: 0;
+  }
+
+  .compact-nav .sidebar__nav-frame {
+    flex: none;
+    max-height: 50dvh;
+  }
+
+  @media (max-width: 640px) {
+    .shell {
+      flex-direction: column;
+    }
+
+    .content {
+      min-height: 0;
+    }
+
+    .content__topbar {
+      padding-inline: 16px;
+    }
+
+    .content__body {
+      padding-inline: 16px;
+    }
   }
 </style>
