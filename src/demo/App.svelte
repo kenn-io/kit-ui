@@ -245,7 +245,12 @@
   let contentEl = $state<HTMLElement>();
 </script>
 
-<svelte:window onhashchange={() => (activeId = pageForHash(location.hash.slice(1)))} />
+<svelte:window
+  onhashchange={() => {
+    activeId = pageForHash(location.hash.slice(1));
+    navOpen = false;
+  }}
+/>
 
 {#if isMobileFrame}
   <MobileFrame />

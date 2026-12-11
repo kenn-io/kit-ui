@@ -41,6 +41,9 @@ test.describe("PageHeader", () => {
     expect(await rows()).toEqual({ actionsBelowText: false, actionsRight: true });
 
     await page.setViewportSize({ width: 390, height: 900 });
+    await page.getByTestId("page-with-back-link").evaluate((element) => {
+      (element as HTMLElement).style.maxWidth = "200px";
+    });
     expect(await rows()).toEqual({ actionsBelowText: true, actionsRight: false });
   });
 

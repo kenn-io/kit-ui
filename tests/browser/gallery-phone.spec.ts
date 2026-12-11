@@ -44,6 +44,39 @@ test("a phone lists components under a Components row that closes on pick", asyn
   await expect(toggle(page)).toBeFocused();
 });
 
+test("Back after a pick on a phone returns to the previous page with the list closed", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await gotoPage(page, "button");
+  await toggle(page).click();
+  await page.getByRole("button", { name: "Card", exact: true }).click();
+  await expect(page.locator(".content__heading")).toHaveText("Card");
+
+  await toggle(page).click();
+  await expect(list(page)).toHaveJSProperty("open", true);
+  await page.goBack();
+  await expect(page.locator(".content__heading")).toHaveText("Button");
+  await expect(list(page)).toHaveJSProperty("open", false);
+});
+
+test("a short phone screen scrolls the open list and sizes its scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await gotoPage(page, "button");
+  await toggle(page).click();
+
+  const frame = page.locator(".compact-nav .sidebar__nav-frame");
+  const nav = page.locator(".compact-nav .sidebar__nav");
+  await expect(frame).toBeVisible();
+  const box = (await frame.boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(250);
+  expect(await nav.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+  await nav.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await nav.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator(".compact-nav .sidebar__link").last()).toBeInViewport();
+});
+
 test("a phone filter with no match says so", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await gotoPage(page, "button");
