@@ -1037,7 +1037,7 @@ export function checkHandRolledFolderBrowser(source) {
     /class=["'][^"']*?(?<![\w-])(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])|(?<![\w$)\]?])\.(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])/g;
   let match;
   while ((match = re.exec(source)) !== null) {
-    if (!/(?:picker|browser)$/.test(match[0]) && !hasPickerControls) continue;
+    if (!hasPickerControls) continue;
     findings.push({
       rule: "hand-rolled-folder-browser",
       line: lineOfIndex(source, match.index),

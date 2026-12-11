@@ -866,6 +866,14 @@ describe("hand-rolled components", () => {
     expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(4);
   });
 
+  test("folder browser: native folder upload is exempt", () => {
+    const source = svelte(
+      ``,
+      `<label class="folder-picker"><input type="file" webkitdirectory /></label>`,
+    );
+    expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(0);
+  });
+
   test("folder browser: kit classes and unrelated file lists are exempt", () => {
     const source = svelte(
       `.kit-folder-browser { display: flex; } .file-list { overflow: auto; } .folder-list { display: block; }`,

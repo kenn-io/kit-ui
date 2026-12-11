@@ -145,10 +145,10 @@
     <IconButton size="sm" ariaLabel={refreshLabel} onclick={() => onnavigate(path)}>
       <RefreshCw size={14} />
     </IconButton>
+    {#if showBlank}
+      <p class="kit-folder-browser__blank" id={blankId} role="alert">{blankLabel}</p>
+    {/if}
   </div>
-  {#if showBlank}
-    <p class="kit-folder-browser__blank" id={blankId} role="alert">{blankLabel}</p>
-  {/if}
 
   <div class="kit-folder-browser__frame">
     <ScrollBox label={listLabel} class="kit-folder-browser__scroll" bind:viewport>
@@ -197,10 +197,12 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-4) var(--space-3);
   }
 
+  /* Sits in the input's column, under the field it describes. */
   .kit-folder-browser__blank {
+    grid-column: 2;
     margin: 0;
     color: var(--accent-red);
     font-size: var(--font-size-sm);
