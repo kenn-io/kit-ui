@@ -309,7 +309,7 @@
 {#snippet gallery()}
   <FlashBanner top="16px" />
 
-  <div class="shell">
+  <div class="shell" class:shell--compact={compact.current}>
     {#if compact.current}
       <header class="compact-nav" bind:this={compactNavEl}>
         {@render brand()}
@@ -503,21 +503,16 @@
     max-height: 50dvh;
   }
 
-  @media (max-width: 640px) {
-    .shell {
-      flex-direction: column;
-    }
+  .shell--compact {
+    flex-direction: column;
+  }
 
-    .content {
-      min-height: 0;
-    }
+  .shell--compact .content {
+    min-height: 0;
+  }
 
-    .content__topbar {
-      padding-inline: 16px;
-    }
-
-    .content__body {
-      padding-inline: 16px;
-    }
+  .shell--compact .content__topbar,
+  .shell--compact .content__body {
+    padding-inline: 16px;
   }
 </style>

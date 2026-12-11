@@ -22,7 +22,7 @@ test.describe("PageHeader", () => {
     });
   }
 
-  test("actions share the title row on wide screens and wrap under it on narrow ones", async ({
+  test("actions share the title row in a wide header and wrap under it in a 200px one", async ({
     page,
   }) => {
     const rows = async () =>
