@@ -20,9 +20,13 @@ test("browses folders with clicks and keyboard", async ({ page }) => {
   await demo.getByRole("button", { name: "code", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("/home/demo/code");
+  const region = demo.getByRole("region", { name: "Folders" });
+  await expect(region).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(demo.getByRole("button", { name: "kata", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("/home/demo/code/kata");
+  await expect(region).toBeFocused();
 });
 
 test("submits a typed path without submitting its form and shows errors", async ({ page }) => {
@@ -88,4 +92,35 @@ test("starts the new folder list at the top", async ({ page }) => {
     .evaluate((el: HTMLElement) => el.click());
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/Documents");
   await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+test("Up returns focus to the path at the root", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  await demo.getByRole("button", { name: "code", exact: true }).click();
+  const up = demo.getByRole("button", { name: "Up" });
+  await up.focus();
+  await page.keyboard.press("Enter");
+  await expect(up).toBeDisabled();
+  await expect(demo.getByRole("textbox", { name: "Folder path" })).toBeFocused();
+});
+
+test("keeps focus in the list when a delayed response removes a stale row", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  await demo.getByRole("button", { name: "slow", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(region).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(demo.getByRole("button", { name: "code", exact: true })).toBeFocused();
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(region).toBeFocused();
+});
+
+test("does not steal focus when a delayed response arrives", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  await demo.getByRole("button", { name: "slow", exact: true }).click();
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await field.focus();
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(field).toBeFocused();
 });

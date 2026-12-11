@@ -858,6 +858,22 @@ describe("hand-rolled components", () => {
     expect(checkSource(ok, "A.svelte", ["hand-rolled-status-dot"])).toHaveLength(0);
   });
 
+  test("folder browser: detects picker classes and selectors", () => {
+    const source = svelte(
+      `.repo-folders-frame { overflow: auto; } .docs-folder-picker { display: flex; }`,
+      `<div class="repo-folders-frame"></div><div class="docs-folder-picker"></div>`,
+    );
+    expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(4);
+  });
+
+  test("folder browser: kit classes and unrelated file lists are exempt", () => {
+    const source = svelte(
+      `.kit-folder-browser { display: flex; } .file-list { overflow: auto; }`,
+      `<div class="kit-folder-browser kit-folder-browser__frame"></div><ul class="file-list"></ul>`,
+    );
+    expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(0);
+  });
+
   test("avatar: avatar class names and selectors", () => {
     const bad = svelte(
       `.avatar { border-radius: 50%; }\n  .user-picker__avatar { width: 16px; }`,

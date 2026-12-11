@@ -61,13 +61,43 @@
     showHidden ? folders : folders.filter((folder) => !folder.name.startsWith(".")),
   );
 
+  let root = $state<HTMLDivElement>();
   let viewport = $state<HTMLDivElement>();
+  let inputEl = $state<HTMLInputElement>();
+  let hadFocus = false;
 
   // A newly opened folder's list starts at its top.
   $effect(() => {
     void path;
     if (viewport) viewport.scrollTop = 0;
   });
+
+  // A swap of `folders` can remove the focused row. Return focus to the list
+  // region when it was inside the list and fell to the page.
+  $effect.pre(() => {
+    void visible;
+    hadFocus = !!viewport?.contains(document.activeElement);
+  });
+  $effect(() => {
+    void visible;
+    if (hadFocus && document.activeElement === document.body) viewport?.focus();
+  });
+
+  // Up disables at the root; move focus off the dead control.
+  $effect(() => {
+    if (parent) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && active.disabled && root?.contains(active)) {
+      inputEl?.focus();
+    }
+  });
+
+  // Opening a folder moves focus to the list, which never unmounts, so
+  // keyboard focus survives the app swapping `folders`.
+  function open(path: string): void {
+    viewport?.focus();
+    onnavigate(path);
+  }
 
   function handleKeydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || isComposingKey(event)) return;
@@ -78,7 +108,7 @@
   }
 </script>
 
-<div class={["kit-folder-browser", className]}>
+<div class={["kit-folder-browser", className]} bind:this={root}>
   <div class="kit-folder-browser__head">
     <IconButton
       size="sm"
@@ -94,6 +124,7 @@
       ariaLabel={pathLabel}
       autocomplete="off"
       bind:value={text}
+      bind:inputEl
       onkeydown={handleKeydown}
     />
     <IconButton size="sm" ariaLabel={refreshLabel} onclick={() => onnavigate(path)}>
@@ -115,7 +146,7 @@
                     "kit-control-states",
                     folder.name.startsWith(".") && "kit-folder-browser__row--hidden",
                   ]}
-                  onclick={() => onnavigate(folder.path)}
+                  onclick={() => open(folder.path)}
                 >
                   <FolderIcon size={16} class="kit-folder-browser__icon" aria-hidden="true" />
                   <span class="kit-folder-browser__name">{folder.name}</span>
@@ -205,6 +236,19 @@
 
   .kit-folder-browser__row :global(.kit-folder-browser__icon) {
     flex-shrink: 0;
+  }
+
+  /* Touch rows reach the 44px target, and the icon follows the label's
+   * larger touch type. */
+  @media (hover: none), (pointer: coarse) {
+    .kit-folder-browser__row {
+      min-height: 44px;
+    }
+
+    .kit-folder-browser__row :global(.kit-folder-browser__icon) {
+      width: 1.25em;
+      height: 1.25em;
+    }
   }
 
   .kit-folder-browser__name {

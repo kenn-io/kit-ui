@@ -3,14 +3,16 @@
   import DemoSection from "../DemoSection.svelte";
 
   const ROOT = "/home/demo";
+  const SLOW_MS = 600;
   const tree: Record<string, string[]> = {
-    [ROOT]: ["code", "Documents", "space ", ".cache", ".config"],
+    [ROOT]: ["code", "Documents", "slow", "space ", ".cache", ".config"],
     [`${ROOT}/code`]: ["kata", "forge"],
     [`${ROOT}/code/kata`]: [],
     [`${ROOT}/code/forge`]: [],
     [`${ROOT}/Documents`]: ["Invoices", "Notes"],
     [`${ROOT}/Documents/Invoices`]: [],
     [`${ROOT}/Documents/Notes`]: [],
+    [`${ROOT}/slow`]: [],
     [`${ROOT}/space `]: [],
     [`${ROOT}/.cache`]: [],
     [`${ROOT}/.config`]: [],
@@ -52,10 +54,15 @@
       return;
     }
     error = "";
-    path = target;
-    parent = parentOf(target);
-    folders = names.map((name) => ({ name, path: `${target}/${name}` }));
-    text = target;
+    const apply = () => {
+      path = target;
+      parent = parentOf(target);
+      folders = names.map((name) => ({ name, path: `${target}/${name}` }));
+      text = target;
+    };
+    // `slow` answers late, so a spec can watch focus during a pending load.
+    if (target === `${ROOT}/slow`) setTimeout(apply, SLOW_MS);
+    else apply();
   }
 </script>
 
