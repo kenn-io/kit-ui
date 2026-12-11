@@ -47,7 +47,7 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
 {#if error}<p role="alert">{error}</p>{/if}
 ```
 
-Set `path` to the folder whose contents are shown after a load. Refresh requests that path even if the field has been edited. The app sets `text` after a successful load, including a reload of the same path; retain edits made while a request is in flight. Typed paths are forwarded with their spaces intact; whitespace-only entries are ignored. Apps can normalize paths in `onnavigate`.
+Set `path` to the folder whose contents are shown after a load. Refresh requests that path even if the field has been edited. The app sets `text` after a successful load, including a reload of the same path; retain edits made while a request is in flight. Typed paths are forwarded with their spaces intact; a whitespace-only entry shows an error until the field is edited. Apps can normalize paths in `onnavigate`.
 
 ## Props
 
@@ -63,6 +63,7 @@ Set `path` to the folder whose contents are shown after a load. Refresh requests
 | `upLabel`      | `string`                        | `"Up"`                                | Up button accessible name                                    |
 | `refreshLabel` | `string`                        | `"Refresh"`                           | Refresh button accessible name                               |
 | `listLabel`    | `string`                        | `"Folders"`                           | Folder list accessible name                                  |
+| `blankLabel`   | `string`                        | `"Enter a folder path."`              | Message shown for a blank path                               |
 | `emptyLabel`   | `string`                        | `"No folders here."`                  | Shown when no folders are visible                            |
 | `hiddenLabel`  | `(count: number) => string`     | `count => \`Show hidden (${count})\`` | Checkbox label                                               |
 | `class`        | `string`                        | `""`                                  | Extra root class                                             |

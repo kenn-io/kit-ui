@@ -12,7 +12,8 @@
     [`${ROOT}/Documents`]: ["Invoices", "Notes"],
     [`${ROOT}/Documents/Invoices`]: [],
     [`${ROOT}/Documents/Notes`]: [],
-    [`${ROOT}/slow`]: [],
+    [`${ROOT}/slow`]: ["delayed-child"],
+    [`${ROOT}/slow/delayed-child`]: [],
     [`${ROOT}/space `]: [],
     [`${ROOT}/.cache`]: [],
     [`${ROOT}/.config`]: [],
@@ -44,9 +45,14 @@
   let error = $state("");
   let lastRequest = $state("none");
   let submitCount = $state(0);
+  // Only the latest request may apply, and typing during a load survives it.
+  let request = 0;
+  let edits = 0;
 
   function browse(requested: string): void {
     lastRequest = requested;
+    const current = ++request;
+    const editsAtRequest = edits;
     const target = normalize(requested);
     const names = tree[target];
     if (!names) {
@@ -55,10 +61,11 @@
     }
     error = "";
     const apply = () => {
+      if (current !== request) return;
       path = target;
       parent = parentOf(target);
       folders = names.map((name) => ({ name, path: `${target}/${name}` }));
-      text = target;
+      if (edits === editsAtRequest) text = target;
     };
     // `slow` answers late, so a spec can watch focus during a pending load.
     if (target === `${ROOT}/slow`) setTimeout(apply, SLOW_MS);
@@ -73,7 +80,7 @@
   {path}
   {parent}
   {folders}
-  bind:text
+  bind:text={() => text, (value) => ((text = value), edits++)}
   bind:showHidden
   onnavigate={(next) => browse(next)}
 />
@@ -87,7 +94,20 @@
       submitCount += 1;
     }}
   >
-    <FolderBrowser {path} {parent} {folders} bind:text bind:showHidden onnavigate={browse} />
+    <FolderBrowser
+      {path}
+      {parent}
+      {folders}
+      bind:text={
+        () => text,
+        (value) => {
+          text = value;
+          edits++;
+        }
+      }
+      bind:showHidden
+      onnavigate={browse}
+    />
     {#if error}
       <p class="demo__error" role="alert" data-testid="folder-browser-error">{error}</p>
     {/if}

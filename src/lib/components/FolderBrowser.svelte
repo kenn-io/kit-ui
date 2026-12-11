@@ -36,6 +36,8 @@
     refreshLabel?: string;
     listLabel?: string;
     emptyLabel?: string;
+    /** Shown under the path field when Enter is pressed on blank text. */
+    blankLabel?: string;
     hiddenLabel?: (count: number) => string;
     class?: string;
   }
@@ -52,6 +54,7 @@
     refreshLabel = "Refresh",
     listLabel = "Folders",
     emptyLabel = "No folders here.",
+    blankLabel = "Enter a folder path.",
     hiddenLabel = (count: number) => `Show hidden (${count})`,
     class: className = "",
   }: Props = $props();
@@ -65,6 +68,10 @@
   let viewport = $state<HTMLDivElement>();
   let inputEl = $state<HTMLInputElement>();
   let hadFocus = false;
+  let blankAttempt = $state(false);
+  const uid = $props.id();
+  const blankId = `kit-folder-browser-blank-${uid}`;
+  const showBlank = $derived(blankAttempt && !text.trim());
 
   // A newly opened folder's list starts at its top.
   $effect(() => {
@@ -104,7 +111,12 @@
     // An enclosing dialog form must not submit on Enter.
     event.preventDefault();
     // Whitespace can be part of a folder name, so forward the text as typed.
-    if (text.trim()) onnavigate(text);
+    if (text.trim()) {
+      blankAttempt = false;
+      onnavigate(text);
+    } else {
+      blankAttempt = true;
+    }
   }
 </script>
 
@@ -123,6 +135,9 @@
       block
       ariaLabel={pathLabel}
       autocomplete="off"
+      invalid={showBlank}
+      ariaDescribedby={showBlank ? blankId : undefined}
+      oninput={() => (blankAttempt = false)}
       bind:value={text}
       bind:inputEl
       onkeydown={handleKeydown}
@@ -131,13 +146,16 @@
       <RefreshCw size={14} />
     </IconButton>
   </div>
+  {#if showBlank}
+    <p class="kit-folder-browser__blank" id={blankId} role="alert">{blankLabel}</p>
+  {/if}
 
   <div class="kit-folder-browser__frame">
     <ScrollBox label={listLabel} class="kit-folder-browser__scroll" bind:viewport>
       <div class="kit-folder-browser__list">
         {#if visible.length > 0}
           <ul class="kit-folder-browser__items">
-            {#each visible as folder}
+            {#each visible as folder (folder.path)}
               <li>
                 <button
                   type="button"
@@ -180,6 +198,12 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-3);
+  }
+
+  .kit-folder-browser__blank {
+    margin: 0;
+    color: var(--accent-red);
+    font-size: var(--font-size-sm);
   }
 
   .kit-folder-browser__frame {

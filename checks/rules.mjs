@@ -1031,10 +1031,13 @@ export function checkHandRolledStatusDot(source) {
 /** Hand-rolled folder pickers duplicate FolderBrowser. */
 export function checkHandRolledFolderBrowser(source) {
   const findings = [];
+  const hasPickerControls =
+    /(?:aria-label|ariaLabel)=["']folder path["']/i.test(source) && /<button\b/i.test(source);
   const re =
     /class=["'][^"']*?(?<![\w-])(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])|(?<![\w$)\]?])\.(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])/g;
   let match;
   while ((match = re.exec(source)) !== null) {
+    if (!/(?:picker|browser)$/.test(match[0]) && !hasPickerControls) continue;
     findings.push({
       rule: "hand-rolled-folder-browser",
       line: lineOfIndex(source, match.index),

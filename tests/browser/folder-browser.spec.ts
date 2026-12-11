@@ -113,6 +113,7 @@ test("keeps focus in the list when a delayed response removes a stale row", asyn
   await page.keyboard.press("Tab");
   await expect(demo.getByRole("button", { name: "code", exact: true })).toBeFocused();
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(demo.getByRole("button", { name: "delayed-child", exact: true })).toBeVisible();
   await expect(region).toBeFocused();
 });
 
@@ -123,4 +124,52 @@ test("does not steal focus when a delayed response arrives", async ({ page }) =>
   await field.focus();
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
   await expect(field).toBeFocused();
+});
+
+test("a newer request wins over a delayed folder load", async ({ page }) => {
+  await page.clock.install();
+  const demo = page.getByTestId("folder-browser-demo");
+  await demo.getByRole("button", { name: "slow", exact: true }).click();
+  await demo.getByRole("button", { name: "code", exact: true }).click();
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/code");
+});
+
+test("edits made during a delayed load remain in the path field", async ({ page }) => {
+  await page.clock.install();
+  const demo = page.getByTestId("folder-browser-demo");
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await demo.getByRole("button", { name: "slow", exact: true }).click();
+  await field.fill("/home/demo/Documents");
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(field).toHaveValue("/home/demo/Documents");
+});
+
+test("a failed request supersedes an earlier delayed load", async ({ page }) => {
+  await page.clock.install();
+  const demo = page.getByTestId("folder-browser-demo");
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await demo.getByRole("button", { name: "slow", exact: true }).click();
+  await field.fill("/missing");
+  await field.press("Enter");
+  await expect(page.getByTestId("folder-browser-error")).toContainText("/missing");
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo");
+  await expect(page.getByTestId("folder-browser-error")).toContainText("/missing");
+});
+
+test("explains a blank path and clears the message when edited", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await field.fill("  ");
+  await field.press("Enter");
+  await expect(demo.getByRole("alert")).toHaveText("Enter a folder path.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription("Enter a folder path.");
+  await expect(page.getByTestId("folder-browser-request")).toHaveText("none");
+  await field.fill("/home/demo/code");
+  await expect(demo.getByRole("alert")).toHaveCount(0);
+  await field.press("Enter");
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/code");
 });

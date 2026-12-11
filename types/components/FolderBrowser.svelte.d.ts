@@ -22,6 +22,8 @@ interface Props {
     refreshLabel?: string;
     listLabel?: string;
     emptyLabel?: string;
+    /** Shown under the path field when Enter is pressed on blank text. */
+    blankLabel?: string;
     hiddenLabel?: (count: number) => string;
     class?: string;
 }

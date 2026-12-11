@@ -861,15 +861,15 @@ describe("hand-rolled components", () => {
   test("folder browser: detects picker classes and selectors", () => {
     const source = svelte(
       `.repo-folders-frame { overflow: auto; } .docs-folder-picker { display: flex; }`,
-      `<div class="repo-folders-frame"></div><div class="docs-folder-picker"></div>`,
+      `<TextInput ariaLabel="Folder path" /><div class="repo-folders-frame"><button>Open</button></div><div class="docs-folder-picker"></div>`,
     );
     expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(4);
   });
 
   test("folder browser: kit classes and unrelated file lists are exempt", () => {
     const source = svelte(
-      `.kit-folder-browser { display: flex; } .file-list { overflow: auto; }`,
-      `<div class="kit-folder-browser kit-folder-browser__frame"></div><ul class="file-list"></ul>`,
+      `.kit-folder-browser { display: flex; } .file-list { overflow: auto; } .folder-list { display: block; }`,
+      `<div class="kit-folder-browser kit-folder-browser__frame"></div><ul class="file-list"></ul><ul class="folder-list"></ul>`,
     );
     expect(checkSource(source, "A.svelte", ["hand-rolled-folder-browser"])).toHaveLength(0);
   });
