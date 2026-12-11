@@ -79,11 +79,11 @@
     if (viewport) viewport.scrollTop = 0;
   });
 
-  // A swap of `folders` can remove the focused row. Return focus to the list
-  // region when it was inside the list and fell to the page.
+  // A folder swap can remove a focused row or checkbox. Return focus to the
+  // list region when it was inside the browser and fell to the page.
   $effect.pre(() => {
     void visible;
-    hadFocus = !!viewport?.contains(document.activeElement);
+    hadFocus = !!root?.contains(document.activeElement);
   });
   $effect(() => {
     void visible;

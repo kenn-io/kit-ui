@@ -166,3 +166,19 @@ test("explains a blank path and clears the message when edited", async ({ page }
   await field.press("Enter");
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/code");
 });
+
+test("keeps focus when a pending folder change removes the hidden checkbox", async ({ page }) => {
+  await page.clock.install();
+  const demo = page.getByTestId("folder-browser-demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  await demo.getByRole("button", { name: "slow", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  const hidden = demo.getByRole("checkbox", { name: "Show hidden (2)" });
+  await hidden.focus();
+  await page.keyboard.press("Space");
+  await expect(hidden).toBeChecked();
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(hidden).toHaveCount(0);
+  await expect(region).toBeFocused();
+});
