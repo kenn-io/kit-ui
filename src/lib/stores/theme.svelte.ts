@@ -1,3 +1,5 @@
+import { readStored, writeStored, removeStored } from "../utils/storage";
+
 export type ThemeMode = "light" | "dark" | "system";
 
 export interface ThemeOptions {
@@ -179,34 +181,6 @@ let hostCleanup: (() => void) | null = null;
 
 function hasDOM(): boolean {
   return typeof window !== "undefined" && typeof document !== "undefined";
-}
-
-function readStored(key: string): string | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    // Storage blocked (private mode, sandboxed iframe)
-    return null;
-  }
-}
-
-function writeStored(key: string, value: string): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage blocked — the in-memory $state keeps the choice for the session
-  }
-}
-
-function removeStored(key: string): void {
-  if (typeof localStorage === "undefined") return;
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Storage blocked — nothing to clear
-  }
 }
 
 /**

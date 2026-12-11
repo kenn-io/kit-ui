@@ -421,3 +421,5 @@ export {
   placeList,
 } from "./utils/list-position.js";
 export type { ListPosition } from "./utils/list-position.js";
+
+export { Drafts, draftKey } from "./utils/drafts.svelte";

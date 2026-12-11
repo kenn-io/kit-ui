@@ -156,3 +156,4 @@ export { MoreRows, appendBatch, isEndRow, withEndRow } from "./utils/more-rows.s
 export type { ListProblem, ListEndState, EndRow } from "./utils/more-rows.svelte.js";
 export { keepListPosition, savedListPosition, writeListPosition, placeList, } from "./utils/list-position.js";
 export type { ListPosition } from "./utils/list-position.js";
+export { Drafts, draftKey } from "./utils/drafts.svelte";
