@@ -3,10 +3,8 @@ import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 let values: Map<string, string>;
 let storage: Storage;
-let events: EventTarget;
 
 beforeEach(() => {
   values = new Map();
@@ -24,16 +22,12 @@ beforeEach(() => {
       values.set(key, value);
     },
   };
-  events = new EventTarget();
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  Object.defineProperty(globalThis, "window", { configurable: true, value: events });
 });
 
 afterEach(() => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
-  if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
-  else Reflect.deleteProperty(globalThis, "window");
 });
 
 test("persists separate strings, including whitespace, and discards empty text", () => {
@@ -71,7 +65,19 @@ test("restores a failed send before newer text and refuses overlapping saves", a
   ).toBe("failed");
   expect(new Drafts("comments").get("a")).toBe("first\nsecond");
   expect(drafts.sending("a")).toBe(false);
-  expect(await drafts.send("a", () => {})).toBe(true);
+  let resolve!: () => void;
+  const successfulSend = drafts.send(
+    "a",
+    () =>
+      new Promise<void>((done) => {
+        resolve = done;
+      }),
+  );
+  drafts.set("a", "second");
+  resolve();
+  expect(await successfulSend).toBe(true);
+  expect(drafts.get("a")).toBe("second");
+  drafts.discard("a");
   expect(
     await drafts.send("a", () => {
       throw new Error("called");
@@ -91,9 +97,11 @@ test("encodes store and field keys without collisions", () => {
   expect(drafts.get(draftKey("a", "b:c"))).toBe("two");
 });
 
-test("failed writes and removals override old storage until a successful write", () => {
+test("memory overrides storage after failed writes until a successful write", async () => {
   const drafts = new Drafts("comments");
+  const key = "kit-ui:draft:comments:a";
   drafts.set("a", "old");
+  const save = storage.setItem;
   storage.setItem = () => {
     throw new Error("blocked");
   };
@@ -104,58 +112,25 @@ test("failed writes and removals override old storage until a successful write",
   expect(drafts.get("a")).toBe("new");
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
-  storage.setItem = (key, value) => {
-    values.set(key, value);
-  };
-  storage.removeItem = (key) => {
-    values.delete(key);
-  };
+  storage.setItem = save;
   drafts.set("a", "saved");
-  expect(new Drafts("comments").get("a")).toBe("saved");
-});
+  storage.setItem(key, "later external edit");
+  expect(drafts.get("a")).toBe("later external edit");
 
-test("handles a throwing storage getter and cross-tab updates", async () => {
-  const drafts = new Drafts("comments");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     get() {
       throw new Error("denied");
     },
   });
+  expect(drafts.get("missing")).toBeUndefined();
   drafts.set("a", "memory");
   expect(drafts.get("a")).toBe("memory");
   expect(await drafts.send("a", () => {})).toBe(true);
   drafts.set("a", "stale");
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  storage.setItem("kit-ui:draft:comments:a", "other tab");
-  const event = new Event("storage");
-  Object.defineProperty(event, "key", { value: "kit-ui:draft:comments:a" });
-  events.dispatchEvent(event);
+  storage.setItem(key, "other tab");
   expect(drafts.get("a")).toBe("stale");
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
-});
-
-test("delayed storage events preserve failed local writes until a successful write", () => {
-  const drafts = new Drafts("comments");
-  const key = "kit-ui:draft:comments:a";
-  storage.setItem(key, "other tab earlier");
-  const save = storage.setItem;
-  storage.setItem = () => {
-    throw new Error("quota");
-  };
-  drafts.set("a", "my newer longer edit");
-  for (const eventKey of [key, null]) {
-    const event = new Event("storage");
-    Object.defineProperty(event, "key", { value: eventKey });
-    events.dispatchEvent(event);
-    expect(drafts.get("a")).toBe("my newer longer edit");
-  }
-  storage.setItem = save;
-  drafts.set("a", "saved");
-  storage.setItem(key, "later external edit");
-  const event = new Event("storage");
-  Object.defineProperty(event, "key", { value: key });
-  events.dispatchEvent(event);
-  expect(drafts.get("a")).toBe("later external edit");
 });

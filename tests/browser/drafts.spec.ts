@@ -22,16 +22,10 @@ test("each item keeps its text through switching and a reload", async ({ page })
   await expect(box(page)).toHaveValue("alpha");
   await pick(page, "Item B");
   await expect(box(page)).toHaveValue("beta");
-});
-
-test("a sent message stays gone after a reload", async ({ page }) => {
-  await gotoPage(page, "drafts");
-  await box(page).fill("hello");
   await send(page).click();
   await expect(status(page)).toHaveText("Sent");
-  await expect(box(page)).toHaveValue("");
-
   await reloadPage(page);
+  await pick(page, "Item B");
   await expect(box(page)).toHaveValue("");
   await expect(send(page)).toBeDisabled();
 });
@@ -46,34 +40,24 @@ test("a failed send returns the text, keeps it through a reload, and the notice 
   await expect(notice(page)).toBeVisible();
   await expect(box(page)).toHaveValue("keep me");
 
-  await reloadPage(page);
-  await expect(box(page)).toHaveValue("keep me");
-
-  await failNext(page);
-  await send(page).click();
-  await expect(notice(page)).toBeVisible();
   await box(page).fill("keep me, edited");
   await expect(notice(page)).toHaveCount(0);
+  await reloadPage(page);
+  await expect(box(page)).toHaveValue("keep me, edited");
 });
 
-test("text typed during a send survives success and follows the failed text on failure", async ({
-  page,
-}) => {
+test("text typed during a failed send follows the restored text", async ({ page }) => {
   await gotoPage(page, "drafts");
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now());
+  await failNext(page);
   await box(page).fill("first");
   await send(page).click();
-  await expect(send(page)).toBeDisabled();
+  await expect(status(page)).toHaveText("Sending…");
   await box(page).fill("second");
-  await expect(status(page)).toHaveText("Sent");
-  await expect(box(page)).toHaveValue("second");
-
-  await failNext(page);
-  await box(page).fill("third");
-  await send(page).click();
-  await expect(send(page)).toBeDisabled();
-  await box(page).fill("fourth");
+  await page.clock.fastForward(300);
   await expect(notice(page)).toBeVisible();
-  await expect(box(page)).toHaveValue("third\nfourth");
+  await expect(box(page)).toHaveValue("first\nsecond");
 });
 
 test("text typed in another tab shows up on this tab's next read", async ({ page, context }) => {
