@@ -496,6 +496,7 @@
 </div>
 
 <style>
+  /* Inherits, unlike its siblings, because the badge reads it for its trailing floor. */
   @property --kit-filter-dropdown-half {
     syntax: "<length>";
     inherits: true;

@@ -208,7 +208,7 @@ test("a pill label's own font does not change its rounded-end inset", async ({ p
   expect(await inset()).toBeCloseTo(before, 1);
 });
 
-test("a tall FilterDropdown badge keeps its trailing floor", async ({ page }) => {
+test("a tall FilterDropdown badge floors on the inherited half-height", async ({ page }) => {
   await gotoPage(page, "filter-dropdown");
   await page.evaluate(() =>
     document.documentElement.style.setProperty("--kit-control-height", "40px"),
