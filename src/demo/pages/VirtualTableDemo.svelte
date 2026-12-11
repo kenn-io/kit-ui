@@ -204,6 +204,7 @@
   let gridRange = $state<[number, number]>([0, 0]);
   let gridOpened = $state<number>();
   let gridScroller = $state<HTMLElement>();
+  let gridPaged = $state(false);
   // The app's own key: Space marks the active row.
   const gridMarked = new SvelteSet<number>();
   function gridKey(event: KeyboardEvent): void {
@@ -634,9 +635,11 @@ table.refresh();`}
   {/snippet}
 </VirtualTable>`}
 >
-  <div class="host grid-host" data-testid="virtual-table-grid">
+  <Checkbox bind:checked={gridPaged} label="Scroll with the page" />
+  <div class={["grid-host", gridPaged ? "flow" : "host"]} data-testid="virtual-table-grid">
     <VirtualTable
       items={gridRows}
+      scroll={gridPaged ? "page" : "self"}
       rowKey={(r) => r.id}
       grid
       bind:activeIndex={gridActive}

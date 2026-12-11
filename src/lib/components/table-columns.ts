@@ -47,3 +47,39 @@ export const tableGridContext = Symbol("table-grid");
 /** Default resize limits, as in gpui-kit's columns. */
 export const DEFAULT_MIN_COLUMN_WIDTH = 20;
 export const DEFAULT_MAX_COLUMN_WIDTH = 1200;
+
+/** A column that shares the spare width: its `fill` share and its minimum
+ * width in px. */
+export interface FillingColumn {
+  share: number;
+  min: number;
+}
+
+/**
+ * Share `spare` px among filling columns by their shares, as a CSS grid
+ * shares its free space among `minmax(min, Nfr)` tracks. Each pass works out
+ * one width per share from what is left; every column whose part falls under
+ * its minimum takes its minimum, and the next pass shares the rest among the
+ * others. Returns the columns' widths in the order given; when `spare` cannot
+ * cover the minimums, every column takes its minimum.
+ */
+export function shareSpare(columns: FillingColumn[], spare: number): number[] {
+  const widths = columns.map(() => 0);
+  let open = columns.map((_, i) => i);
+  let left = spare;
+  while (open.length > 0) {
+    const weight = open.reduce((total, i) => total + columns[i]!.share, 0);
+    const perShare = Math.max(0, left) / weight;
+    const under = open.filter((i) => perShare * columns[i]!.share < columns[i]!.min);
+    if (under.length === 0) {
+      for (const i of open) widths[i] = perShare * columns[i]!.share;
+      break;
+    }
+    for (const i of under) {
+      widths[i] = columns[i]!.min;
+      left -= columns[i]!.min;
+    }
+    open = open.filter((i) => !under.includes(i));
+  }
+  return widths;
+}

@@ -45,3 +45,18 @@ export declare const tableGridContext: unique symbol;
 /** Default resize limits, as in gpui-kit's columns. */
 export declare const DEFAULT_MIN_COLUMN_WIDTH = 20;
 export declare const DEFAULT_MAX_COLUMN_WIDTH = 1200;
+/** A column that shares the spare width: its `fill` share and its minimum
+ * width in px. */
+export interface FillingColumn {
+    share: number;
+    min: number;
+}
+/**
+ * Share `spare` px among filling columns by their shares, as a CSS grid
+ * shares its free space among `minmax(min, Nfr)` tracks. Each pass works out
+ * one width per share from what is left; every column whose part falls under
+ * its minimum takes its minimum, and the next pass shares the rest among the
+ * others. Returns the columns' widths in the order given; when `spare` cannot
+ * cover the minimums, every column takes its minimum.
+ */
+export declare function shareSpare(columns: FillingColumn[], spare: number): number[];

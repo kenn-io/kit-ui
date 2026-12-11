@@ -174,18 +174,73 @@ test("Shift+Right and Shift+Left resize the active header's column", async ({ pa
 test("filling columns share the spare width by their numbers", async ({ page }) => {
   await gotoPage(page, "virtual-table");
   const table = grid(page);
-  const project = table.getByRole("columnheader", { name: "Project" });
-  const tokens = table.getByRole("columnheader", { name: "Tokens" });
+  const width = async (name: string) =>
+    (await table.getByRole("columnheader", { name }).boundingBox())!.width;
   await expect
-    .poll(async () => (await project.boundingBox())!.width / (await tokens.boundingBox())!.width)
+    .poll(async () => (await width("Project")) / (await width("Tokens")))
     .toBeCloseTo(2, 1);
-  // A narrower box keeps the shares, each column above its minimum.
+  const before = await width("Project");
+  // A narrower box leaves less spare width, shared in the same shares, each
+  // column above its minimum.
   await table.locator("xpath=../../..").evaluate((el) => {
     (el as HTMLElement).style.width = "420px";
   });
+  await expect.poll(() => width("Project")).toBeLessThan(before);
+  const view = await scroller(table).evaluate((el) => el.clientWidth);
   await expect
-    .poll(async () => (await project.boundingBox())!.width / (await tokens.boundingBox())!.width)
-    .toBeCloseTo(2, 1);
+    .poll(async () => (await width("ID")) + (await width("Project")) + (await width("Tokens")))
+    .toBeCloseTo(view, 0);
+  expect((await width("Project")) / (await width("Tokens"))).toBeCloseTo(2, 1);
+});
+
+test("moving across the header scrolls a column out of view into it", async ({ page }) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  expect(await activeText(table)).toBe("ID");
+  // A box a little wider than ID leaves the filling columns, at their 20px
+  // minimums, past its right edge, so the table scrolls sideways.
+  const id = table.getByRole("columnheader", { name: "ID" });
+  const tokens = table.getByRole("columnheader", { name: "Tokens" });
+  const idWidth = (await id.boundingBox())!.width;
+  await table.locator("xpath=../../..").evaluate(
+    (el, w) => {
+      (el as HTMLElement).style.width = `${w}px`;
+    },
+    Math.round(idWidth + 10),
+  );
+  await expect.poll(async () => (await tokens.boundingBox())!.width).toBeCloseTo(20, 0);
+  expect(await scroller(table).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await page.keyboard.press("End");
+  expect(await activeText(table)).toBe("Tokens");
+  await expect(tokens).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Home");
+  await expect(id).toBeInViewport({ ratio: 1 });
+});
+
+test("in a grid the page scrolls, a key brings the active row into view below the header", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.getByRole("checkbox", { name: "Scroll with the page" }).check();
+  const table = grid(page);
+  await table.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(readout(page)).toHaveAttribute("data-active", "0");
+  // The person scrolls the page back up, so the grid is below the view.
+  await table.evaluate((el) => {
+    let pageScroller: Element | null = el.parentElement;
+    while (pageScroller && pageScroller.scrollHeight <= pageScroller.clientHeight)
+      pageScroller = pageScroller.parentElement;
+    pageScroller!.scrollTop = 0;
+  });
+  await expect(table.locator("thead")).not.toBeInViewport();
+  await page.keyboard.press("Home");
+  const first = table.getByRole("row", { name: /^#0(?!\d)/ });
+  await expect(first).toBeInViewport({ ratio: 1 });
+  const header = await table.locator("thead").boundingBox();
+  const row = await first.boundingBox();
+  expect(row!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
 });
 
 test("an active row scrolled out of the window is named again when a key brings it back", async ({
@@ -325,4 +380,44 @@ test("pressing a control in a row leaves the header, even when the control stops
     "aria-sort",
     "ascending",
   );
+});
+
+test("a key that moves to a row not yet rendered keeps it in view once it renders", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    type Row = { id: number; height: number };
+    const host = document.createElement("div");
+    host.style.cssText =
+      "position:fixed;top:16px;left:16px;width:320px;height:300px;display:flex;flex-direction:column;z-index:2000;background:var(--bg-surface)";
+    document.body.append(host);
+    // Rows 36, 72, and 108px tall: taller, on average, than the 36px estimate
+    // that places rows not yet rendered.
+    const items: Row[] = Array.from({ length: 2000 }, (_, i) => ({
+      id: i,
+      height: 36 * (1 + (i % 3)),
+    }));
+    mount(VirtualTable<Row>, {
+      target: host,
+      props: {
+        items,
+        grid: true,
+        unsorted: true,
+        "aria-label": "Rows of three heights",
+        header: createRawSnippet(() => ({ render: () => "<th>Row</th>" })),
+        row: createRawSnippet((item: () => Row, _index: () => number, _active: () => boolean) => ({
+          render: () => `<tr style="height:${item().height}px"><td>#${item().id}</td></tr>`,
+        })),
+      },
+    });
+  });
+  const table = page.getByRole("grid", { name: "Rows of three heights" });
+  await table.focus();
+  await page.keyboard.press("End");
+  const active = table.locator("tbody tr[data-kit-active]");
+  await expect(active).toContainText("#1999");
+  await expect(active).toBeInViewport({ ratio: 1 });
 });

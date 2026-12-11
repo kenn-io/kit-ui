@@ -7,6 +7,7 @@
     columnSizingContext,
     DEFAULT_MAX_COLUMN_WIDTH,
     DEFAULT_MIN_COLUMN_WIDTH,
+    shareSpare,
     tableGridContext,
     type ColumnResize,
     type ColumnSizing,
@@ -412,35 +413,6 @@
     else widths.set(key, clampTo(cell, width));
   }
 
-  // Share `spare` px among the filling columns by their shares, as a CSS
-  // grid shares its free space among `minmax(min, Nfr)` tracks: a column
-  // whose share falls under its minimum takes the minimum and leaves the
-  // rest to the others.
-  function shareSpare(
-    cells: HTMLTableCellElement[],
-    fillers: Map<number, number>,
-    spare: number,
-  ): void {
-    const pool = new Map(fillers);
-    let left = spare;
-    let settled = false;
-    while (!settled && pool.size > 0) {
-      settled = true;
-      const weight = sum([...pool.values()]);
-      for (const [i, share] of [...pool]) {
-        const min = limitsOf(cells[i]!).min;
-        if ((left * share) / weight < min) {
-          shown[i] = min;
-          left -= min;
-          pool.delete(i);
-          settled = false;
-        }
-      }
-    }
-    const weight = sum([...pool.values()]);
-    for (const [i, share] of pool) shown[i] = (Math.max(0, left) * share) / weight;
-  }
-
   // Show the stored widths in fixed layout. Filling columns share what the
   // others leave in the wrapper, each at least its minimum. Without one, the
   // last column takes the rest when the widths add up to less than the
@@ -463,8 +435,14 @@
       fillers.has(i) ? 0 : (widths.get(keyOf(cell)) ?? clampTo(cell, 100)),
     );
     const total = sum(shown);
-    if (fillers.size > 0) shareSpare(cells, fillers, available - total);
-    else if (total < available) shown[shown.length - 1]! += available - total;
+    if (fillers.size > 0) {
+      const filling = [...fillers];
+      const shared = shareSpare(
+        filling.map(([i, share]) => ({ share, min: limitsOf(cells[i]!).min })),
+        available - total,
+      );
+      filling.forEach(([i], k) => (shown[i] = shared[k]!));
+    } else if (total < available) shown[shown.length - 1]! += available - total;
     cells.forEach((cell, i) => {
       cell.style.boxSizing = "border-box";
       cell.style.width = `${shown[i]}px`;
@@ -609,12 +587,6 @@
   // columns that have no width yet.
   function syncRows(): void {
     if (!body) return;
-    const table = body.parentElement as HTMLTableElement;
-    setAttribute(
-      table,
-      "aria-rowcount",
-      rowCount === -1 ? "-1" : String((rowCount ?? items.length) + 1),
-    );
     syncGrid();
     // An empty table shows only the `empty` row, which neither measures a
     // data row nor should decide the column widths.
@@ -758,8 +730,10 @@
     untrack(() => onrangechange?.(start, end));
   });
 
-  // The part of the scroller's view that shows rows: below a header stuck
-  // to its top, in viewport coordinates.
+  // The part of the scroller's view that shows rows, in viewport
+  // coordinates: below the sticky header. A header out of view, in a table
+  // the page scrolls past, sticks to the top of the view once the rows
+  // scroll in, so the rows start its height below the top.
   function rowArea(): { top: number; bottom: number } | undefined {
     if (!body || !scroller) return undefined;
     let top = 0;
@@ -769,15 +743,18 @@
       bottom = top + scroller.clientHeight;
     }
     const head = (body.parentElement as HTMLTableElement).tHead;
-    if (stickyHeader && head) top = Math.max(top, head.getBoundingClientRect().bottom);
+    if (stickyHeader && head) {
+      const box = head.getBoundingClientRect();
+      top = box.top >= top && box.bottom <= bottom ? Math.max(top, box.bottom) : top + box.height;
+    }
     return { top, bottom };
   }
 
   // Scroll the least distance that shows row `index` whole, or its top when
-  // it is taller than the view.
-  function reveal(index: number): void {
+  // it is taller than the view. Returns how far the rows scrolled.
+  function reveal(index: number): number {
     const area = rowArea();
-    if (!area || !body || !scroller) return;
+    if (!area || !body || !scroller) return 0;
     const tr = dataRows()[index - slice.start];
     const box = tr?.getBoundingClientRect();
     const top =
@@ -787,8 +764,41 @@
     let delta = 0;
     if (top < area.top) delta = top - area.top;
     else if (bottom > area.bottom) delta = Math.min(bottom - area.bottom, top - area.top);
+    const before = scroller.scrollTop;
     if (delta !== 0) scroller.scrollTop += delta;
     updateWindow();
+    return scroller.scrollTop - before;
+  }
+
+  // A row moved to before it rendered was placed by estimated heights, and
+  // a header out of view can stick lower than expected. So the row is placed
+  // again each frame until it has rendered and stays put, for at most a few
+  // frames. The person scrolling, touching, or pressing stops it, and so
+  // does another row becoming active.
+  const SETTLE_INPUTS = ["wheel", "touchstart", "pointerdown"] as const;
+  let settleFrame = 0;
+  function stopSettling(): void {
+    cancelAnimationFrame(settleFrame);
+    settleFrame = 0;
+    for (const input of SETTLE_INPUTS) window.removeEventListener(input, stopSettling, true);
+  }
+  function settle(index: number): void {
+    stopSettling();
+    for (const input of SETTLE_INPUTS) {
+      window.addEventListener(input, stopSettling, { capture: true, passive: true });
+    }
+    let steady = 0;
+    let passes = 0;
+    const place = () => {
+      settleFrame = 0;
+      if (activeIndex !== index || !body) return stopSettling();
+      const rendered = dataRows()[index - slice.start] !== undefined;
+      steady = Math.abs(reveal(index)) < 1 && rendered ? steady + 1 : 0;
+      passes += 1;
+      if (steady >= 2 || passes >= 12) return stopSettling();
+      settleFrame = requestAnimationFrame(place);
+    };
+    settleFrame = requestAnimationFrame(place);
   }
 
   /** Make row `index` active and scroll it into view, as the arrow keys do. */
@@ -797,6 +807,7 @@
     activeColumn = -1;
     activeIndex = Math.min(Math.max(0, index), items.length - 1);
     reveal(activeIndex);
+    settle(activeIndex);
   }
 
   /** Move keyboard focus to the table. */
@@ -823,6 +834,13 @@
     "Enter",
     " ",
   ]);
+
+  // The table keeps focus while a header cell is active, so the browser
+  // scrolls nothing to show it: a table wider than its box scrolls sideways,
+  // and a header that does not stick can scroll away.
+  function revealHeader(): void {
+    headerCells()[activeColumn]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
 
   function headerKey(event: KeyboardEvent): void {
     const cells = headerCells();
@@ -863,6 +881,7 @@
         return;
     }
     event.preventDefault();
+    revealHeader();
   }
 
   function handleKeydown(event: KeyboardEvent & { currentTarget: EventTarget & HTMLTableElement }) {
@@ -885,6 +904,7 @@
         if (current === 0 || (last < 0 && headerCells().length > 0)) {
           event.preventDefault();
           activeColumn = 0;
+          revealHeader();
           return;
         }
         next = Math.max(0, current - 1);
@@ -1014,6 +1034,7 @@
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(applyFrame);
       applyFrame = 0;
+      stopSettling();
       rows.removeEventListener("pointerdown", leaveHeader, true);
       target.removeEventListener("scroll", updateWindow);
       window.removeEventListener("resize", resized);
@@ -1043,6 +1064,7 @@
   role={grid ? "grid" : rest.role}
   tabindex={grid ? (rest.tabindex ?? 0) : rest.tabindex}
   aria-activedescendant={grid ? activeId : rest["aria-activedescendant"]}
+  aria-rowcount={rowCount === -1 ? -1 : (rowCount ?? items.length) + 1}
   onkeydown={handleKeydown}
   onpointerdown={handlePointerdown}
 >
