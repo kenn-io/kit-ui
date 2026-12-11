@@ -48,14 +48,11 @@ test("a failed send returns the text, keeps it through a reload, and the notice 
 
 test("text typed during a failed send follows the restored text", async ({ page }) => {
   await gotoPage(page, "drafts");
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now());
   await failNext(page);
   await box(page).fill("first");
   await send(page).click();
   await expect(status(page)).toHaveText("Sending…");
   await box(page).fill("second");
-  await page.clock.fastForward(300);
   await expect(notice(page)).toBeVisible();
   await expect(box(page)).toHaveValue("first\nsecond");
 });

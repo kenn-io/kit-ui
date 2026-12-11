@@ -71,6 +71,12 @@ test("restores a failed send before newer text and refuses overlapping saves", a
   ).toBe("failed");
   expect(new Drafts("comments").get("a")).toBe("first\nsecond");
   expect(drafts.sending("a")).toBe(false);
+  drafts.set("a", "restore alone");
+  await expect(drafts.send("a", () => Promise.reject(new Error("failed alone")))).rejects.toThrow(
+    "failed alone",
+  );
+  expect(drafts.get("a")).toBe("restore alone");
+  drafts.set("a", "first\nsecond");
   let resolve!: () => void;
   const successfulSend = drafts.send(
     "a",
@@ -108,6 +114,7 @@ test("memory overrides storage after failed writes until a successful write", as
   const key = "kit-ui:draft:comments:a";
   drafts.set("a", "old");
   const save = storage.setItem;
+  const remove = storage.removeItem;
   storage.setItem = () => {
     throw new Error("blocked");
   };
@@ -119,6 +126,7 @@ test("memory overrides storage after failed writes until a successful write", as
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
   storage.setItem = save;
+  storage.removeItem = remove;
   drafts.set("a", "saved");
   storage.setItem(key, "later external edit");
   expect(drafts.get("a")).toBe("later external edit");
