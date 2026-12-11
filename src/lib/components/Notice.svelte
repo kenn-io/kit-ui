@@ -82,7 +82,13 @@
     {/if}
   </div>
   {#if actionLabel && onaction}
-    <Button size="sm" class="kit-notice__action" label={actionLabel} onclick={onaction} />
+    <Button
+      size="sm"
+      class="kit-notice__action"
+      label={actionLabel}
+      title={actionLabel}
+      onclick={onaction}
+    />
   {/if}
 </div>
 
@@ -91,7 +97,8 @@
     --kit-notice-accent: var(--accent-blue);
 
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The action takes what the message leaves past a readable minimum. */
+    grid-template-columns: auto minmax(min(12em, 50%), 1fr) minmax(0, auto);
     align-items: start;
     gap: var(--space-4);
     padding: var(--space-5);
@@ -235,10 +242,8 @@
     color: var(--text-primary);
   }
 
-  /* A length caps the auto column, where a percentage cannot, so a long
-     label ellipsizes and the message keeps room. */
   .kit-notice :global(.kit-notice__action) {
-    max-width: 12em;
+    max-width: 100%;
     /* Centers the tone label's line on the button. */
     margin-block-start: calc((var(--font-size-xs) * 1.4 - var(--control-height-sm)) / 2);
   }
@@ -263,7 +268,6 @@
     .kit-notice[data-variant] :global(.kit-notice__action) {
       grid-column: 2;
       justify-self: start;
-      max-width: 100%;
       margin-block: 0;
     }
   }

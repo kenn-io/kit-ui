@@ -18,7 +18,7 @@
   onaction={retry}
 />`}
 >
-  <div class="notice-demo">
+  <div class="notice-demo notice-demo--stack">
     <Notice
       tone="warning"
       title="Session paused"
