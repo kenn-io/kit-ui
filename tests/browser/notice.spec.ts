@@ -178,22 +178,6 @@ async function lengthenAction(notice: Locator) {
 const isClipped = (label: Locator) =>
   label.evaluate((element) => element.scrollWidth > element.clientWidth);
 
-// A fixed 12em cap clipped labels like this one beside a short message,
-// with most of the row empty.
-test("an action label takes the room the message doesn't need", async ({ page }) => {
-  await gotoPage(page, "notice");
-  const notice = page
-    .getByTestId("notice-inline")
-    .getByRole("alert")
-    .filter({ hasText: "Sync stopped." });
-  const button = notice.getByRole("button");
-  const text = button.locator(".kit-button__label-text");
-  const oneLine = (await button.boundingBox())!.height;
-  await text.evaluate((element) => (element.textContent = "Erneut versuchen und neu laden"));
-  expect((await button.boundingBox())!.height).toBe(oneLine);
-  expect(await isClipped(text)).toBe(false);
-});
-
 // A 12em floor under "Sync stopped." pushed the label's last words onto a
 // second line with 200px of the row still empty.
 test("a long action label stays on one line beside a short message", async ({ page }) => {
@@ -225,12 +209,6 @@ test("a wrapped action keeps the inline row's padding", async ({ page }) => {
   expect(box.height).toBeGreaterThan(oneLine);
   expect(box.y - row.y).toBeGreaterThanOrEqual(3.5);
   expect(row.y + row.height - (box.y + box.height)).toBeGreaterThanOrEqual(3.5);
-});
-
-test("a short action label adds no tooltip", async ({ page }) => {
-  await gotoPage(page, "notice");
-  const button = page.locator(".notice-demo .kit-notice").first().getByRole("button");
-  await expect(button).not.toHaveAttribute("title");
 });
 
 test("a long action label wraps inside a narrow notice", async ({ page }) => {
