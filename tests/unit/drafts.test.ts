@@ -131,7 +131,31 @@ test("handles a throwing storage getter and cross-tab updates", async () => {
   const event = new Event("storage");
   Object.defineProperty(event, "key", { value: "kit-ui:draft:comments:a" });
   events.dispatchEvent(event);
-  expect(drafts.get("a")).toBe("other tab");
+  expect(drafts.get("a")).toBe("stale");
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
+});
+
+test("delayed storage events preserve failed local writes until a successful write", () => {
+  const drafts = new Drafts("comments");
+  const key = "kit-ui:draft:comments:a";
+  storage.setItem(key, "other tab earlier");
+  const save = storage.setItem;
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  drafts.set("a", "my newer longer edit");
+  for (const eventKey of [key, null]) {
+    const event = new Event("storage");
+    Object.defineProperty(event, "key", { value: eventKey });
+    events.dispatchEvent(event);
+    expect(drafts.get("a")).toBe("my newer longer edit");
+  }
+  storage.setItem = save;
+  drafts.set("a", "saved");
+  storage.setItem(key, "later external edit");
+  const event = new Event("storage");
+  Object.defineProperty(event, "key", { value: key });
+  events.dispatchEvent(event);
+  expect(drafts.get("a")).toBe("later external edit");
 });

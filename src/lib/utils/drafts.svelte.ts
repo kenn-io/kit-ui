@@ -15,13 +15,7 @@ export class Drafts {
     this.#prefix = `kit-ui:draft:${encodeURIComponent(name)}:`;
     if (typeof window !== "undefined") {
       window.addEventListener("storage", (event) => {
-        if (event.key === null) {
-          this.#memory.clear();
-        } else if (event.key.startsWith(this.#prefix)) {
-          this.#memory.delete(event.key);
-        } else {
-          return;
-        }
+        if (event.key !== null && !event.key.startsWith(this.#prefix)) return;
         this.#tick++;
       });
     }

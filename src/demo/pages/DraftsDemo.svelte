@@ -1,8 +1,12 @@
+<script module lang="ts">
+  import { Drafts } from "../../lib/index.js";
+  const drafts = new Drafts("demo");
+</script>
+
 <script lang="ts">
-  import { Button, Drafts, FormField, Notice, SegmentedControl, Toggle } from "../../lib/index.js";
+  import { Button, FormField, Notice, SegmentedControl, Toggle } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
-  const drafts = new Drafts("demo");
   const options = [
     { value: "a", label: "Item A" },
     { value: "b", label: "Item B" },
