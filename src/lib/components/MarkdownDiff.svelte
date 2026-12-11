@@ -165,6 +165,7 @@
           >
             <div
               class="kit-markdown-diff__pane kit-markdown-diff__pane--delete kit-markdown-diff__prose"
+              role="group"
               aria-label={beforeAriaLabel}
               data-markdown-rich-side="before"
             >
@@ -177,6 +178,7 @@
             </div>
             <div
               class="kit-markdown-diff__pane kit-markdown-diff__pane--add kit-markdown-diff__prose"
+              role="group"
               aria-label={afterAriaLabel}
               data-markdown-rich-side="after"
             >

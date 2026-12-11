@@ -9,7 +9,9 @@
  */
 
 import DOMPurify from "dompurify";
+import type { UponSanitizeAttributeHook } from "dompurify";
 import {
+  allowedShikiStyle,
   allowKennLinkAttribute,
   filterAllowedDataAttributes,
   hardenMarkdownLinkRel,
@@ -65,8 +67,16 @@ function assertBrowserDOM(): void {
   }
 }
 
-function parseHTMLFragment(html: string): HTMLTemplateElement {
-  const template = document.createElement("template");
+function createInertDocument(): Document {
+  return document.implementation.createHTMLDocument("");
+}
+
+function isElement(node: Node): node is Element {
+  return node.nodeType === Node.ELEMENT_NODE;
+}
+
+function parseHTMLFragment(doc: Document, html: string): HTMLTemplateElement {
+  const template = doc.createElement("template");
   template.innerHTML = html;
   return template;
 }
@@ -74,12 +84,12 @@ function parseHTMLFragment(html: string): HTMLTemplateElement {
 function nodesEqual(left: Node, right: Node): boolean {
   if (left.nodeType !== right.nodeType) return false;
   if (left.nodeType === Node.TEXT_NODE) return left.textContent === right.textContent;
-  return left instanceof Element && right instanceof Element && left.outerHTML === right.outerHTML;
+  return isElement(left) && isElement(right) && left.outerHTML === right.outerHTML;
 }
 
 function nodesCompatible(left: Node, right: Node): boolean {
   if (left.nodeType === Node.TEXT_NODE && right.nodeType === Node.TEXT_NODE) return true;
-  if (!(left instanceof Element) || !(right instanceof Element)) return false;
+  if (!isElement(left) || !isElement(right)) return false;
   return left.tagName === right.tagName && compatibleAttributes(left, right);
 }
 
@@ -151,7 +161,12 @@ function diffSequence<T>(
   return ops;
 }
 
-function diffChildNodes(oldParent: ParentNode, newParent: ParentNode): Node[] {
+function diffChildNodes(
+  doc: Document,
+  oldParent: ParentNode,
+  newParent: ParentNode,
+  generatedChanges: WeakSet<Element>,
+): Node[] {
   const oldChildren = Array.from(oldParent.childNodes);
   const newChildren = Array.from(newParent.childNodes);
   const ops = pairCompatibleNodes(diffSequence(oldChildren, newChildren, nodesEqual));
@@ -160,11 +175,11 @@ function diffChildNodes(oldParent: ParentNode, newParent: ParentNode): Node[] {
     if (op.kind === "equal") {
       output.push(op.oldItem.cloneNode(true));
     } else if (op.kind === "replace") {
-      output.push(...diffNode(op.oldItem, op.newItem));
+      output.push(...diffNode(doc, op.oldItem, op.newItem, generatedChanges));
     } else if (op.kind === "delete") {
-      output.push(wrapChangedNode("del", op.oldItem));
+      output.push(wrapChangedNode(doc, "del", op.oldItem, generatedChanges));
     } else {
-      output.push(wrapChangedNode("ins", op.newItem));
+      output.push(wrapChangedNode(doc, "ins", op.newItem, generatedChanges));
     }
   }
   return output;
@@ -221,61 +236,101 @@ function pairChangedNodeRun(deleteRun: DeleteNodeOp[], insertRun: InsertNodeOp[]
   });
 }
 
-function diffNode(oldNode: Node, newNode: Node): Node[] {
+function diffNode(
+  doc: Document,
+  oldNode: Node,
+  newNode: Node,
+  generatedChanges: WeakSet<Element>,
+): Node[] {
   if (nodesEqual(oldNode, newNode)) return [oldNode.cloneNode(true)];
   if (oldNode.nodeType === Node.TEXT_NODE && newNode.nodeType === Node.TEXT_NODE) {
-    return diffText(oldNode.textContent ?? "", newNode.textContent ?? "");
+    return diffText(doc, oldNode.textContent ?? "", newNode.textContent ?? "", generatedChanges);
   }
-  if (oldNode instanceof Element && newNode instanceof Element) {
+  if (isElement(oldNode) && isElement(newNode)) {
     if (oldNode.tagName === newNode.tagName && compatibleAttributes(oldNode, newNode)) {
       const clone = oldNode.cloneNode(false) as Element;
-      clone.append(...diffChildNodes(oldNode, newNode));
+      clone.append(...diffChildNodes(doc, oldNode, newNode, generatedChanges));
       markChangedContainer(clone);
       return [clone];
     }
   }
-  return [wrapChangedNode("del", oldNode), wrapChangedNode("ins", newNode)];
+  return [
+    wrapChangedNode(doc, "del", oldNode, generatedChanges),
+    wrapChangedNode(doc, "ins", newNode, generatedChanges),
+  ];
 }
 
 function markChangedContainer(element: Element): void {
   if (element.matches("li,tr")) element.classList.add("kit-markdown-diff__changed");
 }
 
-function wrapChangedNode(tagName: "del" | "ins", node: Node): Element {
-  if (node instanceof Element && isStructuralChildElement(node)) {
-    return wrapChangedStructuralElement(tagName, node);
+function wrapChangedNode(
+  doc: Document,
+  tagName: "del" | "ins",
+  node: Node,
+  generatedChanges: WeakSet<Element>,
+): Element {
+  if (isElement(node) && isStructuralChildElement(node)) {
+    return wrapChangedStructuralElement(doc, tagName, node, generatedChanges);
   }
 
-  const wrapper = document.createElement(tagName);
-  if (node instanceof Element && isBlockElement(node)) {
+  const wrapper = doc.createElement(tagName);
+  if (isElement(node) && isBlockElement(node)) {
     wrapper.classList.add("kit-markdown-diff__block");
   }
+  generatedChanges.add(wrapper);
   wrapper.append(node.cloneNode(true));
   return wrapper;
 }
 
-function wrapChangedStructuralElement(tagName: "del" | "ins", element: Element): Element {
+function wrapChangedStructuralElement(
+  doc: Document,
+  tagName: "del" | "ins",
+  element: Element,
+  generatedChanges: WeakSet<Element>,
+): Element {
   const clone = element.cloneNode(false) as Element;
   clone.classList.add("kit-markdown-diff__changed", "kit-markdown-diff__structural");
   clone.setAttribute("data-diff-kind", tagName === "del" ? "delete" : "insert");
+  generatedChanges.add(clone);
 
-  if (element.tagName === "TR") {
-    appendChangedTableRowChildren(clone, element, tagName);
+  if (isTableSectionElement(element)) {
+    appendChangedTableSectionChildren(doc, clone, element, tagName, generatedChanges);
+  } else if (element.tagName === "TR") {
+    appendChangedTableRowChildren(doc, clone, element, tagName, generatedChanges);
   } else {
-    clone.append(wrapChangedChildren(tagName, element));
+    clone.append(wrapChangedChildren(doc, tagName, element, generatedChanges));
   }
   return clone;
 }
 
+function appendChangedTableSectionChildren(
+  doc: Document,
+  section: Element,
+  source: Element,
+  tagName: "del" | "ins",
+  generatedChanges: WeakSet<Element>,
+): void {
+  for (const child of Array.from(source.childNodes)) {
+    if (isElement(child) && child.tagName === "TR") {
+      section.append(wrapChangedStructuralElement(doc, tagName, child, generatedChanges));
+    } else if (!(child.nodeType === Node.TEXT_NODE && /^\s*$/.test(child.textContent ?? ""))) {
+      section.append(child.cloneNode(true));
+    }
+  }
+}
+
 function appendChangedTableRowChildren(
+  doc: Document,
   row: Element,
   source: Element,
   tagName: "del" | "ins",
+  generatedChanges: WeakSet<Element>,
 ): void {
   for (const child of Array.from(source.childNodes)) {
-    if (child instanceof Element && /^(TD|TH)$/.test(child.tagName)) {
+    if (isElement(child) && /^(TD|TH)$/.test(child.tagName)) {
       const cell = child.cloneNode(false) as Element;
-      cell.append(wrapChangedChildren(tagName, child));
+      cell.append(wrapChangedChildren(doc, tagName, child, generatedChanges));
       row.append(cell);
     } else if (!(child.nodeType === Node.TEXT_NODE && /^\s*$/.test(child.textContent ?? ""))) {
       row.append(child.cloneNode(true));
@@ -283,14 +338,24 @@ function appendChangedTableRowChildren(
   }
 }
 
-function wrapChangedChildren(tagName: "del" | "ins", source: ParentNode): HTMLElement {
-  const wrapper = document.createElement(tagName);
+function wrapChangedChildren(
+  doc: Document,
+  tagName: "del" | "ins",
+  source: ParentNode,
+  generatedChanges: WeakSet<Element>,
+): HTMLElement {
+  const wrapper = doc.createElement(tagName);
+  generatedChanges.add(wrapper);
   wrapper.append(...Array.from(source.childNodes).map((child) => child.cloneNode(true)));
   return wrapper;
 }
 
+function isTableSectionElement(node: Element): boolean {
+  return /^(THEAD|TBODY|TFOOT)$/.test(node.tagName);
+}
+
 function isStructuralChildElement(node: Element): boolean {
-  return /^(LI|TR|TD|TH)$/.test(node.tagName);
+  return /^(LI|THEAD|TBODY|TFOOT|TR|TD|TH)$/.test(node.tagName);
 }
 
 function isBlockElement(node: Element): boolean {
@@ -299,22 +364,24 @@ function isBlockElement(node: Element): boolean {
   );
 }
 
-function diffText(oldText: string, newText: string): Node[] {
+function diffText(
+  doc: Document,
+  oldText: string,
+  newText: string,
+  generatedChanges: WeakSet<Element>,
+): Node[] {
   const oldTokens = tokenizeText(oldText);
   const newTokens = tokenizeText(newText);
   const ops = coalesceTextOps(diffSequence(oldTokens, newTokens, (left, right) => left === right));
   const output: Node[] = [];
   for (const op of ops) {
     if (op.kind === "equal") {
-      output.push(document.createTextNode(op.text));
+      output.push(doc.createTextNode(op.text));
     } else {
       const text = op.tokens.join("");
-      if (/^\s*$/.test(text)) {
-        output.push(document.createTextNode(text));
-        continue;
-      }
-      const wrapper = document.createElement(op.kind);
+      const wrapper = doc.createElement(op.kind);
       wrapper.textContent = text;
+      generatedChanges.add(wrapper);
       output.push(wrapper);
     }
   }
@@ -343,12 +410,17 @@ function tokenizeText(text: string): string[] {
   return text.match(/\s+|[^\s]+/g) ?? [];
 }
 
-function diffHTMLFragment(beforeHtml: string, afterHtml: string): HTMLElement {
-  const before = parseHTMLFragment(beforeHtml);
-  const after = parseHTMLFragment(afterHtml);
-  const host = document.createElement("div");
-  host.append(...diffChildNodes(before.content, after.content));
-  return host;
+function diffHTMLFragment(
+  doc: Document,
+  beforeHtml: string,
+  afterHtml: string,
+): { host: HTMLElement; generatedChanges: WeakSet<Element> } {
+  const generatedChanges = new WeakSet<Element>();
+  const before = parseHTMLFragment(doc, beforeHtml);
+  const after = parseHTMLFragment(doc, afterHtml);
+  const host = doc.createElement("div");
+  host.append(...diffChildNodes(doc, before.content, after.content, generatedChanges));
+  return { host, generatedChanges };
 }
 
 function applyFragmentTransforms(
@@ -379,8 +451,20 @@ function applyFragmentTransforms(
   options.transformFragment?.(root, side);
 }
 
+const shikiOnlyStyleSanitizer: UponSanitizeAttributeHook = (node, data) => {
+  if (data.attrName !== "style") return;
+  const tagName = node.tagName.toLowerCase();
+  const isStyledShikiNode =
+    (tagName === "pre" && node.classList.contains("shiki")) ||
+    (tagName === "span" && node.closest("pre.shiki"));
+  const allowed = isStyledShikiNode ? allowedShikiStyle(data.attrValue) : "";
+  if (allowed) data.attrValue = allowed;
+  else data.keepAttr = false;
+};
+
 function sanitizeMarkdownDiff(html: string, allowedAttributes: readonly string[]): string {
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
+  DOMPurify.addHook("uponSanitizeAttribute", shikiOnlyStyleSanitizer);
   DOMPurify.addHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   try {
     return DOMPurify.sanitize(html, {
@@ -389,6 +473,7 @@ function sanitizeMarkdownDiff(html: string, allowedAttributes: readonly string[]
     });
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", allowKennLinkAttribute);
+    DOMPurify.removeHook("uponSanitizeAttribute", shikiOnlyStyleSanitizer);
     DOMPurify.removeHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   }
 }
@@ -406,14 +491,16 @@ export function finalizeMarkdownDiffHtml(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
+  const sanitizedInput = sanitizeMarkdownDiff(html, safeAttrs);
   const needsTransform = Boolean(
     options.rewriteLinkHref || options.rewriteImageSrc || options.transformFragment,
   );
   if (!needsTransform) {
-    return sanitizeMarkdownDiff(html, safeAttrs);
+    return sanitizedInput;
   }
-  const host = document.createElement("div");
-  host.append(parseHTMLFragment(html).content.cloneNode(true));
+  const doc = createInertDocument();
+  const host = doc.createElement("div");
+  host.append(parseHTMLFragment(doc, sanitizedInput).content.cloneNode(true));
   applyFragmentTransforms(host, side, options);
   return sanitizeMarkdownDiff(host.innerHTML, safeAttrs);
 }
@@ -425,15 +512,24 @@ function placeholderFor(node: Element): Element {
   return placeholder;
 }
 
-function changedStructuralKind(node: Element): "delete" | "insert" | null {
-  if (!node.classList.contains("kit-markdown-diff__structural")) return null;
+function changedStructuralKind(
+  node: Element,
+  generatedChanges: WeakSet<Element>,
+): "delete" | "insert" | null {
+  if (!generatedChanges.has(node) || !node.classList.contains("kit-markdown-diff__structural")) {
+    return null;
+  }
   const kind = node.getAttribute("data-diff-kind");
   return kind === "delete" || kind === "insert" ? kind : null;
 }
 
-function projectDiffForSide(node: Node, side: "before" | "after"): Node | null {
-  if (node instanceof Element) {
-    const structuralKind = changedStructuralKind(node);
+function projectDiffForSide(
+  node: Node,
+  side: "before" | "after",
+  generatedChanges: WeakSet<Element>,
+): Node | null {
+  if (isElement(node)) {
+    const structuralKind = changedStructuralKind(node, generatedChanges);
     if (
       (structuralKind === "delete" && side === "after") ||
       (structuralKind === "insert" && side === "before")
@@ -441,16 +537,18 @@ function projectDiffForSide(node: Node, side: "before" | "after"): Node | null {
       return placeholderFor(node);
     }
 
-    const tagName = node.tagName.toLowerCase();
-    if (tagName === "del" && side === "after") {
-      return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
-    }
-    if (tagName === "ins" && side === "before") {
-      return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
+    if (generatedChanges.has(node)) {
+      const tagName = node.tagName.toLowerCase();
+      if (tagName === "del" && side === "after") {
+        return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
+      }
+      if (tagName === "ins" && side === "before") {
+        return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
+      }
     }
     const clone = node.cloneNode(false) as Element;
     for (const child of Array.from(node.childNodes)) {
-      const projected = projectDiffForSide(child, side);
+      const projected = projectDiffForSide(child, side, generatedChanges);
       if (projected) clone.append(projected);
     }
     return clone;
@@ -459,14 +557,16 @@ function projectDiffForSide(node: Node, side: "before" | "after"): Node | null {
 }
 
 function projectDiffHTML(
+  doc: Document,
   host: ParentNode,
   side: "before" | "after",
   options: MarkdownDiffOptions,
   safeAttrs: readonly string[],
+  generatedChanges: WeakSet<Element>,
 ): string {
-  const projection = document.createElement("div");
+  const projection = doc.createElement("div");
   for (const child of Array.from(host.childNodes)) {
-    const projected = projectDiffForSide(child, side);
+    const projected = projectDiffForSide(child, side, generatedChanges);
     if (projected) projection.append(projected);
   }
   applyFragmentTransforms(projection, side, options);
@@ -488,7 +588,13 @@ export function renderMarkdownDiff(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
-  const host = diffHTMLFragment(beforeHtml, afterHtml);
+  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs);
+  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
+  if (safeBefore === safeAfter) {
+    return finalizeMarkdownDiffHtml(safeBefore, "unified", options);
+  }
+  const doc = createInertDocument();
+  const { host } = diffHTMLFragment(doc, safeBefore, safeAfter);
   applyFragmentTransforms(host, "unified", options);
   return sanitizeMarkdownDiff(host.innerHTML, safeAttrs);
 }
@@ -512,9 +618,18 @@ export function renderMarkdownSplitDiff(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
-  const host = diffHTMLFragment(beforeHtml, afterHtml);
+  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs);
+  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
+  if (safeBefore === safeAfter) {
+    return {
+      beforeHtml: finalizeMarkdownDiffHtml(safeBefore, "before", options),
+      afterHtml: finalizeMarkdownDiffHtml(safeAfter, "after", options),
+    };
+  }
+  const doc = createInertDocument();
+  const { host, generatedChanges } = diffHTMLFragment(doc, safeBefore, safeAfter);
   return {
-    beforeHtml: projectDiffHTML(host, "before", options, safeAttrs),
-    afterHtml: projectDiffHTML(host, "after", options, safeAttrs),
+    beforeHtml: projectDiffHTML(doc, host, "before", options, safeAttrs, generatedChanges),
+    afterHtml: projectDiffHTML(doc, host, "after", options, safeAttrs, generatedChanges),
   };
 }

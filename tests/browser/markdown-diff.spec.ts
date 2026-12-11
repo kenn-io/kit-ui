@@ -95,14 +95,62 @@ test.describe("markdown-diff utilities", () => {
 
   test("sanitizes unsafe markup and runs rewrite hooks before DOMPurify", async ({ page }) => {
     const result = await page.evaluate(async () => {
-      const { renderMarkdownDiff, renderMarkdownSplitDiff } =
+      const { finalizeMarkdownDiffHtml, renderMarkdownDiff, renderMarkdownSplitDiff } =
         await import("/src/lib/utils/markdown-diff.ts");
+
+      const win = window as unknown as { __markdownDiffXssCount?: number };
+      win.__markdownDiffXssCount = 0;
+
+      // Untrusted img onerror handlers must never execute before or after sanitization
+      // across unified, split, finalized, or transformFragment paths.
+      const xssPayloadA =
+        '<p>Before</p><img src="https://invalid.test/a.png" onerror="window.__markdownDiffXssCount++">';
+      const xssPayloadB =
+        '<p>After</p><img src="https://invalid.test/b.png" onerror="window.__markdownDiffXssCount++">';
+      const unifiedXss = renderMarkdownDiff(xssPayloadA, xssPayloadB, {
+        transformFragment: (root) => {
+          root.innerHTML +=
+            '<img src="https://invalid.test/c.png" onerror="window.__markdownDiffXssCount++">';
+        },
+      });
+      const splitXss = renderMarkdownSplitDiff(xssPayloadA, xssPayloadB, {
+        transformFragment: (root) => {
+          root.innerHTML +=
+            '<img src="https://invalid.test/d.png" onerror="window.__markdownDiffXssCount++">';
+        },
+      });
+      const finalizedXss = finalizeMarkdownDiffHtml(xssPayloadA, "unified", {
+        transformFragment: (root) => {
+          root.innerHTML +=
+            '<img src="https://invalid.test/e.png" onerror="window.__markdownDiffXssCount++">';
+        },
+      });
+
+      // Allow any pending browser error events to flush before asserting zero executions.
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       // Even equal inputs must pass sanitization.
       const equalUnsafe = renderMarkdownDiff(
-        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="alert(2)">',
-        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="alert(2)">',
+        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="window.__markdownDiffXssCount++">',
+        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="window.__markdownDiffXssCount++">',
       );
+
+      // Arbitrary inline styles are stripped everywhere, while verified Shiki hex color
+      // variables on pre.shiki and its span tokens survive.
+      const clickjackBefore =
+        '<p><a href="https://evil.example" style="position:fixed;inset:0;z-index:9999">Click</a></p>' +
+        '<pre class="shiki" style="--shiki-light:#111;--shiki-dark:#eee;position:fixed"><code><span style="--shiki-light:#005cc5;--shiki-dark:#79b8ff;font-size:99px">const</span></code></pre>';
+      const clickjackAfter =
+        '<p><a href="https://evil.example" style="position:fixed;inset:0;z-index:9999">Click now</a></p>' +
+        '<pre class="shiki" style="--shiki-light:#111;--shiki-dark:#eee;position:fixed"><code><span style="--shiki-light:#005cc5;--shiki-dark:#79b8ff;font-size:99px">let</span></code></pre>';
+      const styledUnified = renderMarkdownDiff(clickjackBefore, clickjackAfter, {
+        transformFragment: (root) => {
+          root.querySelector("p")?.setAttribute("style", "position:fixed;inset:0");
+        },
+      });
+      const styledSplit = renderMarkdownSplitDiff(clickjackBefore, clickjackAfter);
+      const styledFinalized = finalizeMarkdownDiffHtml(clickjackBefore, "unified");
+      const styledUnchanged = renderMarkdownDiff(clickjackBefore, clickjackBefore);
 
       // Rewriter returning a javascript: URL or injecting a script tag is still sanitized.
       const hostileRewriter = renderMarkdownDiff(
@@ -132,12 +180,43 @@ test.describe("markdown-diff utilities", () => {
         },
       );
 
-      return { equalUnsafe, hostileRewriter, rewrittenSplit };
+      return {
+        xssCount: win.__markdownDiffXssCount,
+        unifiedXss,
+        splitXss,
+        finalizedXss,
+        equalUnsafe,
+        styledUnified,
+        styledSplit,
+        styledFinalized,
+        styledUnchanged,
+        hostileRewriter,
+        rewrittenSplit,
+      };
     });
+
+    expect(result.xssCount).toBe(0);
+    expect(result.unifiedXss).not.toContain("onerror");
+    expect(result.splitXss.beforeHtml).not.toContain("onerror");
+    expect(result.splitXss.afterHtml).not.toContain("onerror");
+    expect(result.finalizedXss).not.toContain("onerror");
 
     expect(result.equalUnsafe).not.toContain("<script");
     expect(result.equalUnsafe).not.toContain("<style");
     expect(result.equalUnsafe).not.toContain("onerror");
+
+    for (const html of [
+      result.styledUnified,
+      result.styledSplit.beforeHtml,
+      result.styledSplit.afterHtml,
+      result.styledFinalized,
+      result.styledUnchanged,
+    ]) {
+      expect(html).not.toContain("position:fixed");
+      expect(html).not.toContain("z-index");
+      expect(html).not.toContain("font-size");
+      expect(html).toContain("--shiki-light:#005cc5;--shiki-dark:#79b8ff");
+    }
 
     expect(result.hostileRewriter).not.toContain("javascript:");
     expect(result.hostileRewriter).not.toContain("<script");
@@ -154,6 +233,83 @@ test.describe("markdown-diff utilities", () => {
       'href="https://docs.example.com/after/guide.md"',
     );
     expect(result.rewrittenSplit.afterHtml).toContain('src="/assets/after/arch.png"');
+  });
+
+  test("preserves exact whitespace in split diffs, keeps authored del/ins, and marks added/removed table sections", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { renderMarkdownDiff, renderMarkdownSplitDiff } =
+        await import("/src/lib/utils/markdown-diff.ts");
+
+      const parse = (html: string) => {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        return template.content;
+      };
+
+      // 1. Whitespace-only indentation and newline edits in code blocks must not duplicate.
+      const wsSplit = renderMarkdownSplitDiff(
+        "<pre><code> a\nb</code></pre>",
+        "<pre><code>  a\n\nb</code></pre>",
+      );
+      const wsBeforeText = parse(wsSplit.beforeHtml).querySelector("code")?.textContent;
+      const wsAfterText = parse(wsSplit.afterHtml).querySelector("code")?.textContent;
+
+      // 2. Authored <del> (strikethrough) and <ins> inside changed paragraphs stay on both sides.
+      const authoredSplit = renderMarkdownSplitDiff(
+        "<p>Keep <del>struck</del> and <ins>authored</ins> old</p>",
+        "<p>Keep <del>struck</del> and <ins>authored</ins> new</p>",
+      );
+      const authoredBefore = parse(authoredSplit.beforeHtml);
+      const authoredAfter = parse(authoredSplit.afterHtml);
+
+      // 3. Adding and removing the first body row of a header-only table preserves change markers
+      // in valid table markup and aligned split placeholders.
+      const headerOnly = "<table><thead><tr><th>Name</th></tr></thead></table>";
+      const withBody =
+        "<table><thead><tr><th>Name</th></tr></thead><tbody><tr><td>Alice</td></tr></tbody></table>";
+      const addedBodyUnified = parse(renderMarkdownDiff(headerOnly, withBody));
+      const removedBodyUnified = parse(renderMarkdownDiff(withBody, headerOnly));
+      const addedBodySplit = renderMarkdownSplitDiff(headerOnly, withBody);
+      const addedBodySplitBefore = parse(addedBodySplit.beforeHtml);
+
+      return {
+        wsBeforeText,
+        wsAfterText,
+        authoredBeforeHasDel: authoredBefore.querySelector("del")?.textContent,
+        authoredBeforeHasIns: authoredBefore.querySelector("ins")?.textContent,
+        authoredAfterHasDel: authoredAfter.querySelector("del")?.textContent,
+        authoredAfterHasIns: authoredAfter.querySelector("ins")?.textContent,
+        authoredBeforeText: authoredBefore.textContent,
+        authoredAfterText: authoredAfter.textContent,
+        addedBodyHasTableCellIns: addedBodyUnified.querySelector(
+          'table > tbody[data-diff-kind="insert"] > tr > td > ins',
+        )?.textContent,
+        addedBodyHasOrphanIns: addedBodyUnified.querySelector(":scope > ins") !== null,
+        removedBodyHasTableCellDel: removedBodyUnified.querySelector(
+          'table > tbody[data-diff-kind="delete"] > tr > td > del',
+        )?.textContent,
+        addedBodySplitPlaceholder: addedBodySplitBefore.querySelector(
+          'table > tbody.kit-markdown-diff__placeholder[data-diff-kind="insert"] > tr > td > ins',
+        )?.textContent,
+      };
+    });
+
+    expect(result.wsBeforeText).toBe(" a\nb");
+    expect(result.wsAfterText).toBe("  a\n\nb");
+
+    expect(result.authoredBeforeHasDel).toBe("struck");
+    expect(result.authoredBeforeHasIns).toBe("authored");
+    expect(result.authoredAfterHasDel).toBe("struck");
+    expect(result.authoredAfterHasIns).toBe("authored");
+    expect(result.authoredBeforeText).toBe("Keep struck and authored old");
+    expect(result.authoredAfterText).toBe("Keep struck and authored new");
+
+    expect(result.addedBodyHasTableCellIns).toBe("Alice");
+    expect(result.addedBodyHasOrphanIns).toBe(false);
+    expect(result.removedBodyHasTableCellDel).toBe("Alice");
+    expect(result.addedBodySplitPlaceholder).toBe("Alice");
   });
 
   test("buildMarkdownRichPreview aligns blocks, splits targeted lists, and hides synthetic separators", async ({
@@ -263,11 +419,13 @@ test.describe("MarkdownDiff component", () => {
       demo.locator('[data-kit-diff-change-index="1"][data-kit-diff-active-change="true"]'),
     ).toBeVisible();
 
-    // Switching to split view shows aligned before/after panes.
+    // Switching to split view shows aligned before/after panes with accessible group roles.
     await page.getByRole("radio", { name: "Split" }).click();
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
-    await expect(demo.locator('[data-markdown-rich-side="before"]').first()).toBeVisible();
-    await expect(demo.locator('[data-markdown-rich-side="after"]').first()).toBeVisible();
+    await expect(
+      demo.getByRole("group", { name: "Before markdown preview" }).first(),
+    ).toBeVisible();
+    await expect(demo.getByRole("group", { name: "After markdown preview" }).first()).toBeVisible();
 
     // Dark mode toggle keeps the component rendered without errors.
     await setTheme(page, { dark: true });
