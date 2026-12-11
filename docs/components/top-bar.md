@@ -117,8 +117,8 @@ interface TopBarTabIndicator {
   out, the tabs collapse first, so whatever the app reserves left/right
   keeps its footprint. Keep those regions lean at small widths (icon
   buttons); use `bind:collapsed` to drop labels when the bar is tight.
-  The collapsed dropdown shrinks with what's left and ellipsizes its
-  label instead of spilling over the regions after it.
+  The collapsed dropdown shrinks with what's left, ellipsizing its label
+  down to just the chevron, instead of spilling over the regions after it.
 - Exactly one region owns the flexible middle: the `search` slot when
   present (`margin-inline: auto`), otherwise the tab group when
   `centerTabs` is set. Combining both would fight over the slack, so

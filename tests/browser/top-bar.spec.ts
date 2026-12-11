@@ -337,6 +337,9 @@ test("the collapsed dropdown shrinks with its slot instead of covering the next 
   expect(layout.nav).toBeLessThan(150);
   expect(layout.trigger).toBeLessThanOrEqual(layout.search);
   expect(layout.hitsControl).toBe(true);
+  // This demo's regions fit at 360px, so nothing spills past the bar's edge.
+  const overflow = await bar.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 
   // Shrunk, it still opens and switches pages.
   await trigger.click();
