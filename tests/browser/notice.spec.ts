@@ -159,7 +159,8 @@ test("a notice's action is a bordered button", async ({ page }) => {
     .filter({ hasText: "Sync stopped." });
   for (const notice of [card, inline]) {
     const button = notice.getByRole("button");
-    await expect(button).toHaveClass(/\bkit-button\b/);
+    await expect(button).not.toHaveCSS("border-top-width", "0px");
+    await expect(button).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   }
 });
 
@@ -172,9 +173,6 @@ async function lengthenAction(notice: Locator) {
   await text.evaluate((element, label) => (element.textContent = label), LONG_LABEL);
   return text;
 }
-
-const isClipped = (label: Locator) =>
-  label.evaluate((element) => element.scrollWidth > element.clientWidth);
 
 // A wrapped label left 1px between the button's border and the row's edge.
 test("a wrapped action keeps the inline row's padding", async ({ page }) => {
@@ -208,7 +206,7 @@ test("a long action label wraps inside a narrow notice", async ({ page }) => {
     const noticeBox = (await notice.boundingBox())!;
     const buttonBox = (await button.boundingBox())!;
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(noticeBox.x + noticeBox.width);
-    expect(await isClipped(text)).toBe(false);
+    expect(await text.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
     // The label's lines, ascenders and descenders included, stay inside the
     // button's border.
     const lines = await text.evaluate((element) => {
