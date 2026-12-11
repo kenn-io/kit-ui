@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import Button from "./Button.svelte";
 
   interface Props {
     tone?: NoticeTone;
@@ -81,7 +82,7 @@
     {/if}
   </div>
   {#if actionLabel && onaction}
-    <button class="kit-control-states" type="button" onclick={onaction}>{actionLabel}</button>
+    <Button size="sm" class="kit-notice__action" label={actionLabel} onclick={onaction} />
   {/if}
 </div>
 
@@ -234,32 +235,19 @@
     color: var(--text-primary);
   }
 
-  .kit-notice[data-variant="inline"] button {
+  /* A length caps the auto column, where a percentage cannot, so a long
+     label ellipsizes and the message keeps room. */
+  .kit-notice :global(.kit-notice__action) {
+    max-width: 12em;
+    /* Centers the tone label's line on the button. */
+    margin-block-start: calc((var(--font-size-xs) * 1.4 - var(--control-height-sm)) / 2);
+  }
+
+  /* The action takes one message line's height in layout, so a one-line
+     message centers on it. */
+  .kit-notice[data-variant="inline"] :global(.kit-notice__action) {
     align-self: center;
-  }
-
-  .kit-notice button {
-    padding: var(--space-2) var(--space-4);
-    /* The padding keeps its hover fill, but the action takes one line's
-       height in layout, so the message line centers on it. */
-    margin-block: calc(-1 * var(--space-2));
-    background: transparent;
-    border: 0;
-    border-radius: var(--radius-sm);
-    color: var(--text-primary);
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  .kit-notice button:hover {
-    background: color-mix(in srgb, var(--kit-notice-accent) 10%, transparent);
-  }
-
-  .kit-notice button:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: 2px;
+    margin-block: calc((var(--font-size-sm) * 1.5 - var(--control-height-sm)) / 2);
   }
 
   @media (max-width: 640px) {
@@ -267,10 +255,16 @@
       grid-template-columns: auto minmax(0, 1fr);
     }
 
-    .kit-notice button {
+    .kit-notice[data-variant="inline"] {
+      row-gap: var(--space-4);
+    }
+
+    /* [data-variant] outranks the inline margin above. */
+    .kit-notice[data-variant] :global(.kit-notice__action) {
       grid-column: 2;
       justify-self: start;
-      margin-left: calc(-1 * var(--space-4));
+      max-width: 100%;
+      margin-block: 0;
     }
   }
 </style>

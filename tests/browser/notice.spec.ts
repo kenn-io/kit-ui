@@ -131,3 +131,66 @@ test("a notice's first line centers on its action", async ({ page }) => {
   const card = page.locator(".notice-demo .kit-notice").first();
   expect(Math.abs(await firstLineOffset(card))).toBeLessThan(1.5);
 });
+
+// Retry was bare bold text pulled flush into the message on a phone, so it
+// read as one more line of error text instead of a way to recover.
+test("on a phone the action sits below the message with room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gotoPage(page, "notice");
+  const card = page.locator(".notice-demo .kit-notice").first();
+  const inline = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Couldn't load credentials. Check" });
+  for (const notice of [card, inline]) {
+    const message = (await notice.locator(".kit-notice__message").boundingBox())!;
+    const button = (await notice.getByRole("button").boundingBox())!;
+    expect(button.y - (message.y + message.height)).toBeGreaterThanOrEqual(8);
+    expect(Math.abs(button.x - message.x)).toBeLessThanOrEqual(1);
+  }
+});
+
+test("a notice's action is a bordered button", async ({ page }) => {
+  await gotoPage(page, "notice");
+  const card = page.locator(".notice-demo .kit-notice").first();
+  const inline = page
+    .getByTestId("notice-inline")
+    .getByRole("alert")
+    .filter({ hasText: "Sync stopped." });
+  for (const notice of [card, inline]) {
+    const button = notice.getByRole("button");
+    await expect(button).toHaveClass(/\bkit-button\b/);
+    await expect(button).not.toHaveCSS("border-top-width", "0px");
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  }
+});
+
+test("a long action label stays inside the notice", async ({ page }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 700, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await gotoPage(page, "notice");
+    const notice = page.locator(".notice-demo__long-action");
+    const button = notice.getByRole("button");
+    const noticeBox = (await notice.boundingBox())!;
+    const buttonBox = (await button.boundingBox())!;
+    expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(noticeBox.x + noticeBox.width);
+    const label = button.locator(".kit-button__label-text");
+    const clipped = await label.evaluate((element) => element.scrollWidth > element.clientWidth);
+    expect(clipped).toBe(true);
+  }
+});
+
+// Touch type grows the type scale and can grow the button past its 24px
+// floor. Wide enough that the action stays beside the first line.
+test.describe("under touch type", () => {
+  test.use({ viewport: { width: 700, height: 900 }, hasTouch: true, isMobile: true });
+
+  test("a card's first line centers on its action", async ({ page }) => {
+    await gotoPage(page, "notice");
+    const card = page.locator(".notice-demo .kit-notice").first();
+    expect(Math.abs(await firstLineOffset(card))).toBeLessThan(1.5);
+  });
+});

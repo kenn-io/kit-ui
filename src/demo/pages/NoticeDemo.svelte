@@ -29,6 +29,13 @@
     <span class="notice-demo__readout" data-testid="auth-notice-callbacks" aria-live="polite"
       >{noticeCallbacks}</span
     >
+    <Notice
+      tone="error"
+      message="Couldn't load credentials."
+      actionLabel="Erneut versuchen und die Anmeldedaten vom Server neu laden"
+      onaction={() => (noticeCallbacks += 1)}
+      class="notice-demo__long-action"
+    />
   </div>
 </DemoSection>
 

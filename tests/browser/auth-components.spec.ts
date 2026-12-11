@@ -130,6 +130,10 @@ test("keeps notice actions readable in every base theme", async ({ page }) => {
     await setTheme(page, { dark });
     for (const tone of ["info", "success", "warning", "error", "note", "tip", "important"]) {
       await notice.evaluate((element, value) => element.setAttribute("data-tone", value), tone);
+      // The switch starts color transitions; read the settled styles.
+      await page.evaluate(() => {
+        for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+      });
       expect(await contrastOf(action)).toBeGreaterThanOrEqual(4.5);
     }
   }
