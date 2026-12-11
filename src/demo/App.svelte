@@ -82,6 +82,7 @@
   import TimelineDemo from "./pages/TimelineDemo.svelte";
   import ThemeDemo from "./pages/ThemeDemo.svelte";
   import ThemeModeDemo from "./pages/ThemeModeDemo.svelte";
+  import FolderBrowserDemo from "./pages/FolderBrowserDemo.svelte";
   import ThemePickerDemo from "./pages/ThemePickerDemo.svelte";
   import ThemesDemo from "./pages/ThemesDemo.svelte";
   import ThemeToggleDemo from "./pages/ThemeToggleDemo.svelte";
@@ -182,6 +183,7 @@
     { id: "timeline", label: "Timeline", component: TimelineDemo },
     { id: "toggle", label: "Toggle", component: ToggleDemo },
     { id: "theme-mode", label: "Theme mode", component: ThemeModeDemo },
+    { id: "folder-browser", label: "FolderBrowser", component: FolderBrowserDemo },
     { id: "theme-picker", label: "ThemePicker", component: ThemePickerDemo },
     { id: "theme-toggle", label: "ThemeToggle", component: ThemeToggleDemo },
     { id: "tooltip", label: "Tooltip", component: TooltipDemo },

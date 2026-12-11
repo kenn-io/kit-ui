@@ -110,6 +110,8 @@ export { TableSort } from "./components/table-sort.svelte.js";
 export { compareSortValues, nextSort, sortRows, type SortColumn, type SortColumns, type SortDirection, type SortState, type SortValue, type TableSortControl, } from "./components/table-sort.js";
 export { default as TextInput } from "./components/TextInput.svelte";
 export type { TextInputSize } from "./components/text-input.js";
+export { default as FolderBrowser } from "./components/FolderBrowser.svelte";
+export type { FolderBrowserEntry } from "./components/folder-browser.js";
 export { default as ThemePicker } from "./components/ThemePicker.svelte";
 export type { ThemePickerDefault } from "./components/theme-picker.js";
 export { default as ThemeToggle } from "./components/ThemeToggle.svelte";
