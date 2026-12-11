@@ -304,3 +304,42 @@ test("the collapse probe measures the same tab widths the bar renders", async ({
   expect(rendered.length).toBeGreaterThan(0);
   expect(await widths(".kit-top-bar__probe .kit-top-bar__tab")).toEqual(rendered);
 });
+
+test("the collapsed dropdown shrinks with its slot instead of covering the next region", async ({
+  page,
+}) => {
+  await gotoPage(page, "top-bar");
+
+  // The agentsview demo bar at the slider's floor: its side regions and
+  // search icon leave the nav slot narrower than the dropdown's usual
+  // 150px floor.
+  const bar = page.locator(".bar-host").nth(1).locator(".kit-top-bar");
+  const slider = page.locator('input[type="range"]').nth(1);
+  for (const width of [800, 680, 560, 440, 360]) {
+    await setSlider(slider, width);
+  }
+  const trigger = bar.locator(".kit-top-bar__nav-select .kit-select-dropdown__trigger");
+  await expect(trigger).toBeVisible();
+
+  const layout = await bar.evaluate((el) => {
+    const right = (selector: string) => el.querySelector(selector)!.getBoundingClientRect().right;
+    const search = el.querySelector(".kit-top-bar__search")!.getBoundingClientRect();
+    const control = el.querySelector(".kit-top-bar__search button")!;
+    const box = control.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return {
+      nav: el.querySelector(".kit-top-bar__nav")!.getBoundingClientRect().width,
+      trigger: right(".kit-top-bar__nav-select .kit-select-dropdown__trigger"),
+      search: search.left,
+      hitsControl: hit != null && control.contains(hit),
+    };
+  });
+  expect(layout.nav).toBeLessThan(150);
+  expect(layout.trigger).toBeLessThanOrEqual(layout.search);
+  expect(layout.hitsControl).toBe(true);
+
+  // Shrunk, it still opens and switches pages.
+  await trigger.click();
+  await page.getByRole("option", { name: "Usage" }).click();
+  await expect(trigger).toContainText("Usage");
+});
