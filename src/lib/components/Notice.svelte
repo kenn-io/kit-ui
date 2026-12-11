@@ -263,6 +263,7 @@
   .kit-notice :global(.kit-notice__action .kit-button__label-text) {
     white-space: normal;
     overflow-wrap: anywhere;
+    text-align: center;
   }
 
   /* The action takes one message line's height in layout, so a one-line

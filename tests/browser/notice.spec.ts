@@ -220,6 +220,29 @@ test("a long action label wraps inside a narrow notice", async ({ page }) => {
     });
     expect(lines.top).toBeGreaterThan(buttonBox.y + 1);
     expect(lines.bottom).toBeLessThan(buttonBox.y + buttonBox.height - 1);
+    // Each wrapped line centers in the button, even under an app reset that
+    // makes buttons inherit a start-aligned page.
+    await notice.evaluate((element) => {
+      element.style.textAlign = "start";
+      element.querySelector("button")!.style.textAlign = "inherit";
+    });
+    const offsets = await text.evaluate((element) => {
+      const button = element.closest("button")!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const rows = new Map<number, { left: number; right: number }>();
+      for (const rect of range.getClientRects()) {
+        const row = rows.get(Math.round(rect.top)) ?? { left: rect.left, right: rect.right };
+        rows.set(Math.round(rect.top), {
+          left: Math.min(row.left, rect.left),
+          right: Math.max(row.right, rect.right),
+        });
+      }
+      const middle = button.left + button.width / 2;
+      return [...rows.values()].map((row) => (row.left + row.right) / 2 - middle);
+    });
+    expect(offsets.length).toBeGreaterThan(1);
+    for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(1.5);
     // The message keeps at least half the notice instead of wrapping by letter.
     const message = (await notice.locator(".kit-notice__message").boundingBox())!;
     expect(message.width).toBeGreaterThanOrEqual(noticeBox.width / 2 - 40);
