@@ -5,6 +5,8 @@
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
+  import DateTextField from "./DateTextField.svelte";
+  import { parseDatePhrase } from "./date-phrase.js";
   import { formatDayLabel, todayStr, type CalendarNavLabels } from "./date-range.js";
 
   interface Props extends CalendarNavLabels {
@@ -28,6 +30,16 @@
      * locale. (`| undefined` keeps exactOptionalPropertyTypes consumers
      * happy.) */
     locale?: string | undefined;
+    /** Add a field above the calendar for typing a date ("tomorrow",
+     * "Sep 10", "last Friday"); Enter picks it. Off by default. */
+    textEntry?: boolean;
+    textEntryPlaceholder?: string;
+    /** Accessible name of the text field. */
+    textEntryLabel?: string;
+    /** Shown when Enter is pressed on text that isn't a date. */
+    noMatchLabel?: string;
+    /** Shown after the typed date while Enter would pick it. */
+    applyLabel?: string;
   }
 
   let {
@@ -41,6 +53,11 @@
     block = false,
     dialogLabel = "Select date",
     locale = undefined,
+    textEntry = false,
+    textEntryPlaceholder = "Type a date",
+    textEntryLabel = "Type a date",
+    noMatchLabel = "No date matches that",
+    applyLabel = "Press Enter to pick",
     ...calendarLabels
   }: Props = $props();
 
@@ -55,6 +72,36 @@
   let month = $state<string>(todayStr());
 
   const label = $derived(value ? formatDayLabel(value, locale) : placeholder);
+
+  // Typed entry: the calendar previews the date the text means; nothing is
+  // picked until Enter.
+  let textField = $state<ReturnType<typeof DateTextField>>();
+  let phrase = $state("");
+  let noMatch = $state(false);
+  const typed = $derived.by(() => {
+    const result = parseDatePhrase(phrase, { locale, maxDate });
+    return result.kind === "date" ? result.date : null;
+  });
+  const summary = $derived(
+    noMatch ? noMatchLabel : typed ? `${formatDayLabel(typed, locale)} · ${applyLabel}` : "",
+  );
+
+  // The month to show for the chosen date, or today without one.
+  function homeMonth(): string {
+    const initial = value ?? todayStr();
+    return maxDate != null && initial > maxDate ? maxDate : initial;
+  }
+
+  function handlePhraseInput(): void {
+    noMatch = false;
+    if (typed) calendar?.showMonth(typed);
+    else if (phrase.trim() === "") calendar?.showMonth(homeMonth());
+  }
+
+  function submitPhrase(): void {
+    if (typed) pick(typed);
+    else if (phrase.trim() !== "") noMatch = true;
+  }
 
   function positionPanel(): void {
     if (!containerEl || !panelEl) return;
@@ -74,14 +121,16 @@
   async function toggleOpen(): Promise<void> {
     if (disabled) return;
     open = !open;
+    phrase = "";
+    noMatch = false;
     if (open) {
-      const initial = value ?? todayStr();
-      month = maxDate != null && initial > maxDate ? maxDate : initial;
+      month = homeMonth();
       await tick();
       positionPanel();
-      // The dialog opens with focus on the calendar's day grid, as the APG
-      // date picker dialog does.
-      calendar?.focus({ preventScroll: true });
+      // The dialog opens with focus on the text field when there is one
+      // (except on touch devices), otherwise on the calendar's day grid, as
+      // the APG date picker dialog does.
+      if (!textField?.focus({ preventScroll: true })) calendar?.focus({ preventScroll: true });
     }
   }
 
@@ -137,10 +186,22 @@
       role="dialog"
       aria-label={dialogLabel}
     >
+      {#if textEntry}
+        <DateTextField
+          bind:this={textField}
+          bind:value={phrase}
+          placeholder={textEntryPlaceholder}
+          ariaLabel={textEntryLabel}
+          {summary}
+          invalid={noMatch}
+          oninput={handlePhraseInput}
+          onsubmit={submitPhrase}
+        />
+      {/if}
       <Calendar
         bind:this={calendar}
         bind:month
-        selected={value ? { from: value, to: value } : null}
+        selected={typed ? { from: typed, to: typed } : value ? { from: value, to: value } : null}
         {maxDate}
         {...calendarLabels}
         {locale}
@@ -237,6 +298,7 @@
     z-index: var(--z-popover);
     padding: var(--space-4);
     display: flex;
-    justify-content: center;
+    flex-direction: column;
+    align-items: center;
   }
 </style>

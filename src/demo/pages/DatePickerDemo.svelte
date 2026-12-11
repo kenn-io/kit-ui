@@ -6,6 +6,7 @@
   let start = $state<string | null>(daysAgo(30));
   let empty = $state<string | null>(null);
   let bounded = $state<string | null>(null);
+  let typedDate = $state<string | null>(null);
 </script>
 
 <DemoSection
@@ -42,6 +43,22 @@
       ariaLabel="Last day"
       block
     />
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Typed dates"
+  description="textEntry adds a field for typing a date such as tomorrow, Sep 10 or last Friday. The calendar previews it, and Enter picks it."
+  code={`<DatePicker value={value} onchange={(date) => (value = date)} textEntry />`}
+>
+  <div data-testid="typed-date-picker">
+    <DatePicker
+      value={typedDate}
+      onchange={(date) => (typedDate = date)}
+      ariaLabel="Due date"
+      textEntry
+    />
+    <code class="readout">{typedDate}</code>
   </div>
 </DemoSection>
 

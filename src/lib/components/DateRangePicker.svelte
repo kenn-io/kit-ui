@@ -5,6 +5,8 @@
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
+  import DateTextField from "./DateTextField.svelte";
+  import { parseDatePhrase } from "./date-phrase.js";
   import SegmentedControl from "./SegmentedControl.svelte";
   import type { SegmentedControlOption } from "./segmented-control.js";
   import {
@@ -67,6 +69,18 @@
      * locale. (`| undefined` keeps forwarding consumers with
      * exactOptionalPropertyTypes happy.) */
     locale?: string | undefined;
+    /** Add a field above the tabs for typing dates ("last 30 days",
+     * "Sep 10 to Oct 20", "since March"); Enter applies them. A typed
+     * window that matches a preset applies that preset, anything else a
+     * custom range. Off by default. */
+    textEntry?: boolean;
+    textEntryPlaceholder?: string;
+    /** Accessible name of the text field. */
+    textEntryLabel?: string;
+    /** Shown when Enter is pressed on text that isn't a date or range. */
+    noMatchLabel?: string;
+    /** Shown after the typed range while Enter would apply it. */
+    applyLabel?: string;
   }
 
   let {
@@ -94,6 +108,11 @@
     calendarGroupLabel = "Calendar period",
     locale = undefined,
     weekStart = "monday",
+    textEntry = false,
+    textEntryPlaceholder = "Type dates",
+    textEntryLabel = "Type dates",
+    noMatchLabel = "No dates match that",
+    applyLabel = "Press Enter to apply",
     // Calendar's nav/drill-down labels, forwarded verbatim so Calendar's
     // own English defaults stay the single source.
     ...calendarLabels
@@ -123,6 +142,75 @@
   // or recreating an equivalent object compares correctly. Only read inside
   // seed()/pick handlers, so a plain (non-reactive) variable.
   let pendingFor: string | null = null;
+
+  // Typed entry. A valid phrase previews on the tab that would apply it: a
+  // matching preset's pill, or the range on the Custom tab. Nothing is
+  // applied until Enter; clearing the text returns to the tab it left.
+  let textField = $state<ReturnType<typeof DateTextField>>();
+  let phrase = $state("");
+  let noMatch = $state(false);
+  let tabBeforeTyping: RangeMode | null = null;
+
+  const typed = $derived.by((): (DateRange & { preset?: RangePreset }) | null => {
+    const result = parseDatePhrase(phrase, { locale, weekStart, maxDate });
+    if (result.kind === "none") return null;
+    if (result.kind === "date") return { from: result.date, to: result.date };
+    const preset = presets.find((p) => p.days === result.rollingDays);
+    return { from: result.from, to: result.to, ...(preset ? { preset } : {}) };
+  });
+
+  const summary = $derived.by(() => {
+    if (noMatch) return noMatchLabel;
+    if (!typed) return "";
+    const { from, to, preset } = typed;
+    const dates =
+      from === to
+        ? formatDayLabel(from, locale)
+        : `${formatDayLabel(from, locale)} – ${formatDayLabel(to, locale)}`;
+    return [preset?.longLabel, dates, applyLabel].filter(Boolean).join(" · ");
+  });
+
+  function clearPhrase(): void {
+    phrase = "";
+    noMatch = false;
+    tabBeforeTyping = null;
+  }
+
+  function handlePhraseInput(): void {
+    noMatch = false;
+    if (typed) {
+      tabBeforeTyping ??= tab;
+      const wasCustom = tab === "custom";
+      tab = typed.preset ? "relative" : "custom";
+      customMonth = typed.from;
+      // An already-open Custom calendar may be on its month or year grid.
+      if (wasCustom && tab === "custom") calendar?.showMonth(typed.from);
+    } else if (phrase.trim() === "" && tabBeforeTyping !== null) {
+      tab = tabBeforeTyping;
+      tabBeforeTyping = null;
+      customMonth = clampDate(customTo || customFrom || todayStr(), maxDate);
+    }
+  }
+
+  function submitPhrase(): void {
+    const range = typed;
+    if (!range) {
+      noMatch = phrase.trim() !== "";
+      return;
+    }
+    clearPhrase();
+    if (range.preset) {
+      tab = "relative";
+      applyRelative(range.preset.days);
+      return;
+    }
+    tab = "custom";
+    customPending = false;
+    pendingFor = null;
+    customFrom = range.from;
+    customTo = range.to;
+    onSelect({ mode: "custom", from: range.from, to: range.to });
+  }
 
   function selectionKey(sel: RangeSelection): string {
     if (sel.mode === "relative") return `relative:${sel.days}`;
@@ -186,9 +274,10 @@
     return { from: bounds.from, to: maxDate };
   });
 
-  // While an end pick is pending only the start day highlights.
+  // While an end pick is pending only the start day highlights. A typed
+  // range previews in place of the draft.
   const calCustomSelected = $derived<DateRange | null>(
-    customFrom ? { from: customFrom, to: customTo || customFrom } : null,
+    typed ?? (customFrom ? { from: customFrom, to: customTo || customFrom } : null),
   );
 
   function seed(): void {
@@ -262,13 +351,15 @@
 
   async function toggleOpen(): Promise<void> {
     open = !open;
+    clearPhrase();
     if (open) {
       seed();
       await tick();
       positionPanel();
-      // Opening on a tab with a calendar puts focus on its day grid. The
-      // Relative tab has no grid, so focus stays on the trigger.
-      calendar?.focus({ preventScroll: true });
+      // Opening puts focus on the text field when there is one (except on
+      // touch devices), otherwise on the day grid of a tab with a calendar.
+      // The Relative tab has no grid, so focus stays on the trigger.
+      if (!textField?.focus({ preventScroll: true })) calendar?.focus({ preventScroll: true });
     }
   }
 
@@ -289,6 +380,7 @@
   }
 
   function applyRelative(days: number): void {
+    clearPhrase();
     const sel: RangeSelection = { mode: "relative", days };
     calAnchor = clampDate(resolveRange(sel, earliestDate, weekStart).to, maxDate);
     syncCustomFields(sel);
@@ -296,6 +388,7 @@
   }
 
   function applyCalendar(unit: CalendarUnit, anchor: string): void {
+    clearPhrase();
     const clampedAnchor = clampDate(anchor, maxDate);
     calUnit = unit;
     calAnchor = clampedAnchor;
@@ -309,6 +402,9 @@
   // completes it (an earlier second click swaps the ends so consumers always
   // get ordered bounds), and only a complete range commits.
   function pickCustomDay(date: string): void {
+    // A click takes over from a typed preview and starts a fresh range.
+    if (typed) customPending = false;
+    clearPhrase();
     const currentSelectionKey = selectionKey(selection);
     if (!customPending || currentSelectionKey !== pendingFor) {
       customFrom = date;
@@ -406,12 +502,27 @@
       role="dialog"
       aria-label={dialogLabel}
     >
+      {#if textEntry}
+        <DateTextField
+          bind:this={textField}
+          bind:value={phrase}
+          placeholder={textEntryPlaceholder}
+          ariaLabel={textEntryLabel}
+          {summary}
+          invalid={noMatch}
+          oninput={handlePhraseInput}
+          onsubmit={submitPhrase}
+        />
+      {/if}
       <div class="kit-date-range-picker__tabs">
         <SegmentedControl
           block
           options={tabs}
           value={tab}
-          onchange={(v) => (tab = v as RangeMode)}
+          onchange={(v) => {
+            tab = v as RangeMode;
+            tabBeforeTyping = null;
+          }}
         />
       </div>
 
@@ -421,7 +532,9 @@
           presets.map((preset) => ({
             key: preset.days,
             label: preset.label,
-            active: isRelativeActive(preset.days),
+            active: typed?.preset
+              ? typed.preset.days === preset.days
+              : isRelativeActive(preset.days),
             pick: () => applyRelative(preset.days),
           })),
         )}
@@ -449,23 +562,24 @@
         </div>
       {:else}
         <!-- Readout, not inputs: the range is picked on the calendar below
-             (two clicks); the highlighted endpoint is the one the next
-             click sets. -->
+             (two clicks) or typed with textEntry; the highlighted endpoint is
+             the one the next click sets. A typed preview is announced by the
+             text field's summary instead. -->
         <div
           class="kit-date-range-picker__endpoints"
           class:compact={compactPanel}
-          aria-live="polite"
+          aria-live={typed ? "off" : "polite"}
         >
           <span class="kit-date-range-picker__endpoint" class:active={!customPending}>
             <span class="kit-date-range-picker__endpoint-label">{fromLabel}</span>
             <span class="kit-date-range-picker__endpoint-value">
-              {customFrom || "…"}
+              {typed?.from ?? (customFrom || "…")}
             </span>
           </span>
           <span class="kit-date-range-picker__endpoint" class:active={customPending}>
             <span class="kit-date-range-picker__endpoint-label">{toLabel}</span>
             <span class="kit-date-range-picker__endpoint-value">
-              {customTo || "…"}
+              {typed?.to ?? (customTo || "…")}
             </span>
           </span>
         </div>

@@ -1,0 +1,258 @@
+import { describe, expect, test } from "bun:test";
+import {
+  DATE_PHRASE_MAX_LENGTH,
+  parseDatePhrase,
+  type DatePhraseOptions,
+  type DatePhraseResult,
+} from "../../src/lib/components/date-phrase.js";
+
+// "Today" is injected: Thursday 2026-11-12. Nothing here reads the clock.
+const base: DatePhraseOptions = { today: "2026-11-12", locale: "en-US" };
+
+function parse(text: string, options: DatePhraseOptions = {}): DatePhraseResult {
+  return parseDatePhrase(text, { ...base, ...options });
+}
+
+const date = (d: string): DatePhraseResult => ({ kind: "date", date: d });
+const range = (from: string, to: string): DatePhraseResult => ({ kind: "range", from, to });
+/** A window ending today, which a picker can match to a relative preset. */
+const rolling = (from: string, to: string, rollingDays: number): DatePhraseResult => ({
+  kind: "range",
+  from,
+  to,
+  rollingDays,
+});
+const none: DatePhraseResult = { kind: "none" };
+
+describe("single dates", () => {
+  test.each([
+    ["today", "2026-11-12"],
+    ["Yesterday", "2026-11-11"],
+    ["  TOMORROW  ", "2026-11-13"],
+    ["friday", "2026-11-13"],
+    ["this Friday", "2026-11-13"],
+    ["last friday", "2026-11-06"],
+    ["next fri", "2026-11-20"],
+    ["sunday", "2026-11-15"],
+    ["thurs", "2026-11-12"],
+    ["Sep 10", "2026-09-10"],
+    ["Sept. 10", "2026-09-10"],
+    ["10th September", "2026-09-10"],
+    ["the 1st of March", "2026-03-01"],
+    ["September 10, 2025", "2025-09-10"],
+    ["Sep 10 ’25", "2025-09-10"],
+    ["Sep 10 '99", "1999-09-10"],
+    ["2026-09-10", "2026-09-10"],
+    ["2024/2/29", "2024-02-29"],
+    ["3 days ago", "2026-11-09"],
+    ["a week ago", "2026-11-05"],
+    ["two months ago", "2026-09-12"],
+    ["in 2 weeks", "2026-11-26"],
+    ["in a month", "2026-12-12"],
+  ])("%p", (text, expected) => {
+    expect(parse(text)).toEqual(date(expected));
+  });
+
+  test("weekStart decides which week a weekday belongs to", () => {
+    expect(parse("sunday", { weekStart: "sunday" })).toEqual(date("2026-11-08"));
+    expect(parse("sunday", { weekStart: "monday" })).toEqual(date("2026-11-15"));
+  });
+
+  test("a month shift clamps to the end of a shorter month", () => {
+    expect(parse("1 month ago", { today: "2026-03-31" })).toEqual(date("2026-02-28"));
+  });
+
+  test("a leading weekday must agree with the date", () => {
+    expect(parse("thu sep 10")).toEqual(date("2026-09-10"));
+    expect(parse("mon sep 10")).toEqual(none);
+    expect(parse("sat yesterday")).toEqual(none);
+  });
+
+  test("a bare two-digit year after a month name is no match", () => {
+    expect(parse("sep 10 15")).toEqual(none);
+    expect(parse("9/10/15")).toEqual(date("2015-09-10"));
+  });
+
+  test("impossible dates are no match", () => {
+    for (const text of ["Feb 29", "Sep 31", "2026-13-01", "2/29/2100", "Sep 0"]) {
+      expect(parse(text)).toEqual(none);
+    }
+    expect(parse("Feb 29 2028")).toEqual(date("2028-02-29"));
+  });
+});
+
+describe("numeric dates follow the locale's day/month order", () => {
+  test("month first in en-US, day first in en-GB and de-DE", () => {
+    expect(parse("10/9", { locale: "en-US" })).toEqual(date("2026-10-09"));
+    expect(parse("25/12", { locale: "en-US" })).toEqual(none);
+    expect(parse("10/9", { locale: "en-GB" })).toEqual(date("2026-09-10"));
+    expect(parse("25/12/2026", { locale: "en-GB" })).toEqual(date("2026-12-25"));
+    expect(parse("10.9.2026", { locale: "de-DE" })).toEqual(date("2026-09-10"));
+    expect(parse("10/9-2026")).toEqual(none);
+  });
+});
+
+describe("ranges", () => {
+  test.each([
+    ["Sep 10 to Oct 20", "2026-09-10", "2026-10-20"],
+    ["sep 10 - oct 20", "2026-09-10", "2026-10-20"],
+    ["Sep 10 – Oct 20", "2026-09-10", "2026-10-20"],
+    ["Sep 10-Oct 20", "2026-09-10", "2026-10-20"],
+    ["Sep 10 through Oct 20", "2026-09-10", "2026-10-20"],
+    ["from Sep 10 until Oct 20", "2026-09-10", "2026-10-20"],
+    ["between Sep 1 and Sep 5", "2026-09-01", "2026-09-05"],
+    ["Sep 10-20", "2026-09-10", "2026-09-20"],
+    ["Sep 10 to 20", "2026-09-10", "2026-09-20"],
+    ["2026-09-10 to 2026-10-20", "2026-09-10", "2026-10-20"],
+    ["9/10 - 10/20", "2026-09-10", "2026-10-20"],
+    ["September to October", "2026-09-01", "2026-10-31"],
+    ["this month to today", "2026-11-01", "2026-11-12"],
+    ["2026 to October", "2026-01-01", "2026-10-31"],
+  ])("%p", (text, from, to) => {
+    expect(parse(text)).toEqual(range(from, to));
+  });
+
+  test("ends typed out of order are swapped", () => {
+    expect(parse("Oct 20 to Sep 10")).toEqual(range("2026-09-10", "2026-10-20"));
+    expect(parse("Sep 20 to 10")).toEqual(range("2026-09-10", "2026-09-20"));
+    expect(parse("today to yesterday")).toEqual(range("2026-11-11", "2026-11-12"));
+    expect(parse("Dec 5 to this month")).toEqual(range("2026-11-01", "2026-12-05"));
+  });
+
+  test("an end without a year crosses into the next year when that is shorter", () => {
+    expect(parse("Dec 20 to Jan 5")).toEqual(range("2026-12-20", "2027-01-05"));
+    expect(parse("Dec 20 2025 to Jan 5")).toEqual(range("2025-12-20", "2026-01-05"));
+    expect(parse("Dec 31 2027 to Feb 29")).toEqual(range("2027-12-31", "2028-02-29"));
+    expect(parse("Dec 31 2027 to Sat Jan 1")).toEqual(range("2027-12-31", "2028-01-01"));
+  });
+
+  test("a year written only on the end applies to the start", () => {
+    expect(parse("jan to mar 2025")).toEqual(range("2025-01-01", "2025-03-31"));
+    expect(parse("Sep 10 to 2025-10-20")).toEqual(range("2025-09-10", "2025-10-20"));
+    expect(parse("Dec 20 to Jan 5 2026")).toEqual(range("2025-12-20", "2026-01-05"));
+    expect(parse("Feb 29 to Mar 1 2028")).toEqual(range("2028-02-29", "2028-03-01"));
+    expect(parse("Feb 29 to Jan 5 2025")).toEqual(range("2024-02-29", "2025-01-05"));
+    expect(parse("Thu Dec 31 to Jan 5 2027")).toEqual(range("2026-12-31", "2027-01-05"));
+    // Sep 10 2025 is a Wednesday.
+    expect(parse("Thu Sep 10 to Oct 20 2025")).toEqual(none);
+    // A relative end names no year to borrow.
+    expect(parse("Dec 5 to next year")).toEqual(range("2026-12-05", "2027-12-31"));
+  });
+
+  test("since: from then through today", () => {
+    expect(parse("since October")).toEqual(range("2026-10-01", "2026-11-12"));
+    expect(parse("since last week")).toEqual(range("2026-11-02", "2026-11-12"));
+    expect(parse("since 2025")).toEqual(range("2025-01-01", "2026-11-12"));
+    // Not yet this week, so last week's Saturday.
+    expect(parse("since Saturday")).toEqual(range("2026-11-07", "2026-11-12"));
+    expect(parse("since October", { today: "2027-02-03" })).toEqual(
+      range("2026-10-01", "2027-02-03"),
+    );
+    expect(parse("since Oct 2027")).toEqual(none);
+  });
+
+  test("calendar periods", () => {
+    expect(parse("this week")).toEqual(range("2026-11-09", "2026-11-15"));
+    expect(parse("last week", { weekStart: "sunday" })).toEqual(range("2026-11-01", "2026-11-07"));
+    expect(parse("next month")).toEqual(range("2026-12-01", "2026-12-31"));
+    expect(parse("last year")).toEqual(range("2025-01-01", "2025-12-31"));
+    expect(parse("feb")).toEqual(range("2026-02-01", "2026-02-28"));
+    expect(parse("Feb 2028")).toEqual(range("2028-02-01", "2028-02-29"));
+    expect(parse("2025")).toEqual(range("2025-01-01", "2025-12-31"));
+  });
+
+  test("windows of days or weeks ending today carry their length", () => {
+    expect(parse("last 30 days")).toEqual(rolling("2026-10-14", "2026-11-12", 30));
+    expect(parse("past week")).toEqual(rolling("2026-11-06", "2026-11-12", 7));
+    expect(parse("last 2 weeks")).toEqual(rolling("2026-10-30", "2026-11-12", 14));
+    expect(parse("last 3 months")).toEqual(range("2026-08-13", "2026-11-12"));
+    expect(parse("next 10 days")).toEqual(range("2026-11-12", "2026-11-21"));
+    // Cut short by maxDate, the window no longer ends today.
+    expect(parse("last 30 days", { maxDate: "2026-11-10" })).toEqual(
+      range("2026-10-14", "2026-11-10"),
+    );
+  });
+});
+
+describe("locale names", () => {
+  test("German names, alongside English", () => {
+    const de = { locale: "de-DE" };
+    expect(parse("12. Oktober", de)).toEqual(date("2026-10-12"));
+    expect(parse("März", de)).toEqual(range("2026-03-01", "2026-03-31"));
+    expect(parse("October 12", de)).toEqual(date("2026-10-12"));
+    expect(parse("Freitag", de)).toEqual(date("2026-11-13"));
+  });
+
+  test("French names with or without accents; a weekday that shares a month name", () => {
+    const fr = { locale: "fr-FR" };
+    expect(parse("3 févr.", fr)).toEqual(date("2026-02-03"));
+    expect(parse("3 fevrier", fr)).toEqual(date("2026-02-03"));
+    expect(parse("mar. 10 novembre 2026", fr)).toEqual(date("2026-11-10"));
+    expect(parse("mar 10", fr)).toEqual(date("2026-03-10"));
+  });
+
+  test("inflected and non-Latin month names", () => {
+    expect(parse("10 сентября", { locale: "ru-RU" })).toEqual(date("2026-09-10"));
+    expect(parse("กันยายน 10", { locale: "th-TH" })).toEqual(date("2026-09-10"));
+    expect(parse("10 سبتمبر", { locale: "ar-SA-u-ca-islamic" })).toEqual(date("2026-09-10"));
+  });
+
+  test("a malformed locale tag falls back to English", () => {
+    expect(parse("Sep 10", { locale: "not a locale!" })).toEqual(date("2026-09-10"));
+  });
+});
+
+describe("bounds", () => {
+  test("a single date after maxDate is no match; a range is cut off", () => {
+    expect(parse("tomorrow", { maxDate: "2026-11-12" })).toEqual(none);
+    expect(parse("today", { maxDate: "2026-11-12" })).toEqual(date("2026-11-12"));
+    expect(parse("this week", { maxDate: "2026-11-12" })).toEqual(
+      range("2026-11-09", "2026-11-12"),
+    );
+    expect(parse("next month", { maxDate: "2026-11-12" })).toEqual(none);
+  });
+
+  test("years stay between 1900 and 100 years from today", () => {
+    expect(parse("1900-01-01")).toEqual(date("1900-01-01"));
+    expect(parse("in 100 years")).toEqual(date("2126-11-12"));
+    for (const text of [
+      "1899-12-31",
+      "Sep 0001",
+      "since 1066",
+      "in 101 years",
+      "9999 years ago",
+      "last 9999 years",
+      "999999999 days ago",
+    ]) {
+      expect(parse(text)).toEqual(none);
+    }
+  });
+});
+
+describe("no match", () => {
+  test.each([
+    "last 3 Fridays",
+    "weekends",
+    "tomorrow at 5pm",
+    "Sep 10 to",
+    "since",
+    "last 3",
+    "3 days",
+    "between Sep 1",
+    "",
+    "   ",
+    "asdf",
+    // Inherited object property names are not words the parser knows.
+    "last constructor months",
+    "past constructor",
+    "toString",
+  ])("%p", (text) => {
+    expect(parse(text)).toEqual(none);
+  });
+
+  test("text over the length limit is no match even when it would parse", () => {
+    const padded = `${" ".repeat(DATE_PHRASE_MAX_LENGTH)}today`;
+    expect(parse(padded.slice(-DATE_PHRASE_MAX_LENGTH))).toEqual(date("2026-11-12"));
+    expect(parse(padded)).toEqual(none);
+  });
+});
