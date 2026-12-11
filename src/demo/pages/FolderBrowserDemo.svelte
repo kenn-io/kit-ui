@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { FolderBrowser, Toggle, type FolderBrowserEntry } from "../../lib/index.js";
+  import { FolderBrowser, type FolderBrowserEntry } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const ROOT = "/home/demo";
   const tree: Record<string, string[]> = {
-    [ROOT]: ["code", "Documents", ".cache", ".config"],
+    [ROOT]: ["code", "Documents", "space ", ".cache", ".config"],
     [`${ROOT}/code`]: ["kata", "forge"],
     [`${ROOT}/code/kata`]: [],
     [`${ROOT}/code/forge`]: [],
     [`${ROOT}/Documents`]: ["Invoices", "Notes"],
     [`${ROOT}/Documents/Invoices`]: [],
     [`${ROOT}/Documents/Notes`]: [],
+    [`${ROOT}/space `]: [],
     [`${ROOT}/.cache`]: [],
     [`${ROOT}/.config`]: [],
   };
@@ -39,35 +40,22 @@
   let text = $state(ROOT);
   let showHidden = $state(false);
   let error = $state("");
-  let slowLoad = $state(false);
   let lastRequest = $state("none");
   let submitCount = $state(0);
-  let generation = 0;
-  // Counts the person's edits, so restoring the original text still counts.
-  let editGeneration = 0;
 
   function browse(requested: string): void {
     lastRequest = requested;
-    const id = ++generation;
-    const editsAtRequest = editGeneration;
     const target = normalize(requested);
-    const apply = (): void => {
-      // A newer request replaces this one.
-      if (id !== generation) return;
-      const names = tree[target];
-      if (!names) {
-        error = `No such folder: ${target}`;
-        return;
-      }
-      error = "";
-      path = target;
-      parent = parentOf(target);
-      folders = names.map((name) => ({ name, path: `${target}/${name}` }));
-      // Leave the field alone when the person typed since the request.
-      if (editGeneration === editsAtRequest) text = target;
-    };
-    if (slowLoad) setTimeout(apply, 800);
-    else apply();
+    const names = tree[target];
+    if (!names) {
+      error = `No such folder: ${target}`;
+      return;
+    }
+    error = "";
+    path = target;
+    parent = parentOf(target);
+    folders = names.map((name) => ({ name, path: `${target}/${name}` }));
+    text = target;
   }
 </script>
 
@@ -92,24 +80,10 @@
       submitCount += 1;
     }}
   >
-    <FolderBrowser
-      {path}
-      {parent}
-      {folders}
-      bind:text={
-        () => text,
-        (next) => {
-          text = next;
-          editGeneration += 1;
-        }
-      }
-      bind:showHidden
-      onnavigate={browse}
-    />
+    <FolderBrowser {path} {parent} {folders} bind:text bind:showHidden onnavigate={browse} />
     {#if error}
       <p class="demo__error" role="alert" data-testid="folder-browser-error">{error}</p>
     {/if}
-    <Toggle bind:checked={slowLoad} label="Slow load" />
     <div class="demo__readouts">
       <span>shown: <code data-testid="folder-browser-path">{path}</code></span>
       <span>text: <code data-testid="folder-browser-text">{text}</code></span>

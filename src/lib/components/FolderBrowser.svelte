@@ -22,8 +22,8 @@
     /** Folders to list, in the app's order. */
     folders: readonly FolderBrowserEntry[];
     /** Asks the app to open a folder: a row, Up (`parent`), Refresh (`path`),
-     * or Enter in the path field (the trimmed text). The app loads it, then
-     * sets `path`, `parent`, `folders`, and `text`. */
+     * or Enter in the path field (the text as typed, unless it's blank). The
+     * app loads it, then sets `path`, `parent`, `folders`, and `text`. */
     onnavigate: (path: string) => void;
     /** The path field's content (bindable). The app owns it: it writes the
      * loaded path here and leaves it alone when the person typed meanwhile. */
@@ -61,12 +61,20 @@
     showHidden ? folders : folders.filter((folder) => !folder.name.startsWith(".")),
   );
 
+  let viewport = $state<HTMLDivElement>();
+
+  // A newly opened folder's list starts at its top.
+  $effect(() => {
+    void path;
+    if (viewport) viewport.scrollTop = 0;
+  });
+
   function handleKeydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || isComposingKey(event)) return;
     // An enclosing dialog form must not submit on Enter.
     event.preventDefault();
-    const next = text.trim();
-    if (next) onnavigate(next);
+    // Whitespace can be part of a folder name, so forward the text as typed.
+    if (text.trim()) onnavigate(text);
   }
 </script>
 
@@ -94,11 +102,11 @@
   </div>
 
   <div class="kit-folder-browser__frame">
-    <ScrollBox label={listLabel} class="kit-folder-browser__scroll">
+    <ScrollBox label={listLabel} class="kit-folder-browser__scroll" bind:viewport>
       <div class="kit-folder-browser__list">
         {#if visible.length > 0}
-          <ul class="kit-folder-browser__items" aria-label={listLabel}>
-            {#each visible as folder (folder.path)}
+          <ul class="kit-folder-browser__items">
+            {#each visible as folder}
               <li>
                 <button
                   type="button"
@@ -213,8 +221,13 @@
     font-size: var(--font-size-sm);
   }
 
+  /* Flex, so the inline checkbox has no line-box gap below it. The left
+   * padding puts the box in the folder icon column: list padding plus row
+   * padding. */
   .kit-folder-browser__hidden {
-    padding: var(--space-2) var(--space-4);
+    display: flex;
+    align-items: center;
+    padding: var(--space-2) var(--space-2) var(--space-2) calc(var(--space-2) + var(--space-3));
     border-top: var(--border-width, 1px) solid var(--border-default);
   }
 </style>

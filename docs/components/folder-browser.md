@@ -47,7 +47,7 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
 {#if error}<p role="alert">{error}</p>{/if}
 ```
 
-Set `path` to the folder whose contents are shown after a load. Refresh requests that path even if the field has been edited. The app sets `text` after a successful load, including a reload of the same path; retain edits made while a request is in flight. Apps can normalize paths in `onnavigate`.
+Set `path` to the folder whose contents are shown after a load. Refresh requests that path even if the field has been edited. The app sets `text` after a successful load, including a reload of the same path; retain edits made while a request is in flight. Typed paths are forwarded with their spaces intact; whitespace-only entries are ignored. Apps can normalize paths in `onnavigate`.
 
 ## Props
 

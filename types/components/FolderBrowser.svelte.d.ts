@@ -8,8 +8,8 @@ interface Props {
     /** Folders to list, in the app's order. */
     folders: readonly FolderBrowserEntry[];
     /** Asks the app to open a folder: a row, Up (`parent`), Refresh (`path`),
-     * or Enter in the path field (the trimmed text). The app loads it, then
-     * sets `path`, `parent`, `folders`, and `text`. */
+     * or Enter in the path field (the text as typed, unless it's blank). The
+     * app loads it, then sets `path`, `parent`, `folders`, and `text`. */
     onnavigate: (path: string) => void;
     /** The path field's content (bindable). The app owns it: it writes the
      * loaded path here and leaves it alone when the person typed meanwhile. */

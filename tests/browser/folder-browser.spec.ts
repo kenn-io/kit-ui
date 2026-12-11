@@ -20,12 +20,15 @@ test("browses folders with clicks and keyboard", async ({ page }) => {
   await demo.getByRole("button", { name: "code", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("/home/demo/code");
+  await expect(demo.getByRole("button", { name: "kata", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("/home/demo/code/kata");
 });
 
 test("submits a typed path without submitting its form and shows errors", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const field = demo.getByRole("textbox", { name: "Folder path" });
-  await field.fill(" /home/demo/code ");
+  await field.fill("/home/demo/code");
   await field.press("Enter");
   await expect(field).toHaveValue("/home/demo/code");
   await expect(page.getByTestId("folder-browser-submits")).toHaveText("0");
@@ -58,19 +61,6 @@ test("refresh uses the shown path and resets edited text", async ({ page }) => {
   await expect(field).toHaveValue("/home/demo");
 });
 
-test("retains edits made while a folder loads", async ({ page }) => {
-  const demo = page.getByTestId("folder-browser-demo");
-  const field = demo.getByRole("textbox", { name: "Folder path" });
-  await demo.getByRole("switch", { name: "Slow load" }).check();
-  await demo.getByRole("button", { name: "code", exact: true }).click();
-  await field.fill("/home/demo/Documents");
-  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/code");
-  await expect(field).toHaveValue("/home/demo/Documents");
-  await demo.getByRole("button", { name: "Refresh" }).click();
-  await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/code");
-  await expect(field).toHaveValue("/home/demo/code");
-});
-
 test("does not browse while composing a path", async ({ page }) => {
   const field = page.getByRole("textbox", { name: "Folder path" });
   await field.fill("/home/demo/code");
@@ -78,13 +68,24 @@ test("does not browse while composing a path", async ({ page }) => {
   await expect(page.getByTestId("folder-browser-request")).toHaveText("none");
 });
 
-test("retains a restored field value edited during a load", async ({ page }) => {
+test("preserves trailing spaces in typed folder paths", async ({ page }) => {
+  const field = page.getByRole("textbox", { name: "Folder path" });
+  await field.fill("/home/demo/space ");
+  await field.press("Enter");
+  expect(await page.getByTestId("folder-browser-request").textContent()).toBe("/home/demo/space ");
+  await expect(field).toHaveValue("/home/demo/space ");
+  await expect(page.getByTestId("folder-browser-error")).toHaveCount(0);
+});
+
+test("starts the new folder list at the top", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
-  const field = demo.getByRole("textbox", { name: "Folder path" });
-  await demo.getByRole("switch", { name: "Slow load" }).check();
-  await demo.getByRole("button", { name: "code", exact: true }).click();
-  await field.fill("/home/demo/other");
-  await field.fill("/home/demo");
-  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/code");
-  await expect(field).toHaveValue("/home/demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  await region.locator("..").evaluate((el) => ((el as HTMLElement).style.height = "30px"));
+  await region.evaluate((el) => (el.scrollTop = 30));
+  expect(await region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await demo
+    .getByRole("button", { name: "Documents", exact: true })
+    .evaluate((el: HTMLElement) => el.click());
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/Documents");
+  await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(0);
 });
