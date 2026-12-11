@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { BunPlugin } from "bun";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { compile } from "svelte/compiler";
 import type { DiffFileInput } from "../../src/lib/utils/diff.js";
 import {
   diffFileWithPatch,
@@ -295,11 +298,11 @@ describe("pierre-worker-pool", () => {
 });
 
 describe("optional peer boundary", () => {
-  test("root library barrel does not import @pierre/diffs", async () => {
-    const entry = fileURLToPath(new URL("../../src/lib/index.ts", import.meta.url));
+  async function analyzePierreImports(entrypoint: string, extraPlugins: BunPlugin[] = []) {
     const importedPierre: string[] = [];
+    const compiledSvelte: string[] = [];
     const result = await Bun.build({
-      entrypoints: [entry],
+      entrypoints: [entrypoint],
       target: "browser",
       external: [
         "svelte",
@@ -315,6 +318,22 @@ describe("optional peer boundary", () => {
         "mermaid",
       ],
       plugins: [
+        ...extraPlugins,
+        {
+          name: "compile-svelte",
+          setup(build) {
+            build.onResolve({ filter: /\?(raw|inline)$/ }, (args) => ({
+              path: args.path,
+              external: true,
+            }));
+            build.onLoad({ filter: /\.svelte$/ }, async (args) => {
+              compiledSvelte.push(args.path);
+              const source = await readFile(args.path, "utf8");
+              const compiled = compile(source, { filename: args.path, generate: "client" });
+              return { contents: compiled.js.code, loader: "js" };
+            });
+          },
+        },
         {
           name: "detect-pierre-diffs",
           setup(build) {
@@ -327,8 +346,50 @@ describe("optional peer boundary", () => {
       ],
     });
 
-    expect(result.logs.filter((log) => log.level === "error")).toEqual([]);
+    return {
+      errors: result.logs.filter((log) => log.level === "error"),
+      success: result.success,
+      compiledSvelteCount: compiledSvelte.length,
+      importedPierre,
+    };
+  }
+
+  test("root library barrel does not import @pierre/diffs", async () => {
+    const entry = fileURLToPath(new URL("../../src/lib/index.ts", import.meta.url));
+    const result = await analyzePierreImports(entry);
+
+    expect(result.errors).toEqual([]);
     expect(result.success).toBe(true);
-    expect(importedPierre).toEqual([]);
+    expect(result.compiledSvelteCount).toBeGreaterThan(0);
+    expect(result.importedPierre).toEqual([]);
+  });
+
+  test("boundary check detects @pierre/diffs when a Svelte component imports it", async () => {
+    const rootEntry = fileURLToPath(new URL("../../src/lib/index.ts", import.meta.url));
+    const pierreComponent = fileURLToPath(
+      new URL("../../src/lib/components/PierreFileDiff.svelte", import.meta.url),
+    );
+    const virtualEntry = fileURLToPath(
+      new URL("../../src/lib/__virtual-pierre-boundary-check__.ts", import.meta.url),
+    );
+    const result = await analyzePierreImports(virtualEntry, [
+      {
+        name: "virtual-root-with-pierre",
+        setup(build) {
+          build.onResolve({ filter: /__virtual-pierre-boundary-check__\.ts$/ }, () => ({
+            path: virtualEntry,
+          }));
+          build.onLoad({ filter: /__virtual-pierre-boundary-check__\.ts$/ }, () => ({
+            contents: `export * from ${JSON.stringify(rootEntry)};\nexport { default as PierreFileDiff } from ${JSON.stringify(pierreComponent)};\n`,
+            loader: "ts",
+          }));
+        },
+      },
+    ]);
+
+    expect(result.errors).toEqual([]);
+    expect(result.success).toBe(true);
+    expect(result.compiledSvelteCount).toBeGreaterThan(0);
+    expect(result.importedPierre).toContain("@pierre/diffs");
   });
 });
