@@ -75,11 +75,36 @@
     return result;
   });
 
+  // Across the top, the row scrolls inside itself once the wrapped pills pass
+  // half the host; bring the selected pill into view when it changes,
+  // including a category opened by a link. Only the row scrolls, so the page
+  // stays where it is.
+  function revealWhenActive(isActive: boolean) {
+    return (button: HTMLButtonElement) => {
+      if (!isActive || categoriesPlacement !== "top") return;
+      const row = button.closest<HTMLElement>(".kit-settings__sidebar");
+      if (!row) return;
+      const pill = button.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      if (pill.top < box.top) {
+        row.scrollTop -= box.top - pill.top;
+      } else if (pill.bottom > box.bottom) {
+        row.scrollTop += pill.bottom - box.bottom;
+      }
+    };
+  }
+
   let contentEl = $state<HTMLDivElement>();
 </script>
 
 <div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
-  <aside class="kit-settings__sidebar" {@attach overlayScrollbars({ axis: "both" })}>
+  <aside
+    class="kit-settings__sidebar"
+    {@attach overlayScrollbars({
+      axis: "both",
+      visibility: categoriesPlacement === "top" ? "always" : "auto",
+    })}
+  >
     {#if title}
       <h2 class="kit-settings__title">{title}</h2>
     {/if}
@@ -104,6 +129,7 @@
             type="button"
             aria-current={resolvedActive === category.id ? "true" : undefined}
             onclick={() => (active = category.id)}
+            {@attach revealWhenActive(resolvedActive === category.id)}
           >
             {#if Icon}
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
@@ -367,7 +393,7 @@
     flex: 1 1 auto;
     flex-wrap: wrap;
     min-width: 0;
-    gap: 2px;
+    gap: 4px 2px;
     padding: 2px;
     background: var(--bg-inset);
     border-radius: var(--radius-md);
@@ -380,6 +406,8 @@
     font-size: var(--font-size-md);
     line-height: 1.4;
     white-space: normal;
+    min-width: 0;
+    overflow-wrap: anywhere;
     transition:
       background var(--transition-fast) var(--transition-ease, ease),
       color var(--transition-fast) var(--transition-ease, ease);

@@ -80,9 +80,9 @@ filled, inside a darker track. As in the narrow strip, `title` and
 `sidebarHeader` flow inline and group headings, icons and summaries are
 hidden. The row's edges line up with the panel and footer, and pills that
 don't fit wrap onto the next line, below the title and header when they
-don't fit beside them; a label wider than the row wraps inside its pill, and
-past half the host's height the row scrolls inside itself so the panel keeps
-the rest. The default, `"left"`, keeps the left list
+don't fit beside them; a label, or a single word, wider than the row wraps inside its pill, and
+past half the host's height the row scrolls inside itself, with its scrollbar
+showing and the selected pill kept in view, so the panel keeps the rest. The default, `"left"`, keeps the left list
 and the narrow strip.
 
 ### Narrow strip

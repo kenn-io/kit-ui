@@ -218,6 +218,86 @@ test.describe("categories across the top", () => {
     expect(pillBox.height).toBeGreaterThan(40);
   });
 
+  test("wraps a single word wider than the row inside its pill", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const nav = layout.locator(".kit-settings__nav");
+    const first = layout.locator(".kit-settings__nav-item").first();
+    await first.locator(".kit-settings__nav-label").evaluate((el) => {
+      const text = "AuthenticationAndAuthorizationPreferencesManagement";
+      el.setAttribute("data-label", text);
+      el.firstChild!.textContent = text;
+    });
+
+    const navBox = (await nav.boundingBox())!;
+    const pillBox = (await first.boundingBox())!;
+    expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(pillBox.height).toBeGreaterThan(40);
+  });
+
+  test("leaves a gap between wrapped rows of pills", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const boxes = await layout.locator(".kit-settings__nav-item").evaluateAll((els) =>
+      els.map((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return { top, bottom };
+      }),
+    );
+    const firstRowBottom = Math.max(
+      ...boxes
+        .filter((box) => Math.round(box.top) === Math.round(boxes[0]!.top))
+        .map((b) => b.bottom),
+    );
+    const secondRowTop = Math.min(
+      ...boxes.filter((box) => Math.round(box.top) !== Math.round(boxes[0]!.top)).map((b) => b.top),
+    );
+    expect(secondRowTop - firstRowBottom).toBeGreaterThanOrEqual(4);
+  });
+
+  test("scrolls a selected pill hidden below a capped row into view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    // A host short enough that the row's half-height cap hides the second line.
+    await layout.evaluate((el) => ((el.parentElement as HTMLElement).style.height = "120px"));
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const last = layout.locator(".kit-settings__nav-item").last();
+    expect(await sidebar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await sidebar.evaluate((el) => (el.scrollTop = 0));
+    // Select it without Playwright scrolling it into view first.
+    await last.evaluate((el: HTMLButtonElement) => el.click());
+    await expect(last).toHaveAttribute("aria-current", "true");
+    await expect
+      .poll(async () => {
+        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+        return row && pill
+          ? pill.y >= row.y - 1 && pill.y + pill.height <= row.y + row.height + 1
+          : false;
+      })
+      .toBe(true);
+  });
+
+  test("shows a scrollbar on a capped row without hovering it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    await layout.evaluate((el) => ((el.parentElement as HTMLElement).style.height = "120px"));
+    await page.mouse.move(0, 0);
+    await expect(layout.locator('.kit-settings__sidebar [data-kit-scrollbar="y"]')).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+  });
+
   test("keeps the panel reachable when the wrapped pills fill a short host", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
