@@ -246,6 +246,88 @@ describe("Pierre diff parsing", () => {
     expect(hunkOnly?.additionLines).toContain("const padded = true \t\n");
   });
 
+  test("preserves missing trailing newline markers independently on old and new sides", () => {
+    const oldMissing = diffFileWithPatch({
+      path: "src/eof.ts",
+      status: "modified",
+      hunks: [
+        {
+          old_start: 1,
+          old_count: 1,
+          new_start: 1,
+          new_count: 1,
+          lines: [
+            { type: "delete", content: "export const a = 1;", old_num: 1, no_newline: true },
+            { type: "add", content: "export const a = 1;", new_num: 1, no_newline: false },
+          ],
+        },
+      ],
+    });
+    expect(oldMissing.patch).toContain(
+      "-export const a = 1;\n\\ No newline at end of file\n+export const a = 1;\n",
+    );
+
+    const newMissing = diffFileWithPatch({
+      path: "src/eof.ts",
+      status: "modified",
+      hunks: [
+        {
+          old_start: 1,
+          old_count: 1,
+          new_start: 1,
+          new_count: 1,
+          lines: [
+            { type: "delete", content: "export const a = 1;", old_num: 1, no_newline: false },
+            { type: "add", content: "export const a = 1;", new_num: 1, no_newline: true },
+          ],
+        },
+      ],
+    });
+    expect(newMissing.patch).toContain(
+      "-export const a = 1;\n+export const a = 1;\n\\ No newline at end of file\n",
+    );
+  });
+
+  test("accepts empty zero-start hunk ranges so later collapsed gaps stay expandable", () => {
+    const topInsertWithGap: DiffFileInput = {
+      path: "src/top.ts",
+      status: "modified",
+      patch: [
+        "diff --git a/src/top.ts b/src/top.ts",
+        "--- a/src/top.ts",
+        "+++ b/src/top.ts",
+        "@@ -0,0 +1,2 @@",
+        "+// header 1",
+        "+// header 2",
+        "@@ -10,1 +12,1 @@",
+        "-const oldVal = 1;",
+        "+const newVal = 2;",
+        "",
+      ].join("\n"),
+    };
+    expect(hasCollapsedContext(topInsertWithGap)).toBe(true);
+    const parsed = parsePierreFileDiff(topInsertWithGap, { enableDemandContextExpansion: true });
+    expect(parsed?.isPartial).toBe(false);
+    expect(parsed?.hunks[1]?.collapsedBefore).toBeGreaterThan(0);
+
+    const topInsertAdjacent: DiffFileInput = {
+      path: "src/top-adjacent.ts",
+      status: "modified",
+      patch: [
+        "diff --git a/src/top-adjacent.ts b/src/top-adjacent.ts",
+        "--- a/src/top-adjacent.ts",
+        "+++ b/src/top-adjacent.ts",
+        "@@ -0,0 +1,1 @@",
+        "+// header",
+        "@@ -1,1 +2,1 @@",
+        "-const a = 1;",
+        "+const a = 2;",
+        "",
+      ].join("\n"),
+    };
+    expect(hasCollapsedContext(topInsertAdjacent)).toBe(false);
+  });
+
   test("selects .m language heuristics accurately", () => {
     expect(fileLanguage("AppDelegate.m", "@implementation AppDelegate\n@end")).toBe("objective-c");
     expect(fileLanguage("Geometry.m", "(* Area of a circle *)")).toBe("wolfram");

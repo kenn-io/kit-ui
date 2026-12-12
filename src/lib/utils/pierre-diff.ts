@@ -196,7 +196,7 @@ export function hasCollapsedContext(file: DiffFileInput): boolean {
   let previousOldEnd = 1;
   for (const hunk of effectiveDiffHunks(file)) {
     if (hunk.old_start > previousOldEnd) return true;
-    previousOldEnd = hunk.old_start + hunk.old_count;
+    previousOldEnd = Math.max(1, hunk.old_start + hunk.old_count);
   }
   return false;
 }
@@ -377,7 +377,7 @@ function synthesizePatch(file: NormalizedDiffFile): string {
     ...(file.hunks.length
       ? file.hunks.flatMap((hunk) => [
           `@@ -${hunk.old_start},${hunk.old_count} +${hunk.new_start},${hunk.new_count} @@${hunk.section ? ` ${hunk.section}` : ""}`,
-          ...(hunk.lines ?? []).map(patchLine),
+          ...(hunk.lines ?? []).flatMap(patchLine),
         ])
       : patchBodyLines(file.patch)),
     "",
@@ -390,9 +390,15 @@ function patchBodyLines(patch: string): string[] {
   return lines;
 }
 
-function patchLine(line: { type: "context" | "add" | "delete"; content: string }): string {
+function patchLine(line: {
+  type: "context" | "add" | "delete";
+  content: string;
+  no_newline?: boolean | undefined;
+}): string[] {
   const prefix = line.type === "add" ? "+" : line.type === "delete" ? "-" : " ";
-  return `${prefix}${line.content}`;
+  return line.no_newline
+    ? [`${prefix}${line.content}`, "\\ No newline at end of file"]
+    : [`${prefix}${line.content}`];
 }
 
 /** Quote a path for synthetic Git patch headers when it contains characters
@@ -525,7 +531,9 @@ function blockCommentStateAfterLine(line: string, open: boolean): boolean {
 
 function lineRangeFits(start: number, count: number): boolean {
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(count)) return false;
-  if (start < 1 || count < 0) return false;
+  if (count < 0) return false;
+  if (count === 0) return start >= 0 && start <= maxSparseContextLine;
+  if (start < 1) return false;
   return start + count - 1 <= maxSparseContextLine;
 }
 
