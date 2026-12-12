@@ -485,7 +485,6 @@
   }
 
   .compact-nav {
-    flex-shrink: 0;
     padding: var(--space-4) 16px;
     border-bottom: 1px solid var(--border-default);
     background: var(--bg-surface);
@@ -499,7 +498,6 @@
   }
 
   .compact-nav .sidebar__nav-frame {
-    flex: none;
     max-height: 50dvh;
   }
 
