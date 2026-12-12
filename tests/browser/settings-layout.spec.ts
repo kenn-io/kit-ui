@@ -235,6 +235,60 @@ test.describe("categories across the top", () => {
     expect(Math.min(...boxes.map((box) => box.left)) - track.x).toBeCloseTo(4, 0);
   });
 
+  test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    await page.waitForTimeout(300);
+    const scrolled = await page.evaluate(
+      () => [...document.querySelectorAll("*")].filter((el) => el.scrollTop > 0).length,
+    );
+    expect(scrolled).toBe(0);
+  });
+
+  test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const items = layout.locator(".kit-settings__nav-item");
+    await items.nth(0).focus();
+    await page.keyboard.press("Tab");
+    await expect(items.nth(1)).toBeFocused();
+    const ring = await items.nth(1).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { style: style.outlineStyle, offset: parseFloat(style.outlineOffset) };
+    });
+    expect(ring.style).not.toBe("none");
+    expect(ring.offset).toBeLessThan(0);
+  });
+
+  for (const [name, width] of [
+    ["desktop", 1280],
+    ["phone", 390],
+  ] as const) {
+    test(`leaves the default layout as it was at ${name} width`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const left = page.locator(".kit-settings:not(.kit-settings--top)").first();
+      const sidebar = left.locator(".kit-settings__sidebar");
+      const panel = left.locator(".kit-settings__panel");
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      const groupTitle = left.locator(".kit-settings__group-title").first();
+      if (width > 760) {
+        expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(panelBox.x);
+        await expect(groupTitle).toBeVisible();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeVisible();
+      } else {
+        expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(panelBox.y);
+        await expect(groupTitle).toBeHidden();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeHidden();
+      }
+      // No pill track, and no hidden width-reserving label copy.
+      await expect(left.locator(".kit-settings__nav-label[data-label]")).toHaveCount(0);
+    });
+  }
+
   // A host short enough that the row's half-height cap hides the second line.
   const shortHost = async (page: import("@playwright/test").Page) => {
     await page.setViewportSize({ width: 390, height: 900 });
