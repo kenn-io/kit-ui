@@ -440,6 +440,32 @@ test("another tab's theme choices change this tab's appearance", async ({ page, 
   await other.close();
 });
 
+test("another tab's changes leave the theme alone before initTheme and after cleanupTheme", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme", "light"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  const change = (mode: string) =>
+    page.evaluate((value) => {
+      const event = new Event("storage");
+      Object.assign(event, {
+        key: "kit-ui-theme",
+        newValue: value,
+        storageArea: localStorage,
+      });
+      localStorage.setItem("kit-ui-theme", value);
+      globalThis.dispatchEvent(event);
+    }, mode);
+  await page.evaluate(async () => (await import("/src/lib/stores/theme.svelte.ts")).cleanupTheme());
+  await change("dark");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  await page.evaluate(async () => (await import("/src/lib/stores/theme.svelte.ts")).initTheme());
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await change("light");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));

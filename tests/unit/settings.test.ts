@@ -234,3 +234,52 @@ test("a replaced setting can be collected while the listener stays shared", asyn
     globalThis.addEventListener = add;
   }
 });
+
+function spyOnWeakRefs() {
+  const Real = globalThis.WeakRef;
+  const made: { dead: boolean; derefs: number }[] = [];
+  class Spy<T extends WeakKey> {
+    #inner: WeakRef<T>;
+    #state = { dead: false, derefs: 0 };
+    constructor(target: T) {
+      this.#inner = new Real(target);
+      made.push(this.#state);
+    }
+    deref(): T | undefined {
+      this.#state.derefs++;
+      return this.#state.dead ? undefined : this.#inner.deref();
+    }
+  }
+  globalThis.WeakRef = Spy as unknown as typeof WeakRef;
+  return { made, restore: () => (globalThis.WeakRef = Real) };
+}
+
+test("a server has no storage events, so settings are not tracked", () => {
+  const spy = spyOnWeakRefs();
+  const add = Object.getOwnPropertyDescriptor(globalThis, "addEventListener");
+  Reflect.deleteProperty(globalThis, "addEventListener");
+  try {
+    open();
+    expect(spy.made).toHaveLength(0);
+  } finally {
+    if (add) Object.defineProperty(globalThis, "addEventListener", add);
+    spy.restore();
+  }
+});
+
+test("registering a setting drops the references to collected ones", () => {
+  const spy = spyOnWeakRefs();
+  try {
+    open();
+    const [first] = spy.made;
+    first!.dead = true;
+    const before = first!.derefs;
+    open();
+    expect(first!.derefs).toBeGreaterThan(before);
+    const after = first!.derefs;
+    otherTab("size", '"large"');
+    expect(first!.derefs).toBe(after);
+  } finally {
+    spy.restore();
+  }
+});

@@ -176,19 +176,30 @@ const flagCodec: SettingCodec<boolean> = {
 const nameCodec: SettingCodec<string | null> = { parse: (text) => text || undefined };
 
 function savedSettings(key: string) {
-  return {
-    mode: new Setting<ThemeMode>(key, "system", modeCodec, { onExternalChange: resolveDark }),
+  // Another tab's change reaches only the current group, and only while the
+  // theme runs: before `initTheme`, after `cleanupTheme`, and in a group
+  // `initTheme` replaced, the value follows storage but the page stays put.
+  const whenActive = (run: () => void) => () => {
+    if (running && saved === group) run();
+  };
+  const group = {
+    mode: new Setting<ThemeMode>(key, "system", modeCodec, {
+      onExternalChange: whenActive(resolveDark),
+    }),
     highContrast: new Setting(`${key}-high-contrast`, false, flagCodec, {
-      onExternalChange: applyClasses,
+      onExternalChange: whenActive(applyClasses),
     }),
     name: new Setting<string | null>(`${key}-name`, null, nameCodec, {
-      onExternalChange: applyClasses,
+      onExternalChange: whenActive(applyClasses),
     }),
   };
+  return group;
 }
 
 let saved = $state.raw(savedSettings(DEFAULT_STORAGE_KEY));
 let dark = $state(false);
+// Whether `initTheme` has run since the last `cleanupTheme`.
+let running = false;
 let hostRequest: string | null = null;
 // Tokens the host sent with its choice, and the sheet built from them once
 // the app turns out not to ship that theme.
@@ -377,6 +388,7 @@ export function initTheme(options?: ThemeOptions): void {
 }
 
 function start(options?: ThemeOptions): void {
+  running = true;
   saved = savedSettings(options?.storageKey ?? DEFAULT_STORAGE_KEY);
 
   releaseHost();
@@ -424,6 +436,7 @@ function start(options?: ThemeOptions): void {
 /** Removes the host and system-preference listeners, then reapplies the
  * app's saved theme, or the host fallback when the app has none. */
 export function cleanupTheme(): void {
+  running = false;
   releaseHost();
   mediaCleanup?.();
   mediaCleanup = null;

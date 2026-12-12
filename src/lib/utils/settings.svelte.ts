@@ -33,8 +33,11 @@ const listening = new Set<WeakRef<Setting<unknown>>>();
 let listener: ((event: Event) => void) | null = null;
 
 function listen(setting: Setting<unknown>): void {
+  // A server has no storage events, so it tracks nothing.
+  if (typeof globalThis.addEventListener !== "function") return;
+  for (const ref of listening) if (!ref.deref()) listening.delete(ref);
   listening.add(new WeakRef(setting));
-  if (listener || typeof globalThis.addEventListener !== "function") return;
+  if (listener) return;
   listener = (event) => {
     const { key, newValue, storageArea } = event as StorageEvent;
     // A tab's own session storage never changes under another tab.
