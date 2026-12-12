@@ -43,9 +43,7 @@
      * the rail or expanded it. The choice applies at every width above the
      * narrow drawer. Until someone chooses, the sidebar's width decides: the rail
      * below 1440px, except on touch screens, where views must stay reachable
-     * without hover, and the full sidebar from 1440px. With storage blocked,
-     * the choice lasts while the sidebar stays mounted; a host that remounts it
-     * passes `collapsed` and `width` and keeps them with the change callbacks.
+     * without hover, and the full sidebar from 1440px.
      */
     storageKey: string;
     /**

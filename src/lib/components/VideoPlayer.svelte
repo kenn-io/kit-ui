@@ -35,17 +35,9 @@
     },
   };
 
-  // One setting for every player in the visit, so a speed picked while
-  // storage is blocked still reaches players opened later. Created on first
-  // use, in the browser.
-  let playbackRateSetting: Setting<number | null> | undefined;
-  function sharedPlaybackRate() {
-    return (playbackRateSetting ??= new Setting<number | null>(
-      PLAYBACK_RATE_KEY,
-      null,
-      playbackRateCodec,
-    ));
-  }
+  // The last speed picked in this visit. With storage blocked it is all a
+  // player opened later, such as the expanded one, has to start from.
+  let visitRate: number | null = null;
 
   // Video.js's clock: it rounds down and pads to fit the video's length, so
   // a known length reads the same as the video's own once that replaces it.
@@ -133,8 +125,8 @@
   // resets the speed to defaultPlaybackRate, so a change sets that too;
   // otherwise a reload would drop back to the old speed and save it.
   function rememberPlaybackRate(player: HTMLVideoElement) {
-    const speed = sharedPlaybackRate();
-    const saved = speed.value;
+    const speed = new Setting<number | null>(PLAYBACK_RATE_KEY, null, playbackRateCodec);
+    const saved = speed.value ?? visitRate;
     if (saved !== null) {
       player.defaultPlaybackRate = saved;
       player.playbackRate = saved;
@@ -144,6 +136,7 @@
       if (player.defaultPlaybackRate !== player.playbackRate)
         player.defaultPlaybackRate = player.playbackRate;
       speed.set(player.playbackRate);
+      visitRate = player.playbackRate;
     };
     player.addEventListener("ratechange", save);
     return () => player.removeEventListener("ratechange", save);
