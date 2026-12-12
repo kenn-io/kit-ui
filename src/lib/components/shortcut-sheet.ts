@@ -24,10 +24,14 @@ export function filterShortcutGroups(groups: ShortcutGroup[], query: string): Sh
     .toLowerCase()
     .replace(/(?<=\S)\s*\+\s*(?=\S)/g, " ");
   if (!needle) return groups;
-  const keyText = (keys: string[]) =>
-    keys.flatMap((key) => (glyphNames[key] ? [key, glyphNames[key]] : [key])).join(" ");
+  // Two spellings of the same keys: as displayed ("⇧ K") and with each glyph
+  // swapped for its name ("shift K"), so a query can use either across keys.
+  const keyTexts = (keys: string[]) => [
+    keys.join(" "),
+    keys.map((key) => glyphNames[key] ?? key).join(" "),
+  ];
   const matches = (item: ShortcutItem) =>
-    [item.label, keyText(item.keys), keyText(item.alternate ?? [])].some((text) =>
+    [item.label, ...keyTexts(item.keys), ...keyTexts(item.alternate ?? [])].some((text) =>
       text.toLowerCase().includes(needle),
     );
   return groups
