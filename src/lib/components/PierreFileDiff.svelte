@@ -35,6 +35,7 @@
   } from "@pierre/diffs";
   import type { WorkerPoolManager } from "@pierre/diffs/worker";
   import { onMount, untrack, type Snippet } from "svelte";
+  import Button from "./Button.svelte";
   import Spinner from "./Spinner.svelte";
   import type { DiffFileInput, DiffViewMode } from "../utils/diff.js";
   import {
@@ -106,6 +107,7 @@
     loadingLabel?: string | undefined;
     emptyLabel?: string | undefined;
     contextErrorPrefix?: string | undefined;
+    retryLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
     /** Extension snippets around the diff surface. */
@@ -270,6 +272,7 @@
     loadingLabel = "Loading diff",
     emptyLabel = "No textual changes",
     contextErrorPrefix = "Could not load more context:",
+    retryLabel = "Retry",
     gutterUtilityLabel = "Add comment to selected lines",
     lineSelectLabel = (side: "old" | "new", lineNumber: number) =>
       `Select ${side} line ${lineNumber}`,
@@ -307,6 +310,8 @@
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
+  // The expansion whose context load failed, replayed by Retry.
+  let failedContextExpansion: PendingContextExpansion | undefined;
   let syntaxHighlightWorkerActive = false;
   let syntaxHighlightWorkerPool: WorkerPoolManager | undefined;
   let mounted = $state(false);
@@ -561,6 +566,7 @@
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
+    failedContextExpansion = undefined;
     rendered = emptyTextualDiff;
     renderAttemptKey = "";
     renderRetryCount = 0;
@@ -1247,6 +1253,7 @@
       }
       syntaxContextLoadFailedFileKey = requestFileKey;
       contextError = message;
+      failedContextExpansion = pendingContextExpansion;
       pendingContextExpansion = undefined;
       debugPierreDiff("expand failed", {
         path: renderFile.path,
@@ -1284,6 +1291,14 @@
         }
       },
     });
+  }
+
+  function retryFullContextLoad(): void {
+    syntaxContextLoadFailedFileKey = "";
+    pendingContextExpansion =
+      failedContextExpansion?.fileKey === fileKey ? failedContextExpansion : undefined;
+    failedContextExpansion = undefined;
+    startFullContextLoad(fileKey);
   }
 
   function startFullContextLoad(requestFileKey: string): void {
@@ -1982,6 +1997,7 @@
     <div class="kit-pierre-diff__context-error" role="alert">
       {contextErrorPrefix}
       {contextError}
+      <Button size="sm" onclick={retryFullContextLoad}>{retryLabel}</Button>
     </div>
   {/if}
 
@@ -2045,6 +2061,9 @@
   }
 
   .kit-pierre-diff__context-error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     padding: var(--space-3) var(--space-5);
     color: var(--accent-red);
     border-top: var(--border-width) solid var(--diff-border, var(--border-muted));
