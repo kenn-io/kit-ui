@@ -81,3 +81,22 @@ test("resizing across 640px keeps the filter and page, and returns to a closed l
   await expect(page.getByRole("searchbox", { name: "Filter components" })).toHaveValue("but");
   await expect(page.locator(".sidebar__link.active")).toHaveText("Button");
 });
+
+test("a phone keeps the date range picker's external controls inside the demo card", async ({
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await gotoPage(page, "date-range-picker");
+
+  const card = page
+    .locator(".external-row")
+    .locator("xpath=ancestor::*[contains(@class,'card')][1]");
+  const cardBox = (await card.boundingBox())!;
+  const buttons = page.locator(".external-row button");
+  const count = await buttons.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const box = (await buttons.nth(i).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
+  }
+});
