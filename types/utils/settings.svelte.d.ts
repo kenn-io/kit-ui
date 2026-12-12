@@ -26,8 +26,12 @@ export declare class Setting<T> {
         storage?: StorageArea;
         onExternalChange?: () => void;
     });
-    /** Takes another tab's change: `key` is `null` when it cleared storage. */
-    static sync<T>(setting: Setting<T>, key: string | null, text: string | null): void;
+    /**
+     * Takes another tab's change: `key` is `null` when it cleared storage. It
+     * rereads storage rather than trusting the event, which can arrive after
+     * this tab saved something newer.
+     */
+    static sync<T>(setting: Setting<T>, key: string | null): void;
     get value(): T;
     /** Returns whether storage kept the value. */
     set(value: T): boolean;

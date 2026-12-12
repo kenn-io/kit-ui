@@ -166,6 +166,76 @@ test("a change in another tab updates the value and tells the owner", () => {
   expect(seen).toEqual(["large", "small"]);
 });
 
+test("a delayed change event does not overwrite a newer save in this tab", () => {
+  const setting = open();
+  setting.set("large");
+  otherTab("size", '"small"');
+  expect(setting.value).toBe("large");
+});
+
+test("a delayed clear event does not overwrite a newer save in this tab", () => {
+  const setting = open();
+  setting.set("large");
+  otherTab(null, null);
+  expect(setting.value).toBe("large");
+});
+
+test("a delayed removal event does not overwrite a newer save in this tab", () => {
+  const setting = open();
+  setting.set("large");
+  otherTab("size", null);
+  expect(setting.value).toBe("large");
+});
+
+test("a failed write keeps the choice through an event, until another tab stores something new", () => {
+  const full = () => {
+    throw new DOMException("full", "QuotaExceededError");
+  };
+  values.set("size", '"small"');
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
+    setItem: full,
+  };
+  install(storage);
+  const seen: string[] = [];
+  const setting = new Setting<string>(
+    "size",
+    "small",
+    jsonCodec((value): value is string => typeof value === "string"),
+    { onExternalChange: () => seen.push(setting.value) },
+  );
+  expect(setting.set("large")).toBe(false);
+  otherTab("size", '"small"');
+  expect(setting.value).toBe("large");
+  expect(seen).toEqual([]);
+  values.set("size", '"medium"');
+  otherTab("size", '"medium"');
+  expect(setting.value).toBe("medium");
+  expect(seen).toEqual(["medium"]);
+});
+
+test("a failed reset keeps the default through an event, until another tab stores something new", () => {
+  values.set("size", '"large"');
+  const setting = open();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    removeItem: () => {
+      throw new DOMException("blocked", "SecurityError");
+    },
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  install(storage);
+  setting.reset();
+  expect(setting.value).toBe("small");
+  otherTab("size", '"large"');
+  expect(setting.value).toBe("small");
+});
+
 test("another tab's change to a different key or to session storage is ignored", () => {
   const setting = open();
   setting.set("large");

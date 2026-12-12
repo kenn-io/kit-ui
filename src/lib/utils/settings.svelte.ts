@@ -39,12 +39,12 @@ function listen(setting: Setting<unknown>): void {
   listening.add(new WeakRef(setting));
   if (listener) return;
   listener = (event) => {
-    const { key, newValue, storageArea } = event as StorageEvent;
+    const { key, storageArea } = event as StorageEvent;
     // A tab's own session storage never changes under another tab.
     if (storageArea !== globalThis.localStorage) return;
     for (const ref of listening) {
       const live = ref.deref();
-      if (live) Setting.sync(live, key, newValue);
+      if (live) Setting.sync(live, key);
       else listening.delete(ref);
     }
   };
@@ -65,6 +65,8 @@ export class Setting<T> {
   #codec: SettingCodec<T>;
   #area: StorageArea;
   #onExternalChange: (() => void) | undefined;
+  /** Set while a failed write left storage holding `#unsaved.text`, so only a different stored text counts as another tab's change. */
+  #unsaved: { text: string | null } | null = null;
   #value = $state.raw() as T;
 
   constructor(
@@ -87,10 +89,19 @@ export class Setting<T> {
     return value === undefined ? this.#fallback : value;
   }
 
-  /** Takes another tab's change: `key` is `null` when it cleared storage. */
-  static sync<T>(setting: Setting<T>, key: string | null, text: string | null): void {
+  /**
+   * Takes another tab's change: `key` is `null` when it cleared storage. It
+   * rereads storage rather than trusting the event, which can arrive after
+   * this tab saved something newer.
+   */
+  static sync<T>(setting: Setting<T>, key: string | null): void {
     if (key !== null && key !== setting.#key) return;
-    setting.#value = setting.#parse(key === null ? null : text);
+    const text = readStored(setting.#key, setting.#area);
+    if (setting.#unsaved) {
+      if (setting.#unsaved.text === text) return;
+      setting.#unsaved = null;
+    }
+    setting.#value = setting.#parse(text);
     setting.#onExternalChange?.();
   }
 
@@ -101,12 +112,15 @@ export class Setting<T> {
   /** Returns whether storage kept the value. */
   set(value: T): boolean {
     this.#value = value;
-    return writeStored(this.#key, this.#codec.format?.(value) ?? String(value), this.#area);
+    const kept = writeStored(this.#key, this.#codec.format?.(value) ?? String(value), this.#area);
+    this.#unsaved = kept ? null : { text: readStored(this.#key, this.#area) };
+    return kept;
   }
 
   /** Returns to `fallback` and removes the stored value. */
   reset(): void {
     this.#value = this.#fallback;
-    removeStored(this.#key, this.#area);
+    const kept = removeStored(this.#key, this.#area);
+    this.#unsaved = kept ? null : { text: readStored(this.#key, this.#area) };
   }
 }
