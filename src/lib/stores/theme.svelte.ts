@@ -306,21 +306,23 @@ function hostChoice(): string | null {
 }
 
 function applyClasses(): void {
-  if (!hasDOM()) return;
-  document.documentElement.classList.toggle("dark", dark);
-  document.documentElement.classList.toggle("high-contrast", saved.highContrast.value);
-  // A live host's choice, then its fallback, wins over the app's own; with
-  // only a fallback, the app's choice wins.
-  const chosen = hostChoice();
-  if (!chosen) adoptHostSheet(null);
-  const name = hostActive
-    ? (chosen ?? getHostThemeName() ?? saved.name.value)
-    : (saved.name.value ?? getHostThemeName());
-  if (name && document.documentElement.getAttribute("data-kit-theme") !== name) {
-    document.documentElement.setAttribute("data-kit-theme", name);
-  } else if (!name) {
-    document.documentElement.removeAttribute("data-kit-theme");
-  }
+  untrack(() => {
+    if (!hasDOM()) return;
+    document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.classList.toggle("high-contrast", saved.highContrast.value);
+    // A live host's choice, then its fallback, wins over the app's own; with
+    // only a fallback, the app's choice wins.
+    const chosen = hostChoice();
+    if (!chosen) adoptHostSheet(null);
+    const name = hostActive
+      ? (chosen ?? getHostThemeName() ?? saved.name.value)
+      : (saved.name.value ?? getHostThemeName());
+    if (name && document.documentElement.getAttribute("data-kit-theme") !== name) {
+      document.documentElement.setAttribute("data-kit-theme", name);
+    } else if (!name) {
+      document.documentElement.removeAttribute("data-kit-theme");
+    }
+  });
 }
 
 const isStylesheet = (node: unknown): boolean =>
@@ -445,8 +447,10 @@ export function getHighContrast(): boolean {
 }
 
 export function setHighContrast(value: boolean): void {
-  saved.highContrast.set(value);
-  applyClasses();
+  untrack(() => {
+    saved.highContrast.set(value);
+    applyClasses();
+  });
 }
 
 /** The active pluggable theme name, or null for the built-in default. */
@@ -461,7 +465,9 @@ export function getThemeName(): string | null {
  * the default light/dark pair. Persists under `${storageKey}-name`.
  */
 export function setThemeName(name: string | null): void {
-  if (name) saved.name.set(name);
-  else saved.name.reset();
-  applyClasses();
+  untrack(() => {
+    if (name) saved.name.set(name);
+    else saved.name.reset();
+    applyClasses();
+  });
 }

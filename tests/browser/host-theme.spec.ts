@@ -383,6 +383,43 @@ test("initTheme and setThemeMode run inside an effect without looping", async ({
   expect(await page.evaluate(() => localStorage.getItem("kit-ui-test-effect-theme"))).toBe("dark");
 });
 
+test("initTheme, setHighContrast, and setThemeName run inside an effect without looping", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ThemeInitEffectAppearance.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  const saved = await page.evaluate(() => [
+    localStorage.getItem("kit-ui-test-effect-appearance-name"),
+    localStorage.getItem("kit-ui-test-effect-appearance-high-contrast"),
+  ]);
+  expect(saved).toEqual(["harbor", "true"]);
+
+  // The effect doesn't rerun on later preference changes; they still apply.
+  await page.evaluate(async () => {
+    const { setThemeMode, setHighContrast } = await import("/src/lib/stores/theme.svelte.ts");
+    setThemeMode("light");
+    setHighContrast(false);
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));
