@@ -1,5 +1,5 @@
 import { SvelteSet } from "svelte/reactivity";
-import { readStored, removeStored, writeStored } from "./storage";
+import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
 export function draftKey(...parts: string[]): string {
   return parts.map(encodeURIComponent).join(":");
@@ -7,12 +7,14 @@ export function draftKey(...parts: string[]): string {
 
 export class Drafts {
   #prefix: string;
+  #area: StorageArea;
   #memory = new Map<string, string | null>();
   #sending = new SvelteSet<string>();
   #tick = $state(0);
 
-  constructor(name: string) {
+  constructor(name: string, options: { storage?: StorageArea } = {}) {
     this.#prefix = `kit-ui:draft:${encodeURIComponent(name)}:`;
+    this.#area = options.storage ?? "local";
     if (typeof window !== "undefined") {
       window.addEventListener("storage", () => this.#tick++);
     }
@@ -26,14 +28,18 @@ export class Drafts {
     void this.#tick;
     const storageKey = this.#key(key);
     return (
-      (this.#memory.has(storageKey) ? this.#memory.get(storageKey) : readStored(storageKey)) ??
-      undefined
+      (this.#memory.has(storageKey)
+        ? this.#memory.get(storageKey)
+        : readStored(storageKey, this.#area)) ?? undefined
     );
   }
 
   set(key: string, text: string): void {
     const storageKey = this.#key(key);
-    const saved = text === "" ? removeStored(storageKey) : writeStored(storageKey, text);
+    const saved =
+      text === ""
+        ? removeStored(storageKey, this.#area)
+        : writeStored(storageKey, text, this.#area);
     if (saved) this.#memory.delete(storageKey);
     else this.#memory.set(storageKey, text || null);
     this.#tick++;

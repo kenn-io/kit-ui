@@ -1,7 +1,10 @@
+import { type StorageArea } from "./storage";
 export declare function draftKey(...parts: string[]): string;
 export declare class Drafts {
     #private;
-    constructor(name: string);
+    constructor(name: string, options?: {
+        storage?: StorageArea;
+    });
     get(key: string): string | undefined;
     set(key: string, text: string): void;
     discard(key: string): void;

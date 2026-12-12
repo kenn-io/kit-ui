@@ -3,6 +3,7 @@ import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 let values: Map<string, string>;
 let storage: Storage;
@@ -30,10 +31,58 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (originalSession) Object.defineProperty(globalThis, "sessionStorage", originalSession);
+  else Reflect.deleteProperty(globalThis, "sessionStorage");
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
   if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
   else Reflect.deleteProperty(globalThis, "window");
+});
+
+test("session drafts persist separately from local drafts", () => {
+  const entries = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => entries.get(key) ?? null,
+      setItem: (key: string, value: string) => entries.set(key, value),
+      removeItem: (key: string) => entries.delete(key),
+    },
+  });
+  const session = new Drafts("comments", { storage: "session" });
+  const local = new Drafts("comments");
+  session.set("a", "session text");
+  expect(new Drafts("comments", { storage: "session" }).get("a")).toBe("session text");
+  expect(local.get("a")).toBeUndefined();
+  local.set("a", "local text");
+  session.discard("a");
+  expect(session.get("a")).toBeUndefined();
+  expect(local.get("a")).toBe("local text");
+});
+
+test("blocked session storage keeps drafts in memory and restores failed sends", async () => {
+  let accessCount = 0;
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    get() {
+      accessCount++;
+      throw new Error("denied");
+    },
+  });
+  const session = new Drafts("comments", { storage: "session" });
+  session.set("a", "text");
+  const result = await session
+    .send("a", () => Promise.reject(new Error("failed")))
+    .then(
+      () => "success",
+      (error: Error) => error.message,
+    );
+  expect(result).toBe("failed");
+  expect(session.get("a")).toBe("text");
+  expect(accessCount).toBeGreaterThan(0);
+  const local = new Drafts("comments");
+  local.set("a", "local");
+  expect(new Drafts("comments").get("a")).toBe("local");
 });
 
 test("persists separate strings, including whitespace, and discards empty text", () => {
