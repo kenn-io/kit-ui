@@ -311,44 +311,43 @@
   @media not all and (max-width: 760px) {
     .kit-settings:not(.kit-settings--top) {
       flex-direction: row;
-    }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__sidebar {
-      flex-direction: column;
-      align-items: normal;
-      width: 200px;
-      padding: var(--space-6) var(--space-4);
-      border-bottom: 0;
-      border-right: 1px solid var(--border-default);
-      overflow-x: visible;
-      overflow-y: auto;
-    }
+      .kit-settings__sidebar {
+        flex-direction: column;
+        align-items: normal;
+        width: 200px;
+        padding: var(--space-6) var(--space-4);
+        border-bottom: 0;
+        border-right: 1px solid var(--border-default);
+        overflow-x: visible;
+        overflow-y: auto;
+      }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__title {
-      padding: 0 var(--space-4);
-    }
+      .kit-settings__title {
+        padding: 0 var(--space-4);
+      }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__nav {
-      flex-direction: column;
-    }
+      .kit-settings__nav {
+        flex-direction: column;
+      }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__group-title {
-      display: block;
-    }
+      .kit-settings__group-title {
+        display: block;
+      }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__nav-icon {
-      display: flex;
-    }
+      .kit-settings__nav-icon {
+        display: flex;
+      }
 
-    .kit-settings:not(.kit-settings--top) .kit-settings__nav-summary {
-      display: block;
+      .kit-settings__nav-summary {
+        display: block;
+      }
     }
   }
 
   /* Categories across the top, at every width: the strip with the categories
    * as the top bar's tab pills — a filled pill for the selected one inside a
-   * darker track. Edges line up with the panel and footer, and a fade at
-   * either end of the row shows that more categories scroll in. */
+   * darker track, with edges lined up with the panel and footer. */
   .kit-settings--top .kit-settings__sidebar {
     padding-inline: var(--space-6);
   }
@@ -383,11 +382,6 @@
     box-shadow: var(--shadow-raised, var(--selected-strong-edge));
   }
 
-  /* Inside the pill, so the ring never reaches the neighboring one. */
-  .kit-settings--top .kit-settings__nav-item:focus-visible {
-    outline-offset: -2px;
-  }
-
   /* A hidden copy at the selected weight reserves the pill's width, so no
    * pill moves when the selection changes. */
   .kit-settings--top .kit-settings__nav-label {
@@ -405,51 +399,6 @@
     font-weight: var(--selected-strong-weight);
     user-select: none;
     pointer-events: none;
-  }
-
-  @property --kit-settings-fade-start {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
-
-  @property --kit-settings-fade-end {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
-  }
-
-  @keyframes kit-settings-fade-start {
-    to {
-      --kit-settings-fade-start: var(--space-6);
-    }
-  }
-
-  @keyframes kit-settings-fade-end {
-    from {
-      --kit-settings-fade-end: var(--space-6);
-    }
-  }
-
-  /* The fades follow the scroll position: none at an end, full away from it,
-   * and none at all when the row fits. */
-  @supports (animation-timeline: scroll()) {
-    .kit-settings--top .kit-settings__sidebar {
-      animation:
-        kit-settings-fade-start linear both,
-        kit-settings-fade-end linear both;
-      animation-timeline: scroll(self inline), scroll(self inline);
-      animation-range:
-        0 var(--space-6),
-        calc(100% - var(--space-6)) 100%;
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        #000 var(--kit-settings-fade-start),
-        #000 calc(100% - var(--kit-settings-fade-end)),
-        transparent
-      );
-    }
   }
 
   /* Normalized keyboard focus (gyp8): one ring token, :focus-visible only. */

@@ -129,44 +129,14 @@ test.describe("categories across the top", () => {
     ).toBeLessThan(2);
   });
 
-  test("fades the end of the row that has more categories on a phone", async ({ page }) => {
+  test("scrolls the row on a phone without masking its edges", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
     const sidebar = layout.locator(".kit-settings__sidebar");
-    const fades = () =>
-      sidebar.evaluate((el) => {
-        const style = getComputedStyle(el);
-        return [
-          style.getPropertyValue("--kit-settings-fade-start"),
-          style.getPropertyValue("--kit-settings-fade-end"),
-        ].map((v) => parseFloat(v));
-      });
-
-    const overflow = await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(overflow).toBeGreaterThan(0);
-    expect(await fades()).toEqual([0, 16]);
-    await sidebar.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
-    await expect.poll(fades).toEqual([16, 0]);
-    await sidebar.evaluate((el) => el.scrollTo({ left: 0 }));
-    await expect.poll(fades).toEqual([0, 16]);
-  });
-
-  test("does not fade a row that fits", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    const [start, end] = await sidebar.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return [
-        parseFloat(style.getPropertyValue("--kit-settings-fade-start")),
-        parseFloat(style.getPropertyValue("--kit-settings-fade-end")),
-      ];
-    });
-    expect([start, end]).toEqual([0, 0]);
+    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+    await expect(sidebar).toHaveCSS("mask-image", "none");
   });
 
   test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
