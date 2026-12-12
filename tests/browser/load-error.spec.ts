@@ -1,0 +1,44 @@
+import { expect, test } from "@playwright/test";
+import { clipboardReader, gotoPage } from "./helpers.js";
+
+test("a server error shows its code and Try again fires", async ({ page }) => {
+  await gotoPage(page, "load-error");
+  const host = page.getByTestId("load-error-server");
+  await expect(host.getByText("Can't load activity")).toBeVisible();
+  await expect(host.getByText("Error code: 500")).toBeVisible();
+  await expect(host.getByText("internal error")).toHaveCount(0);
+  const buttons = host.getByRole("button");
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.nth(0)).toHaveAccessibleName("Try again");
+  await expect(buttons.nth(1)).toHaveAccessibleName("Copy details");
+  await host.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Would reload")).toBeVisible();
+});
+
+test("no response says so and reads network", async ({ page }) => {
+  await gotoPage(page, "load-error");
+  const host = page.getByTestId("load-error-unreachable");
+  await expect(host.getByText("Couldn't reach the server.")).toBeVisible();
+  await expect(host.getByText("Error code: network")).toBeVisible();
+});
+
+test("a failure without a code reads unknown", async ({ page }) => {
+  await gotoPage(page, "load-error");
+  await expect(
+    page.getByTestId("load-error-unknown").getByText("Error code: unknown"),
+  ).toBeVisible();
+});
+
+test("Copy details copies the title, code, and message, then reverts", async ({
+  page,
+  context,
+}) => {
+  await gotoPage(page, "load-error");
+  const read = await clipboardReader(page, context);
+  const copy = page.getByTestId("load-error-server").getByRole("button", { name: "Copy details" });
+  await copy.click();
+  expect(await read()).toBe("Can't load activity\nError code: 500\ninternal error");
+  const copied = page.getByTestId("load-error-server").getByRole("button", { name: "Copied" });
+  await expect(copied).toBeVisible();
+  await expect(copy).toBeVisible({ timeout: 3000 });
+});

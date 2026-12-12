@@ -62,7 +62,7 @@ no `action` snippet.
 - **[Notice](auth-surfaces.md)** or a framed note: an explanation above
   content that still renders, such as read-only mode or a date filter's
   scope.
-- An alert: a load that failed.
+- **[LoadError](load-error.md)**: a load that failed.
 
 ## Props
 

@@ -52,6 +52,7 @@ export type { DisclosureSummaryAttributes, DisclosureVariant } from "./component
 export { default as DiffStats } from "./components/DiffStats.svelte";
 export { formatDiffStat } from "./components/diff-stats.js";
 export { default as EmptyState } from "./components/EmptyState.svelte";
+export { default as LoadError } from "./components/LoadError.svelte";
 export { default as FilterDropdown } from "./components/FilterDropdown.svelte";
 export type { FilterDropdownItem, FilterDropdownSection } from "./components/filter-dropdown.js";
 export { default as FindBar } from "./components/FindBar.svelte";
