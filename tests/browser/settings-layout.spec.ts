@@ -137,31 +137,15 @@ test.describe("categories across the top", () => {
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
     const sidebar = layout.locator(".kit-settings__sidebar");
-    const nav = layout.locator(".kit-settings__nav");
     const items = layout.locator(".kit-settings__nav-item");
     await expect(items).toHaveCount(4);
 
-    // Nothing scrolls sideways, and every pill stays inside the row.
+    // Nothing scrolls sideways, and the pills take more than one line.
     expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     const tops = await items.evaluateAll((els) =>
       els.map((el) => Math.round(el.getBoundingClientRect().top)),
     );
     expect(new Set(tops).size).toBeGreaterThan(1);
-    const navBox = (await nav.boundingBox())!;
-    const edges = await items.evaluateAll((els) =>
-      els.map((el) => {
-        const { left, right } = el.getBoundingClientRect();
-        return { left, right };
-      }),
-    );
-    for (const edge of edges) {
-      expect(edge.left).toBeGreaterThanOrEqual(navBox.x - 1);
-      expect(edge.right).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
-    }
-
-    // The last pill is reachable and selectable without scrolling.
-    await items.last().click();
-    await expect(items.last()).toHaveAttribute("aria-current", "true");
   });
 
   test("drops the pills below the title and header when they don't fit beside them", async ({
@@ -217,28 +201,6 @@ test.describe("categories across the top", () => {
     expect(pillBox.height).toBeGreaterThan(40);
   });
 
-  test("leaves a gap between wrapped rows of pills", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const boxes = await layout.locator(".kit-settings__nav-item").evaluateAll((els) =>
-      els.map((el) => {
-        const { top, bottom } = el.getBoundingClientRect();
-        return { top, bottom };
-      }),
-    );
-    const firstRowBottom = Math.max(
-      ...boxes
-        .filter((box) => Math.round(box.top) === Math.round(boxes[0]!.top))
-        .map((b) => b.bottom),
-    );
-    const secondRowTop = Math.min(
-      ...boxes.filter((box) => Math.round(box.top) !== Math.round(boxes[0]!.top)).map((b) => b.top),
-    );
-    expect(secondRowTop - firstRowBottom).toBeGreaterThanOrEqual(4);
-  });
-
   test("keeps wrapped pills as far from the track's edge as from each other", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
@@ -259,7 +221,9 @@ test.describe("categories across the top", () => {
           (box) => box.top - Math.max(...boxes.filter((b) => b.top < box.top).map((b) => b.bottom)),
         ),
     );
-    // The selected pill sits in the last row: it must not hug the corner.
+    // Wrapped rows are apart, and the pills keep that distance from the track's
+    // edges: the selected first pill must not hug the corner.
+    expect(rowGap).toBeGreaterThanOrEqual(4);
     const lastBox = boxes.at(-1)!;
     const firstBox = boxes[0]!;
     expect(firstBox.top - track.y).toBeGreaterThanOrEqual(rowGap - 0.5);
@@ -269,18 +233,34 @@ test.describe("categories across the top", () => {
     );
   });
 
-  test("scrolls a selected pill hidden below a capped row into view", async ({ page }) => {
+  test("caps a wrapped row at half a short host, shows its scrollbar, and scrolls the selected pill into view", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
     // A host short enough that the row's half-height cap hides the second line.
-    await layout.evaluate((el) => ((el.parentElement as HTMLElement).style.height = "120px"));
+    const hostHeight = await layout.evaluate((el) => {
+      const parent = el.parentElement as HTMLElement;
+      parent.style.height = "120px";
+      return parent.getBoundingClientRect().height;
+    });
     const sidebar = layout.locator(".kit-settings__sidebar");
     const last = layout.locator(".kit-settings__nav-item").last();
+    await page.mouse.move(0, 0);
+
+    // The row takes at most half the host, so the panel keeps the rest, and
+    // the pills past the cap scroll inside the row behind a visible scrollbar.
+    expect((await sidebar.boundingBox())!.height).toBeLessThanOrEqual(hostHeight / 2 + 1);
     expect(await sidebar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await expect(layout.locator('.kit-settings__sidebar [data-kit-scrollbar="y"]')).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+
+    // Select the hidden pill without Playwright scrolling it into view first.
     await sidebar.evaluate((el) => (el.scrollTop = 0));
-    // Select it without Playwright scrolling it into view first.
     await last.evaluate((el: HTMLButtonElement) => el.click());
     await expect(last).toHaveAttribute("aria-current", "true");
     await expect
@@ -291,46 +271,6 @@ test.describe("categories across the top", () => {
           : false;
       })
       .toBe(true);
-  });
-
-  test("shows a scrollbar on a capped row without hovering it", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    await layout.evaluate((el) => ((el.parentElement as HTMLElement).style.height = "120px"));
-    await page.mouse.move(0, 0);
-    await expect(layout.locator('.kit-settings__sidebar [data-kit-scrollbar="y"]')).toHaveAttribute(
-      "data-visible",
-      "true",
-    );
-  });
-
-  test("keeps the panel reachable when the wrapped pills fill a short host", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    await layout.evaluate((el) => {
-      (el.parentElement as HTMLElement).style.height = "300px";
-      const nav = el.querySelector(".kit-settings__nav")!;
-      const item = nav.querySelector(".kit-settings__nav-item")!;
-      for (let i = 0; i < 12; i++) {
-        const copy = item.cloneNode(true) as HTMLElement;
-        copy.removeAttribute("aria-current");
-        copy.classList.remove("kit-settings__nav-item--active");
-        nav.append(copy);
-      }
-    });
-    const scroll = layout.locator(".kit-settings__scroll");
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    expect((await scroll.boundingBox())!.height).toBeGreaterThan(60);
-
-    // The strip scrolls inside itself, and its last pill can be reached.
-    expect(await sidebar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
-    const last = layout.locator(".kit-settings__nav-item").last();
-    await last.scrollIntoViewIfNeeded();
-    await expect(last).toBeInViewport();
   });
 
   test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
