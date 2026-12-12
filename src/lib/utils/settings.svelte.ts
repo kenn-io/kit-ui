@@ -27,36 +27,68 @@ export function jsonCodec<T>(valid: (value: unknown) => value is T): SettingCode
   };
 }
 
+// One listener serves every local-storage setting. It holds them weakly, so
+// a replaced setting is collected instead of listening forever.
+const listening = new Set<WeakRef<Setting<unknown>>>();
+let listener: ((event: Event) => void) | null = null;
+
+function listen(setting: Setting<unknown>): void {
+  listening.add(new WeakRef(setting));
+  if (listener || typeof globalThis.addEventListener !== "function") return;
+  listener = (event) => {
+    const { key, newValue, storageArea } = event as StorageEvent;
+    // A tab's own session storage never changes under another tab.
+    if (storageArea !== globalThis.localStorage) return;
+    for (const ref of listening) {
+      const live = ref.deref();
+      if (live) Setting.sync(live, key, newValue);
+      else listening.delete(ref);
+    }
+  };
+  globalThis.addEventListener("storage", listener);
+}
+
 /**
  * One saved setting. `value` is the stored value when it is valid, else
  * `fallback`. When storage is blocked or full, `set` still changes `value`
  * for the rest of the visit. It lives in local storage, shared by every tab,
- * unless `storage` is `"session"`, which keeps it for one tab.
+ * unless `storage` is `"session"`, which keeps it for one tab. A change
+ * another tab makes to a local setting updates `value` and then calls
+ * `onExternalChange`.
  */
 export class Setting<T> {
   #key: string;
   #fallback: T;
   #codec: SettingCodec<T>;
   #area: StorageArea;
+  #onExternalChange: (() => void) | undefined;
   #value = $state.raw() as T;
 
   constructor(
     key: string,
     fallback: T,
     codec: SettingCodec<T>,
-    options: { storage?: StorageArea } = {},
+    options: { storage?: StorageArea; onExternalChange?: () => void } = {},
   ) {
     this.#key = key;
     this.#fallback = fallback;
     this.#codec = codec;
     this.#area = options.storage ?? "local";
-    this.#value = this.#read();
+    this.#onExternalChange = options.onExternalChange;
+    this.#value = this.#parse(readStored(this.#key, this.#area));
+    if (this.#area === "local") listen(this as Setting<unknown>);
   }
 
-  #read(): T {
-    const text = readStored(this.#key, this.#area);
+  #parse(text: string | null): T {
     const value = text === null ? undefined : this.#codec.parse(text);
     return value === undefined ? this.#fallback : value;
+  }
+
+  /** Takes another tab's change: `key` is `null` when it cleared storage. */
+  static sync<T>(setting: Setting<T>, key: string | null, text: string | null): void {
+    if (key !== null && key !== setting.#key) return;
+    setting.#value = setting.#parse(key === null ? null : text);
+    setting.#onExternalChange?.();
   }
 
   get value(): T {

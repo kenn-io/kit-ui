@@ -177,9 +177,13 @@ const nameCodec: SettingCodec<string | null> = { parse: (text) => text || undefi
 
 function savedSettings(key: string) {
   return {
-    mode: new Setting<ThemeMode>(key, "system", modeCodec),
-    highContrast: new Setting(`${key}-high-contrast`, false, flagCodec),
-    name: new Setting<string | null>(`${key}-name`, null, nameCodec),
+    mode: new Setting<ThemeMode>(key, "system", modeCodec, { onExternalChange: resolveDark }),
+    highContrast: new Setting(`${key}-high-contrast`, false, flagCodec, {
+      onExternalChange: applyClasses,
+    }),
+    name: new Setting<string | null>(`${key}-name`, null, nameCodec, {
+      onExternalChange: applyClasses,
+    }),
   };
 }
 

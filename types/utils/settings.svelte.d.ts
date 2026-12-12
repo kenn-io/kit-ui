@@ -16,13 +16,18 @@ export declare function jsonCodec<T>(valid: (value: unknown) => value is T): Set
  * One saved setting. `value` is the stored value when it is valid, else
  * `fallback`. When storage is blocked or full, `set` still changes `value`
  * for the rest of the visit. It lives in local storage, shared by every tab,
- * unless `storage` is `"session"`, which keeps it for one tab.
+ * unless `storage` is `"session"`, which keeps it for one tab. A change
+ * another tab makes to a local setting updates `value` and then calls
+ * `onExternalChange`.
  */
 export declare class Setting<T> {
     #private;
     constructor(key: string, fallback: T, codec: SettingCodec<T>, options?: {
         storage?: StorageArea;
+        onExternalChange?: () => void;
     });
+    /** Takes another tab's change: `key` is `null` when it cleared storage. */
+    static sync<T>(setting: Setting<T>, key: string | null, text: string | null): void;
     get value(): T;
     /** Returns whether storage kept the value. */
     set(value: T): boolean;

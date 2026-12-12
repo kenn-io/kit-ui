@@ -420,6 +420,26 @@ test("initTheme, setHighContrast, and setThemeName run inside an effect without 
   await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
 });
 
+test("another tab's theme choices change this tab's appearance", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme", "light"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  const other = await context.newPage();
+  await gotoPage(other, "chip");
+  await other.evaluate(() => {
+    localStorage.setItem("kit-ui-theme", "dark");
+    localStorage.setItem("kit-ui-theme-high-contrast", "true");
+    localStorage.setItem("kit-ui-theme-name", "harbor");
+  });
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  await other.evaluate(() => localStorage.clear());
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).not.toHaveAttribute("data-kit-theme", "harbor");
+  await other.close();
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));

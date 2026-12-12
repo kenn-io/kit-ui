@@ -145,3 +145,92 @@ test("blocked session storage keeps a per-tab choice for the visit", () => {
   expect(setting.value).toBe("large");
   expect(values.has("size")).toBe(false);
 });
+
+function otherTab(key: string | null, newValue: string | null) {
+  const event = new Event("storage");
+  Object.assign(event, { key, newValue, storageArea: globalThis.localStorage });
+  globalThis.dispatchEvent(event);
+}
+
+test("a change in another tab updates the value and tells the owner", () => {
+  const seen: Size[] = [];
+  const setting = new Setting<Size>("size", "small", jsonCodec(isSize), {
+    onExternalChange: () => seen.push(setting.value),
+  });
+  values.set("size", '"large"');
+  otherTab("size", '"large"');
+  expect(setting.value).toBe("large");
+  values.set("size", '"huge"');
+  otherTab("size", '"huge"');
+  expect(setting.value).toBe("small");
+  expect(seen).toEqual(["large", "small"]);
+});
+
+test("another tab's change to a different key or to session storage is ignored", () => {
+  const setting = open();
+  setting.set("large");
+  values.set("size", '"small"');
+  otherTab("other", "x");
+  const event = new Event("storage");
+  Object.assign(event, { key: "size", newValue: '"small"', storageArea: {} });
+  globalThis.dispatchEvent(event);
+  expect(setting.value).toBe("large");
+});
+
+test("clearing storage in another tab returns every setting to its default", () => {
+  const a = open();
+  const b = new Setting<Size>("size-b", "large", jsonCodec(isSize));
+  a.set("large");
+  b.set("small");
+  values.clear();
+  otherTab(null, null);
+  expect(a.value).toBe("small");
+  expect(b.value).toBe("large");
+});
+
+test("a per-tab setting ignores other tabs", () => {
+  const tab = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => tab.get(key) ?? null,
+      removeItem: (key: string) => tab.delete(key),
+      setItem: (key: string, value: string) => tab.set(key, value),
+    },
+  });
+  const setting = new Setting<Size>("size", "small", jsonCodec(isSize), { storage: "session" });
+  values.set("size", '"large"');
+  otherTab("size", '"large"');
+  expect(setting.value).toBe("small");
+});
+
+test("a blocked-storage choice survives events for other keys", () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  install({ getItem: blocked, setItem: blocked, removeItem: blocked });
+  const setting = open();
+  setting.set("large");
+  const event = new Event("storage");
+  Object.assign(event, { key: "other", newValue: "x", storageArea: globalThis.localStorage });
+  globalThis.dispatchEvent(event);
+  expect(setting.value).toBe("large");
+});
+
+test("a replaced setting can be collected while the listener stays shared", async () => {
+  let adds = 0;
+  const add = globalThis.addEventListener.bind(globalThis);
+  globalThis.addEventListener = ((...args: Parameters<typeof add>) => {
+    if (args[0] === "storage") adds++;
+    return add(...args);
+  }) as typeof add;
+  try {
+    for (let i = 0; i < 50; i++) open();
+    expect(adds).toBeLessThanOrEqual(1);
+    Bun.gc(true);
+    await Promise.resolve();
+    otherTab("size", '"large"');
+  } finally {
+    globalThis.addEventListener = add;
+  }
+});
