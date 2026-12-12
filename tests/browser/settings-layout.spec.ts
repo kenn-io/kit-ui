@@ -66,11 +66,6 @@ test.describe("categories across the top", () => {
       const navBox = (await nav.boundingBox())!;
       const panelBox = (await panel.boundingBox())!;
       expect(navBox.y + navBox.height).toBeLessThanOrEqual(panelBox.y);
-      // One row: every pill shares the first pill's top edge.
-      const tops = await items.evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().top),
-      );
-      expect(new Set(tops.map(Math.round)).size).toBe(1);
 
       const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
       const track = await resolvedStyle(page, "background-color", "var(--bg-inset)");
@@ -129,33 +124,83 @@ test.describe("categories across the top", () => {
     ).toBeLessThan(2);
   });
 
-  test("scrolls the row on a phone without masking its edges", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
-    await expect(sidebar).toHaveCSS("mask-image", "none");
-  });
+  for (const [name, width, wrapped] of [
+    ["fit", 1280, false],
+    ["don't fit", 390, true],
+  ] as const) {
+    test(`wraps pills only when they ${name} in the row`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const layout = top(page);
+      await layout.scrollIntoViewIfNeeded();
+      const sidebar = layout.locator(".kit-settings__sidebar");
+      const items = layout.locator(".kit-settings__nav-item");
+      await expect(items).toHaveCount(4);
 
-  test("brings a selected pill hidden past the phone row's edge into view", async ({ page }) => {
+      const tops = await items.evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().top)),
+      );
+      expect(new Set(tops).size > 1).toBe(wrapped);
+      if (wrapped) {
+        const title = (await layout.locator(".kit-settings__title").boundingBox())!;
+        const track = (await layout.locator(".kit-settings__nav").boundingBox())!;
+        const row = (await sidebar.boundingBox())!;
+        // The track takes its own line and the row's full width, rather than
+        // a sliver beside the title.
+        expect(track.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+        expect(track.width).toBeGreaterThan(row.width * 0.8);
+        // The track pads each pill 4px from its edges, as far as wrapped rows
+        // sit from each other: the first pill must not hug the corner.
+        const boxes = await items.evaluateAll((els) =>
+          els.map((el) => {
+            const { top, bottom, left } = el.getBoundingClientRect();
+            return { top, bottom, left };
+          }),
+        );
+        const rowGap = boxes.find((box) => box.top > boxes[0]!.top)!.top - boxes[0]!.bottom;
+        expect(rowGap).toBeCloseTo(4, 0);
+        expect(boxes[0]!.top - track.y).toBeCloseTo(4, 0);
+        expect(track.y + track.height - boxes.at(-1)!.bottom).toBeCloseTo(4, 0);
+        expect(Math.min(...boxes.map((box) => box.left)) - track.x).toBeCloseTo(4, 0);
+      }
+      // Wrapping never scrolls the row sideways.
+      expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+        0,
+      );
+    });
+  }
+
+  test("wraps unbroken text wider than the row inside its pill and the title", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    const last = layout.locator(".kit-settings__nav-item").last();
-    await sidebar.evaluate((el) => (el.scrollLeft = 0));
-    // Select it without Playwright scrolling it into view first.
-    await last.evaluate((el: HTMLButtonElement) => el.click());
-    await expect(last).toHaveAttribute("aria-current", "true");
-    await expect
-      .poll(async () => {
-        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
-        return row && pill ? pill.x + pill.width <= row.x + row.width + 1 : false;
-      })
-      .toBe(true);
+    const unbroken = "AuthenticationAndAuthorizationPreferencesManagement";
+
+    await test.step("a label", async () => {
+      const nav = layout.locator(".kit-settings__nav");
+      const first = layout.locator(".kit-settings__nav-item").first();
+      const oneLine = (await layout.locator(".kit-settings__nav-item").nth(1).boundingBox())!
+        .height;
+      await first.locator(".kit-settings__nav-label").evaluate((el, text) => {
+        el.setAttribute("data-label", text);
+        el.firstChild!.textContent = text;
+      }, unbroken);
+      const navBox = (await nav.boundingBox())!;
+      const pillBox = (await first.boundingBox())!;
+      expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+      expect(pillBox.height).toBeGreaterThan(oneLine * 1.5);
+    });
+
+    await test.step("the title", async () => {
+      const title = layout.locator(".kit-settings__title");
+      const oneLine = (await title.boundingBox())!.height;
+      await title.evaluate((el, text) => (el.textContent = text), `${unbroken}Settings`);
+      const sidebarBox = (await layout.locator(".kit-settings__sidebar").boundingBox())!;
+      const titleBox = (await title.boundingBox())!;
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
+      expect(titleBox.height).toBeGreaterThan(oneLine * 1.5);
+    });
   });
 
   test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
@@ -211,4 +256,55 @@ test.describe("categories across the top", () => {
       await expect(left.locator(".kit-settings__nav-label[data-label]")).toHaveCount(0);
     });
   }
+
+  // A host short enough that the row's half-height cap hides the second line.
+  const shortHost = async (page: import("@playwright/test").Page) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const hostHeight = await layout.evaluate((el) => {
+      const parent = el.parentElement as HTMLElement;
+      parent.style.height = "120px";
+      return parent.getBoundingClientRect().height;
+    });
+    // Keep hover from forcing the scrollbar visible.
+    await page.mouse.move(0, 0);
+    return {
+      layout,
+      hostHeight,
+      sidebar: layout.locator(".kit-settings__sidebar"),
+    };
+  };
+
+  test("caps a wrapped row at half a short host and shows its scrollbar", async ({ page }) => {
+    const { layout, hostHeight, sidebar } = await shortHost(page);
+    // The row takes at most half the host, so the panel keeps the rest, and
+    // the pills past the cap scroll inside the row behind a visible scrollbar.
+    expect((await sidebar.boundingBox())!.height).toBeLessThanOrEqual(hostHeight / 2 + 1);
+    expect(await sidebar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await expect(layout.locator('.kit-settings__sidebar [data-kit-scrollbar="y"]')).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+  });
+
+  test("scrolls a selected pill hidden past the capped row into view", async ({ page }) => {
+    const { layout, sidebar } = await shortHost(page);
+    const last = layout.locator(".kit-settings__nav-item").last();
+    // Select the hidden pill without Playwright scrolling it into view first.
+    await sidebar.evaluate((el) => (el.scrollTop = 0));
+    const hidden = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+    expect(hidden[1]!.y + hidden[1]!.height).toBeGreaterThan(hidden[0]!.y + hidden[0]!.height);
+    await last.evaluate((el: HTMLButtonElement) => el.click());
+    await expect(last).toHaveAttribute("aria-current", "true");
+    await expect
+      .poll(async () => {
+        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+        return row && pill
+          ? pill.y >= row.y - 1 && pill.y + pill.height <= row.y + row.height + 1
+          : false;
+      })
+      .toBe(true);
+  });
 });

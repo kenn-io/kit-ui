@@ -77,9 +77,10 @@
 
   let contentEl = $state<HTMLDivElement>();
 
-  // Across the top, the row can scroll sideways; bring the selected pill into
-  // view when it changes, including a category opened by a link. Only the row
-  // scrolls, so the page stays where it is.
+  // Across the top, the row scrolls inside itself once the wrapped pills pass
+  // half the host; bring the selected pill into view when it changes,
+  // including a category opened by a link. Only the row scrolls, so the page
+  // stays where it is.
   function revealWhenActive(isActive: boolean) {
     return (button: HTMLButtonElement) => {
       if (!isActive || categoriesPlacement !== "top") return;
@@ -87,17 +88,23 @@
       if (!row) return;
       const pill = button.getBoundingClientRect();
       const box = row.getBoundingClientRect();
-      if (pill.left < box.left) {
-        row.scrollLeft -= box.left - pill.left;
-      } else if (pill.right > box.right) {
-        row.scrollLeft += pill.right - box.right;
+      if (pill.top < box.top) {
+        row.scrollTop -= box.top - pill.top;
+      } else if (pill.bottom > box.bottom) {
+        row.scrollTop += pill.bottom - box.bottom;
       }
     };
   }
 </script>
 
 <div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
-  <aside class="kit-settings__sidebar" {@attach overlayScrollbars({ axis: "both" })}>
+  <aside
+    class="kit-settings__sidebar"
+    {@attach overlayScrollbars({
+      axis: "both",
+      visibility: categoriesPlacement === "top" ? "always" : "auto",
+    })}
+  >
     {#if title}
       <h2 class="kit-settings__title">{title}</h2>
     {/if}
@@ -366,9 +373,18 @@
 
   /* Categories across the top, at every width: the strip with the categories
    * as the top bar's tab pills — a filled pill for the selected one inside a
-   * darker track, with edges lined up with the panel and footer. */
+   * darker track, with edges lined up with the panel and footer. Pills that
+   * don't fit wrap onto the next line; past half the host the strip scrolls
+   * inside itself so the panel keeps the rest. */
   .kit-settings--top .kit-settings__sidebar {
+    flex-wrap: wrap;
     padding-inline: var(--space-6);
+    overflow-y: auto;
+    max-height: 50%;
+  }
+
+  .kit-settings--top .kit-settings__title {
+    overflow-wrap: anywhere;
   }
 
   .kit-settings--top .kit-settings__panel {
@@ -377,8 +393,10 @@
   }
 
   .kit-settings--top .kit-settings__nav {
-    gap: 2px;
-    padding: 2px;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 4px 2px;
+    padding: 4px;
     background: var(--bg-inset);
     border-radius: var(--radius-md);
   }
@@ -389,6 +407,8 @@
     border-radius: calc(var(--radius-md) - 2px);
     font-size: var(--font-size-md);
     line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
     transition:
       background var(--transition-fast) var(--transition-ease, ease),
       color var(--transition-fast) var(--transition-ease, ease);
