@@ -774,7 +774,7 @@ them against your own surfaces where contrast matters.
 
 ## Drafts
 
-`Drafts` keeps unsent strings per item in local storage. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. A failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text.
+`Drafts` keeps unsent strings per item in local storage by default, with session storage as an option. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. A failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text.
 
 For forms with multiple fields, use a separate key for each field, built with `draftKey(item, field)`. Whitespace is preserved; check `trim()` before sending if needed. By default, tabs use last-writer-wins on each keystroke, and other tabs see the new text on their next read. Pass `{ storage: "session" }` to keep drafts in the current tab through reloads until it closes. A duplicated tab starts with a copy and keeps its own edits. If storage is blocked, drafts last only for the current page. Never store passwords, tokens, or keys.
 
