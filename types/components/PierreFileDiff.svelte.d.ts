@@ -49,6 +49,7 @@ interface Props {
     loadingLabel?: string | undefined;
     emptyLabel?: string | undefined;
     contextErrorPrefix?: string | undefined;
+    retryLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
     /** Extension snippets around the diff surface. */

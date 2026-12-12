@@ -79,7 +79,11 @@
 
   async function loadFileContext(): Promise<{ oldText: string; newText: string }> {
     loadCalls += 1;
-    if (shouldFail || (failFirstLoadOnly && loadCalls === 1)) {
+    if (shouldFail) {
+      shouldFail = false;
+      throw new Error("context fetch failed");
+    }
+    if (failFirstLoadOnly && loadCalls === 1) {
       throw new Error("context fetch failed");
     }
     const commit = identity;

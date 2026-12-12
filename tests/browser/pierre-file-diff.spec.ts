@@ -147,12 +147,15 @@ test.describe("PierreFileDiff component", () => {
     await expect(container).toContainText("// commit-b-line-1");
     await expect(container).not.toContainText("// commit-a-line-1");
 
-    // Context loading failures are announced via role="alert".
+    // Context loading failures are announced via role="alert" and Retry replays the expansion.
     await page.getByRole("button", { name: "Switch to failing commit" }).click();
     await container.locator("[data-expand-button]").first().click();
     const alert = fixture.getByRole("alert");
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("context fetch failed");
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(container).toContainText("// commit-err-line-1");
   });
 
   test("renders available patch after background syntax-context failure and retries on activation", async ({
