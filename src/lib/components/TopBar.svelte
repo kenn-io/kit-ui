@@ -329,6 +329,14 @@
     min-width: 0;
   }
 
+  /* The collapsed dropdown shrinks with its slot and ellipsizes; with
+   * SelectDropdown's 150px floor it would paint over the search and right
+   * regions and take their taps. Its automatic minimum keeps the chevron,
+   * so the dropdown stays visible and tappable in the tightest bar. */
+  .kit-top-bar__nav :global(.kit-top-bar__nav-select) {
+    min-width: auto;
+  }
+
   /* "Centered" means centered in the free space between the reserved
    * regions: the nav takes all remaining width and centers its content.
    * (Competing auto margins would split the space unevenly instead.) */
