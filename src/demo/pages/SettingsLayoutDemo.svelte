@@ -57,6 +57,91 @@
   let reduceMotion = $state(false);
 </script>
 
+{#snippet settingsPanel(id: string)}
+  {#if id === "general"}
+    <SettingsSection title="Profile" description="How you appear to other people on this server.">
+      <label class="row">
+        <span class="row__text">
+          <span class="row__label">Display name</span>
+          <span class="row__hint">Shown next to your activity.</span>
+        </span>
+        <input class="row__input" type="text" bind:value={displayName} />
+      </label>
+    </SettingsSection>
+  {:else if id === "notifications"}
+    <SettingsSection title="Notifications" description="Desktop alert behavior.">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Desktop notifications</span>
+        </span>
+        <Toggle checked ariaLabel="Desktop notifications" />
+      </div>
+    </SettingsSection>
+  {:else if id === "sync"}
+    <SettingsSection title="Sync" description="Background refresh behavior.">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Auto-sync</span>
+          <span class="row__hint">Poll providers every few minutes.</span>
+        </span>
+        <Toggle bind:checked={autoSync} ariaLabel="Auto-sync" />
+      </div>
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Hide bot activity</span>
+          <span class="row__hint">Filter [bot] authors from feeds.</span>
+        </span>
+        <Toggle bind:checked={hideBots} ariaLabel="Hide bot activity" />
+      </div>
+    </SettingsSection>
+  {:else if id === "appearance"}
+    <SettingsSection title="Theme" description="Colors follow the kit-ui theme tokens.">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Color scheme</span>
+        </span>
+        <SegmentedControl
+          options={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+          value={theme}
+          onchange={(value) => (theme = value)}
+          ariaLabel="Color scheme"
+        />
+      </div>
+    </SettingsSection>
+    <SettingsSection title="Density">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Compact lists</span>
+          <span class="row__hint">Tighter rows in tables and feeds.</span>
+        </span>
+        <Toggle bind:checked={compactLists} ariaLabel="Compact lists" />
+      </div>
+    </SettingsSection>
+    <SettingsSection title="Layout" description="Where panels sit in the window.">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Wide content</span>
+          <span class="row__hint">Let tables use the full window width.</span>
+        </span>
+        <Toggle bind:checked={wideContent} ariaLabel="Wide content" />
+      </div>
+    </SettingsSection>
+    <SettingsSection title="Motion" description="How the interface animates.">
+      <div class="row">
+        <span class="row__text">
+          <span class="row__label">Reduce motion</span>
+          <span class="row__hint">Replace slides with fades.</span>
+        </span>
+        <Toggle bind:checked={reduceMotion} ariaLabel="Reduce motion" />
+      </div>
+    </SettingsSection>
+  {/if}
+{/snippet}
+
 <DemoSection
   title="Categorized settings panel"
   description="Sidebar of categories on the left, scrollable SettingsSections on the right, optional pinned footer. Categories can carry a group (heading rendered between runs), an icon, and a summary line; the sidebarHeader snippet hosts app chrome like a settings search. bind:active tracks the selected category; the panel snippet receives its id. Below 760px the sidebar collapses to a top strip (labels only)."
@@ -84,98 +169,11 @@
 </SettingsLayout>`}
 >
   <div class="settings-host">
-    <SettingsLayout categories={visibleCategories} bind:active>
+    <SettingsLayout categories={visibleCategories} bind:active panel={settingsPanel}>
       {#snippet sidebarHeader()}
         <SearchInput bind:value={query} size="sm" block placeholder="Search settings…" />
         {#if visibleCategories.length === 0}
           <p class="empty-nav">No matching settings</p>
-        {/if}
-      {/snippet}
-      {#snippet panel(id)}
-        {#if id === "general"}
-          <SettingsSection
-            title="Profile"
-            description="How you appear to other people on this server."
-          >
-            <label class="row">
-              <span class="row__text">
-                <span class="row__label">Display name</span>
-                <span class="row__hint">Shown next to your activity.</span>
-              </span>
-              <input class="row__input" type="text" bind:value={displayName} />
-            </label>
-          </SettingsSection>
-        {:else if id === "notifications"}
-          <SettingsSection title="Notifications" description="Desktop alert behavior.">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Desktop notifications</span>
-              </span>
-              <Toggle checked ariaLabel="Desktop notifications" />
-            </div>
-          </SettingsSection>
-        {:else if id === "sync"}
-          <SettingsSection title="Sync" description="Background refresh behavior.">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Auto-sync</span>
-                <span class="row__hint">Poll providers every few minutes.</span>
-              </span>
-              <Toggle bind:checked={autoSync} ariaLabel="Auto-sync" />
-            </div>
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Hide bot activity</span>
-                <span class="row__hint">Filter [bot] authors from feeds.</span>
-              </span>
-              <Toggle bind:checked={hideBots} ariaLabel="Hide bot activity" />
-            </div>
-          </SettingsSection>
-        {:else if id === "appearance"}
-          <SettingsSection title="Theme" description="Colors follow the kit-ui theme tokens.">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Color scheme</span>
-              </span>
-              <SegmentedControl
-                options={[
-                  { value: "system", label: "System" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
-                value={theme}
-                onchange={(value) => (theme = value)}
-                ariaLabel="Color scheme"
-              />
-            </div>
-          </SettingsSection>
-          <SettingsSection title="Density">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Compact lists</span>
-                <span class="row__hint">Tighter rows in tables and feeds.</span>
-              </span>
-              <Toggle bind:checked={compactLists} ariaLabel="Compact lists" />
-            </div>
-          </SettingsSection>
-          <SettingsSection title="Layout" description="Where panels sit in the window.">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Wide content</span>
-                <span class="row__hint">Let tables use the full window width.</span>
-              </span>
-              <Toggle bind:checked={wideContent} ariaLabel="Wide content" />
-            </div>
-          </SettingsSection>
-          <SettingsSection title="Motion" description="How the interface animates.">
-            <div class="row">
-              <span class="row__text">
-                <span class="row__label">Reduce motion</span>
-                <span class="row__hint">Replace slides with fades.</span>
-              </span>
-              <Toggle bind:checked={reduceMotion} ariaLabel="Reduce motion" />
-            </div>
-          </SettingsSection>
         {/if}
       {/snippet}
       {#snippet footer()}
@@ -201,21 +199,12 @@
 </SettingsLayout>`}
 >
   <div class="settings-host">
-    <SettingsLayout {categories} bind:active={topActive} categoriesPlacement="top">
-      {#snippet panel(id)}
-        <SettingsSection
-          title={categories.find((c) => c.id === id)?.label ?? id}
-          description="The open category's panel sits below the pills."
-        >
-          <div class="row">
-            <span class="row__text">
-              <span class="row__label">Auto-sync</span>
-              <span class="row__hint">Poll providers every few minutes.</span>
-            </span>
-            <Toggle bind:checked={autoSync} ariaLabel="Auto-sync" />
-          </div>
-        </SettingsSection>
-      {/snippet}
+    <SettingsLayout
+      {categories}
+      bind:active={topActive}
+      categoriesPlacement="top"
+      panel={settingsPanel}
+    >
       {#snippet footer()}
         <Button
           label="Save changes"

@@ -109,7 +109,9 @@
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
             {/if}
             <span class="kit-settings__nav-text">
-              <span class="kit-settings__nav-label" data-label={category.label}
+              <span
+                class="kit-settings__nav-label"
+                data-label={categoriesPlacement === "top" ? category.label : undefined}
                 >{category.label}</span
               >
               {#if category.summary}
@@ -144,27 +146,31 @@
 <style>
   .kit-settings {
     display: flex;
+    flex-direction: column;
     flex: 1;
     min-height: 0;
     width: 100%;
     background: var(--bg-primary);
   }
 
+  /* The base layout is the strip: categories in a row above the content. */
   .kit-settings__sidebar {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
+    align-items: center;
     gap: var(--space-5);
-    width: 200px;
+    width: 100%;
     flex-shrink: 0;
-    padding: var(--space-6) var(--space-4);
+    padding: var(--space-4) var(--space-5);
     background: var(--bg-surface);
-    border-right: 1px solid var(--border-default);
-    overflow-y: auto;
+    border-bottom: 1px solid var(--border-default);
+    overflow-y: visible;
+    overflow-x: auto;
   }
 
   .kit-settings__title {
     margin: 0;
-    padding: 0 var(--space-4);
+    padding: 0;
     color: var(--text-primary);
     font-size: var(--font-size-lg);
     font-weight: 650;
@@ -178,8 +184,16 @@
 
   .kit-settings__nav {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     gap: var(--space-2);
+  }
+
+  /* The strip keeps only the labels: group headings, icons and per-item
+   * summaries don't fit a single scrolling row. */
+  .kit-settings__group-title,
+  .kit-settings__nav-icon,
+  .kit-settings__nav-summary {
+    display: none;
   }
 
   .kit-settings__group-title {
@@ -214,7 +228,6 @@
 
   /* One label line tall, so the icon centers on the label, not the summary. */
   .kit-settings__nav-icon {
-    display: flex;
     flex: none;
     align-items: center;
     height: 1lh;
@@ -294,69 +307,58 @@
     border-top: 1px solid var(--border-default);
   }
 
-  /* Narrow: sidebar collapses to a top strip with horizontal categories. */
-  @media (max-width: 760px) {
-    .kit-settings {
+  /* Wide, left placement: the strip becomes a list beside the content. */
+  @media not all and (max-width: 760px) {
+    .kit-settings:not(.kit-settings--top) {
+      flex-direction: row;
+    }
+
+    .kit-settings:not(.kit-settings--top) .kit-settings__sidebar {
+      flex-direction: column;
+      align-items: normal;
+      width: 200px;
+      padding: var(--space-6) var(--space-4);
+      border-bottom: 0;
+      border-right: 1px solid var(--border-default);
+      overflow-x: visible;
+      overflow-y: auto;
+    }
+
+    .kit-settings:not(.kit-settings--top) .kit-settings__title {
+      padding: 0 var(--space-4);
+    }
+
+    .kit-settings:not(.kit-settings--top) .kit-settings__nav {
       flex-direction: column;
     }
 
-    .kit-settings__sidebar {
-      flex-direction: row;
-      align-items: center;
-      width: 100%;
-      padding: var(--space-4) var(--space-5);
-      border-right: 0;
-      border-bottom: 1px solid var(--border-default);
-      overflow-y: visible;
-      overflow-x: auto;
+    .kit-settings:not(.kit-settings--top) .kit-settings__group-title {
+      display: block;
     }
 
-    .kit-settings__title {
-      padding: 0;
+    .kit-settings:not(.kit-settings--top) .kit-settings__nav-icon {
+      display: flex;
     }
 
-    .kit-settings__nav {
-      flex-direction: row;
-    }
-
-    /* The horizontal strip keeps only the labels: group headings, icons and
-     * per-item summaries don't fit a single scrolling row. */
-    .kit-settings__group-title,
-    .kit-settings__nav-icon,
-    .kit-settings__nav-summary {
-      display: none;
+    .kit-settings:not(.kit-settings--top) .kit-settings__nav-summary {
+      display: block;
     }
   }
-  /* Categories across the top, at every width: the narrow strip above, with
-   * the categories as the top bar's tab pills — a filled pill for the
-   * selected one inside a darker track. */
-  .kit-settings--top {
-    flex-direction: column;
-  }
 
+  /* Categories across the top, at every width: the strip with the categories
+   * as the top bar's tab pills — a filled pill for the selected one inside a
+   * darker track. Edges line up with the panel and footer, and a fade at
+   * either end of the row shows that more categories scroll in. */
   .kit-settings--top .kit-settings__sidebar {
-    flex-direction: row;
-    align-items: center;
-    width: 100%;
-    padding: var(--space-4) var(--space-5);
-    border-right: 0;
-    border-bottom: 1px solid var(--border-default);
-    overflow-y: visible;
-    overflow-x: auto;
+    padding-inline: var(--space-6);
   }
 
-  .kit-settings--top .kit-settings__title {
-    padding: 0;
-  }
-
-  .kit-settings--top .kit-settings__group-title,
-  .kit-settings--top .kit-settings__nav-icon,
-  .kit-settings--top .kit-settings__nav-summary {
-    display: none;
+  .kit-settings--top .kit-settings__panel {
+    max-width: none;
+    margin: 0;
   }
 
   .kit-settings--top .kit-settings__nav {
-    flex-direction: row;
     gap: 2px;
     padding: 2px;
     background: var(--bg-inset);
@@ -381,6 +383,11 @@
     box-shadow: var(--shadow-raised, var(--selected-strong-edge));
   }
 
+  /* Inside the pill, so the ring never reaches the neighboring one. */
+  .kit-settings--top .kit-settings__nav-item:focus-visible {
+    outline-offset: -2px;
+  }
+
   /* A hidden copy at the selected weight reserves the pill's width, so no
    * pill moves when the selection changes. */
   .kit-settings--top .kit-settings__nav-label {
@@ -398,6 +405,51 @@
     font-weight: var(--selected-strong-weight);
     user-select: none;
     pointer-events: none;
+  }
+
+  @property --kit-settings-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @property --kit-settings-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+
+  @keyframes kit-settings-fade-start {
+    to {
+      --kit-settings-fade-start: var(--space-6);
+    }
+  }
+
+  @keyframes kit-settings-fade-end {
+    from {
+      --kit-settings-fade-end: var(--space-6);
+    }
+  }
+
+  /* The fades follow the scroll position: none at an end, full away from it,
+   * and none at all when the row fits. */
+  @supports (animation-timeline: scroll()) {
+    .kit-settings--top .kit-settings__sidebar {
+      animation:
+        kit-settings-fade-start linear both,
+        kit-settings-fade-end linear both;
+      animation-timeline: scroll(self inline), scroll(self inline);
+      animation-range:
+        0 var(--space-6),
+        calc(100% - var(--space-6)) 100%;
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--kit-settings-fade-start),
+        #000 calc(100% - var(--kit-settings-fade-end)),
+        transparent
+      );
+    }
   }
 
   /* Normalized keyboard focus (gyp8): one ring token, :focus-visible only. */

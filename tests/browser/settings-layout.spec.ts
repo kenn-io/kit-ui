@@ -94,20 +94,122 @@ test.describe("categories across the top", () => {
     await page.keyboard.press("Enter");
     await expect(items.nth(2)).toHaveAttribute("aria-current", "true");
     await expect(items.first()).not.toHaveAttribute("aria-current", "true");
-    await expect(layout.locator(".kit-settings__panel")).toContainText("Appearance");
+    await expect(layout.locator(".kit-settings__panel")).toContainText("Color scheme");
     await items.nth(2).hover();
     await expect(items.nth(2)).toHaveCSS("background-color", fill);
   });
 
-  test("leaves the default layout as the left list", async ({ page }) => {
+  test("lines the title, panel card, and footer up on both edges", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoPage(page, "settings-layout");
-    const left = page.locator(".kit-settings:not(.kit-settings--top)").first();
-    const sidebar = left.locator(".kit-settings__sidebar");
-    const panel = left.locator(".kit-settings__panel");
-    const sidebarBox = (await sidebar.boundingBox())!;
-    const panelBox = (await panel.boundingBox())!;
-    expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(panelBox.x);
-    await expect(left.locator(".kit-settings__group-title").first()).toBeVisible();
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const left = async (selector: string) =>
+      (await layout.locator(selector).first().boundingBox())!.x;
+    const right = async (selector: string) => {
+      const box = (await layout.locator(selector).first().boundingBox())!;
+      return box.x + box.width;
+    };
+    const title = layout.locator(".kit-settings__title");
+    const nav = layout.locator(".kit-settings__nav");
+    expect(
+      Math.abs((await left(".kit-settings__title")) - (await left(".kit-settings-section"))),
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(
+        (await right(".kit-settings-section")) - (await right(".kit-settings__footer button")),
+      ),
+    ).toBeLessThan(1);
+    // The title sits inline, before the pills.
+    const titleBox = (await title.boundingBox())!;
+    const navBox = (await nav.boundingBox())!;
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(navBox.x);
+    expect(
+      Math.abs(titleBox.y + titleBox.height / 2 - (navBox.y + navBox.height / 2)),
+    ).toBeLessThan(2);
   });
+
+  test("fades the end of the row that has more categories on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const fades = () =>
+      sidebar.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [
+          style.getPropertyValue("--kit-settings-fade-start"),
+          style.getPropertyValue("--kit-settings-fade-end"),
+        ].map((v) => parseFloat(v));
+      });
+
+    const overflow = await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeGreaterThan(0);
+    expect(await fades()).toEqual([0, 16]);
+    await sidebar.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await expect.poll(fades).toEqual([16, 0]);
+    await sidebar.evaluate((el) => el.scrollTo({ left: 0 }));
+    await expect.poll(fades).toEqual([0, 16]);
+  });
+
+  test("does not fade a row that fits", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const [start, end] = await sidebar.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        parseFloat(style.getPropertyValue("--kit-settings-fade-start")),
+        parseFloat(style.getPropertyValue("--kit-settings-fade-end")),
+      ];
+    });
+    expect([start, end]).toEqual([0, 0]);
+  });
+
+  test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const items = layout.locator(".kit-settings__nav-item");
+    await items.nth(0).focus();
+    await page.keyboard.press("Tab");
+    await expect(items.nth(1)).toBeFocused();
+    const ring = await items.nth(1).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { style: style.outlineStyle, offset: parseFloat(style.outlineOffset) };
+    });
+    expect(ring.style).not.toBe("none");
+    expect(ring.offset).toBeLessThan(0);
+  });
+
+  for (const [name, width] of [
+    ["desktop", 1280],
+    ["phone", 390],
+  ] as const) {
+    test(`leaves the default layout as it was at ${name} width`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const left = page.locator(".kit-settings:not(.kit-settings--top)").first();
+      const sidebar = left.locator(".kit-settings__sidebar");
+      const panel = left.locator(".kit-settings__panel");
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      const groupTitle = left.locator(".kit-settings__group-title").first();
+      if (width > 760) {
+        expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(panelBox.x);
+        await expect(groupTitle).toBeVisible();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeVisible();
+      } else {
+        expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(panelBox.y);
+        await expect(groupTitle).toBeHidden();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeHidden();
+      }
+      // No pill track, and no hidden width-reserving label copy.
+      await expect(left.locator(".kit-settings__nav-label[data-label]")).toHaveCount(0);
+    });
+  }
 });
