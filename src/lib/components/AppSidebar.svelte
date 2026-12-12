@@ -193,7 +193,11 @@
 
   // Someone's choice to collapse (true) or expand (false); null until they
   // make one, so the width decides.
-  const collapsedSetting = $derived(new Setting<boolean | null>(storageKey, null, choiceCodec));
+  const collapsedSetting = $derived(
+    new Setting<boolean | null>(storageKey, null, choiceCodec, {
+      onExternalChange: () => void rescueFocus(collapsed),
+    }),
+  );
   let collapsedChoice = $derived(hostChoice ?? collapsedSetting.value);
   const collapsed = $derived(collapsedChoice ?? (railWidth && !touch.current));
   // The edge's position while someone drags it; null between drags. The
@@ -221,10 +225,11 @@
     return widthChoice === null && width === defaultWidth ? null : width;
   });
 
-  async function chooseCollapsed(choice: boolean): Promise<void> {
-    // A current view's link leaves the panel when it collapses, so focus on
-    // it would fall to the page; send it to the section link instead. The
-    // edge is disabled in the rail, so focus on it goes to the expand button.
+  // A current view's link leaves the panel when the sidebar collapses, so
+  // focus on it would fall to the page; send it to the section link instead.
+  // The edge is disabled in the rail, so focus on it goes to the expand
+  // button. Call it as the choice changes, from this tab or another.
+  async function rescueFocus(choice: boolean): Promise<void> {
     const active = document.activeElement;
     const next = active?.closest(".kit-app-sidebar__views")
       ? active
@@ -233,13 +238,17 @@
       : choice && active?.matches(".kit-app-sidebar > .kit-split-resize-handle")
         ? active.parentElement?.querySelector<HTMLElement>(".kit-app-sidebar__pin")
         : null;
+    if (!next) return;
+    await tick();
+    if (!active?.isConnected || active.matches(":disabled")) next.focus();
+  }
+
+  async function chooseCollapsed(choice: boolean): Promise<void> {
+    const rescue = rescueFocus(choice);
     collapsedChoice = choice;
     collapsedSetting.set(choice);
     oncollapsedchange?.(choice);
-    if (next) {
-      await tick();
-      if (!active?.isConnected || active.matches(":disabled")) next.focus();
-    }
+    await rescue;
   }
 
   function toggleCollapsed(): Promise<void> {

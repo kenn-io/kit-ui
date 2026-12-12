@@ -1185,6 +1185,38 @@ test("collapsing from a current view's link moves focus to its section", async (
   await expect(sectionLink(page, "Reports")).toBeFocused();
 });
 
+/** Another tab saves its sidebar choice: storage changes and this tab hears it. */
+const otherTabChooses = (page: Page, value: string) =>
+  page.evaluate(
+    ([key, text]: [string, string]) => {
+      const event = new Event("storage");
+      Object.assign(event, { key, newValue: text, storageArea: localStorage });
+      localStorage.setItem(key, text);
+      globalThis.dispatchEvent(event);
+    },
+    [STORAGE_KEY, value] as [string, string],
+  );
+
+test("another tab collapsing from a current view's link moves focus to its section", async ({
+  page,
+}) => {
+  await open(page, "reports/overview", 1440);
+  await nav(page).getByRole("link", { name: "Overview" }).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(sectionLink(page, "Reports")).toBeFocused();
+});
+
+test("another tab collapsing while the edge has focus moves focus to the expand button", async ({
+  page,
+}) => {
+  await open(page, "home", 1440);
+  await edge(page).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
+});
+
 test("the pin still works when storage throws", async ({ page }) => {
   const errors: Error[] = [];
   page.on("pageerror", (error) => errors.push(error));
