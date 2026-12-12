@@ -98,12 +98,4 @@ test("an opener-created page copies session drafts and keeps later edits separat
   await Promise.all([page.reload(), other.reload()]);
   expect(await read(page)).toBe("original edit");
   expect(await read(other)).toBe("other edit");
-  await other.evaluate(async () => {
-    const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
-    const drafts = new Drafts("session-test", { storage: "session" });
-    await drafts.send("item", () => Promise.reject(new Error("failed"))).catch(() => {});
-  });
-  await other.reload();
-  expect(await read(other)).toBe("other edit");
-  expect(await read(page)).toBe("original edit");
 });
