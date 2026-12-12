@@ -348,10 +348,14 @@
   /* Categories across the top, at every width: the strip with the categories
    * as the top bar's tab pills — a filled pill for the selected one inside a
    * darker track, with edges lined up with the panel and footer. Pills that
-   * don't fit wrap onto the next line. */
+   * don't fit wrap onto the next line; past half the host the strip scrolls
+   * inside itself so the panel keeps the rest. */
   .kit-settings--top .kit-settings__sidebar {
+    flex-wrap: wrap;
     padding-inline: var(--space-6);
-    overflow: visible;
+    overflow-x: hidden;
+    overflow-y: auto;
+    max-height: 50%;
   }
 
   .kit-settings--top .kit-settings__panel {
@@ -360,6 +364,7 @@
   }
 
   .kit-settings--top .kit-settings__nav {
+    flex: 1 1 auto;
     flex-wrap: wrap;
     min-width: 0;
     gap: 2px;
@@ -374,6 +379,7 @@
     border-radius: calc(var(--radius-md) - 2px);
     font-size: var(--font-size-md);
     line-height: 1.4;
+    white-space: normal;
     transition:
       background var(--transition-fast) var(--transition-ease, ease),
       color var(--transition-fast) var(--transition-ease, ease);

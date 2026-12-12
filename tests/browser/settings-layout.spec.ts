@@ -164,6 +164,87 @@ test.describe("categories across the top", () => {
     await expect(items.last()).toHaveAttribute("aria-current", "true");
   });
 
+  test("drops the pills below the title and header when they don't fit beside them", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const title = layout.locator(".kit-settings__title");
+    const nav = layout.locator(".kit-settings__nav");
+    const items = layout.locator(".kit-settings__nav-item");
+    await title.evaluate((el) => (el.textContent = "Workspace and account settings"));
+    await layout.locator(".kit-settings__sidebar").evaluate((el) => {
+      const header = document.createElement("div");
+      header.className = "kit-settings__sidebar-header";
+      header.style.width = "220px";
+      header.textContent = "Search settings";
+      el.insertBefore(header, el.querySelector(".kit-settings__nav"));
+    });
+
+    const titleBox = (await title.boundingBox())!;
+    const navBox = (await nav.boundingBox())!;
+    // The track takes its own line and the row's full width, rather than a
+    // sliver beside the title.
+    expect(navBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
+    const sidebarBox = (await layout.locator(".kit-settings__sidebar").boundingBox())!;
+    expect(navBox.width).toBeGreaterThan(sidebarBox.width * 0.8);
+    const tops = await items.evaluateAll((els) =>
+      els.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBeLessThanOrEqual(2);
+  });
+
+  test("wraps a label wider than the row inside its pill", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const nav = layout.locator(".kit-settings__nav");
+    const first = layout.locator(".kit-settings__nav-item").first();
+    await first.locator(".kit-settings__nav-label").evaluate((el) => {
+      const text = "Notifications, security, and privacy preferences";
+      el.setAttribute("data-label", text);
+      el.firstChild!.textContent = text;
+    });
+
+    const navBox = (await nav.boundingBox())!;
+    const pillBox = (await first.boundingBox())!;
+    expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    // The label took more than one line.
+    expect(pillBox.height).toBeGreaterThan(40);
+  });
+
+  test("keeps the panel reachable when the wrapped pills fill a short host", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    await layout.evaluate((el) => {
+      (el.parentElement as HTMLElement).style.height = "300px";
+      const nav = el.querySelector(".kit-settings__nav")!;
+      const item = nav.querySelector(".kit-settings__nav-item")!;
+      for (let i = 0; i < 12; i++) {
+        const copy = item.cloneNode(true) as HTMLElement;
+        copy.removeAttribute("aria-current");
+        copy.classList.remove("kit-settings__nav-item--active");
+        nav.append(copy);
+      }
+    });
+    const scroll = layout.locator(".kit-settings__scroll");
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    expect((await scroll.boundingBox())!.height).toBeGreaterThan(60);
+
+    // The strip scrolls inside itself, and its last pill can be reached.
+    expect(await sidebar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    const last = layout.locator(".kit-settings__nav-item").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+  });
+
   test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
