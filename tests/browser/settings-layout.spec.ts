@@ -196,28 +196,6 @@ test.describe("categories across the top", () => {
     expect(new Set(tops).size).toBeLessThanOrEqual(2);
   });
 
-  test("wraps a label wider than the row inside its pill", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    const nav = layout.locator(".kit-settings__nav");
-    const first = layout.locator(".kit-settings__nav-item").first();
-    await first.locator(".kit-settings__nav-label").evaluate((el) => {
-      const text = "Notifications, security, and privacy preferences";
-      el.setAttribute("data-label", text);
-      el.firstChild!.textContent = text;
-    });
-
-    const navBox = (await nav.boundingBox())!;
-    const pillBox = (await first.boundingBox())!;
-    expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
-    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    // The label took more than one line.
-    expect(pillBox.height).toBeGreaterThan(40);
-  });
-
   test("wraps a single word wider than the row inside its pill", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");

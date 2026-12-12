@@ -75,6 +75,8 @@
     return result;
   });
 
+  let contentEl = $state<HTMLDivElement>();
+
   // Across the top, the row scrolls inside itself once the wrapped pills pass
   // half the host; bring the selected pill into view when it changes,
   // including a category opened by a link. Only the row scrolls, so the page
@@ -93,8 +95,6 @@
       }
     };
   }
-
-  let contentEl = $state<HTMLDivElement>();
 </script>
 
 <div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
