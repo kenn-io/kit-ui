@@ -366,6 +366,23 @@ test("stored mode and high contrast of the wrong shape leave the defaults", asyn
   );
 });
 
+test("initTheme and setThemeMode run inside an effect without looping", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ThemeInitEffect.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-test-effect-theme"))).toBe("dark");
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));

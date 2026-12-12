@@ -1,4 +1,5 @@
-/** How a setting is kept as text in local storage. */
+import { type StorageArea } from "./storage";
+/** How a setting is kept as text in storage. */
 export interface SettingCodec<T> {
     /** The value the stored text holds, or `undefined` when the text is not a valid value. */
     parse: (text: string) => T | undefined;
@@ -14,11 +15,14 @@ export declare function jsonCodec<T>(valid: (value: unknown) => value is T): Set
 /**
  * One saved setting. `value` is the stored value when it is valid, else
  * `fallback`. When storage is blocked or full, `set` still changes `value`
- * for the rest of the visit.
+ * for the rest of the visit. It lives in local storage, shared by every tab,
+ * unless `storage` is `"session"`, which keeps it for one tab.
  */
 export declare class Setting<T> {
     #private;
-    constructor(key: string, fallback: T, codec: SettingCodec<T>);
+    constructor(key: string, fallback: T, codec: SettingCodec<T>, options?: {
+        storage?: StorageArea;
+    });
     get value(): T;
     /** Returns whether storage kept the value. */
     set(value: T): boolean;

@@ -1,6 +1,6 @@
-import { readStored, removeStored, writeStored } from "./storage";
+import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
-/** How a setting is kept as text in local storage. */
+/** How a setting is kept as text in storage. */
 export interface SettingCodec<T> {
   /** The value the stored text holds, or `undefined` when the text is not a valid value. */
   parse: (text: string) => T | undefined;
@@ -30,23 +30,31 @@ export function jsonCodec<T>(valid: (value: unknown) => value is T): SettingCode
 /**
  * One saved setting. `value` is the stored value when it is valid, else
  * `fallback`. When storage is blocked or full, `set` still changes `value`
- * for the rest of the visit.
+ * for the rest of the visit. It lives in local storage, shared by every tab,
+ * unless `storage` is `"session"`, which keeps it for one tab.
  */
 export class Setting<T> {
   #key: string;
   #fallback: T;
   #codec: SettingCodec<T>;
+  #area: StorageArea;
   #value = $state.raw() as T;
 
-  constructor(key: string, fallback: T, codec: SettingCodec<T>) {
+  constructor(
+    key: string,
+    fallback: T,
+    codec: SettingCodec<T>,
+    options: { storage?: StorageArea } = {},
+  ) {
     this.#key = key;
     this.#fallback = fallback;
     this.#codec = codec;
+    this.#area = options.storage ?? "local";
     this.#value = this.#read();
   }
 
   #read(): T {
-    const text = readStored(this.#key);
+    const text = readStored(this.#key, this.#area);
     const value = text === null ? undefined : this.#codec.parse(text);
     return value === undefined ? this.#fallback : value;
   }
@@ -58,12 +66,12 @@ export class Setting<T> {
   /** Returns whether storage kept the value. */
   set(value: T): boolean {
     this.#value = value;
-    return writeStored(this.#key, this.#codec.format?.(value) ?? String(value));
+    return writeStored(this.#key, this.#codec.format?.(value) ?? String(value), this.#area);
   }
 
   /** Returns to `fallback` and removes the stored value. */
   reset(): void {
     this.#value = this.#fallback;
-    removeStored(this.#key);
+    removeStored(this.#key, this.#area);
   }
 }

@@ -7,6 +7,7 @@ Reflect.set(
   Object.assign((value: unknown) => value, { raw: (v: unknown) => v }),
 );
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
 let values: Map<string, string>;
 
 function install(storage: Partial<Storage>) {
@@ -32,6 +33,8 @@ beforeEach(() => {
 afterEach(() => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
+  if (originalSession) Object.defineProperty(globalThis, "sessionStorage", originalSession);
+  else Reflect.deleteProperty(globalThis, "sessionStorage");
 });
 
 const sizes = ["small", "large"] as const;
@@ -97,4 +100,48 @@ test("no storage at all keeps the choice for the visit", () => {
   const setting = open();
   setting.set("large");
   expect(setting.value).toBe("large");
+});
+
+test("a per-tab setting lives in session storage and leaves local storage alone", () => {
+  const tab = new Map<string, string>();
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => tab.get(key) ?? null,
+      removeItem: (key: string) => {
+        tab.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        tab.set(key, value);
+      },
+    },
+  });
+  const tabSetting = () =>
+    new Setting<Size>("size", "small", jsonCodec(isSize), { storage: "session" });
+  values.set("size", '"large"');
+  const setting = tabSetting();
+  expect(setting.value).toBe("small");
+  setting.set("large");
+  setting.set("small");
+  expect(tab.get("size")).toBe('"small"');
+  expect(values.get("size")).toBe('"large"');
+  tab.set("size", '"large"');
+  expect(tabSetting().value).toBe("large");
+  setting.reset();
+  expect(tab.has("size")).toBe(false);
+  expect(values.has("size")).toBe(true);
+});
+
+test("blocked session storage keeps a per-tab choice for the visit", () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  Object.defineProperty(globalThis, "sessionStorage", {
+    configurable: true,
+    value: { getItem: blocked, setItem: blocked, removeItem: blocked },
+  });
+  const setting = new Setting<Size>("size", "small", jsonCodec(isSize), { storage: "session" });
+  setting.set("large");
+  expect(setting.value).toBe("large");
+  expect(values.has("size")).toBe(false);
 });

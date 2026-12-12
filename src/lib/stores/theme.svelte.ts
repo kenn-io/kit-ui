@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import { Setting, type SettingCodec } from "../utils/settings.svelte";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -364,6 +365,12 @@ function releaseHost(): void {
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */
 export function initTheme(options?: ThemeOptions): void {
+  // Untracked, so a caller's effect doesn't depend on the settings this reads
+  // and then replaces, which would rerun it forever.
+  untrack(() => start(options));
+}
+
+function start(options?: ThemeOptions): void {
   saved = savedSettings(options?.storageKey ?? DEFAULT_STORAGE_KEY);
 
   releaseHost();
@@ -422,8 +429,10 @@ export function getThemeMode(): ThemeMode {
 }
 
 export function setThemeMode(next: ThemeMode): void {
-  saved.mode.set(next);
-  resolveDark();
+  untrack(() => {
+    saved.mode.set(next);
+    resolveDark();
+  });
 }
 
 /** The resolved appearance: in system mode this tracks the OS preference. */
