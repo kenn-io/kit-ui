@@ -36,6 +36,22 @@ describe("filterShortcutGroups", () => {
     ]);
   });
 
+  test("matches a key's name as well as its glyph", () => {
+    const shifted: ShortcutGroup[] = [
+      { title: "Messages", items: [{ label: "Previous user prompt", keys: ["⇧", "K"] }] },
+    ];
+    expect(filterShortcutGroups(shifted, "shift")).toEqual(shifted);
+    expect(filterShortcutGroups(shifted, "⇧")).toEqual(shifted);
+    expect(filterShortcutGroups(shifted, "arrow")).toEqual([]);
+  });
+
+  test("reads + between keys as a space", () => {
+    const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
+    expect(filterShortcutGroups(groups, "Ctrl+K")).toEqual(expected);
+    expect(filterShortcutGroups(groups, "ctrl + k")).toEqual(expected);
+    expect(filterShortcutGroups(groups, "ctrl k")).toEqual(expected);
+  });
+
   test("returns nothing when no action or key matches", () => {
     expect(filterShortcutGroups(groups, "zzz")).toEqual([]);
   });

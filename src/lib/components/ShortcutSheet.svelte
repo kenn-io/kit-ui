@@ -20,6 +20,10 @@
     title?: string;
     searchPlaceholder?: string;
     searchLabel?: string;
+    /** Accessible label for the search box's clear button. */
+    clearLabel?: string;
+    /** Accessible label for the dialog's close button. */
+    closeLabel?: string;
     /** Shown when the search matches nothing. */
     emptyTitle?: string;
   }
@@ -30,17 +34,27 @@
     title = "Keyboard shortcuts",
     searchPlaceholder = "Search shortcuts",
     searchLabel = "Search shortcuts",
+    clearLabel = "Clear search",
+    closeLabel = "Close",
     emptyTitle = "No shortcuts match",
   }: Props = $props();
 
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
+
+  // The list's height with no filter applied. Filtering holds the results at
+  // that height so the dialog stays put while the list narrows.
+  let listHeight = $state(0);
+  let fullHeight = $state(0);
+  $effect(() => {
+    if (!query.trim()) fullHeight = listHeight;
+  });
 </script>
 
 <!-- Extends Modal with a search box and a two-column list. KbdBadge hides on
      touch pointers, but a sheet opened with ? has a physical keyboard, so its
      keys stay visible. -->
-<Modal {title} {onclose} width="720px" maxWidth="min(720px, calc(100vw - 32px))">
+<Modal {title} {onclose} {closeLabel} width="720px" maxWidth="min(720px, calc(100vw - 32px))">
   <div class="kit-shortcut-sheet">
     <SearchInput
       bind:value={query}
@@ -48,30 +62,40 @@
       autofocus
       placeholder={searchPlaceholder}
       ariaLabel={searchLabel}
+      {clearLabel}
     />
-    {#if shown.length === 0}
-      <EmptyState title={emptyTitle} role="status" />
-    {:else}
-      <div class="kit-shortcut-sheet__columns">
-        {#each shown as group (group.title)}
-          <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-            <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-            {#each group.items as item (item.label)}
-              <div class="kit-shortcut-sheet__row">
-                <span>{item.label}</span>
-                <span class="kit-shortcut-sheet__keys">
-                  <KbdBadge keys={item.keys} />
-                  {#if item.alternate}
-                    <span aria-hidden="true">/</span>
-                    <KbdBadge keys={item.alternate} />
-                  {/if}
-                </span>
-              </div>
-            {/each}
-          </section>
-        {/each}
-      </div>
-    {/if}
+    <div
+      class="kit-shortcut-sheet__results"
+      style:--kit-shortcut-sheet-full-height={fullHeight ? `${fullHeight}px` : undefined}
+    >
+      {#if shown.length === 0}
+        <EmptyState title={emptyTitle} role="status" />
+      {:else}
+        <div
+          class="kit-shortcut-sheet__columns"
+          class:kit-shortcut-sheet__columns--single={shown.length === 1}
+          bind:clientHeight={listHeight}
+        >
+          {#each shown as group}
+            <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+              <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+              {#each group.items as item}
+                <div class="kit-shortcut-sheet__row">
+                  <span class="kit-shortcut-sheet__label">{item.label}</span>
+                  <span class="kit-shortcut-sheet__keys">
+                    <KbdBadge keys={item.keys} />
+                    {#if item.alternate}
+                      <span aria-hidden="true">/</span>
+                      <KbdBadge keys={item.alternate} />
+                    {/if}
+                  </span>
+                </div>
+              {/each}
+            </section>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 </Modal>
 
@@ -84,6 +108,13 @@
 
   .kit-shortcut-sheet :global(.kit-kbd-badge) {
     display: inline-flex;
+  }
+
+  /* Holds the dialog at its unfiltered height, up to what fits under the
+     * modal's own height cap: the viewport less its margin, header, padding,
+     * and search box. Past that the dialog is full height already. */
+  .kit-shortcut-sheet__results {
+    min-height: min(var(--kit-shortcut-sheet-full-height, 0px), calc(100svh - 180px));
   }
 
   .kit-shortcut-sheet__columns {
@@ -113,12 +144,21 @@
     color: var(--text-primary);
   }
 
+  .kit-shortcut-sheet__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .kit-shortcut-sheet__keys {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
     flex-shrink: 0;
     color: var(--text-secondary);
+  }
+
+  .kit-shortcut-sheet__columns--single {
+    columns: 1;
   }
 
   @media (max-width: 640px) {

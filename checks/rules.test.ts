@@ -851,6 +851,16 @@ describe("hand-rolled components", () => {
     expect(checkSource(ok, "A.svelte", ["hand-rolled-find-bar"])).toHaveLength(0);
   });
 
+  test("shortcut sheet: class match, kit-shortcut-sheet exempt", () => {
+    const bad = svelte(
+      `.shortcuts-modal { display: grid; }`,
+      `<div class="keyboard-shortcut-help"></div>`,
+    );
+    expect(checkSource(bad, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(2);
+    const ok = svelte(``, `<div class="kit-shortcut-sheet"></div><ul class="shortcut-list"></ul>`);
+    expect(checkSource(ok, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
+  });
+
   test("status dot: class match, kit-status-dot exempt", () => {
     const bad = svelte(`.status-dot { width: 8px; }`, `<span class="status-dot"></span>`);
     expect(checkSource(bad, "A.svelte", ["hand-rolled-status-dot"])).toHaveLength(2);

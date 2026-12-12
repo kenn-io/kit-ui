@@ -9,6 +9,10 @@ interface Props {
     title?: string;
     searchPlaceholder?: string;
     searchLabel?: string;
+    /** Accessible label for the search box's clear button. */
+    clearLabel?: string;
+    /** Accessible label for the dialog's close button. */
+    closeLabel?: string;
     /** Shown when the search matches nothing. */
     emptyTitle?: string;
 }

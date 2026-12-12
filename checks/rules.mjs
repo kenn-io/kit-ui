@@ -1013,6 +1013,22 @@ export function checkHandRolledFindBar(source) {
   return findings;
 }
 
+/** Hand-rolled shortcut help dialogs duplicate ShortcutSheet; kit-shortcut-sheet is exempt. */
+export function checkHandRolledShortcutSheet(source) {
+  const findings = [];
+  const re =
+    /class=["'][^"']*(?<!kit-)\b(?:keyboard-)?shortcuts?-(?:sheet|modal|dialog|overlay|help|cheat-?sheet)\b|\.(?<!kit-)(?:keyboard-)?shortcuts?-(?:sheet|modal|dialog|overlay|help|cheat-?sheet)\b/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    findings.push({
+      rule: "hand-rolled-shortcut-sheet",
+      line: lineOfIndex(source, match.index),
+      message: "shortcut help dialog markup — use ShortcutSheet from @kenn-io/kit-ui",
+    });
+  }
+  return findings;
+}
+
 /** Hand-rolled status dots duplicate StatusDot; kit-status-dot is exempt. */
 export function checkHandRolledStatusDot(source) {
   const findings = [];
@@ -2270,6 +2286,7 @@ export const ALL_RULES = {
   "hand-rolled-toast": checkHandRolledToast,
   "hand-rolled-drawer": checkHandRolledDrawer,
   "hand-rolled-find-bar": checkHandRolledFindBar,
+  "hand-rolled-shortcut-sheet": checkHandRolledShortcutSheet,
   "hand-rolled-status-dot": checkHandRolledStatusDot,
   "hand-rolled-avatar": checkHandRolledAvatar,
   "hand-rolled-folder-browser": checkHandRolledFolderBrowser,
