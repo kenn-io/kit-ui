@@ -32,7 +32,7 @@
 
 <DemoSection
   title="Saved settings"
-  description="One setting kept in local storage. It survives a reload, shows its default when the stored value is not one it accepts, and keeps working for the visit when storage is blocked."
+  description="One setting kept in local storage. It survives a reload, shows its default after a reload when the stored value is not one it accepts, and keeps working for the visit when storage is blocked."
   code={`const size = new Setting("size", "medium", jsonCodec(isSize));
 
 <SegmentedControl

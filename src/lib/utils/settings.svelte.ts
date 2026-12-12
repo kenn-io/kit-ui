@@ -47,7 +47,8 @@ export class Setting<T> {
 
   #read(): T {
     const text = readStored(this.#key);
-    return (text === null ? undefined : this.#codec.parse(text)) ?? this.#fallback;
+    const value = text === null ? undefined : this.#codec.parse(text);
+    return value === undefined ? this.#fallback : value;
   }
 
   get value(): T {

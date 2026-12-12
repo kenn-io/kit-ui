@@ -54,6 +54,17 @@ test.each(['"huge"', "large", "{", "7", ""])("a stored %p shows the default", (t
   expect(open().value).toBe("small");
 });
 
+test("a stored null survives when it is a valid value and the default is not null", () => {
+  const nullable = () =>
+    new Setting<string | null>(
+      "sort",
+      "name",
+      jsonCodec((value): value is string | null => value === null || typeof value === "string"),
+    );
+  nullable().set(null);
+  expect(nullable().value).toBeNull();
+});
+
 test("a plain-text codec reads and writes the text as is", () => {
   const codec = {
     parse: (text: string) => (text === "on" ? true : text === "off" ? false : undefined),

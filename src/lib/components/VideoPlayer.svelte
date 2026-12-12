@@ -31,11 +31,21 @@
   const playbackRateCodec: SettingCodec<number | null> = {
     parse(text) {
       const rate = Number(text);
-      return text.trim() !== "" && Number.isFinite(rate) && rate > 0 && rate <= 16
-        ? rate
-        : undefined;
+      return rate > 0 && rate <= 16 ? rate : undefined;
     },
   };
+
+  // One setting for every player in the visit, so a speed picked while
+  // storage is blocked still reaches players opened later. Created on first
+  // use, in the browser.
+  let playbackRateSetting: Setting<number | null> | undefined;
+  function sharedPlaybackRate() {
+    return (playbackRateSetting ??= new Setting<number | null>(
+      PLAYBACK_RATE_KEY,
+      null,
+      playbackRateCodec,
+    ));
+  }
 
   // Video.js's clock: it rounds down and pads to fit the video's length, so
   // a known length reads the same as the video's own once that replaces it.
@@ -123,7 +133,7 @@
   // resets the speed to defaultPlaybackRate, so a change sets that too;
   // otherwise a reload would drop back to the old speed and save it.
   function rememberPlaybackRate(player: HTMLVideoElement) {
-    const speed = new Setting<number | null>(PLAYBACK_RATE_KEY, null, playbackRateCodec);
+    const speed = sharedPlaybackRate();
     const saved = speed.value;
     if (saved !== null) {
       player.defaultPlaybackRate = saved;
