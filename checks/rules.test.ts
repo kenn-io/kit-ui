@@ -298,13 +298,13 @@ describe("hand-rolled components", () => {
 
     test("only a Table that opts out with unsorted may skip sorting", () => {
       expect(
-        check(`<Table ariaLabel="Totals" unsorted>
+        check(`<Table aria-label="Totals" unsorted>
   {#snippet header()}<TableHeaderCell label="Kind" />{/snippet}
 </Table>
-<Table ariaLabel="Jobs">
+<Table aria-label="Jobs">
   {#snippet header()}<TableHeaderCell label="Job" />{/snippet}
 </Table>
-<Table ariaLabel="Runs" unsorted={false}>
+<Table aria-label="Runs" unsorted={false}>
   {#snippet header()}<TableHeaderCell label="Run" />{/snippet}
 </Table>`).map((f) => f.line),
       ).toEqual([6, 9]);
@@ -312,10 +312,10 @@ describe("hand-rolled components", () => {
 
     test("VirtualTable sorts like Table and opts out the same way", () => {
       expect(
-        check(`<VirtualTable ariaLabel="Totals" items={rows} unsorted>
+        check(`<VirtualTable aria-label="Totals" items={rows} unsorted>
   {#snippet header()}<TableHeaderCell label="Kind" />{/snippet}
 </VirtualTable>
-<VirtualTable ariaLabel="Jobs" items={rows}>
+<VirtualTable aria-label="Jobs" items={rows}>
   {#snippet header()}<TableHeaderCell label="Job" />{/snippet}
 </VirtualTable>`).map((f) => f.line),
       ).toEqual([6]);

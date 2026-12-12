@@ -22,7 +22,7 @@ whose rows are options, not cells.
   );
 </script>
 
-<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} ariaLabel="Reviews">
+<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} aria-label="Reviews">
   {#snippet header()}
     <TableHeaderCell label="Project" sort={sorter} column="project" />
     <TableHeaderCell label="Completed" sort={sorter} column="completed" />
@@ -42,7 +42,7 @@ whose rows are options, not cells.
 | ------------------- | ----------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `items`             | `T[]`                                     | required                   | Every row's data, in display order                                                                                                                                                                                                                                            |
 | `header`            | `Snippet`                                 | required                   | `<TableHeaderCell>` elements, as in `Table`                                                                                                                                                                                                                                   |
-| `row`               | `Snippet<[T, number]>`                    | required                   | `(item, index)`; renders exactly one `<tr>`                                                                                                                                                                                                                                   |
+| `row`               | `Snippet<[T, number, boolean]>`           | required                   | `(item, index, active)`; renders exactly one `<tr>`. `active` is true for a [grid](#keyboard-grid)'s active row                                                                                                                                                               |
 | `rowKey`            | `(item: T, index: number) => unknown`     | index                      | Stable row identity: keys the rendered rows and the measured heights, so heights survive inserts, removals, reorders, and appends                                                                                                                                             |
 | `empty`             | `Snippet`                                 | —                          | A `<tr>` shown when `items` is empty; a window scrolled out of view shows no rows instead                                                                                                                                                                                     |
 | `scroll`            | `"self" \| "page"`                        | `"self"`                   | What scrolls the rows, as on `Table`                                                                                                                                                                                                                                          |
@@ -51,11 +51,92 @@ whose rows are options, not cells.
 | `overscan`          | `number`                                  | `8`                        | Rows rendered beyond each edge of the visible area. They also cover the frame before the window follows newly measured heights. With `ListEnd`, more overscan rows let loading start earlier; zero starts loading when the end enters view                                    |
 | `stickyHeader`      | `boolean`                                 | `true`                     | As on `Table`                                                                                                                                                                                                                                                                 |
 | `zebra`             | `boolean`                                 | `true`                     | As on `Table`; stripes follow the row index, not the rendered position                                                                                                                                                                                                        |
-| `ariaLabel`         | `string`                                  | —                          |                                                                                                                                                                                                                                                                               |
 | `unsorted`          | `boolean`                                 | `false`                    | As on `Table`; kit-ui-check reads it on `VirtualTable` too                                                                                                                                                                                                                    |
 | `fitColumn`         | `(column: number) => number \| undefined` | —                          | Content width in px for fitting a column; undefined measures sampled rows                                                                                                                                                                                                     |
 | `oncolumnresize`    | `(change: ColumnResize) => void`          | —                          | A person set a column's width (drag or arrow key that changed it, or a fit): `{ column, index, width }`. Automatic sizing never calls it                                                                                                                                      |
+| `grid`              | `boolean`                                 | `false`                    | Make the table an ARIA grid with an active row ([Keyboard grid](#keyboard-grid))                                                                                                                                                                                              |
+| `activeIndex`       | `number` (bindable)                       | `-1`                       | With `grid`, the active row's index; -1 for none. Setting it does not scroll; `moveTo` does                                                                                                                                                                                   |
+| `onactivate`        | `(item: T, index: number) => void`        | —                          | With `grid`, Enter on the active row                                                                                                                                                                                                                                          |
+| `onkeydown`         | `KeyboardEventHandler<HTMLTableElement>`  | —                          | Runs before the grid's own keys while the table itself has focus; call `preventDefault()` to handle a key yourself. Controls in the header and rows keep their own keys                                                                                                       |
+| `onrangechange`     | `(start: number, end: number) => void`    | —                          | The rendered rows changed: rows `start` up to, not including, `end`, overscan included. Use it to load the next page as the end nears, or to fetch details for the rows on screen                                                                                             |
+| `rowHeight`         | `number`                                  | —                          | Every row's height in px, when the app fixes it (one-line rows). Rows are not measured, and the window is exact. Style the rows to that height                                                                                                                                |
+| `rowCount`          | `number`                                  | `items.length`             | How many rows the whole list has when `items` holds only those loaded so far; -1 when unknown. Sets `aria-rowcount`                                                                                                                                                           |
+| `scroller`          | `HTMLElement` (bindable, read only)       | —                          | The element that scrolls the rows: the table's own wrapper, or with `scroll="page"` the page's scroller. Bind it to read and restore a scroll position of your own                                                                                                            |
 | `class`             | `string`                                  | `""`                       | Applied to the scroll wrapper                                                                                                                                                                                                                                                 |
+
+Other attributes, such as `aria-label` (the table's name), `id`, `aria-busy`, and
+event handlers, go to the `<table>`.
+
+## Keyboard grid
+
+A table of rows people move through and open, such as a message list, sets
+`grid`. The table becomes an ARIA grid that is a single Tab stop and keeps an
+active row, which `aria-activedescendant` names:
+
+| Key                     | Rows                                                                  | Header                                                                |
+| ----------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Down, Up                | Next or previous row; Up from the first row moves focus to the header | Down returns focus to the active row                                  |
+| Page Down, Page Up      | By the rows that fit in view                                          | —                                                                     |
+| Home, End               | First or last row                                                     | First or last column                                                  |
+| Left, Right             | —                                                                     | Previous or next column                                               |
+| Enter                   | `onactivate` for the active row                                       | Activates the column's control (Space too); Shift+Enter fits a column |
+| Shift+Left, Shift+Right | —                                                                     | Resizes the column by 24px                                            |
+
+A key moves the active row and scrolls it into view below the sticky header.
+Pressing a row makes it active and focuses the table without scrolling, so
+the row stays under the pointer for the click; controls in the row keep their
+own pointer. Header sort buttons and resize handles leave the Tab order,
+since the arrow keys reach them.
+
+```svelte
+<VirtualTable
+  bind:this={table}
+  items={messages}
+  rowKey={(m) => m.id}
+  grid
+  bind:activeIndex
+  rowHeight={36}
+  rowCount={total}
+  aria-label="Messages"
+  onactivate={(message) => open(message)}
+  onkeydown={(event) => {
+    if (event.key === "j") {
+      event.preventDefault();
+      table.moveTo(activeIndex + 1);
+    }
+  }}
+  onrangechange={(start, end) => {
+    if (end >= messages.length - 20) loadMore();
+  }}
+>
+  {#snippet header()}…{/snippet}
+  {#snippet row(message, index, active)}
+    <tr class:unread={!message.read}>…</tr>
+  {/snippet}
+</VirtualTable>
+```
+
+- While the table itself has focus, `onkeydown` runs before the grid's row
+  keys. Call `preventDefault()` to replace a key, as an app does to load the
+  next page before moving past its last loaded row, or to add keys such as j
+  and k with `moveTo`. Interactive controls in the header and rows keep their
+  own focus and keys, so Space on a header sort button sorts rather than
+  acting on a row.
+- Bind `scroller` to the element that scrolls the rows to read or restore a
+  scroll position of your own.
+- `activeIndex` is bindable. Setting it marks a row without scrolling, so an
+  app restoring a scroll position keeps it; call `moveTo(index)` to also bring
+  the row into view, and `focus()` to focus the table.
+- `aria-activedescendant` names the active row only while it is rendered. A
+  row scrolled out of the window is named again once a key or `moveTo` brings
+  it back. Rows without an `id` get one.
+- The active row carries `data-kit-active`; kit-ui tints it like a
+  [VirtualList](virtual-list.md)'s active option. The `row` snippet's `active`
+  argument styles the row in the app's own way. Header cells and controls use
+  real focus and keep their native focus ring.
+- A list that shrinks past the active row makes its last row active.
+- Selecting several rows, and keys such as Space for selection, belong to
+  the app's `onkeydown`.
 
 ## Scrolling
 
@@ -157,10 +238,10 @@ people resize it or fit it to its content.
 ### Filling column
 
 A `TableHeaderCell` with `fill` takes whatever width the other columns leave
-in the table's box:
+in the table's box; several filling columns share it:
 
 ```svelte
-<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} ariaLabel="Files">
+<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} aria-label="Files">
   {#snippet header()}
     <TableHeaderCell label="Name" sort={sorter} column="name" fill minWidth={160} />
     <TableHeaderCell label="Size" numeric sort={sorter} column="size" />
@@ -172,8 +253,8 @@ in the table's box:
 </VirtualTable>
 ```
 
-- **Width.** The filling column is as wide as the box minus the other
-  columns, and never narrower than its `minWidth`. Its `width` and `maxWidth`
+- **Width.** The filling columns are as wide as the box minus the other
+  columns, and each never narrower than its `minWidth`. Its `width` and `maxWidth`
   do not apply. When the other columns leave less than `minWidth`, the table
   is wider than its box and scrolls sideways.
 - **The other columns.** They start at their content's width, measured as
@@ -191,9 +272,16 @@ in the table's box:
   width.
 - **Saving.** `oncolumnresize` never names the filling column, since nobody
   resizes it. Keep the other columns' widths; the filling column follows.
-- **One column.** Set `fill` on one header cell. When several have it, the
-  first fills and the others act as ordinary columns without a resize
-  handle.
+- **Several columns.** Give each filling column a number, its share of the
+  spare width, as `fr` tracks share a CSS grid (`fill` alone counts as 1).
+  A column whose share would fall under its `minWidth` takes its
+  `minWidth`, and the others share the rest:
+
+  ```svelte
+  <TableHeaderCell label="People" fill={1.2} minWidth={150} />
+  <TableHeaderCell label="Subject" fill={1.5} minWidth={180} />
+  <TableHeaderCell label="Excerpt" fill={2} minWidth={220} />
+  ```
 
 Widths are kept by the header's `column` (or its label), so hiding one
 column keeps the others' widths. Text wider than its column wraps, breaking
@@ -207,7 +295,7 @@ sizing, so a width is the cell's whole width whatever the app's
   see them, and Tab moves through rendered rows only (the page scrolls
   along as focus moves down, rendering the next rows).
 - Focus inside a row is lost if that row is scrolled far enough away to
-  unmount.
+  unmount. A [grid](#keyboard-grid) keeps focus on the table, so it is not.
 
 ## Restoring a row
 

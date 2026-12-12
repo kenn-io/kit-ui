@@ -40,7 +40,7 @@ render `sorter.sort(rows)`:
   );
 </script>
 
-<Table ariaLabel="Review jobs">
+<Table aria-label="Review jobs">
   {#snippet header()}
     <TableHeaderCell label="ID" sort={sorter} column="id" />
     <TableHeaderCell label="Status" sort={sorter} column="status" />
@@ -176,7 +176,7 @@ Some tables need structure the standard shell does not render: several
 
 ```svelte
 <div class="hosts">
-  <Table unsorted bare ariaLabel="Hosts by region">
+  <Table unsorted bare aria-label="Hosts by region">
     <thead>
       <tr>
         <th scope="col">Host</th>
@@ -198,7 +198,8 @@ Some tables need structure the standard shell does not render: several
 </div>
 ```
 
-A bare table renders only the `<table>` element, with `class` and `ariaLabel`.
+A bare table renders only the `<table>` element, with `class` and the other
+attributes.
 It has no scroll wrapper, sticky header, zebra striping or row hover, and
 kit-ui's table styles do not apply. Style it from an element your component
 owns, such as `.hosts :global(table)`, because the `<table>` belongs to
@@ -207,37 +208,43 @@ header must sort.
 
 ## Table props
 
-| Prop           | Type               | Default                | Notes                                                                                                                                                           |
-| -------------- | ------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `header`       | `Snippet`          | required unless `bare` | `<TableHeaderCell>` elements                                                                                                                                    |
-| `children`     | `Snippet`          | required               | `<tr>` body rows; with `bare`, everything inside the `<table>`                                                                                                  |
-| `scroll`       | `"self" \| "page"` | `"self"`               | What scrolls the rows ([Scrolling](#scrolling-and-the-sticky-header))                                                                                           |
-| `stickyHeader` | `boolean`          | `true`                 | Header stays visible while the rows scroll                                                                                                                      |
-| `zebra`        | `boolean`          | `true`                 | Stripe even rows                                                                                                                                                |
-| `ariaLabel`    | `string`           | —                      |                                                                                                                                                                 |
-| `unsorted`     | `boolean`          | `false`                | Opts the table out of sorting; its headers need not sort                                                                                                        |
-| `bare`         | `boolean`          | `false`                | Render only a plain `<table>` with `class` and `ariaLabel`; `children` holds its whole content, and `header`, `scroll`, `stickyHeader` and `zebra` do not apply |
-| `class`        | `string`           | `""`                   | Applied to the scroll wrapper; with `bare`, to the table                                                                                                        |
+| Prop           | Type               | Default                | Notes                                                                                                                                                                    |
+| -------------- | ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `header`       | `Snippet`          | required unless `bare` | `<TableHeaderCell>` elements                                                                                                                                             |
+| `children`     | `Snippet`          | required               | `<tr>` body rows; with `bare`, everything inside the `<table>`                                                                                                           |
+| `scroll`       | `"self" \| "page"` | `"self"`               | What scrolls the rows ([Scrolling](#scrolling-and-the-sticky-header))                                                                                                    |
+| `stickyHeader` | `boolean`          | `true`                 | Header stays visible while the rows scroll                                                                                                                               |
+| `zebra`        | `boolean`          | `true`                 | Stripe even rows                                                                                                                                                         |
+| `unsorted`     | `boolean`          | `false`                | Opts the table out of sorting; its headers need not sort                                                                                                                 |
+| `bare`         | `boolean`          | `false`                | Render only a plain `<table>` with `class` and the other attributes; `children` holds its whole content, and `header`, `scroll`, `stickyHeader` and `zebra` do not apply |
+| `class`        | `string`           | `""`                   | Applied to the scroll wrapper; with `bare`, to the table                                                                                                                 |
+
+Other attributes, such as `aria-label` (the table's name), `id`, `role`, and
+event handlers, go to the `<table>`.
 
 ## TableHeaderCell props
 
-| Prop            | Type                      | Default | Notes                                                                                              |
-| --------------- | ------------------------- | ------- | -------------------------------------------------------------------------------------------------- |
-| `label`         | `string`                  | —       | Header text (or use `children`)                                                                    |
-| `children`      | `Snippet`                 | —       | Custom header content                                                                              |
-| `sort`          | `TableSortControl`        | —       | A `TableSort`; replaces `sortable`, `sortDirection`, `onsort`                                      |
-| `column`        | `string`                  | —       | This column's key in `sort`; required with `sort`                                                  |
-| `sortable`      | `boolean`                 | `false` | Render the sort button for server-sorted data                                                      |
-| `sortDirection` | `"asc" \| "desc" \| null` | `null`  | This column's current direction; sets `aria-sort`                                                  |
-| `onsort`        | `() => void`              | —       | Click handler; toggle direction in your state                                                      |
-| `numeric`       | `boolean`                 | `false` | Right-align (numbers, costs, durations)                                                            |
-| `width`         | `number`                  | —       | VirtualTable: the column's starting width in px ([Column widths](virtual-table.md#column-widths))  |
-| `minWidth`      | `number`                  | `20`    | VirtualTable: the narrowest a resize or fit makes the column                                       |
-| `maxWidth`      | `number`                  | `1200`  | VirtualTable: the widest a resize or fit makes the column                                          |
-| `resizable`     | `boolean`                 | `true`  | VirtualTable: show the resize handle on the cell's right edge                                      |
-| `resizeLabel`   | `string`                  | —       | VirtualTable: the resize handle's accessible name; defaults to English "Resize the {label} column" |
-| `fill`          | `boolean`                 | `false` | VirtualTable: the column takes the spare width ([Filling column](virtual-table.md#filling-column)) |
-| `class`         | `string`                  | `""`    |                                                                                                    |
+| Prop            | Type                      | Default | Notes                                                                                                                                                   |
+| --------------- | ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`         | `string`                  | —       | Header text (or use `children`)                                                                                                                         |
+| `children`      | `Snippet`                 | —       | Custom header content                                                                                                                                   |
+| `sort`          | `TableSortControl`        | —       | A `TableSort`; replaces `sortable`, `sortDirection`, `onsort`                                                                                           |
+| `column`        | `string`                  | —       | This column's key in `sort`; required with `sort`                                                                                                       |
+| `sortable`      | `boolean`                 | `false` | Render the sort button for server-sorted data                                                                                                           |
+| `sortDirection` | `"asc" \| "desc" \| null` | `null`  | This column's current direction; sets `aria-sort`                                                                                                       |
+| `onsort`        | `() => void`              | —       | Click handler; toggle direction in your state                                                                                                           |
+| `numeric`       | `boolean`                 | `false` | Right-align (numbers, costs, durations)                                                                                                                 |
+| `width`         | `number`                  | —       | VirtualTable: the column's starting width in px ([Column widths](virtual-table.md#column-widths))                                                       |
+| `minWidth`      | `number`                  | `20`    | VirtualTable: the narrowest a resize or fit makes the column                                                                                            |
+| `maxWidth`      | `number`                  | `1200`  | VirtualTable: the widest a resize or fit makes the column                                                                                               |
+| `resizable`     | `boolean`                 | `true`  | VirtualTable: show the resize handle on the cell's right edge                                                                                           |
+| `resizeLabel`   | `string`                  | —       | VirtualTable: the resize handle's accessible name; defaults to English "Resize the {label} column"                                                      |
+| `fill`          | `boolean \| number`       | `false` | VirtualTable: the column takes the spare width; a number is its share among several filling columns ([Filling column](virtual-table.md#filling-column)) |
+
+In a VirtualTable [keyboard grid](virtual-table.md#keyboard-grid), the sort
+button and resize handle leave the Tab order; the grid's arrow keys reach the
+header instead.
+| `class` | `string` | `""` | |
 
 ## TableSort
 

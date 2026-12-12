@@ -1,23 +1,30 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
   import { setContext, untrack } from "svelte";
+  import type { HTMLTableAttributes, KeyboardEventHandler } from "svelte/elements";
   import Table from "./Table.svelte";
   import {
     columnSizingContext,
     DEFAULT_MAX_COLUMN_WIDTH,
     DEFAULT_MIN_COLUMN_WIDTH,
+    shareSpare,
+    tableGridContext,
     type ColumnResize,
     type ColumnSizing,
+    type TableGrid,
   } from "./table-columns.js";
   import { offsetOfIndex, RowHeights, scrollerOf, virtualSlice, visibleWindow } from "./virtual.js";
 
-  interface Props {
+  /** Other attributes, such as `aria-label` (the table's name), `id`, and
+   * event handlers, go to the <table>. */
+  interface Props extends Omit<HTMLTableAttributes, "class" | "children" | "onkeydown"> {
     /** Every row's data; only the rows on screen are rendered. */
     items: T[];
     /** Header cells — <TableHeaderCell> (or <th>) elements. */
     header: Snippet;
-    /** Renders exactly one `<tr>` for `items[index]`. */
-    row: Snippet<[T, number]>;
+    /** Renders exactly one `<tr>` for `items[index]`. With `grid`, the third
+     * argument is whether the row is the active one. */
+    row: Snippet<[T, number, boolean]>;
     /** A `<tr>` shown in the body when `items` is empty. */
     empty?: Snippet;
     /** Stable identity of a row, for keyed rendering and for keeping its
@@ -42,7 +49,6 @@
     stickyHeader?: boolean;
     /** Stripe even rows. */
     zebra?: boolean;
-    ariaLabel?: string;
     /** Opts this table out of sorting, as on Table. */
     unsorted?: boolean;
     /** The width in px the content of column `column` needs, for fitting it
@@ -55,6 +61,37 @@
      * column, for an app to keep its width. Automatic sizing, including
      * refitting to a new table width, never calls it. */
     oncolumnresize?: (change: ColumnResize) => void;
+    /** Make the table an ARIA grid that is one Tab stop and keeps an active
+     * row: the arrow keys, Page Up, Page Down, Home, and End move it and
+     * scroll it into view, Enter calls `onactivate`, and pressing a row makes
+     * it active. Up from the first row moves focus to the header, where Left
+     * and Right move between columns, Enter or Space activates the column's
+     * control, Shift+Left or Shift+Right resizes it, and Shift+Enter fits it.
+     * Header buttons and resize handles leave the Tab order. Give a grid an
+     * `aria-label`. */
+    grid?: boolean;
+    /** With `grid`, the active row's index (bindable); -1 for none. Setting it
+     * does not scroll; call `moveTo` to also bring the row into view. */
+    activeIndex?: number;
+    /** With `grid`, Enter on the active row. */
+    onactivate?: (item: T, index: number) => void;
+    /** Runs before the grid's own keys while the table itself has focus; call
+     * `preventDefault()` to handle a key yourself. Interactive controls in the
+     * header and rows keep their own keys. */
+    onkeydown?: KeyboardEventHandler<HTMLTableElement>;
+    /** The rendered rows changed: rows `start` up to, not including, `end`. */
+    onrangechange?: (start: number, end: number) => void;
+    /** Every row's height in px, when the app fixes it, as one-line rows do.
+     * Rows are not measured, and the window is exact. */
+    rowHeight?: number;
+    /** How many rows the whole list has when `items` holds only those loaded
+     * so far, for assistive technology; -1 when unknown. Defaults to
+     * `items.length`. */
+    rowCount?: number;
+    /** The element that scrolls the rows (bindable, read only): the table's
+     * own wrapper, or with `scroll="page"` the page's scroller. Bind it to
+     * read and restore a scroll position of your own. */
+    scroller?: HTMLElement;
     class?: string;
   }
 
@@ -70,12 +107,24 @@
     overscan = 8,
     stickyHeader = true,
     zebra = true,
-    ariaLabel = undefined,
     unsorted = false,
     fitColumn = undefined,
     oncolumnresize = undefined,
+    grid = false,
+    activeIndex = $bindable(-1),
+    onactivate = undefined,
+    onkeydown = undefined,
+    onrangechange = undefined,
+    rowHeight = undefined,
+    rowCount = undefined,
+    scroller = $bindable(),
     class: className = "",
+    ...rest
   }: Props = $props();
+
+  const uid = $props.id();
+  // A fixed row height, guarded like the estimate: never zero or negative.
+  const fixedHeight = $derived(rowHeight === undefined ? undefined : rowHeight > 0 ? rowHeight : 1);
 
   const SPACER = "kit-virtual-table__spacer";
   // Rows sampled across the whole list for column widths (see `measuredRows`).
@@ -93,7 +142,6 @@
   }
 
   let body: HTMLTableSectionElement | undefined;
-  let scroller: HTMLElement | undefined;
   let scrollTop = $state(0);
   let viewport = $state(0);
   let columns = $state(1);
@@ -118,7 +166,7 @@
   const rowKeys = $derived(rowKey ? items.map((item, i) => rowKey(item, i)) : undefined);
 
   const heightOf = (index: number): number => {
-    const h = measured.get(index) ?? estimateRowHeight;
+    const h = fixedHeight ?? measured.get(index) ?? estimateRowHeight;
     return h > 0 ? h : 1;
   };
 
@@ -129,6 +177,7 @@
       count: items.length,
       overscan: Math.max(0, Math.floor(overscan)),
       heightOf,
+      fixedHeight,
     });
 
   const slice = $derived.by(() => {
@@ -245,17 +294,23 @@
     return Math.min(max, Math.max(min, width));
   };
   const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
-  // The column that takes the spare width: the first header cell with
-  // `fill`, or -1 when none has it and the last column takes it.
-  const fillerOf = (cells: HTMLTableCellElement[]): number =>
-    cells.findIndex((cell) => cell.dataset["kitFill"] !== undefined);
+  // The columns that share the spare width, by index, with their shares:
+  // the header cells with `fill`. Without any, the last column takes it.
+  const fillersOf = (cells: HTMLTableCellElement[]): Map<number, number> => {
+    const fillers = new Map<number, number>();
+    cells.forEach((cell, i) => {
+      const fill = cell.dataset["kitFill"];
+      if (fill !== undefined) fillers.set(i, Number(fill) > 0 ? Number(fill) : 1);
+    });
+    return fillers;
+  };
   // Whether the table still needs sizing: it was never sized, which a table
-  // whose only column fills needs too, or a column other than the filling
-  // one, which needs no width of its own, still has no width.
+  // whose only columns fill needs too, or a column that does not fill, and so
+  // needs a width of its own, still has none.
   const unsized = (cells: HTMLTableCellElement[]): boolean => {
     if (cells.length === 0) return false;
-    const filler = fillerOf(cells);
-    return !sized || cells.some((cell, i) => i !== filler && !widths.has(keyOf(cell)));
+    const fillers = fillersOf(cells);
+    return !sized || cells.some((cell, i) => !fillers.has(i) && !widths.has(keyOf(cell)));
   };
   // The width a table has inside its wrapper's padding.
   const innerWidth = (wrapper: HTMLElement): number => {
@@ -273,10 +328,10 @@
   // Give every column without a width one: the header's `width`, or its
   // share of the copy's width under automatic layout, the columns with
   // widths keeping theirs. A refit, for a new table width, sizes every
-  // column a person did not choose again. With a filling column, which
-  // stands at its minimum here, the other columns take their content's width
-  // when that leaves the filling column room, so all the spare width goes to
-  // it. Measured widths include padding and borders; pinned cells use
+  // column a person did not choose again. With filling columns, which stand
+  // at their minimums here, the other columns take their content's width
+  // when that leaves the filling columns room, so all the spare width goes
+  // to them. Measured widths include padding and borders; pinned cells use
   // border-box sizing, so they become the final widths.
   function sizeColumns(refit: boolean): void {
     const cells = copyCells();
@@ -286,29 +341,32 @@
     // list waits for rows.
     if (!table || cells.length === 0 || items.length === 0 || measureWidth === 0) return;
     columns = headerCells().length;
-    const filler = fillerOf(cells);
+    const fillers = fillersOf(cells);
     const resize = (key: string) => !widths.has(key) || (refit && !chosen.has(key));
     cells.forEach((cell, i) => {
       const key = keyOf(cell);
-      const known =
-        i === filler ? limitsOf(cell).min : resize(key) ? explicit(cell) : widths.get(key);
+      const known = fillers.has(i)
+        ? limitsOf(cell).min
+        : resize(key)
+          ? explicit(cell)
+          : widths.get(key);
       if (known === undefined) return;
       cell.style.boxSizing = "border-box";
       cell.style.width = `${known}px`;
     });
     const measure = () => cells.map((cell) => cell.getBoundingClientRect().width);
     let measured: number[] | undefined;
-    if (filler !== -1) {
+    if (fillers.size > 0) {
       table.style.width = "max-content";
       const natural = measure();
       table.style.width = "";
-      // Each column needs the width it will get, not its content's: the
+      // Each column needs the width it will get, not its content's: a
       // filling column its minimum, the others their stored or set width,
       // or their content's width within their limits. Their text breaks to
       // fit in the live table.
       const needed = sum(
         cells.map((cell, i) =>
-          i === filler
+          fillers.has(i)
             ? limitsOf(cell).min
             : resize(keyOf(cell))
               ? clampTo(cell, explicit(cell) ?? natural[i]!)
@@ -320,7 +378,7 @@
     measured ??= measure();
     cells.forEach((cell, i) => {
       const key = keyOf(cell);
-      if (i !== filler && resize(key))
+      if (!fillers.has(i) && resize(key))
         widths.set(key, clampTo(cell, explicit(cell) ?? measured[i]!));
     });
     sized = true;
@@ -338,10 +396,10 @@
   function followWidth(): void {
     const width = body?.parentElement?.parentElement?.parentElement?.offsetWidth ?? 0;
     const cells = headerCells();
-    const filler = fillerOf(cells);
+    const fillers = fillersOf(cells);
     if (width > 0) {
       refitting =
-        width !== sizedFor && cells.some((cell, i) => i !== filler && !chosen.has(keyOf(cell)));
+        width !== sizedFor && cells.some((cell, i) => !fillers.has(i) && !chosen.has(keyOf(cell)));
     }
     if (!refitting || !requestSizing()) applyWidths();
   }
@@ -356,8 +414,8 @@
     else widths.set(key, clampTo(cell, width));
   }
 
-  // Show the stored widths in fixed layout. A filling column takes what the
-  // others leave in the wrapper, and at least its minimum. Without one, the
+  // Show the stored widths in fixed layout. Filling columns share what the
+  // others leave in the wrapper, each at least its minimum. Without one, the
   // last column takes the rest when the widths add up to less than the
   // wrapper, so the table still fills it. When the widths add up to more,
   // the table is wider and scrolls sideways.
@@ -367,17 +425,25 @@
     const cells = headerCells();
     if (!table || !wrapper || cells.length === 0) return;
     const available = innerWidth(wrapper);
-    const filler = fillerOf(cells);
+    const fillers = fillersOf(cells);
     // A filling column needs no width of its own. One nobody chose drops the
     // automatic width it had, which no refit keeps current, so it is
     // measured afresh if it stops filling.
-    if (filler !== -1 && !chosen.has(keyOf(cells[filler]!))) widths.delete(keyOf(cells[filler]!));
+    for (const i of fillers.keys()) {
+      if (!chosen.has(keyOf(cells[i]!))) widths.delete(keyOf(cells[i]!));
+    }
     shown = cells.map((cell, i) =>
-      i === filler ? 0 : (widths.get(keyOf(cell)) ?? clampTo(cell, 100)),
+      fillers.has(i) ? 0 : (widths.get(keyOf(cell)) ?? clampTo(cell, 100)),
     );
     const total = sum(shown);
-    if (filler !== -1) shown[filler] = Math.max(limitsOf(cells[filler]!).min, available - total);
-    else if (total < available) shown[shown.length - 1]! += available - total;
+    if (fillers.size > 0) {
+      const filling = [...fillers];
+      const shared = shareSpare(
+        filling.map(([i, share]) => ({ share, min: limitsOf(cells[i]!).min })),
+        available - total,
+      );
+      filling.forEach(([i], k) => (shown[i] = shared[k]!));
+    } else if (total < available) shown[shown.length - 1]! += available - total;
     cells.forEach((cell, i) => {
       cell.style.boxSizing = "border-box";
       cell.style.width = `${shown[i]}px`;
@@ -512,6 +578,7 @@
     cancelAnimationFrame(applyFrame);
     applyFrame = 0;
     measureVersion += 1;
+    schedulePendingReveal();
   }
 
   const dataRows = (): HTMLTableRowElement[] =>
@@ -522,26 +589,27 @@
   // columns that have no width yet.
   function syncRows(): void {
     if (!body) return;
-    const table = body.parentElement as HTMLTableElement;
-    setAttribute(table, "aria-rowcount", String(items.length + 1));
+    syncGrid();
     // An empty table shows only the `empty` row, which neither measures a
     // data row nor should decide the column widths.
     if (items.length === 0) return watchRows([], 0);
     const rows = dataRows();
     const start = slice.start;
     rows.forEach((tr, i) => setAttribute(tr, "aria-rowindex", String(start + i + 2)));
-    watchRows(rows, start);
+    // Rows of a fixed height need no measuring.
+    watchRows(fixedHeight === undefined ? rows : [], start);
     // Size any column still without a width, until it has one: a column
     // added while the list was empty or the table hidden is sized once rows
     // render or the table appears. A refit that found the list empty runs
     // now that rows are back.
     if (refitting || unsized(headerCells())) requestSizing();
+    if (pendingReveal !== null) schedulePendingReveal();
   }
 
   // Read rendered row heights, from the gap between consecutive row tops so
   // collapsed borders are counted once. Returns whether any height changed.
   function measureRows(): boolean {
-    if (!body || items.length === 0) return false;
+    if (!body || items.length === 0 || fixedHeight !== undefined) return false;
     const rows = dataRows();
     if (rows.length === 0) return false;
     const start = slice.start;
@@ -581,9 +649,366 @@
     const row = dataRows()[i - slice.start];
     const top =
       row?.getBoundingClientRect().top ??
-      body.getBoundingClientRect().top + offsetOfIndex(i, items.length, heightOf);
+      body.getBoundingClientRect().top + offsetOfIndex(i, items.length, heightOf, fixedHeight);
     scroller.scrollTop += top - boxTop - offset;
     updateWindow();
+  }
+
+  // ---- Keyboard grid ----
+
+  const tableGrid: TableGrid = {
+    get grid() {
+      return grid;
+    },
+  };
+  setContext(tableGridContext, tableGrid);
+
+  // Interactive content in a row keeps its own pointer and keys.
+  const INTERACTIVE =
+    "a[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable='false']), [role='button'], [role='link'], [role='checkbox'], [role='menuitem'], [tabindex]:not([tabindex='-1'])";
+
+  // The focusable control inside a header cell (excluding its resize handle),
+  // or the cell itself when it has none.
+  const HEADER_CONTROL =
+    "a[href], button:not(.kit-split-resize-handle), input, select, textarea, [role='button'], [role='checkbox']";
+
+  // A row the app rendered without an id gets one while active, so
+  // aria-activedescendant can name it. The mark tells those ids apart from the
+  // app's own, which a row keeps.
+  const OWN_ID = "data-kit-row-id";
+
+  function toggleAttribute(el: Element, name: string, on: boolean): void {
+    if (el.hasAttribute(name) !== on) el.toggleAttribute(name, on);
+  }
+
+  function ensureId(el: Element, id: string): string {
+    if (!el.id || el.hasAttribute(OWN_ID)) {
+      setAttribute(el, "id", id);
+      setAttribute(el, OWN_ID, "");
+    }
+    return el.id;
+  }
+
+  function clearOwnId(el: Element): void {
+    if (!el.hasAttribute(OWN_ID)) return;
+    el.removeAttribute("id");
+    el.removeAttribute(OWN_ID);
+  }
+
+  // Mark the active row and point aria-activedescendant at it while rendered.
+  // Only the active row gets a synthetic id; an active row scrolled out of the
+  // window is named again when it comes back.
+  function syncGrid(): void {
+    if (!body) return;
+    const table = body.parentElement as HTMLTableElement;
+    const rows = dataRows();
+    let id: string | undefined;
+    const start = slice.start;
+    rows.forEach((tr, i) => {
+      const active = grid && start + i === activeIndex;
+      toggleAttribute(tr, "data-kit-active", active);
+      if (active) {
+        id = ensureId(tr, `${uid}-row-${start + i}`);
+      } else {
+        clearOwnId(tr);
+      }
+    });
+    if (!grid) {
+      if (rest["aria-activedescendant"] === undefined) {
+        table.removeAttribute("aria-activedescendant");
+      }
+      return;
+    }
+    if (id) setAttribute(table, "aria-activedescendant", id);
+    else table.removeAttribute("aria-activedescendant");
+  }
+
+  $effect(() => {
+    void grid;
+    void activeIndex;
+    untrack(syncGrid);
+  });
+
+  // A list that shrinks past the active row makes its last row active.
+  $effect(() => {
+    if (activeIndex >= items.length) activeIndex = items.length - 1;
+  });
+
+  let lastRangeStart = -1;
+  let lastRangeEnd = -1;
+  $effect(() => {
+    const { start, end } = slice;
+    if (start === lastRangeStart && end === lastRangeEnd) return;
+    lastRangeStart = start;
+    lastRangeEnd = end;
+    untrack(() => onrangechange?.(start, end));
+  });
+
+  // The part of the scroller's view that shows rows, in viewport coordinates:
+  // below the sticky header. While the header is stuck in view, use its actual
+  // bottom edge; otherwise account for where it will stick (view top plus any
+  // positive sticky offset).
+  function rowArea(): { top: number; bottom: number } | undefined {
+    if (!body || !scroller) return undefined;
+    let top = 0;
+    let bottom = window.innerHeight;
+    if (scroller !== document.scrollingElement) {
+      top = scroller.getBoundingClientRect().top + scroller.clientTop;
+      bottom = top + scroller.clientHeight;
+    }
+    const table = body.parentElement as HTMLTableElement;
+    const head = table.tHead;
+    if (stickyHeader && head) {
+      const headBox = head.getBoundingClientRect();
+      const tableTop = table.getBoundingClientRect().top;
+      if (headBox.top > tableTop + 0.5 && headBox.bottom > top && headBox.top < bottom) {
+        top = Math.max(top, headBox.bottom);
+      } else {
+        const stickyTop = parseFloat(getComputedStyle(head).top) || 0;
+        top += Math.max(0, stickyTop) + headBox.height;
+      }
+    }
+    return { top, bottom };
+  }
+
+  // Scroll the least distance that shows row `index` whole, or its top when
+  // it is taller than the view. Returns how far the rows scrolled.
+  function reveal(index: number): number {
+    const area = rowArea();
+    if (!area || !body || !scroller) return 0;
+    const tr = dataRows()[index - slice.start];
+    const box = tr?.getBoundingClientRect();
+    const top =
+      box?.top ??
+      body.getBoundingClientRect().top + offsetOfIndex(index, items.length, heightOf, fixedHeight);
+    const bottom = box?.bottom ?? top + heightOf(index);
+    let delta = 0;
+    if (top < area.top) delta = top - area.top;
+    else if (bottom > area.bottom) delta = Math.min(bottom - area.bottom, top - area.top);
+    const before = scroller.scrollTop;
+    if (delta !== 0) scroller.scrollTop += delta;
+    updateWindow();
+    return scroller.scrollTop - before;
+  }
+
+  // Variable-height rows moved to before they render or measure are placed by
+  // estimated heights first, then corrected once their DOM renders and
+  // ResizeObserver measures them. Fixed-height and already-measured rows skip
+  // this completely. User input or an external scroll cancels it.
+  const SETTLE_INPUTS = ["wheel", "touchstart", "pointerdown"] as const;
+  let pendingReveal: number | null = null;
+  let pendingScrollTop = 0;
+  let pendingPasses = 0;
+  let pendingFrame = 0;
+
+  function clearPendingReveal(): void {
+    cancelAnimationFrame(pendingFrame);
+    pendingFrame = 0;
+    if (pendingReveal === null) return;
+    pendingReveal = null;
+    for (const input of SETTLE_INPUTS) window.removeEventListener(input, clearPendingReveal, true);
+  }
+
+  function schedulePendingReveal(): void {
+    if (pendingReveal === null || pendingFrame !== 0) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      if (pendingReveal === null || activeIndex !== pendingReveal || !body || !scroller) {
+        clearPendingReveal();
+        return;
+      }
+      if (Math.abs(scroller.scrollTop - pendingScrollTop) > 1) {
+        clearPendingReveal();
+        return;
+      }
+      const target = pendingReveal;
+      const moved = reveal(target);
+      pendingScrollTop = scroller.scrollTop;
+      pendingPasses += 1;
+      const rendered = dataRows()[target - slice.start] !== undefined;
+      const isMeasured = measured.get(target) !== undefined;
+      if ((rendered && isMeasured && Math.abs(moved) < 1) || pendingPasses >= 12) {
+        clearPendingReveal();
+      } else if (!rendered || Math.abs(moved) >= 1) {
+        schedulePendingReveal();
+      }
+    });
+  }
+
+  function startPendingReveal(index: number): void {
+    clearPendingReveal();
+    if (!scroller) return;
+    pendingReveal = index;
+    pendingScrollTop = scroller.scrollTop;
+    pendingPasses = 0;
+    for (const input of SETTLE_INPUTS) {
+      window.addEventListener(input, clearPendingReveal, { capture: true, passive: true });
+    }
+    schedulePendingReveal();
+  }
+
+  /** Make row `index` active and scroll it into view, as the arrow keys do. */
+  export function moveTo(index: number): void {
+    if (items.length === 0) return;
+    clearPendingReveal();
+    const target = Math.min(Math.max(0, index), items.length - 1);
+    activeIndex = target;
+    const tr = dataRows()[target - slice.start];
+    const needsSettle =
+      fixedHeight === undefined && (tr === undefined || measured.get(target) === undefined);
+    reveal(target);
+    if (needsSettle) startPendingReveal(target);
+  }
+
+  /** Move keyboard focus to the table. */
+  export function focus(options?: FocusOptions): void {
+    (body?.parentElement as HTMLTableElement | undefined)?.focus(options);
+  }
+
+  // Rows a Page Up or Page Down moves by: those that fit in the view.
+  function pageRows(): number {
+    const area = rowArea();
+    const height = fixedHeight ?? measured.get(Math.max(0, activeIndex)) ?? estimateRowHeight;
+    if (!area) return 1;
+    return Math.max(1, Math.floor((area.bottom - area.top) / Math.max(1, height)));
+  }
+
+  function headerTarget(cell: HTMLTableCellElement): HTMLElement {
+    const control = cell.querySelector<HTMLElement>(HEADER_CONTROL);
+    if (control) return control;
+    setAttribute(cell, "tabindex", "-1");
+    return cell;
+  }
+
+  function focusHeader(cell: HTMLTableCellElement | undefined): void {
+    if (!cell) return;
+    headerTarget(cell).focus({ preventScroll: true });
+    cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function headerKey(event: KeyboardEvent, table: HTMLTableElement, target: HTMLElement): void {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const cell = target.closest("th");
+    const cells = headerCells();
+    const col = cell ? cells.indexOf(cell) : -1;
+    if (col < 0) return;
+    const last = cells.length - 1;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight": {
+        const step = event.key === "ArrowLeft" ? -1 : 1;
+        if (event.shiftKey) {
+          // Resize as the column's handle does from the keyboard.
+          if (cell!.querySelector(".kit-split-resize-handle")) {
+            sizingApi.resizeStart(cell!);
+            sizingApi.resize(cell!, step * 24);
+            sizingApi.resizeEnd(cell!);
+            cell!.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }
+        } else {
+          focusHeader(cells[Math.min(last, Math.max(0, col + step))]);
+        }
+        break;
+      }
+      case "Home":
+        if (event.shiftKey) return;
+        focusHeader(cells[0]);
+        break;
+      case "End":
+        if (event.shiftKey) return;
+        focusHeader(cells[last]);
+        break;
+      case "ArrowDown":
+        if (event.shiftKey) return;
+        table.focus({ preventScroll: true });
+        if (items.length > 0) moveTo(Math.max(0, activeIndex));
+        break;
+      case "ArrowUp":
+        if (event.shiftKey) return;
+        // The header is the first row.
+        break;
+      case "Enter":
+        if (!event.shiftKey || !cell!.querySelector(".kit-split-resize-handle")) return;
+        sizingApi.fit(cell!);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  }
+
+  function handleKeydown(event: KeyboardEvent & { currentTarget: EventTarget & HTMLTableElement }) {
+    if (!grid) {
+      onkeydown?.(event);
+      return;
+    }
+    const table = event.currentTarget;
+    const target = event.target as HTMLElement | null;
+    const head = table.tHead;
+    if (head && target && head.contains(target)) {
+      headerKey(event, table, target);
+      return;
+    }
+    // Interactive content inside a row keeps its own keys.
+    if (target !== table) return;
+    onkeydown?.(event);
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const last = items.length - 1;
+    const current = Math.min(Math.max(-1, activeIndex), last);
+    let next: number;
+    switch (event.key) {
+      case "ArrowDown":
+        next = Math.min(last, current + 1);
+        break;
+      case "ArrowUp":
+        if (current === 0 || (last < 0 && headerCells().length > 0)) {
+          event.preventDefault();
+          focusHeader(headerCells()[0]);
+          return;
+        }
+        next = Math.max(0, current - 1);
+        break;
+      case "PageDown":
+        next = Math.min(last, Math.max(0, current) + pageRows());
+        break;
+      case "PageUp":
+        next = Math.max(0, current - pageRows());
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+      case "Enter":
+        if (current < 0) return;
+        event.preventDefault();
+        onactivate?.(items[current]!, current);
+        return;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (last >= 0) moveTo(next);
+  }
+
+  // Pressing a row makes it active and focuses the table without scrolling,
+  // which would move the row from under the pointer before the click.
+  function handlePointerdown(
+    event: PointerEvent & { currentTarget: EventTarget & HTMLTableElement },
+  ) {
+    rest.onpointerdown?.(event);
+    if (!grid || !body || event.defaultPrevented) return;
+    const target = event.target as Element;
+    const tr = target.closest("tr");
+    if (!tr || tr.parentElement !== body || tr.classList.contains(SPACER)) return;
+    // Only controls inside the row count: the table itself takes focus too.
+    const control = target.closest(INTERACTIVE);
+    if (control && tr.contains(control)) return;
+    const index = dataRows().indexOf(tr);
+    if (index < 0) return;
+    activeIndex = slice.start + index;
+    event.currentTarget.focus({ preventScroll: true });
   }
 
   function track(spacer: HTMLTableRowElement) {
@@ -621,7 +1046,9 @@
     sizes.observe(viewportEl);
     if (frame) sizes.observe(frame);
     rowObserver = new ResizeObserver(() => {
-      if (!measureRows() || applyFrame !== 0) return;
+      const changed = measureRows();
+      if (pendingReveal !== null) schedulePendingReveal();
+      if (!changed || applyFrame !== 0) return;
       const next = windowOf();
       if (next.start !== slice.start || next.end !== slice.end)
         applyFrame = requestAnimationFrame(applyHeights);
@@ -659,6 +1086,7 @@
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(applyFrame);
       applyFrame = 0;
+      clearPendingReveal();
       target.removeEventListener("scroll", updateWindow);
       window.removeEventListener("resize", resized);
       sizes.disconnect();
@@ -676,7 +1104,21 @@
 <!-- Spacers stand in for the rows that are not rendered. Inline styles keep
      row styling (padding, borders, stripes, hover) from Table or the app off
      them. -->
-<Table {header} {scroll} {stickyHeader} {zebra} {ariaLabel} {unsorted} class={className}>
+<Table
+  {...rest}
+  {header}
+  {scroll}
+  {stickyHeader}
+  {zebra}
+  {unsorted}
+  class={className}
+  role={grid ? "grid" : rest.role}
+  tabindex={grid ? (rest.tabindex ?? 0) : rest.tabindex}
+  aria-activedescendant={grid ? undefined : rest["aria-activedescendant"]}
+  aria-rowcount={rowCount === -1 ? -1 : (rowCount ?? items.length) + 1}
+  onkeydown={handleKeydown}
+  onpointerdown={handlePointerdown}
+>
   <tr class={SPACER} aria-hidden="true" style={SPACER_ROW} {@attach track}>
     <td colspan={columns} style={SPACER_CELL} style:height="{slice.topPad}px"></td>
   </tr>
@@ -684,14 +1126,17 @@
     <tr class={SPACER} aria-hidden="true" style={SPACER_ROW}></tr>
   {/if}
   {#each items.slice(slice.start, slice.end) as item, i (rowKeyOf(item, slice.start + i))}
-    {@render row(item, slice.start + i)}
+    {@render row(item, slice.start + i, grid && slice.start + i === activeIndex)}
   {/each}
   <!-- Only a table with no items is empty; a window scrolled out of view
        renders no rows, not the empty row. -->
   {#if items.length === 0}
     {@render empty?.()}
   {/if}
-  <tr class={SPACER} aria-hidden="true" style={SPACER_ROW}>
+  <!-- Never a scroll anchor: at the very end of the list the anchor would be
+       this spacer, and rows appended above it would push it, and the view
+       with it, down past them, loading page after page. -->
+  <tr class={SPACER} aria-hidden="true" style="{SPACER_ROW} overflow-anchor: none;">
     <td colspan={columns} style={SPACER_CELL} style:height="{bottomPad}px"></td>
   </tr>
 </Table>
@@ -705,7 +1150,7 @@
   >
     <Table {header} {zebra} {unsorted} stickyHeader={false} class={className}>
       {#each measuredRows as index (rowKeyOf(items[index]!, index))}
-        {@render row(items[index]!, index)}
+        {@render row(items[index]!, index, false)}
       {/each}
     </Table>
   </form>
@@ -717,6 +1162,19 @@
    * cell. */
   :global(.kit-virtual-table--pinned td) {
     overflow-wrap: anywhere;
+  }
+
+  /* A grid's active row is tinted like a VirtualList's active option. The tint
+   * has no specificity, so any row style of the app's wins; stripes and hover
+   * leave the active row to it (Table). Unsortable header cells focused via
+   * keyboard take an inset focus ring inside the clipped cell. */
+  :global(:where(.kit-table tbody tr[data-kit-active])) {
+    background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
+  }
+
+  :global(.kit-table th:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
   }
 
   /* The measuring copy lays out at the live table's width but takes no

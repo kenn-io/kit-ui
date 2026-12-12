@@ -195,12 +195,47 @@
   );
   const sortedFiles = $derived(fileSorter.sort(files));
   let kindFills = $state(false);
+
+  // A keyboard grid over rows that arrive in pages of 500, as a server
+  // pages them: rowCount names the whole list while items holds the loaded part.
+  const GRID_PAGE = 500;
+  let gridLoaded = $state(GRID_PAGE);
+  let gridActive = $state(-1);
+  let gridRange = $state<[number, number]>([0, 0]);
+  let gridOpened = $state<number>();
+  let gridScroller = $state<HTMLElement>();
+  let gridPaged = $state(false);
+  // The app's own key: Space marks the active row.
+  const gridMarked = new SvelteSet<number>();
+  function gridKey(event: KeyboardEvent): void {
+    const review = gridRows[gridActive];
+    if (event.key !== " " || !review) return;
+    event.preventDefault();
+    if (gridMarked.has(review.id)) gridMarked.delete(review.id);
+    else gridMarked.add(review.id);
+  }
+  const gridSorter = new TableSort<Review>(
+    {
+      id: (r) => r.id,
+      project: (r) => r.project,
+      tokens: { value: (r) => r.tokens, firstDirection: "desc" },
+    },
+    { key: "id" },
+  );
+  const gridRows = $derived(gridSorter.sort(reviews.slice(0, gridLoaded)));
+  function gridRangeChanged(start: number, end: number): void {
+    gridRange = [start, end];
+    // Load the next page while the last loaded rows are still a screen away.
+    if (end >= gridLoaded - 20 && gridLoaded < reviews.length) {
+      gridLoaded = Math.min(reviews.length, gridLoaded + GRID_PAGE);
+    }
+  }
 </script>
 
 <DemoSection
   title="10,000 rows in a table"
   description="VirtualTable renders only the rows on screen plus overscan, inside a real table: sortable headers, zebra stripes, and links in cells all behave as in Table. With the default scroll='self' it scrolls inside its own bounded wrapper. Columns start at widths measured from rows sampled across the whole list and keep them while scrolling. Drag a header's right edge to resize a column, or double-click it to fit the column to its content."
-  code={`<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} ariaLabel="Reviews">
+  code={`<VirtualTable items={sorter.sort(reviews)} rowKey={(r) => r.id} aria-label="Reviews">
   {#snippet header()}
     <TableHeaderCell label="ID" sort={sorter} column="id" />
     <TableHeaderCell label="Project" sort={sorter} column="project" />
@@ -227,7 +262,7 @@
   <Checkbox bind:checked={showBranch} label="Show the Branch column" />
   <Checkbox bind:checked={longNames} label="Use longer project names" />
   <div class="host">
-    <VirtualTable items={sorted} rowKey={(r) => r.id} ariaLabel="Reviews">
+    <VirtualTable items={sorted} rowKey={(r) => r.id} aria-label="Reviews">
       {#snippet header()}
         <TableHeaderCell label="ID" numeric sort={sorter} column="id" />
         <TableHeaderCell label="Verdict" sort={sorter} column="verdict" />
@@ -259,7 +294,7 @@
 <DemoSection
   title="Rows of different heights"
   description="Each note runs from one to five lines, and Details opens a row in place. Every rendered row is measured when it renders and again whenever it changes height, so the rows below it move down and the scrollbar stays accurate. The ID column starts at the header's width (90px) and follows it when the app changes it, until someone resizes the column; it fits to a width the app supplies. The column a person resizes is reported back to the app."
-  code={`<VirtualTable items={notes} rowKey={(n) => n.id} estimateRowHeight={60} ariaLabel="Review notes">
+  code={`<VirtualTable items={notes} rowKey={(n) => n.id} estimateRowHeight={60} aria-label="Review notes">
   {#snippet row(note)}
     <tr>
       <td>{#each note.lines as line}<div>{line}</div>{/each}</td>
@@ -275,7 +310,7 @@
       items={sortedNotes}
       rowKey={(n) => n.id}
       estimateRowHeight={60}
-      ariaLabel="Review notes"
+      aria-label="Review notes"
       fitColumn={fitNoteColumn}
       oncolumnresize={(change) => (noteResize = change)}
     >
@@ -337,7 +372,7 @@
 <DemoSection
   title="A column that takes the spare width"
   description="Set fill on Name's TableHeaderCell. The other columns start at their content's width. Narrowing another column widens Name; in a narrow box, Name stops at minWidth and the table scrolls sideways. Without fill, the last column takes the spare width. Moving fill to another column moves the spare width with it, and Name's maxWidth of 240 applies once Kind fills. A table of one filling column keeps its minWidth too."
-  code={`<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} ariaLabel="Files">
+  code={`<VirtualTable items={sorter.sort(files)} rowKey={(f) => f.id} aria-label="Files">
   {#snippet header()}
     <TableHeaderCell label="Name" sort={sorter} column="name" fill minWidth={160} />
     <TableHeaderCell label="Size" numeric sort={sorter} column="size" />
@@ -350,7 +385,7 @@
 >
   <Checkbox bind:checked={kindFills} label="Let Kind take the spare width" />
   <div class="host">
-    <VirtualTable items={sortedFiles} rowKey={(f) => f.id} ariaLabel="Files">
+    <VirtualTable items={sortedFiles} rowKey={(f) => f.id} aria-label="Files">
       {#snippet header()}
         <TableHeaderCell
           label="Name"
@@ -375,7 +410,7 @@
     </VirtualTable>
   </div>
   <div class="host paths">
-    <VirtualTable items={sortedFiles} rowKey={(f) => f.id} ariaLabel="Paths" unsorted>
+    <VirtualTable items={sortedFiles} rowKey={(f) => f.id} aria-label="Paths" unsorted>
       {#snippet header()}
         <TableHeaderCell label="Path" fill minWidth={320} />
       {/snippet}
@@ -389,7 +424,7 @@
 <DemoSection
   title="Scrolling with the page"
   description={`With scroll="page" the table grows to its full length, the page's scroll container decides which rows are on screen, and the header sticks to the page. The table follows scrolling and resizing; after a layout change with neither, such as content above it collapsing, call refresh().`}
-  code={`<VirtualTable bind:this={table} scroll="page" items={reviews} ariaLabel="Reviews on the page">…</VirtualTable>
+  code={`<VirtualTable bind:this={table} scroll="page" items={reviews} aria-label="Reviews on the page">…</VirtualTable>
 
 <!-- after content above the table changes size without a scroll -->
 table.refresh();`}
@@ -402,7 +437,7 @@ table.refresh();`}
       scroll={boxed ? "self" : "page"}
       items={pageRows}
       rowKey={(r) => r.id}
-      ariaLabel="Reviews on the page"
+      aria-label="Reviews on the page"
     >
       {#snippet header()}
         <TableHeaderCell label="ID" numeric sort={pageSorter} column="id" />
@@ -427,7 +462,7 @@ table.refresh();`}
 >
   <div class="flow">
     <Disclosure title="Show 2,000 reviews">
-      <VirtualTable scroll="page" items={pageRows} rowKey={(r) => r.id} ariaLabel="Hidden reviews">
+      <VirtualTable scroll="page" items={pageRows} rowKey={(r) => r.id} aria-label="Hidden reviews">
         {#snippet header()}
           <TableHeaderCell label="ID" numeric sort={pageSorter} column="id" />
           <TableHeaderCell label="Project" sort={pageSorter} column="project" />
@@ -456,7 +491,7 @@ table.refresh();`}
       items={reviews.slice(0, 300)}
       rowKey={(r) => r.id}
       overscan={0}
-      ariaLabel="Reviews without overscan"
+      aria-label="Reviews without overscan"
       unsorted
     >
       {#snippet header()}
@@ -515,7 +550,7 @@ table.refresh();`}
       estimateRowHeight={33}
       zebra={false}
       unsorted
-      ariaLabel="Recently edited files"
+      aria-label="Recently edited files"
       oncolumnresize={(change) => {
         lastResize = change;
         resizeReports += 1;
@@ -578,9 +613,81 @@ table.refresh();`}
 {/snippet}
 
 <DemoSection
+  title="A keyboard grid"
+  description="With grid, the table is one Tab stop and keeps an active row. The arrow keys, Page Up, Page Down, Home, and End move it and scroll it into view; Enter opens it; pressing a row makes it active. Up from the first row moves to the header: Left and Right pick a column, Enter sorts it, Shift+Left or Shift+Right resizes it, and Down returns to the rows. rowHeight fixes every row's height, so rows are not measured. Project and Tokens share the spare width two to one (fill={2} and fill={1}). Rows load 500 at a time as you near the end, and rowCount tells assistive technology the whole list has 10,000. The app's onkeydown marks the active row with Space; in the header, Space sorts instead. Back to top uses the bound scroller."
+  code={`<VirtualTable
+  items={loaded}
+  rowKey={(r) => r.id}
+  grid
+  bind:activeIndex
+  rowHeight={36}
+  rowCount={10000}
+  aria-label="Reviews grid"
+  onactivate={(review) => open(review)}
+  onrangechange={(start, end) => loadMoreNear(end)}
+>
+  {#snippet header()}
+    <TableHeaderCell label="ID" numeric sort={sorter} column="id" />
+    <TableHeaderCell label="Project" sort={sorter} column="project" />
+  {/snippet}
+  {#snippet row(review, index, active)}
+    <tr><td>#{review.id}</td><td>{review.project}</td></tr>
+  {/snippet}
+</VirtualTable>`}
+>
+  <Checkbox bind:checked={gridPaged} label="Scroll with the page" />
+  <div class={["grid-host", gridPaged ? "flow" : "host"]} data-testid="virtual-table-grid">
+    <VirtualTable
+      items={gridRows}
+      scroll={gridPaged ? "page" : "self"}
+      rowKey={(r) => r.id}
+      grid
+      bind:activeIndex={gridActive}
+      bind:scroller={gridScroller}
+      rowHeight={36}
+      rowCount={reviews.length}
+      aria-label="Reviews grid"
+      onactivate={(review) => (gridOpened = review.id)}
+      onkeydown={gridKey}
+      onrangechange={gridRangeChanged}
+    >
+      {#snippet header()}
+        <TableHeaderCell label="ID" numeric sort={gridSorter} column="id" />
+        <TableHeaderCell label="Project" sort={gridSorter} column="project" fill={2} />
+        <TableHeaderCell label="Tokens" numeric sort={gridSorter} column="tokens" fill={1} />
+      {/snippet}
+      {#snippet row(review)}
+        <tr data-marked={gridMarked.has(review.id) || undefined}>
+          <td class="num">#{review.id}</td>
+          <td>{review.project}</td>
+          <td class="num">{review.tokens.toLocaleString()}</td>
+        </tr>
+      {/snippet}
+    </VirtualTable>
+  </div>
+  <Button
+    size="sm"
+    surface="outline"
+    label="Back to top"
+    onclick={() => gridScroller?.scrollTo({ top: 0 })}
+  />
+  <p
+    class="resize-readout"
+    data-testid="grid-readout"
+    data-active={gridActive}
+    data-range={gridRange.join("-")}
+    data-loaded={gridLoaded}
+    data-marked={gridMarked.size}
+    aria-live="polite"
+  >
+    {gridOpened === undefined ? "Press Enter on a row to open it." : `Opened #${gridOpened}`}
+  </p>
+</DemoSection>
+
+<DemoSection
   title="Localized resize handles"
   description="Each resize handle's accessible name defaults to the English &quot;Resize the &lbrace;label&rbrace; column&quot;. Pass a translated resizeLabel on the header cell so screen readers announce it in the app's language. Focus a header's right edge to hear it."
-  code={`<VirtualTable {items} unsorted ariaLabel="Prüfungen">
+  code={`<VirtualTable {items} unsorted aria-label="Prüfungen">
   {#snippet header()}
     <TableHeaderCell label="Projekt" resizeLabel="Breite der Spalte Projekt ändern" />
   {/snippet}
@@ -588,7 +695,7 @@ table.refresh();`}
 </VirtualTable>`}
 >
   <div class="host host--short" data-testid="virtual-table-localized">
-    <VirtualTable items={localizedReviews} rowKey={(r) => r.id} unsorted ariaLabel="Prüfungen">
+    <VirtualTable items={localizedReviews} rowKey={(r) => r.id} unsorted aria-label="Prüfungen">
       {#snippet header()}
         <TableHeaderCell label="ID" numeric resizeLabel="Breite der Spalte ID ändern" />
         <TableHeaderCell label="Projekt" resizeLabel="Breite der Spalte Projekt ändern" />
@@ -606,6 +713,16 @@ table.refresh();`}
 </DemoSection>
 
 <style>
+  /* One-line rows of the fixed height the grid's rowHeight promises. */
+  .grid-host :global(tbody > tr:not(.kit-virtual-table__spacer)) {
+    height: 36px;
+  }
+
+  .grid-host :global(tbody td) {
+    padding-block: 0;
+    white-space: nowrap;
+  }
+
   .host--short {
     height: 220px;
   }
