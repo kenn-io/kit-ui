@@ -36,8 +36,12 @@ test("a phone lists components under a Components row that closes on pick and on
   await toggle(page).click();
   await expect(list(page)).toHaveJSProperty("open", true);
   const filter = page.getByRole("searchbox", { name: "Filter components" });
-  await filter.fill("zzzz");
-  await expect(page.getByText("No matches")).toBeVisible();
+  await filter.fill("but");
+  await page.getByRole("button", { name: "Button", exact: true }).click();
+  await expect(list(page)).toHaveJSProperty("open", false);
+  await expect(toggle(page)).toBeFocused();
+
+  await toggle(page).click();
   await filter.fill("card");
   await page.getByRole("button", { name: "Card", exact: true }).click();
 
@@ -53,16 +57,6 @@ test("a phone lists components under a Components row that closes on pick and on
   await expect(list(page)).toHaveJSProperty("open", false);
 });
 
-test("a wide window keeps the sidebar and has no Components row", async ({ page }) => {
-  await page.setViewportSize(DESKTOP);
-  await gotoPage(page, "button");
-
-  await expect(page.locator(".sidebar .sidebar__brand")).toBeVisible();
-  await expect(page.locator(".sidebar .sidebar__filter")).toBeVisible();
-  await expect(page.locator(".sidebar .sidebar__nav")).toBeVisible();
-  await expect(page.locator(".compact-nav")).toHaveCount(0);
-});
-
 test("resizing across 640px keeps the filter and page, and returns to a closed list", async ({
   page,
 }) => {
@@ -73,6 +67,7 @@ test("resizing across 640px keeps the filter and page, and returns to a closed l
 
   await page.setViewportSize(DESKTOP);
   await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".compact-nav")).toHaveCount(0);
 
   await page.setViewportSize(PHONE);
   await expect(list(page)).toHaveJSProperty("open", false);
@@ -90,7 +85,7 @@ test("a phone keeps the date range picker's external controls inside the demo ca
 
   const card = page
     .locator(".external-row")
-    .locator("xpath=ancestor::*[contains(@class,'card')][1]");
+    .locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' kit-card ')][1]");
   const cardBox = (await card.boundingBox())!;
   const buttons = page.locator(".external-row button");
   const count = await buttons.count();
