@@ -35,9 +35,9 @@
     },
   };
 
-  // The last speed picked in this visit. It wins over the stored speed, which
-  // a blocked or full store leaves stale for a player opened later, such as
-  // the expanded one.
+  // The last speed picked in this visit when storage couldn't save it. It wins
+  // over the stored speed, which that leaves stale for a player opened later,
+  // such as the expanded one. A saved speed is read from storage instead.
   let visitRate: number | null = null;
 
   // Video.js's clock: it rounds down and pads to fit the video's length, so
@@ -136,8 +136,7 @@
       // Setting the default fires another ratechange, which finds them equal.
       if (player.defaultPlaybackRate !== player.playbackRate)
         player.defaultPlaybackRate = player.playbackRate;
-      speed.set(player.playbackRate);
-      visitRate = player.playbackRate;
+      visitRate = speed.set(player.playbackRate) ? null : player.playbackRate;
     };
     player.addEventListener("ratechange", save);
     return () => player.removeEventListener("ratechange", save);

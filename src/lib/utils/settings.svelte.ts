@@ -55,9 +55,10 @@ export class Setting<T> {
     return this.#value;
   }
 
-  set(value: T): void {
+  /** Returns whether storage kept the value. */
+  set(value: T): boolean {
     this.#value = value;
-    writeStored(this.#key, this.#codec.format?.(value) ?? String(value));
+    return writeStored(this.#key, this.#codec.format?.(value) ?? String(value));
   }
 
   /** Returns to `fallback` and removes the stored value. */

@@ -20,7 +20,8 @@ export declare class Setting<T> {
     #private;
     constructor(key: string, fallback: T, codec: SettingCodec<T>);
     get value(): T;
-    set(value: T): void;
+    /** Returns whether storage kept the value. */
+    set(value: T): boolean;
     /** Returns to `fallback` and removes the stored value. */
     reset(): void;
 }

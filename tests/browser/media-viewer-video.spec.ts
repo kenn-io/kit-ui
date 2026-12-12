@@ -199,6 +199,21 @@ test("a chosen speed carries to every player, the viewer, and the next visit", a
     .toBe("1.5");
 });
 
+test("a newer speed saved by another tab applies to a newly opened player", async ({ page }) => {
+  await inlinePlayer(page)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1.2);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("kit-ui:video-playback-rate")))
+    .toBe("1.2");
+
+  // Another tab picks 1.5×.
+  await page.evaluate(() => localStorage.setItem("kit-ui:video-playback-rate", "1.5"));
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.5);
+});
+
 test("blocked storage keeps the chosen speed in the expanded player", async ({ page }) => {
   await page.addInitScript(() => {
     const blocked = () => {
