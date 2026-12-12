@@ -76,24 +76,6 @@
   });
 
   let contentEl = $state<HTMLDivElement>();
-
-  // Across the top, the row can scroll sideways; bring the selected pill into
-  // view when it changes, including a category opened by a link. Only the row
-  // scrolls, so the page stays where it is.
-  function revealWhenActive(isActive: boolean) {
-    return (button: HTMLButtonElement) => {
-      if (!isActive || categoriesPlacement !== "top") return;
-      const row = button.closest<HTMLElement>(".kit-settings__sidebar");
-      if (!row) return;
-      const pill = button.getBoundingClientRect();
-      const box = row.getBoundingClientRect();
-      if (pill.left < box.left) {
-        row.scrollLeft -= box.left - pill.left;
-      } else if (pill.right > box.right) {
-        row.scrollLeft += pill.right - box.right;
-      }
-    };
-  }
 </script>
 
 <div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
@@ -122,7 +104,6 @@
             type="button"
             aria-current={resolvedActive === category.id ? "true" : undefined}
             onclick={() => (active = category.id)}
-            {@attach revealWhenActive(resolvedActive === category.id)}
           >
             {#if Icon}
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
@@ -366,9 +347,11 @@
 
   /* Categories across the top, at every width: the strip with the categories
    * as the top bar's tab pills — a filled pill for the selected one inside a
-   * darker track, with edges lined up with the panel and footer. */
+   * darker track, with edges lined up with the panel and footer. Pills that
+   * don't fit wrap onto the next line. */
   .kit-settings--top .kit-settings__sidebar {
     padding-inline: var(--space-6);
+    overflow: visible;
   }
 
   .kit-settings--top .kit-settings__panel {
@@ -377,6 +360,8 @@
   }
 
   .kit-settings--top .kit-settings__nav {
+    flex-wrap: wrap;
+    min-width: 0;
     gap: 2px;
     padding: 2px;
     background: var(--bg-inset);

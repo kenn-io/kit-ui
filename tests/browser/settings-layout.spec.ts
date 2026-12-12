@@ -66,11 +66,13 @@ test.describe("categories across the top", () => {
       const navBox = (await nav.boundingBox())!;
       const panelBox = (await panel.boundingBox())!;
       expect(navBox.y + navBox.height).toBeLessThanOrEqual(panelBox.y);
-      // One row: every pill shares the first pill's top edge.
-      const tops = await items.evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().top),
-      );
-      expect(new Set(tops.map(Math.round)).size).toBe(1);
+      if (name === "desktop") {
+        // One row: every pill shares the first pill's top edge.
+        const tops = await items.evaluateAll((els) =>
+          els.map((el) => el.getBoundingClientRect().top),
+        );
+        expect(new Set(tops.map(Math.round)).size).toBe(1);
+      }
 
       const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
       const track = await resolvedStyle(page, "background-color", "var(--bg-inset)");
@@ -129,33 +131,37 @@ test.describe("categories across the top", () => {
     ).toBeLessThan(2);
   });
 
-  test("scrolls the row on a phone without masking its edges", async ({ page }) => {
+  test("wraps pills that don't fit onto the next line on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
     const sidebar = layout.locator(".kit-settings__sidebar");
-    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
-    await expect(sidebar).toHaveCSS("mask-image", "none");
-  });
+    const nav = layout.locator(".kit-settings__nav");
+    const items = layout.locator(".kit-settings__nav-item");
+    await expect(items).toHaveCount(4);
 
-  test("brings a selected pill hidden past the phone row's edge into view", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    const last = layout.locator(".kit-settings__nav-item").last();
-    await sidebar.evaluate((el) => (el.scrollLeft = 0));
-    // Select it without Playwright scrolling it into view first.
-    await last.evaluate((el: HTMLButtonElement) => el.click());
-    await expect(last).toHaveAttribute("aria-current", "true");
-    await expect
-      .poll(async () => {
-        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
-        return row && pill ? pill.x + pill.width <= row.x + row.width + 1 : false;
-      })
-      .toBe(true);
+    // Nothing scrolls sideways, and every pill stays inside the row.
+    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const tops = await items.evaluateAll((els) =>
+      els.map((el) => Math.round(el.getBoundingClientRect().top)),
+    );
+    expect(new Set(tops).size).toBeGreaterThan(1);
+    const navBox = (await nav.boundingBox())!;
+    const edges = await items.evaluateAll((els) =>
+      els.map((el) => {
+        const { left, right } = el.getBoundingClientRect();
+        return { left, right };
+      }),
+    );
+    for (const edge of edges) {
+      expect(edge.left).toBeGreaterThanOrEqual(navBox.x - 1);
+      expect(edge.right).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+    }
+
+    // The last pill is reachable and selectable without scrolling.
+    await items.last().click();
+    await expect(items.last()).toHaveAttribute("aria-current", "true");
   });
 
   test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {

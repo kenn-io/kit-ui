@@ -78,9 +78,9 @@ every width, for an app whose own sidebar leaves no room for a second left
 column. The categories render as the top bar's tab pills: the selected one
 filled, inside a darker track. As in the narrow strip, `title` and
 `sidebarHeader` flow inline and group headings, icons and summaries are
-hidden. The row's edges line up with the panel and footer, and it scrolls
-sideways when the pills don't fit. The default, `"left"`, keeps
-the left list and the narrow strip.
+hidden. The row's edges line up with the panel and footer, and pills that
+don't fit wrap onto the next line. The default, `"left"`, keeps the left list
+and the narrow strip.
 
 ### Narrow strip
 
