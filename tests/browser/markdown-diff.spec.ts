@@ -98,42 +98,64 @@ test.describe("markdown-diff utilities", () => {
       const { finalizeMarkdownDiffHtml, renderMarkdownDiff, renderMarkdownSplitDiff } =
         await import("/src/lib/utils/markdown-diff.ts");
 
-      const win = window as unknown as { __markdownDiffXssCount?: number };
+      const win = window as unknown as {
+        __markdownDiffXssCount?: number;
+        __markdownDiffControlCount?: number;
+      };
       win.__markdownDiffXssCount = 0;
+      win.__markdownDiffControlCount = 0;
+
+      // Positive control: prove local decoding failure fires inline onerror in the
+      // active document deterministically without network requests.
+      const invalidImageDataUri = "data:image/gif;base64,invalid";
+      await new Promise<void>((resolve, reject) => {
+        const control = document.createElement("div");
+        control.innerHTML = `<img src="${invalidImageDataUri}" onerror="window.__markdownDiffControlCount++">`;
+        const controlImg = control.querySelector("img");
+        if (!controlImg) {
+          reject(new Error("Missing control image"));
+          return;
+        }
+        controlImg.addEventListener("error", () => resolve(), { once: true });
+      });
 
       // Untrusted img onerror handlers must never execute before or after sanitization
       // across unified, split, finalized, or transformFragment paths.
-      const xssPayloadA =
-        '<p>Before</p><img src="https://invalid.test/a.png" onerror="window.__markdownDiffXssCount++">';
-      const xssPayloadB =
-        '<p>After</p><img src="https://invalid.test/b.png" onerror="window.__markdownDiffXssCount++">';
+      const xssPayloadA = `<p>Before</p><img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`;
+      const xssPayloadB = `<p>After</p><img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`;
       const unifiedXss = renderMarkdownDiff(xssPayloadA, xssPayloadB, {
         transformFragment: (root) => {
-          root.innerHTML +=
-            '<img src="https://invalid.test/c.png" onerror="window.__markdownDiffXssCount++">';
+          root.innerHTML += `<img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`;
         },
       });
       const splitXss = renderMarkdownSplitDiff(xssPayloadA, xssPayloadB, {
         transformFragment: (root) => {
-          root.innerHTML +=
-            '<img src="https://invalid.test/d.png" onerror="window.__markdownDiffXssCount++">';
+          root.innerHTML += `<img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`;
         },
       });
       const finalizedXss = finalizeMarkdownDiffHtml(xssPayloadA, "unified", {
         transformFragment: (root) => {
-          root.innerHTML +=
-            '<img src="https://invalid.test/e.png" onerror="window.__markdownDiffXssCount++">';
+          root.innerHTML += `<img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`;
         },
       });
 
-      // Allow any pending browser error events to flush before asserting zero executions.
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
       // Even equal inputs must pass sanitization.
       const equalUnsafe = renderMarkdownDiff(
-        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="window.__markdownDiffXssCount++">',
-        '<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src=x onerror="window.__markdownDiffXssCount++">',
+        `<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`,
+        `<p>Safe</p><script>alert(1)</script><style>body{display:none}</style><img src="${invalidImageDataUri}" onerror="window.__markdownDiffXssCount++">`,
       );
+
+      // Flush pending local image decode events using a second deterministic control image.
+      await new Promise<void>((resolve, reject) => {
+        const flush = document.createElement("div");
+        flush.innerHTML = `<img src="${invalidImageDataUri}">`;
+        const flushImg = flush.querySelector("img");
+        if (!flushImg) {
+          reject(new Error("Missing flush image"));
+          return;
+        }
+        flushImg.addEventListener("error", () => resolve(), { once: true });
+      });
 
       // Arbitrary inline styles are stripped everywhere, while verified Shiki hex color
       // variables on pre.shiki and its span tokens survive.
@@ -181,6 +203,7 @@ test.describe("markdown-diff utilities", () => {
       );
 
       return {
+        controlCount: win.__markdownDiffControlCount,
         xssCount: win.__markdownDiffXssCount,
         unifiedXss,
         splitXss,
@@ -195,6 +218,7 @@ test.describe("markdown-diff utilities", () => {
       };
     });
 
+    expect(result.controlCount).toBe(1);
     expect(result.xssCount).toBe(0);
     expect(result.unifiedXss).not.toContain("onerror");
     expect(result.splitXss.beforeHtml).not.toContain("onerror");
@@ -365,6 +389,30 @@ test.describe("markdown-diff utilities", () => {
         after: "# Title\n\nUnchanged paragraph.\n\nNew body.\n",
       });
 
+      // 4. Identical large documents (>= 142 blocks) stay unchanged with zero changes
+      const largeDoc = Array.from({ length: 150 }, (_, index) => `Paragraph ${index + 1}.`).join(
+        "\n\n",
+      );
+      const identicalLarge = buildMarkdownRichPreview({ before: largeDoc, after: largeDoc });
+
+      // 5. Structured hunks without optional old_num/new_num infer line numbers instead of dropping lines
+      const unnumberedHunks = buildMarkdownRichPreview({
+        path: "NOTES.md",
+        hunks: [
+          {
+            old_start: 10,
+            old_count: 2,
+            new_start: 10,
+            new_count: 2,
+            lines: [
+              { type: "context", content: "# Heading" },
+              { type: "delete", content: "Old line" },
+              { type: "add", content: "New line" },
+            ],
+          },
+        ],
+      });
+
       return {
         trailingHasChanges: trailing?.hasChanges,
         trailingUnified: trailing?.unifiedHtml,
@@ -373,6 +421,12 @@ test.describe("markdown-diff utilities", () => {
         patchOnlyHtml: patchOnly.blocks.map((b) => b.unifiedHtml).join(""),
         patchOnlyChangedFlags: patchOnly.blocks.map((b) => b.hasChanges),
         pairChangedFlags: pair.blocks.map((b) => b.hasChanges),
+        identicalLargeCount: identicalLarge.blocks.length,
+        identicalLargeChanges: identicalLarge.blocks.filter((b) => b.hasChanges).length,
+        unnumberedCount: unnumberedHunks.blocks.length,
+        unnumberedHtml: unnumberedHunks.blocks.map((b) => b.unifiedHtml).join(""),
+        unnumberedOldLines: unnumberedHunks.blocks.flatMap((b) => b.oldLines ?? []),
+        unnumberedNewLines: unnumberedHunks.blocks.flatMap((b) => b.newLines ?? []),
       };
     });
 
@@ -388,6 +442,16 @@ test.describe("markdown-diff utilities", () => {
     expect(result.patchOnlyHtml).not.toContain("<hr");
     expect(result.patchOnlyChangedFlags).toEqual([false, true]);
     expect(result.pairChangedFlags).toEqual([false, false, true]);
+
+    expect(result.identicalLargeCount).toBe(150);
+    expect(result.identicalLargeChanges).toBe(0);
+
+    expect(result.unnumberedCount).toBe(2);
+    expect(result.unnumberedHtml).toContain("Heading");
+    expect(result.unnumberedHtml).toContain("<del>Old</del>");
+    expect(result.unnumberedHtml).toContain("<ins>New</ins>");
+    expect(result.unnumberedOldLines).toEqual([10, 11]);
+    expect(result.unnumberedNewLines).toEqual([10, 11]);
   });
 });
 

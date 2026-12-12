@@ -33,6 +33,7 @@ interface MarkdownSideDocument {
   text: string;
   lines: string[];
   lineMap: Array<number | undefined>;
+  syntheticLines: boolean[];
 }
 
 interface MarkdownSideBlock extends RenderedMarkdownBlock {
@@ -140,13 +141,14 @@ export function buildMarkdownRichPreview(
 }
 
 function buildFullSideDocument(markdown: string): MarkdownSideDocument {
-  if (!markdown) return { text: "", lines: [], lineMap: [] };
+  if (!markdown) return { text: "", lines: [], lineMap: [], syntheticLines: [] };
   const normalized = markdown.endsWith("\n") ? markdown.slice(0, -1) : markdown;
   const lines = normalized.split("\n");
   return {
     text: `${lines.join("\n")}\n`,
     lines,
     lineMap: lines.map((_, index) => index + 1),
+    syntheticLines: lines.map(() => false),
   };
 }
 
@@ -154,25 +156,40 @@ function buildHunkSideDocument(
   hunks: readonly DiffHunk[],
   side: "old" | "new",
 ): MarkdownSideDocument {
-  const lines: Array<{ content: string; sourceLine?: number | undefined }> = [];
+  const lines: Array<{ content: string; sourceLine?: number | undefined; synthetic: boolean }> = [];
   for (const hunk of hunks) {
     if (lines.length > 0) {
-      lines.push({ content: "" }, { content: "---" }, { content: "" });
+      lines.push(
+        { content: "", synthetic: true },
+        { content: "---", synthetic: true },
+        { content: "", synthetic: true },
+      );
     }
+    let oldLine = hunk.old_start;
+    let newLine = hunk.new_start;
     for (const line of hunk.lines ?? []) {
-      const sourceLine = side === "old" ? line.old_num : line.new_num;
-      if (sideIncludesLine(side, line)) lines.push({ content: line.content, sourceLine });
+      if (line.type !== "add") {
+        const resolvedOld = line.old_num ?? (oldLine > 0 ? oldLine : undefined);
+        if (resolvedOld != null) oldLine = resolvedOld + 1;
+        if (side === "old") {
+          lines.push({ content: line.content, sourceLine: resolvedOld, synthetic: false });
+        }
+      }
+      if (line.type !== "delete") {
+        const resolvedNew = line.new_num ?? (newLine > 0 ? newLine : undefined);
+        if (resolvedNew != null) newLine = resolvedNew + 1;
+        if (side === "new") {
+          lines.push({ content: line.content, sourceLine: resolvedNew, synthetic: false });
+        }
+      }
     }
   }
   return {
     text: lines.length > 0 ? `${lines.map((line) => line.content).join("\n")}\n` : "",
     lines: lines.map((line) => line.content),
     lineMap: lines.map((line) => line.sourceLine),
+    syntheticLines: lines.map((line) => line.synthetic),
   };
-}
-
-function sideIncludesLine(side: "old" | "new", line: DiffLine): boolean {
-  return side === "old" ? line.type !== "add" : line.type !== "delete";
 }
 
 function buildSideBlocks(
@@ -194,15 +211,20 @@ function renderedSideBlocks(
   definitionLines: string[],
   splitLines: ReadonlySet<number>,
 ): MarkdownSideBlock[] {
-  const blockLineMap = document.lineMap.slice(block.startLine - 1, block.endLine);
-  if (blockLineMap.every((line) => line != null)) {
+  const blockSynthetic = document.syntheticLines.slice(block.startLine - 1, block.endLine);
+  if (blockSynthetic.every((isSynthetic) => !isSynthetic)) {
     return sideBlocksForRenderedBlock(block, document, splitLines);
   }
 
+  const blockLineMap = document.lineMap.slice(block.startLine - 1, block.endLine);
   const lines = document.lines
     .slice(block.startLine - 1, block.endLine)
-    .map((content, index) => ({ content, sourceLine: blockLineMap[index] }))
-    .filter((line): line is { content: string; sourceLine: number } => line.sourceLine != null);
+    .map((content, index) => ({
+      content,
+      sourceLine: blockLineMap[index],
+      synthetic: blockSynthetic[index] ?? false,
+    }))
+    .filter((line) => !line.synthetic);
   if (lines.length === 0) return [];
 
   const visibleDocument = buildVisibleDocument(lines, definitionLines);
@@ -352,7 +374,7 @@ function listSegmentHtml(
 }
 
 function buildVisibleDocument(
-  lines: Array<{ content: string; sourceLine: number }>,
+  lines: Array<{ content: string; sourceLine?: number | undefined }>,
   definitionLines: string[],
 ): MarkdownSideDocument {
   const sourceLines = lines.map((line) => line.content);
@@ -361,6 +383,7 @@ function buildVisibleDocument(
     text: `${[...sourceLines, ...parserContextLines].join("\n")}\n`,
     lines: [...sourceLines, ...parserContextLines],
     lineMap: [...lines.map((line) => line.sourceLine), ...parserContextLines.map(() => undefined)],
+    syntheticLines: [...sourceLines.map(() => false), ...parserContextLines.map(() => true)],
   };
 }
 
@@ -391,11 +414,61 @@ function alignBlocks(
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
 ): MarkdownRichPreviewBlock[] {
-  if (oldBlocks.length * newBlocks.length > MAX_BLOCK_COMPARISON_SIZE) {
-    return renderCoarseBlocks(oldBlocks, newBlocks, diffOptions);
+  let prefixLength = 0;
+  const minLength = Math.min(oldBlocks.length, newBlocks.length);
+  while (
+    prefixLength < minLength &&
+    blocksAlign(oldBlocks[prefixLength]!, newBlocks[prefixLength]!)
+  ) {
+    prefixLength++;
   }
-  const ops = diffSequence(oldBlocks, newBlocks, blocksAlign);
+
+  let suffixLength = 0;
+  while (
+    suffixLength < minLength - prefixLength &&
+    blocksAlign(
+      oldBlocks[oldBlocks.length - 1 - suffixLength]!,
+      newBlocks[newBlocks.length - 1 - suffixLength]!,
+    )
+  ) {
+    suffixLength++;
+  }
+
   const blocks: MarkdownRichPreviewBlock[] = [];
+  for (let index = 0; index < prefixLength; index++) {
+    blocks.push(renderBlock(blocks.length, oldBlocks[index], newBlocks[index], diffOptions));
+  }
+
+  const middleOld = oldBlocks.slice(prefixLength, oldBlocks.length - suffixLength);
+  const middleNew = newBlocks.slice(prefixLength, newBlocks.length - suffixLength);
+  if (middleOld.length > 0 || middleNew.length > 0) {
+    if (middleOld.length * middleNew.length > MAX_BLOCK_COMPARISON_SIZE) {
+      appendCoarseBlocks(blocks, middleOld, middleNew, diffOptions);
+    } else {
+      appendAlignedBlocks(blocks, middleOld, middleNew, diffOptions);
+    }
+  }
+
+  for (let offset = suffixLength - 1; offset >= 0; offset--) {
+    blocks.push(
+      renderBlock(
+        blocks.length,
+        oldBlocks[oldBlocks.length - 1 - offset],
+        newBlocks[newBlocks.length - 1 - offset],
+        diffOptions,
+      ),
+    );
+  }
+  return blocks;
+}
+
+function appendAlignedBlocks(
+  blocks: MarkdownRichPreviewBlock[],
+  oldBlocks: MarkdownSideBlock[],
+  newBlocks: MarkdownSideBlock[],
+  diffOptions: MarkdownDiffOptions,
+): void {
+  const ops = diffSequence(oldBlocks, newBlocks, blocksAlign);
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i]!;
     if (op.kind === "equal") {
@@ -431,7 +504,6 @@ function alignBlocks(
       blocks.push(renderBlock(blocks.length, undefined, insertRun[index], diffOptions));
     }
   }
-  return blocks;
 }
 
 function blocksAlign(oldBlock: MarkdownSideBlock, newBlock: MarkdownSideBlock): boolean {
@@ -445,19 +517,18 @@ function alignmentHtml(html: string): string {
   });
 }
 
-function renderCoarseBlocks(
+function appendCoarseBlocks(
+  blocks: MarkdownRichPreviewBlock[],
   oldBlocks: MarkdownSideBlock[],
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
-): MarkdownRichPreviewBlock[] {
-  const blocks: MarkdownRichPreviewBlock[] = [];
+): void {
   for (const oldBlock of oldBlocks) {
     blocks.push(renderBlock(blocks.length, oldBlock, undefined, diffOptions));
   }
   for (const newBlock of newBlocks) {
     blocks.push(renderBlock(blocks.length, undefined, newBlock, diffOptions));
   }
-  return blocks;
 }
 
 function renderBlock(
