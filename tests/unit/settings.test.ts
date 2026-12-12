@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { Setting, jsonCodec } from "../../src/lib/utils/settings.svelte";
+
+Reflect.set(
+  globalThis,
+  "$state",
+  Object.assign((value: unknown) => value, { raw: (v: unknown) => v }),
+);
+const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+let values: Map<string, string>;
+
+function install(storage: Partial<Storage>) {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: storage,
+  });
+}
+
+beforeEach(() => {
+  values = new Map();
+  install({
+    getItem: (key) => values.get(key) ?? null,
+    removeItem: (key) => {
+      values.delete(key);
+    },
+    setItem: (key, value) => {
+      values.set(key, value);
+    },
+  });
+});
+
+afterEach(() => {
+  if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
+  else Reflect.deleteProperty(globalThis, "localStorage");
+});
+
+const sizes = ["small", "large"] as const;
+type Size = (typeof sizes)[number];
+const isSize = (value: unknown): value is Size => sizes.some((size) => size === value);
+const open = () => new Setting<Size>("size", "small", jsonCodec(isSize));
+
+test("a saved value comes back in a new setting, and reset returns the default", () => {
+  const setting = open();
+  expect(setting.value).toBe("small");
+  setting.set("large");
+  expect(open().value).toBe("large");
+  setting.reset();
+  expect(setting.value).toBe("small");
+  expect(values.has("size")).toBe(false);
+});
+
+test.each(['"huge"', "large", "{", "7", ""])("a stored %p shows the default", (text) => {
+  values.set("size", text);
+  expect(open().value).toBe("small");
+});
+
+test("a plain-text codec reads and writes the text as is", () => {
+  const codec = {
+    parse: (text: string) => (text === "on" ? true : text === "off" ? false : undefined),
+  };
+  values.set("flag", "on");
+  const setting = new Setting<boolean | null>("flag", null, {
+    ...codec,
+    format: (value) => (value ? "on" : "off"),
+  });
+  expect(setting.value).toBe(true);
+  setting.set(false);
+  expect(values.get("flag")).toBe("off");
+});
+
+test("blocked storage keeps the choice for the visit", () => {
+  const blocked = () => {
+    throw new DOMException("blocked", "SecurityError");
+  };
+  install({ getItem: blocked, setItem: blocked, removeItem: blocked });
+  const setting = open();
+  expect(setting.value).toBe("small");
+  setting.set("large");
+  expect(setting.value).toBe("large");
+  setting.reset();
+  expect(setting.value).toBe("small");
+});
+
+test("no storage at all keeps the choice for the visit", () => {
+  Reflect.deleteProperty(globalThis, "localStorage");
+  const setting = open();
+  setting.set("large");
+  expect(setting.value).toBe("large");
+});

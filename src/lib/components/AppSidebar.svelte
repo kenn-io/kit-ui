@@ -22,6 +22,7 @@
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { Setting, type SettingCodec } from "../utils/settings.svelte";
   import {
     formatShortcutKeys,
     isMacPlatform,
@@ -147,15 +148,15 @@
   const railWindow = $derived(new MediaQuery(`(${drawerWidth}px < width < ${RAIL_BELOW}px)`));
   const touch = new MediaQuery(MEDIA.touch);
 
-  function readChoice(key: string): boolean | null {
-    try {
-      const stored = localStorage.getItem(key);
-      return stored === null ? null : stored !== "expanded";
-    } catch {
-      // Storage blocked or absent: the width decides.
-      return null;
-    }
-  }
+  // An unset or unreadable choice stays null, so the width decides.
+  const choiceCodec: SettingCodec<boolean | null> = {
+    parse: (text) => (text === "collapsed" ? true : text === "expanded" ? false : undefined),
+    format: (choice) => (choice ? "collapsed" : "expanded"),
+  };
+  const widthCodec: SettingCodec<number | null> = {
+    parse: (text) =>
+      text.trim() !== "" && Number.isFinite(Number(text)) ? Number(text) : undefined,
+  };
 
   function rootFontSize(): number {
     if (typeof document === "undefined") return 16;
@@ -173,16 +174,6 @@
     return Math.min(maxWidth, Math.max(collapsedWidth, Math.round(width)));
   }
 
-  function readWidth(key: string): number | null {
-    try {
-      const stored = Number(localStorage.getItem(`${key}-width`) ?? Number.NaN);
-      return Number.isFinite(stored) ? stored : null;
-    } catch {
-      // Storage blocked or absent: the default width stands.
-      return null;
-    }
-  }
-
   // The width of the element that holds the sidebar picks its layout, so a
   // host that shares the window, such as a page beside a chat panel, gets the
   // layout its own width calls for. The window width stands in until the
@@ -198,7 +189,8 @@
 
   // Someone's choice to collapse (true) or expand (false); null until they
   // make one, so the width decides.
-  let collapsedChoice = $derived(hostChoice ?? readChoice(storageKey));
+  const collapsedSetting = $derived(new Setting<boolean | null>(storageKey, null, choiceCodec));
+  let collapsedChoice = $derived(hostChoice ?? collapsedSetting.value);
   const collapsed = $derived(collapsedChoice ?? (railWidth && !touch.current));
   // The edge's position while someone drags it; null between drags. The
   // narrow layout removes the edge mid-drag without ending the drag, so it
@@ -214,7 +206,10 @@
   let fitWidth = $state<number | null>(null);
   // Someone's chosen width; null until they resize. It stays as chosen and
   // is fitted to the limits on use, since the limits move with the font size.
-  let widthChoice = $derived(hostWidth ?? readWidth(storageKey));
+  const widthSetting = $derived(
+    new Setting<number | null>(`${storageKey}-width`, null, widthCodec),
+  );
+  let widthChoice = $derived(hostWidth ?? widthSetting.value);
   // The full sidebar's width, never narrower than its longest word; null
   // while CSS's 15rem is enough.
   const fullWidth = $derived.by(() => {
@@ -235,11 +230,7 @@
         ? active.parentElement?.querySelector<HTMLElement>(".kit-app-sidebar__pin")
         : null;
     collapsedChoice = choice;
-    try {
-      localStorage.setItem(storageKey, choice ? "collapsed" : "expanded");
-    } catch {
-      // Storage blocked: the choice lasts until the page reloads.
-    }
+    collapsedSetting.set(choice);
     oncollapsedchange?.(choice);
     if (next) {
       await tick();
@@ -253,11 +244,7 @@
 
   function chooseWidth(width: number): void {
     widthChoice = width;
-    try {
-      localStorage.setItem(`${storageKey}-width`, String(width));
-    } catch {
-      // Storage blocked: the width lasts until the page reloads.
-    }
+    widthSetting.set(width);
     onwidthchange?.(width);
   }
 

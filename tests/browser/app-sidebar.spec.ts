@@ -978,6 +978,18 @@ test("a host-saved width wins over storage and hears every change", async ({ pag
   ).toEqual([280, 304]);
 });
 
+test("stored values of the wrong shape leave the defaults", async ({ page }) => {
+  await page.addInitScript(
+    ([choice, width]) => {
+      localStorage.setItem(choice!, "sideways");
+      localStorage.setItem(width!, "wide");
+    },
+    [STORAGE_KEY, WIDTH_KEY],
+  );
+  await open(page, "home", 1440);
+  expect(await sidebarWidth(page)).toBe(240);
+});
+
 test("a stored width outside the limits is brought inside them", async ({ page }) => {
   await page.addInitScript((key) => localStorage.setItem(key, "9000"), WIDTH_KEY);
   await open(page, "home", 1440);

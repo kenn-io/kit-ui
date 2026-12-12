@@ -354,6 +354,18 @@ test("host tokens beat kit-ui's tokens and the app's kit.app layer, not unlayere
   await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(4, 5, 6)");
 });
 
+test("stored mode and high contrast of the wrong shape leave the defaults", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kit-ui-theme", "sepia");
+    localStorage.setItem("kit-ui-theme-high-contrast", "yes");
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(
+    await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches),
+  );
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));

@@ -425,3 +425,5 @@ export {
 export type { ListPosition } from "./utils/list-position.js";
 
 export { Drafts, draftKey } from "./utils/drafts.svelte";
+export { Setting, jsonCodec } from "./utils/settings.svelte";
+export type { SettingCodec } from "./utils/settings.svelte";

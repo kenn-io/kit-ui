@@ -1,0 +1,26 @@
+/** How a setting is kept as text in local storage. */
+export interface SettingCodec<T> {
+    /** The value the stored text holds, or `undefined` when the text is not a valid value. */
+    parse: (text: string) => T | undefined;
+    /** The text to store. Defaults to `String(value)`. */
+    format?: (value: T) => string;
+}
+/**
+ * Stores values as JSON and keeps only those `valid` accepts, so a schema
+ * library's check (`(value): value is T => schema.safeParse(value).success`)
+ * or a JSON Schema validator plugs in without kit-ui depending on either.
+ */
+export declare function jsonCodec<T>(valid: (value: unknown) => value is T): SettingCodec<T>;
+/**
+ * One saved setting. `value` is the stored value when it is valid, else
+ * `fallback`. When storage is blocked or full, `set` still changes `value`
+ * for the rest of the visit.
+ */
+export declare class Setting<T> {
+    #private;
+    constructor(key: string, fallback: T, codec: SettingCodec<T>);
+    get value(): T;
+    set(value: T): void;
+    /** Returns to `fallback` and removes the stored value. */
+    reset(): void;
+}

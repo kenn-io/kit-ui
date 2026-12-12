@@ -199,6 +199,13 @@ test("a chosen speed carries to every player, the viewer, and the next visit", a
     .toBe("1.5");
 });
 
+test("a stored speed of the wrong shape plays at 1×", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("kit-ui:video-playback-rate", "fast"));
+  await page.reload();
+  await page.locator(".content__heading").waitFor();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1);
+});
+
 test("the gallery pages through the page's videos, images, and diagrams in order", async ({
   page,
 }) => {
