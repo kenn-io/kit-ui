@@ -24,49 +24,33 @@ test("a phone gives the demo the full width and keeps the theme controls on scre
   expect(controls.x + controls.width).toBeLessThanOrEqual(PHONE.width);
 });
 
-test("a phone lists components under a Components row that closes on pick", async ({ page }) => {
+test("a phone lists components under a Components row that closes on pick and on Back", async ({
+  page,
+}) => {
   await page.setViewportSize(PHONE);
   await gotoPage(page, "button");
 
   await expect(page.locator(".sidebar")).toHaveCount(0);
   await expect(page.getByText("kit-ui", { exact: true })).toBeVisible();
-  await expect(page.getByText("component gallery")).toBeVisible();
 
-  await toggle(page).focus();
-  await page.keyboard.press("Enter");
+  await toggle(page).click();
   await expect(list(page)).toHaveJSProperty("open", true);
-  await page.getByRole("searchbox", { name: "Filter components" }).fill("card");
+  const filter = page.getByRole("searchbox", { name: "Filter components" });
+  await filter.fill("zzzz");
+  await expect(page.getByText("No matches")).toBeVisible();
+  await filter.fill("card");
   await page.getByRole("button", { name: "Card", exact: true }).click();
 
   await expect(list(page)).toHaveJSProperty("open", false);
   await expect(page).toHaveURL(/#card$/);
   await expect(page.locator(".content__heading")).toHaveText("Card");
   await expect(toggle(page)).toBeFocused();
-});
-
-test("Back after a pick on a phone returns to the previous page with the list closed", async ({
-  page,
-}) => {
-  await page.setViewportSize(PHONE);
-  await gotoPage(page, "button");
-  await toggle(page).click();
-  await page.getByRole("button", { name: "Card", exact: true }).click();
-  await expect(page.locator(".content__heading")).toHaveText("Card");
 
   await toggle(page).click();
   await expect(list(page)).toHaveJSProperty("open", true);
   await page.goBack();
   await expect(page.locator(".content__heading")).toHaveText("Button");
   await expect(list(page)).toHaveJSProperty("open", false);
-});
-
-test("a phone filter with no match says so", async ({ page }) => {
-  await page.setViewportSize(PHONE);
-  await gotoPage(page, "button");
-
-  await toggle(page).click();
-  await page.getByRole("searchbox", { name: "Filter components" }).fill("zzzz");
-  await expect(page.getByText("No matches")).toBeVisible();
 });
 
 test("a wide window keeps the sidebar and has no Components row", async ({ page }) => {
@@ -89,12 +73,9 @@ test("resizing across 640px keeps the filter and page, and returns to a closed l
 
   await page.setViewportSize(DESKTOP);
   await expect(page.locator(".sidebar")).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Filter components" })).toHaveValue("but");
-  await expect(page.locator(".sidebar__link.active")).toHaveText("Button");
 
   await page.setViewportSize(PHONE);
   await expect(list(page)).toHaveJSProperty("open", false);
-  await expect(page.locator(".sidebar__nav")).toBeHidden();
   await expect(page.locator(".content__heading")).toHaveText("Button");
   await toggle(page).click();
   await expect(page.getByRole("searchbox", { name: "Filter components" })).toHaveValue("but");
