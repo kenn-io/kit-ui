@@ -201,6 +201,24 @@ test.describe("categories across the top", () => {
     expect(pillBox.height).toBeGreaterThan(40);
   });
 
+  test("wraps a long unbroken title inside the row instead of clipping it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const title = layout.locator(".kit-settings__title");
+    await title.evaluate(
+      (el) => (el.textContent = "AuthenticationAndAuthorizationPreferencesManagementSettings"),
+    );
+
+    const sidebarBox = (await sidebar.boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
+    expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(titleBox.height).toBeGreaterThan(30);
+  });
+
   test("keeps wrapped pills as far from the track's edge as from each other", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");

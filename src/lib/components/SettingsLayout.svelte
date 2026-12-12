@@ -384,6 +384,11 @@
     max-height: 50%;
   }
 
+  .kit-settings--top .kit-settings__title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .kit-settings--top .kit-settings__panel {
     max-width: none;
     margin: 0;
