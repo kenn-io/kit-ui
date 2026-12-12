@@ -30,6 +30,23 @@ const flyout = (page: Page) => page.locator(".kit-app-sidebar__flyout");
 const sidebarWidth = (page: Page) =>
   sidebar(page).evaluate((element) => element.getBoundingClientRect().width);
 
+function waitForCollapsedSidebar(page: Page): Promise<void> {
+  return sidebar(page).evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        const finishWhenCollapsed = () => {
+          if (element.classList.contains("kit-app-sidebar--rail")) {
+            observer.disconnect();
+            resolve();
+          }
+        };
+        const observer = new MutationObserver(finishWhenCollapsed);
+        observer.observe(element, { attributes: true, attributeFilter: ["class"] });
+        finishWhenCollapsed();
+      }),
+  );
+}
+
 async function tab(page: Page, times: number): Promise<void> {
   for (let i = 0; i < times; i++) await page.keyboard.press("Tab");
 }
@@ -1610,7 +1627,9 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - 1 - row.x - row.width, 0);
   expect(footer.x).toBeCloseTo(row.x, 0);
   expect(footer.width).toBeCloseTo(row.width, 0);
+  const railReady = waitForCollapsedSidebar(page);
   await page.setViewportSize({ width: 1024, height: 800 });
+  await railReady;
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
