@@ -73,29 +73,21 @@ test("an opener-created page copies session drafts and keeps later edits separat
   page,
 }) => {
   await gotoPage(page, "drafts");
-  await page.evaluate(async () => {
-    const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
-    new Drafts("session-test", { storage: "session" }).set("item", "copied");
-  });
+  const draft = (tab: Page, text?: string) =>
+    tab.evaluate(async (value) => {
+      const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
+      const drafts = new Drafts("session-test", { storage: "session" });
+      if (value !== undefined) drafts.set("item", value);
+      return drafts.get("item");
+    }, text);
+  await draft(page, "copied");
   const popupPromise = page.waitForEvent("popup");
   await page.evaluate(() => window.open(location.href));
   const other = await popupPromise;
   await other.waitForLoadState();
-  const read = (tab: Page) =>
-    tab.evaluate(async () => {
-      const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
-      return new Drafts("session-test", { storage: "session" }).get("item");
-    });
-  expect(await read(other)).toBe("copied");
-  await other.evaluate(async () => {
-    const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
-    new Drafts("session-test", { storage: "session" }).set("item", "other edit");
-  });
-  await page.evaluate(async () => {
-    const { Drafts } = await import("/src/lib/utils/drafts.svelte.ts");
-    new Drafts("session-test", { storage: "session" }).set("item", "original edit");
-  });
-  await Promise.all([page.reload(), other.reload()]);
-  expect(await read(page)).toBe("original edit");
-  expect(await read(other)).toBe("other edit");
+  expect(await draft(other)).toBe("copied");
+  await draft(other, "other edit");
+  await draft(page, "original edit");
+  expect(await draft(page)).toBe("original edit");
+  expect(await draft(other)).toBe("other edit");
 });

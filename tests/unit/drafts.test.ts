@@ -61,9 +61,11 @@ test("session drafts persist separately from local drafts", () => {
 });
 
 test("blocked session storage keeps drafts in memory and restores failed sends", async () => {
+  let accessCount = 0;
   Object.defineProperty(globalThis, "sessionStorage", {
     configurable: true,
     get() {
+      accessCount++;
       throw new Error("denied");
     },
   });
@@ -77,6 +79,7 @@ test("blocked session storage keeps drafts in memory and restores failed sends",
     );
   expect(result).toBe("failed");
   expect(session.get("a")).toBe("text");
+  expect(accessCount).toBeGreaterThan(0);
   const local = new Drafts("comments");
   local.set("a", "local");
   expect(new Drafts("comments").get("a")).toBe("local");
