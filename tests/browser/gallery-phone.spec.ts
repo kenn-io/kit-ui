@@ -85,7 +85,9 @@ test("a phone keeps the date range picker's external controls inside the demo ca
 
   const card = page
     .locator(".external-row")
-    .locator("xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' kit-card ')][1]");
+    .locator(
+      "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' kit-card ')][1]",
+    );
   const cardBox = (await card.boundingBox())!;
   const buttons = page.locator(".external-row button");
   const count = await buttons.count();
