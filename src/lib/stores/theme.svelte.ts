@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import type { StorageArea } from "../utils/storage";
 import { Setting, type SettingCodec } from "../utils/settings.svelte";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -8,6 +9,10 @@ export interface ThemeOptions {
    * persists under `${storageKey}-high-contrast` and the theme name under
    * `${storageKey}-name`. */
   storageKey?: string;
+  /** Where the settings persist. `"local"` (the default) shares them with
+   * every tab, and a change in another tab updates this one. `"session"`
+   * keeps them per tab, so other tabs never change this tab's theme. */
+  storage?: StorageArea;
 }
 
 /** The four colors a picker paints to preview a theme in one mode. */
@@ -175,7 +180,7 @@ const flagCodec: SettingCodec<boolean> = {
 };
 const nameCodec: SettingCodec<string | null> = { parse: (text) => text || undefined };
 
-function savedSettings(key: string) {
+function savedSettings(key: string, storage: StorageArea = "local") {
   // Another tab's change reaches only the current group, and only while the
   // theme runs: before `initTheme`, after `cleanupTheme`, and in a group
   // `initTheme` replaced, the value follows storage but the page stays put.
@@ -184,12 +189,15 @@ function savedSettings(key: string) {
   };
   const group = {
     mode: new Setting<ThemeMode>(key, "system", modeCodec, {
+      storage,
       onExternalChange: whenActive(resolveDark),
     }),
     highContrast: new Setting(`${key}-high-contrast`, false, flagCodec, {
+      storage,
       onExternalChange: whenActive(applyClasses),
     }),
     name: new Setting<string | null>(`${key}-name`, null, nameCodec, {
+      storage,
       onExternalChange: whenActive(applyClasses),
     }),
   };
@@ -389,7 +397,7 @@ export function initTheme(options?: ThemeOptions): void {
 
 function start(options?: ThemeOptions): void {
   running = true;
-  saved = savedSettings(options?.storageKey ?? DEFAULT_STORAGE_KEY);
+  saved = savedSettings(options?.storageKey ?? DEFAULT_STORAGE_KEY, options?.storage);
 
   releaseHost();
   const host = (

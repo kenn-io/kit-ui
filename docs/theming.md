@@ -850,7 +850,9 @@ setHighContrast(true); // adds the high-contrast class
 The mode persists to `localStorage` under `"kit-ui-theme"` (override with
 `initTheme({ storageKey })`; high contrast persists under
 `` `${storageKey}-high-contrast` `` and the theme name under
-`` `${storageKey}-name` ``). In `system` mode a
+`` `${storageKey}-name` ``). Another tab's change to these keys updates
+this tab. Pass `initTheme({ storage: "session" })` to keep them per tab,
+so no other tab changes this one. In `system` mode a
 `prefers-color-scheme` listener tracks OS changes until the mode is set
 explicitly. The getters are reactive (`$state`-backed), so they can drive
 templates directly. Storage-blocked contexts (private mode, sandboxed

@@ -466,6 +466,46 @@ test("another tab's changes leave the theme alone before initTheme and after cle
   await expect(root(page)).not.toHaveClass(/\bdark\b/);
 });
 
+test("a per-tab theme stays in session storage and ignores other tabs", async ({ page }) => {
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const { initTheme, setThemeMode, setHighContrast, setThemeName } =
+      await import("/src/lib/stores/theme.svelte.ts");
+    initTheme({ storageKey: "kit-ui-test-tab-theme", storage: "session" });
+    setThemeMode("dark");
+    setHighContrast(true);
+    setThemeName("harbor");
+  });
+  const stored = (area: "localStorage" | "sessionStorage") =>
+    page.evaluate(
+      (name) =>
+        ["", "-high-contrast", "-name"].map((suffix) =>
+          window[name].getItem(`kit-ui-test-tab-theme${suffix}`),
+        ),
+      area,
+    );
+  expect(await stored("sessionStorage")).toEqual(["dark", "true", "harbor"]);
+  expect(await stored("localStorage")).toEqual([null, null, null]);
+  // Another tab writing the same keys to local storage changes nothing here.
+  await page.evaluate(() => {
+    const changes: [string, string][] = [
+      ["", "light"],
+      ["-high-contrast", "false"],
+      ["-name", "other"],
+    ];
+    for (const [suffix, value] of changes) {
+      const key = `kit-ui-test-tab-theme${suffix}`;
+      localStorage.setItem(key, value);
+      const event = new Event("storage");
+      Object.assign(event, { key, newValue: value, storageArea: localStorage });
+      globalThis.dispatchEvent(event);
+    }
+  });
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));
