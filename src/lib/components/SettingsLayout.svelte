@@ -379,7 +379,6 @@
   .kit-settings--top .kit-settings__sidebar {
     flex-wrap: wrap;
     padding-inline: var(--space-6);
-    overflow-x: hidden;
     overflow-y: auto;
     max-height: 50%;
   }
