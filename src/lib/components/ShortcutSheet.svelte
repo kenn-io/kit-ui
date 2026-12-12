@@ -41,14 +41,6 @@
 
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
-
-  // The list's height with no filter applied. Filtering holds the results at
-  // that height so the dialog stays put while the list narrows.
-  let listHeight = $state(0);
-  let fullHeight = $state(0);
-  $effect(() => {
-    if (!query.trim()) fullHeight = listHeight;
-  });
 </script>
 
 <!-- Extends Modal with a search box and a two-column list. KbdBadge hides on
@@ -64,38 +56,32 @@
       ariaLabel={searchLabel}
       {clearLabel}
     />
-    <div
-      class="kit-shortcut-sheet__results"
-      style:--kit-shortcut-sheet-full-height={fullHeight ? `${fullHeight}px` : undefined}
-    >
-      {#if shown.length === 0}
-        <EmptyState title={emptyTitle} role="status" />
-      {:else}
-        <div
-          class="kit-shortcut-sheet__columns"
-          class:kit-shortcut-sheet__columns--single={shown.length === 1}
-          bind:clientHeight={listHeight}
-        >
-          {#each shown as group}
-            <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-              <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-              {#each group.items as item}
-                <div class="kit-shortcut-sheet__row">
-                  <span class="kit-shortcut-sheet__label">{item.label}</span>
-                  <span class="kit-shortcut-sheet__keys">
-                    <KbdBadge keys={item.keys} />
-                    {#if item.alternate}
-                      <span aria-hidden="true">/</span>
-                      <KbdBadge keys={item.alternate} />
-                    {/if}
-                  </span>
-                </div>
-              {/each}
-            </section>
-          {/each}
-        </div>
-      {/if}
-    </div>
+    {#if shown.length === 0}
+      <EmptyState title={emptyTitle} role="status" />
+    {:else}
+      <div
+        class="kit-shortcut-sheet__columns"
+        class:kit-shortcut-sheet__columns--single={shown.length === 1}
+      >
+        {#each shown as group}
+          <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+            <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+            {#each group.items as item}
+              <div class="kit-shortcut-sheet__row">
+                <span class="kit-shortcut-sheet__label">{item.label}</span>
+                <span class="kit-shortcut-sheet__keys">
+                  <KbdBadge keys={item.keys} />
+                  {#if item.alternate}
+                    <span aria-hidden="true">/</span>
+                    <KbdBadge keys={item.alternate} />
+                  {/if}
+                </span>
+              </div>
+            {/each}
+          </section>
+        {/each}
+      </div>
+    {/if}
   </div>
 </Modal>
 
@@ -108,13 +94,6 @@
 
   .kit-shortcut-sheet :global(.kit-kbd-badge) {
     display: inline-flex;
-  }
-
-  /* Holds the dialog at its unfiltered height, up to what fits under the
-     * modal's own height cap: the viewport less its margin, header, padding,
-     * and search box. Past that the dialog is full height already. */
-  .kit-shortcut-sheet__results {
-    min-height: min(var(--kit-shortcut-sheet-full-height, 0px), calc(100svh - 180px));
   }
 
   .kit-shortcut-sheet__columns {

@@ -45,22 +45,17 @@ test("the columns stack on a phone and the keys stay visible", async ({ page }) 
   await expect(dialog.locator(".kit-kbd-badge").first()).toBeVisible();
 });
 
-test("filtering keeps the dialog in place and a lone group fills its width", async ({ page }) => {
+test("a lone group fills the dialog width", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await gotoPage(page, "shortcut-sheet");
   await page.getByRole("button", { name: "Show shortcuts" }).click();
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
-  const before = await dialog.boundingBox();
   await search.fill("message");
   await expect(dialog.getByRole("heading")).toHaveText(["Messages"]);
-  expect(await dialog.boundingBox()).toEqual(before);
   const row = dialog.locator(".kit-shortcut-sheet__row").first();
   const [rowBox, dialogBox] = await Promise.all([row.boundingBox(), dialog.boundingBox()]);
   expect(rowBox!.width).toBeGreaterThan(dialogBox!.width * 0.8);
-  await search.fill("zzz");
-  await expect(dialog.getByText("No shortcuts match")).toBeVisible();
-  expect(await dialog.boundingBox()).toEqual(before);
 });
 
 test("groups and actions that share a name each render", async ({ page }) => {
