@@ -3,7 +3,7 @@ import { type StorageArea } from "./storage";
 export interface SettingCodec<T> {
     /** The value the stored text holds, or `undefined` when the text is not a valid value. */
     parse: (text: string) => T | undefined;
-    /** The text to store. Defaults to `String(value)`. */
+    /** The text to store. Defaults to `String(value)`, so give it when `parse` rejects that text for an allowed value, such as `null` or an object. */
     format?: (value: T) => string;
 }
 /**
