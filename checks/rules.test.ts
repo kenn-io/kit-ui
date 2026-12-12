@@ -593,6 +593,21 @@ describe("hand-rolled components", () => {
     expect(checkSource(src, "A.svelte", ["hand-rolled-empty-state"])).toHaveLength(0);
   });
 
+  test("load error: class and CSS selector", () => {
+    const src = svelte(
+      `.load-error { color: var(--text-muted); }`,
+      `<div class="load-error">Can't load activity <button>Retry</button></div>`,
+    );
+    const findings = checkSource(src, "A.svelte", ["hand-rolled-load-error"]);
+    expect(findings).toHaveLength(2);
+    expect(findings[0]!.message).toContain("LoadError");
+  });
+
+  test("load error: does not match kit-load-error or prose", () => {
+    const src = `<script>// the load-error pattern</script>\n<div class="kit-load-error"></div>`;
+    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
+  });
+
   test("page header: page-header and page-heading classes and selectors", () => {
     const src = svelte(
       `.page-header { border-bottom: 1px solid var(--border-default); }`,

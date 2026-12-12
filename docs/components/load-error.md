@@ -26,14 +26,14 @@ Pass translated strings; the labels have English defaults.
 The caller passes the code; the component does not read an app's error type.
 
 - `unreachable`: the server never answered. The code reads `network` and the
-  message adds "Couldn't reach the server."
+  message adds "Couldn't reach the server." Translate the code with `networkLabel`.
 - `code` set: it reads `Error code: 500`.
-- No code: it reads `Error code: unknown`.
+- No code: it reads `Error code: unknown`; translate it with `unknownLabel`.
 
 ## Copy details
 
 Copy details writes three lines: the title, the code line, and `message` when
-set. The button reads "Copied" for 1.5 seconds after a successful copy, or until the code or message changes.
+set. The button reads "Copied" for 1.5 seconds after a successful copy, or while the details differ from what was copied.
 
 ## Props
 
@@ -50,3 +50,5 @@ set. The button reads "Copied" for 1.5 seconds after a successful copy, or until
 | `copiedLabel`      | `string`            | `"Copied"`                     |                                                     |
 | `codeLabel`        | `string`            | `"Error code"`                 |                                                     |
 | `unreachableLabel` | `string`            | `"Couldn't reach the server."` |                                                     |
+| `networkLabel`     | `string`            | `"network"`                    | Code shown when `unreachable`                       |
+| `unknownLabel`     | `string`            | `"unknown"`                    | Code shown when `code` is missing                   |

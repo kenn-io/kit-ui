@@ -23,6 +23,10 @@
     copiedLabel?: string;
     codeLabel?: string;
     unreachableLabel?: string;
+    /** The code shown when `unreachable` is set. */
+    networkLabel?: string;
+    /** The code shown when `code` is missing. */
+    unknownLabel?: string;
   }
 
   let {
@@ -37,13 +41,15 @@
     copiedLabel = "Copied",
     codeLabel = "Error code",
     unreachableLabel = "Couldn't reach the server.",
+    networkLabel = "network",
+    unknownLabel = "unknown",
   }: Props = $props();
 
   let copiedText = $state<string | null>(null);
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const codeText = $derived(unreachable ? "network" : String(code ?? "") || "unknown");
+  const codeText = $derived(unreachable ? networkLabel : String(code ?? "") || unknownLabel);
   const codeLine = $derived(`${codeLabel}: ${codeText}`);
   const description = $derived(unreachable ? `${unreachableLabel} ${codeLine}` : codeLine);
   const details = $derived([title, codeLine, message].filter(Boolean).join("\n"));

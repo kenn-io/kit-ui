@@ -606,6 +606,23 @@ export function checkHandRolledEmptyState(source) {
   return findings;
 }
 
+/** Hand-rolled failed-load messages duplicate LoadError. */
+export function checkHandRolledLoadError(source) {
+  const findings = [];
+  const re =
+    /class="[^"]*(?<!kit-)\b(load-error|load-failed|error-state)\b|\.(?<!kit-)(load-error|load-failed|error-state)\b/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    findings.push({
+      rule: "hand-rolled-load-error",
+      line: lineOfIndex(source, match.index),
+      message:
+        'failed-load markup — use LoadError from @kenn-io/kit-ui (align="top" for a whole page or panel under its header)',
+    });
+  }
+  return findings;
+}
+
 /** Hand-rolled image preview panels duplicate ImagePreview. Matches
  * image-preview class names (including prefixed diff-image-preview);
  * kit-image-preview is exempt. */
@@ -2258,6 +2275,7 @@ export const ALL_RULES = {
   "hand-rolled-copy-command": checkHandRolledCopyCommand,
   "hand-rolled-empty-state": checkHandRolledEmptyState,
   "hand-rolled-icon-button": checkHandRolledIconButton,
+  "hand-rolled-load-error": checkHandRolledLoadError,
   "hand-rolled-image-preview": checkHandRolledImagePreview,
   "hand-rolled-lightbox": checkHandRolledLightbox,
   "hand-rolled-video-player": checkHandRolledVideoPlayer,

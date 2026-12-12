@@ -17,6 +17,10 @@ interface Props {
     copiedLabel?: string;
     codeLabel?: string;
     unreachableLabel?: string;
+    /** The code shown when `unreachable` is set. */
+    networkLabel?: string;
+    /** The code shown when `code` is missing. */
+    unknownLabel?: string;
 }
 declare const LoadError: import("svelte").Component<Props, {}, "">;
 type LoadError = ReturnType<typeof LoadError>;
