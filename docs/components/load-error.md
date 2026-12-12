@@ -33,7 +33,7 @@ The caller passes the code; the component does not read an app's error type.
 ## Copy details
 
 Copy details writes three lines: the title, the code line, and `message` when
-set. The button reads "Copied" for 1.5 seconds after a successful copy, or while the details differ from what was copied.
+set. The button reads "Copied" for 1.5 seconds after a successful copy, while the details still match what was copied.
 
 ## Props
 

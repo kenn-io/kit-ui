@@ -608,6 +608,14 @@ describe("hand-rolled components", () => {
     expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
   });
 
+  test("load error: matches whole class names, not compound names", () => {
+    const src = svelte(
+      `.field-error-state, .load-error-message { color: red; } .error-state:hover { color: red; }`,
+      `<div class="field-error-state load-error-message"></div><div class='other load-failed'></div>`,
+    );
+    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(2);
+  });
+
   test("page header: page-header and page-heading classes and selectors", () => {
     const src = svelte(
       `.page-header { border-bottom: 1px solid var(--border-default); }`,

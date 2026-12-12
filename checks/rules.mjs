@@ -610,7 +610,7 @@ export function checkHandRolledEmptyState(source) {
 export function checkHandRolledLoadError(source) {
   const findings = [];
   const re =
-    /class="[^"]*(?<!kit-)\b(load-error|load-failed|error-state)\b|\.(?<!kit-)(load-error|load-failed|error-state)\b/g;
+    /class=["'][^"']*(?<![\w-])(load-error|load-failed|error-state)(?![\w-])|\.(load-error|load-failed|error-state)(?![\w-])/g;
   let match;
   while ((match = re.exec(source)) !== null) {
     findings.push({
