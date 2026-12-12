@@ -978,6 +978,18 @@ test("a host-saved width wins over storage and hears every change", async ({ pag
   ).toEqual([280, 304]);
 });
 
+test("stored values of the wrong shape leave the defaults", async ({ page }) => {
+  await page.addInitScript(
+    ([choice, width]) => {
+      localStorage.setItem(choice!, "sideways");
+      localStorage.setItem(width!, "wide");
+    },
+    [STORAGE_KEY, WIDTH_KEY],
+  );
+  await open(page, "home", 1440);
+  expect(await sidebarWidth(page)).toBe(240);
+});
+
 test("a stored width outside the limits is brought inside them", async ({ page }) => {
   await page.addInitScript((key) => localStorage.setItem(key, "9000"), WIDTH_KEY);
   await open(page, "home", 1440);
@@ -1171,6 +1183,38 @@ test("collapsing from a current view's link moves focus to its section", async (
   await nav(page).getByRole("link", { name: "Overview" }).focus();
   await page.keyboard.press("ControlOrMeta+b");
   await expect(sectionLink(page, "Reports")).toBeFocused();
+});
+
+/** Another tab saves its sidebar choice: storage changes and this tab hears it. */
+const otherTabChooses = (page: Page, value: string) =>
+  page.evaluate(
+    ([key, text]: [string, string]) => {
+      const event = new Event("storage");
+      Object.assign(event, { key, newValue: text, storageArea: localStorage });
+      localStorage.setItem(key, text);
+      globalThis.dispatchEvent(event);
+    },
+    [STORAGE_KEY, value] as [string, string],
+  );
+
+test("another tab collapsing from a current view's link moves focus to its section", async ({
+  page,
+}) => {
+  await open(page, "reports/overview", 1440);
+  await nav(page).getByRole("link", { name: "Overview" }).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(sectionLink(page, "Reports")).toBeFocused();
+});
+
+test("another tab collapsing while the edge has focus moves focus to the expand button", async ({
+  page,
+}) => {
+  await open(page, "home", 1440);
+  await edge(page).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
 });
 
 test("the pin still works when storage throws", async ({ page }) => {

@@ -199,6 +199,62 @@ test("a chosen speed carries to every player, the viewer, and the next visit", a
     .toBe("1.5");
 });
 
+test("a newer speed saved by another tab applies to a newly opened player", async ({ page }) => {
+  await inlinePlayer(page)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1.2);
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("kit-ui:video-playback-rate")))
+    .toBe("1.2");
+
+  // Another tab picks 1.5×.
+  await page.evaluate(() => localStorage.setItem("kit-ui:video-playback-rate", "1.5"));
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.5);
+});
+
+test("blocked storage keeps the chosen speed in the expanded player", async ({ page }) => {
+  await page.addInitScript(() => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    Object.defineProperty(window, "localStorage", { get: blocked });
+  });
+  await page.reload();
+  await page.locator(".content__heading").waitFor();
+  await inlinePlayer(page)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1.2);
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.2);
+});
+
+test("a full store keeps the chosen speed when opening the expanded player", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kit-ui:video-playback-rate", "1");
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.reload();
+  await page.locator(".content__heading").waitFor();
+  await inlinePlayer(page)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1.2);
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.2);
+});
+
+test("a stored speed of the wrong shape plays at 1×", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("kit-ui:video-playback-rate", "fast"));
+  await page.reload();
+  await page.locator(".content__heading").waitFor();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1);
+});
+
 test("the gallery pages through the page's videos, images, and diagrams in order", async ({
   page,
 }) => {

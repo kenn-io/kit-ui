@@ -1,4 +1,6 @@
-import { readStored, writeStored, removeStored } from "../utils/storage";
+import { untrack } from "svelte";
+import type { StorageArea } from "../utils/storage";
+import { Setting, type SettingCodec } from "../utils/settings.svelte";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -7,6 +9,10 @@ export interface ThemeOptions {
    * persists under `${storageKey}-high-contrast` and the theme name under
    * `${storageKey}-name`. */
   storageKey?: string;
+  /** Where the settings persist. `"local"` (the default) shares them with
+   * every tab, and a change in another tab updates this one. `"session"`
+   * keeps them per tab, so other tabs never change this tab's theme. */
+  storage?: StorageArea;
 }
 
 /** The four colors a picker paints to preview a theme in one mode. */
@@ -165,11 +171,43 @@ export const KIT_THEMES: readonly KitThemeInfo[] = [
 
 const DEFAULT_STORAGE_KEY = "kit-ui-theme";
 
-let storageKey = DEFAULT_STORAGE_KEY;
-let mode = $state<ThemeMode>("system");
+const MODES: readonly string[] = ["light", "dark", "system"];
+const modeCodec: SettingCodec<ThemeMode> = {
+  parse: (text) => (MODES.includes(text) ? (text as ThemeMode) : undefined),
+};
+const flagCodec: SettingCodec<boolean> = {
+  parse: (text) => (text === "true" ? true : text === "false" ? false : undefined),
+};
+const nameCodec: SettingCodec<string | null> = { parse: (text) => text || undefined };
+
+function savedSettings(key: string, storage: StorageArea = "local") {
+  // Another tab's change reaches only the current group, and only while the
+  // theme runs: before `initTheme`, after `cleanupTheme`, and in a group
+  // `initTheme` replaced, the value follows storage but the page stays put.
+  const whenActive = (run: () => void) => () => {
+    if (running && saved === group) run();
+  };
+  const group = {
+    mode: new Setting<ThemeMode>(key, "system", modeCodec, {
+      storage,
+      onExternalChange: whenActive(resolveDark),
+    }),
+    highContrast: new Setting(`${key}-high-contrast`, false, flagCodec, {
+      storage,
+      onExternalChange: whenActive(applyClasses),
+    }),
+    name: new Setting<string | null>(`${key}-name`, null, nameCodec, {
+      storage,
+      onExternalChange: whenActive(applyClasses),
+    }),
+  };
+  return group;
+}
+
+let saved = $state.raw(savedSettings(DEFAULT_STORAGE_KEY));
 let dark = $state(false);
-let highContrast = $state(false);
-let themeName = $state<string | null>(null);
+// Whether `initTheme` has run since the last `cleanupTheme`.
+let running = false;
 let hostRequest: string | null = null;
 // Tokens the host sent with its choice, and the sheet built from them once
 // the app turns out not to ship that theme.
@@ -291,21 +329,23 @@ function hostChoice(): string | null {
 }
 
 function applyClasses(): void {
-  if (!hasDOM()) return;
-  document.documentElement.classList.toggle("dark", dark);
-  document.documentElement.classList.toggle("high-contrast", highContrast);
-  // A live host's choice, then its fallback, wins over the app's own; with
-  // only a fallback, the app's choice wins.
-  const chosen = hostChoice();
-  if (!chosen) adoptHostSheet(null);
-  const name = hostActive
-    ? (chosen ?? getHostThemeName() ?? themeName)
-    : (themeName ?? getHostThemeName());
-  if (name && document.documentElement.getAttribute("data-kit-theme") !== name) {
-    document.documentElement.setAttribute("data-kit-theme", name);
-  } else if (!name) {
-    document.documentElement.removeAttribute("data-kit-theme");
-  }
+  untrack(() => {
+    if (!hasDOM()) return;
+    document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.classList.toggle("high-contrast", saved.highContrast.value);
+    // A live host's choice, then its fallback, wins over the app's own; with
+    // only a fallback, the app's choice wins.
+    const chosen = hostChoice();
+    if (!chosen) adoptHostSheet(null);
+    const name = hostActive
+      ? (chosen ?? getHostThemeName() ?? saved.name.value)
+      : (saved.name.value ?? getHostThemeName());
+    if (name && document.documentElement.getAttribute("data-kit-theme") !== name) {
+      document.documentElement.setAttribute("data-kit-theme", name);
+    } else if (!name) {
+      document.documentElement.removeAttribute("data-kit-theme");
+    }
+  });
 }
 
 const isStylesheet = (node: unknown): boolean =>
@@ -317,7 +357,7 @@ function resolveDark(): void {
   mediaCleanup?.();
   mediaCleanup = null;
 
-  if (mode === "system") {
+  if (saved.mode.value === "system") {
     if (hasDOM() && typeof window.matchMedia === "function") {
       const mq = window.matchMedia("(prefers-color-scheme: dark)");
       dark = mq.matches;
@@ -331,7 +371,7 @@ function resolveDark(): void {
       dark = false;
     }
   } else {
-    dark = mode === "dark";
+    dark = saved.mode.value === "dark";
   }
 
   applyClasses();
@@ -350,15 +390,14 @@ function releaseHost(): void {
  * `high-contrast` classes to `<html>`. Call once at app startup. Safe to
  * call during SSR (no-op until the browser takes over). */
 export function initTheme(options?: ThemeOptions): void {
-  storageKey = options?.storageKey ?? DEFAULT_STORAGE_KEY;
+  // Untracked, so a caller's effect doesn't depend on the settings this reads
+  // and then replaces, which would rerun it forever.
+  untrack(() => start(options));
+}
 
-  const storedMode = readStored(storageKey);
-  mode =
-    storedMode === "light" || storedMode === "dark" || storedMode === "system"
-      ? storedMode
-      : "system";
-  highContrast = readStored(`${storageKey}-high-contrast`) === "true";
-  themeName = readStored(`${storageKey}-name`);
+function start(options?: ThemeOptions): void {
+  running = true;
+  saved = savedSettings(options?.storageKey ?? DEFAULT_STORAGE_KEY, options?.storage);
 
   releaseHost();
   const host = (
@@ -405,6 +444,7 @@ export function initTheme(options?: ThemeOptions): void {
 /** Removes the host and system-preference listeners, then reapplies the
  * app's saved theme, or the host fallback when the app has none. */
 export function cleanupTheme(): void {
+  running = false;
   releaseHost();
   mediaCleanup?.();
   mediaCleanup = null;
@@ -412,13 +452,14 @@ export function cleanupTheme(): void {
 }
 
 export function getThemeMode(): ThemeMode {
-  return mode;
+  return saved.mode.value;
 }
 
 export function setThemeMode(next: ThemeMode): void {
-  mode = next;
-  writeStored(storageKey, next);
-  resolveDark();
+  untrack(() => {
+    saved.mode.set(next);
+    resolveDark();
+  });
 }
 
 /** The resolved appearance: in system mode this tracks the OS preference. */
@@ -427,18 +468,19 @@ export function isDark(): boolean {
 }
 
 export function getHighContrast(): boolean {
-  return highContrast;
+  return saved.highContrast.value;
 }
 
 export function setHighContrast(value: boolean): void {
-  highContrast = value;
-  writeStored(`${storageKey}-high-contrast`, value ? "true" : "false");
-  applyClasses();
+  untrack(() => {
+    saved.highContrast.set(value);
+    applyClasses();
+  });
 }
 
 /** The active pluggable theme name, or null for the built-in default. */
 export function getThemeName(): string | null {
-  return themeName;
+  return saved.name.value;
 }
 
 /**
@@ -448,11 +490,9 @@ export function getThemeName(): string | null {
  * the default light/dark pair. Persists under `${storageKey}-name`.
  */
 export function setThemeName(name: string | null): void {
-  themeName = name;
-  if (name) {
-    writeStored(`${storageKey}-name`, name);
-  } else {
-    removeStored(`${storageKey}-name`);
-  }
-  applyClasses();
+  untrack(() => {
+    if (name) saved.name.set(name);
+    else saved.name.reset();
+    applyClasses();
+  });
 }

@@ -70,6 +70,7 @@
   import DateRangePickerDemo from "./pages/DateRangePickerDemo.svelte";
   import RadioGroupDemo from "./pages/RadioGroupDemo.svelte";
   import RefreshControlDemo from "./pages/RefreshControlDemo.svelte";
+  import SavedSettingsDemo from "./pages/SavedSettingsDemo.svelte";
   import ScrollBoxDemo from "./pages/ScrollBoxDemo.svelte";
   import SegmentedControlDemo from "./pages/SegmentedControlDemo.svelte";
   import SelectDropdownDemo from "./pages/SelectDropdownDemo.svelte";
@@ -172,6 +173,7 @@
     { id: "date-range-picker", label: "DateRangePicker", component: DateRangePickerDemo },
     { id: "radio-group", label: "RadioGroup", component: RadioGroupDemo },
     { id: "refresh-control", label: "RefreshControl", component: RefreshControlDemo },
+    { id: "saved-settings", label: "Saved settings", component: SavedSettingsDemo },
     { id: "scroll-box", label: "ScrollBox", component: ScrollBoxDemo },
     { id: "segmented-control", label: "SegmentedControl", component: SegmentedControlDemo },
     { id: "select-dropdown", label: "SelectDropdown", component: SelectDropdownDemo },

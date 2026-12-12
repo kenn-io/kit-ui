@@ -159,3 +159,5 @@ export type { ListProblem, ListEndState, EndRow } from "./utils/more-rows.svelte
 export { keepListPosition, savedListPosition, writeListPosition, placeList, } from "./utils/list-position.js";
 export type { ListPosition } from "./utils/list-position.js";
 export { Drafts, draftKey } from "./utils/drafts.svelte";
+export { Setting, jsonCodec } from "./utils/settings.svelte";
+export type { SettingCodec } from "./utils/settings.svelte";

@@ -779,3 +779,13 @@ them against your own surfaces where contrast matters.
 For forms with multiple fields, use a separate key for each field, built with `draftKey(item, field)`. Whitespace is preserved; check `trim()` before sending if needed. By default, tabs use last-writer-wins on each keystroke, and other tabs see the new text on their next read. Pass `{ storage: "session" }` to keep drafts in the current tab through reloads until it closes. A duplicated tab starts with a copy and keeps its own edits. If storage is blocked, drafts last only for the current page. Never store passwords, tokens, or keys.
 
 Changing the storage area leaves existing drafts in their original area; it does not move them.
+
+## Saved settings
+
+`Setting` keeps one setting in local storage, shared by every tab: `const size = new Setting("size", "medium", jsonCodec(isSize))`. `size.value` is the stored value when the codec accepts it, else the default. `size.set(value)` changes it and saves it; `size.reset()` returns to the default and clears the saved value. A stored value of the wrong shape shows the default and raises no error. When storage is blocked or full, `set` still changes `value` for the rest of the visit.
+
+`jsonCodec(valid)` stores JSON and keeps what `valid` accepts. A schema library plugs in as its check, such as `(value): value is Size => schema.safeParse(value).success`, and apps without one write a small type guard. For text another app already stores, give `Setting` your own codec: `parse(text)` returns the value or `undefined` for text it rejects, and `format(value)` returns the text to store (default `String(value)`). Give `format` whenever `parse` rejects `String(value)` for some allowed value, such as `null` or an object: otherwise `set` stores text that `parse` rejects, and the setting reverts to its default on the next read. The theme, the sidebar's collapse and width, and the video player's speed use it.
+
+Pass `{ storage: "session" }` as a fourth argument for a setting that belongs to one tab, such as `new Setting("tab-size", "medium", jsonCodec(isSize), { storage: "session" })`.
+
+A `Setting` reads storage once, when it is created, and two instances on one key don't stay in sync, so share one instance where several parts of a page use the same setting.
