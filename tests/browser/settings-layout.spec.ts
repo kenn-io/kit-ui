@@ -141,6 +141,28 @@ test.describe("categories across the top", () => {
         els.map((el) => Math.round(el.getBoundingClientRect().top)),
       );
       expect(new Set(tops).size > 1).toBe(wrapped);
+      if (wrapped) {
+        const title = (await layout.locator(".kit-settings__title").boundingBox())!;
+        const track = (await layout.locator(".kit-settings__nav").boundingBox())!;
+        const row = (await sidebar.boundingBox())!;
+        // The track takes its own line and the row's full width, rather than
+        // a sliver beside the title.
+        expect(track.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
+        expect(track.width).toBeGreaterThan(row.width * 0.8);
+        // The track pads each pill 4px from its edges, as far as wrapped rows
+        // sit from each other: the first pill must not hug the corner.
+        const boxes = await items.evaluateAll((els) =>
+          els.map((el) => {
+            const { top, bottom, left } = el.getBoundingClientRect();
+            return { top, bottom, left };
+          }),
+        );
+        const rowGap = boxes.find((box) => box.top > boxes[0]!.top)!.top - boxes[0]!.bottom;
+        expect(rowGap).toBeCloseTo(4, 0);
+        expect(boxes[0]!.top - track.y).toBeCloseTo(4, 0);
+        expect(track.y + track.height - boxes.at(-1)!.bottom).toBeCloseTo(4, 0);
+        expect(Math.min(...boxes.map((box) => box.left)) - track.x).toBeCloseTo(4, 0);
+      }
       // Wrapping never scrolls the row sideways.
       expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
         0,
@@ -148,91 +170,39 @@ test.describe("categories across the top", () => {
     });
   }
 
-  test("drops the pills below the title and header when they don't fit beside them", async ({
+  test("wraps unbroken text wider than the row inside its pill and the title", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
     await layout.scrollIntoViewIfNeeded();
-    const title = layout.locator(".kit-settings__title");
-    const nav = layout.locator(".kit-settings__nav");
-    await title.evaluate((el) => (el.textContent = "Workspace and account settings"));
-    await layout.locator(".kit-settings__sidebar").evaluate((el) => {
-      const header = document.createElement("div");
-      header.className = "kit-settings__sidebar-header";
-      header.style.width = "220px";
-      header.textContent = "Search settings";
-      el.insertBefore(header, el.querySelector(".kit-settings__nav"));
+    const unbroken = "AuthenticationAndAuthorizationPreferencesManagement";
+
+    await test.step("a label", async () => {
+      const nav = layout.locator(".kit-settings__nav");
+      const first = layout.locator(".kit-settings__nav-item").first();
+      const oneLine = (await layout.locator(".kit-settings__nav-item").nth(1).boundingBox())!
+        .height;
+      await first.locator(".kit-settings__nav-label").evaluate((el, text) => {
+        el.setAttribute("data-label", text);
+        el.firstChild!.textContent = text;
+      }, unbroken);
+      const navBox = (await nav.boundingBox())!;
+      const pillBox = (await first.boundingBox())!;
+      expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
+      expect(pillBox.height).toBeGreaterThan(oneLine * 1.5);
     });
 
-    const titleBox = (await title.boundingBox())!;
-    const navBox = (await nav.boundingBox())!;
-    // The track takes its own line and the row's full width, rather than a
-    // sliver beside the title.
-    expect(navBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 1);
-    const sidebarBox = (await layout.locator(".kit-settings__sidebar").boundingBox())!;
-    expect(navBox.width).toBeGreaterThan(sidebarBox.width * 0.8);
-  });
-
-  test("wraps a single word wider than the row inside its pill", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const nav = layout.locator(".kit-settings__nav");
-    const first = layout.locator(".kit-settings__nav-item").first();
-    const oneLine = (await layout.locator(".kit-settings__nav-item").nth(1).boundingBox())!.height;
-    await first.locator(".kit-settings__nav-label").evaluate((el) => {
-      const text = "AuthenticationAndAuthorizationPreferencesManagement";
-      el.setAttribute("data-label", text);
-      el.firstChild!.textContent = text;
+    await test.step("the title", async () => {
+      const title = layout.locator(".kit-settings__title");
+      const oneLine = (await title.boundingBox())!.height;
+      await title.evaluate((el, text) => (el.textContent = text), `${unbroken}Settings`);
+      const sidebarBox = (await layout.locator(".kit-settings__sidebar").boundingBox())!;
+      const titleBox = (await title.boundingBox())!;
+      expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
+      expect(titleBox.height).toBeGreaterThan(oneLine * 1.5);
     });
-
-    const navBox = (await nav.boundingBox())!;
-    const pillBox = (await first.boundingBox())!;
-    expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(navBox.x + navBox.width + 1);
-    expect(pillBox.height).toBeGreaterThan(oneLine * 1.5);
-  });
-
-  test("wraps a long unbroken title inside the row instead of clipping it", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const sidebar = layout.locator(".kit-settings__sidebar");
-    const title = layout.locator(".kit-settings__title");
-    const oneLine = (await title.boundingBox())!.height;
-    await title.evaluate(
-      (el) => (el.textContent = "AuthenticationAndAuthorizationPreferencesManagementSettings"),
-    );
-
-    const sidebarBox = (await sidebar.boundingBox())!;
-    const titleBox = (await title.boundingBox())!;
-    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width + 1);
-    expect(titleBox.height).toBeGreaterThan(oneLine * 1.5);
-  });
-
-  test("keeps wrapped pills as far from the track's edge as from each other", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
-    await gotoPage(page, "settings-layout");
-    const layout = top(page);
-    await layout.scrollIntoViewIfNeeded();
-    const nav = layout.locator(".kit-settings__nav");
-    const track = (await nav.boundingBox())!;
-    const boxes = await layout.locator(".kit-settings__nav-item").evaluateAll((els) =>
-      els.map((el) => {
-        const { top, bottom, left } = el.getBoundingClientRect();
-        return { top, bottom, left };
-      }),
-    );
-    // The track pads each pill 4px from its edges, as far as wrapped rows sit
-    // from each other: the selected first pill must not hug the corner.
-    const rowGap = boxes.find((box) => box.top > boxes[0]!.top)!.top - boxes[0]!.bottom;
-    expect(rowGap).toBeCloseTo(4, 0);
-    expect(boxes[0]!.top - track.y).toBeCloseTo(4, 0);
-    expect(track.y + track.height - boxes.at(-1)!.bottom).toBeCloseTo(4, 0);
-    expect(Math.min(...boxes.map((box) => box.left)) - track.x).toBeCloseTo(4, 0);
   });
 
   test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
@@ -326,6 +296,8 @@ test.describe("categories across the top", () => {
     const last = layout.locator(".kit-settings__nav-item").last();
     // Select the hidden pill without Playwright scrolling it into view first.
     await sidebar.evaluate((el) => (el.scrollTop = 0));
+    const hidden = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+    expect(hidden[1]!.y + hidden[1]!.height).toBeGreaterThan(hidden[0]!.y + hidden[0]!.height);
     await last.evaluate((el: HTMLButtonElement) => el.click());
     await expect(last).toHaveAttribute("aria-current", "true");
     await expect
