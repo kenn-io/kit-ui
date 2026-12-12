@@ -261,6 +261,36 @@ test.describe("categories across the top", () => {
     expect(secondRowTop - firstRowBottom).toBeGreaterThanOrEqual(4);
   });
 
+  test("keeps wrapped pills as far from the track's edge as from each other", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const nav = layout.locator(".kit-settings__nav");
+    const track = (await nav.boundingBox())!;
+    const boxes = await layout.locator(".kit-settings__nav-item").evaluateAll((els) =>
+      els.map((el) => {
+        const { top, bottom, left } = el.getBoundingClientRect();
+        return { top, bottom, left };
+      }),
+    );
+    const rowGap = Math.min(
+      ...boxes
+        .filter((box) => Math.round(box.top) !== Math.round(boxes[0]!.top))
+        .map(
+          (box) => box.top - Math.max(...boxes.filter((b) => b.top < box.top).map((b) => b.bottom)),
+        ),
+    );
+    // The selected pill sits in the last row: it must not hug the corner.
+    const lastBox = boxes.at(-1)!;
+    const firstBox = boxes[0]!;
+    expect(firstBox.top - track.y).toBeGreaterThanOrEqual(rowGap - 0.5);
+    expect(track.y + track.height - lastBox.bottom).toBeGreaterThanOrEqual(rowGap - 0.5);
+    expect(Math.min(...boxes.map((box) => box.left)) - track.x).toBeGreaterThanOrEqual(
+      rowGap - 0.5,
+    );
+  });
+
   test("scrolls a selected pill hidden below a capped row into view", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");

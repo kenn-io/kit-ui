@@ -394,7 +394,7 @@
     flex-wrap: wrap;
     min-width: 0;
     gap: 4px 2px;
-    padding: 2px;
+    padding: 4px;
     background: var(--bg-inset);
     border-radius: var(--radius-md);
   }
