@@ -78,11 +78,19 @@
   let contentEl = $state<HTMLDivElement>();
 
   // Across the top, the row can scroll sideways; bring the selected pill into
-  // view when it changes, including a category opened by a link.
+  // view when it changes, including a category opened by a link. Only the row
+  // scrolls, so the page stays where it is.
   function revealWhenActive(isActive: boolean) {
     return (button: HTMLButtonElement) => {
-      if (isActive && categoriesPlacement === "top") {
-        button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (!isActive || categoriesPlacement !== "top") return;
+      const row = button.closest<HTMLElement>(".kit-settings__sidebar");
+      if (!row) return;
+      const pill = button.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      if (pill.left < box.left) {
+        row.scrollLeft -= box.left - pill.left;
+      } else if (pill.right > box.right) {
+        row.scrollLeft += pill.right - box.right;
       }
     };
   }

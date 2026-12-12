@@ -158,6 +158,16 @@ test.describe("categories across the top", () => {
       .toBe(true);
   });
 
+  test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    await page.waitForTimeout(300);
+    const scrolled = await page.evaluate(
+      () => [...document.querySelectorAll("*")].filter((el) => el.scrollTop > 0).length,
+    );
+    expect(scrolled).toBe(0);
+  });
+
   test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoPage(page, "settings-layout");
