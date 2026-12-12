@@ -143,6 +143,11 @@
 </button>
 
 <style>
+  @property --kit-button-half {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
   .kit-button {
     /* The fill of the neutral and danger outline and the neutral soft
      * surfaces: a theme's raised fill at rest, so the button stands lighter
@@ -164,7 +169,8 @@
      * gets that room back; an edge icon pulls in by the same amount, clamped
      * to its concentric floor so small stroke icons stay balanced with the
      * label instead of crowding the curve. tan(atan2(a, b)) divides two
-     * lengths into a plain number. */
+     * lengths into a plain number; the half-height is a registered length so it
+     * reaches it in px, which WebKitGTK needs to resolve 1lh, em, and rem there. */
     --kit-button-half: calc(
       max(
           var(--kit-button-min-height),

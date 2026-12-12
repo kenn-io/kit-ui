@@ -270,6 +270,9 @@ property is absent.
 | `--kit-control-font-size` | Shared default label size                            |
 | `--kit-control-radius`    | Shared corner radius for the control's resting frame |
 
+Give `--kit-control-radius` in `px`, using a large value such as `999px` for a
+pill. WebKitGTK 2.52 miscomputes `rem` and `em` radii in the corner-ratio inset.
+
 `AdaptiveActionGrid` owns these values for its children. `Button`,
 `IconButton`, `SegmentedControl`, `FilterDropdown`, and `SelectDropdown` read
 the properties. Explicit `Button` and `IconButton` size variants keep their

@@ -130,6 +130,11 @@
 {/if}
 
 <style>
+  @property --kit-menu-trigger-half {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
   .kit-menu__trigger {
     --kit-menu-trigger-py: 5px;
     --kit-menu-trigger-px: 8px;
