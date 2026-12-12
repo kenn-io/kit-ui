@@ -82,16 +82,34 @@ test("inline indicators and actions align with messages", async ({ page }) => {
   expect(Math.abs(mark.y + mark.height / 2 - label.y - label.height / 2)).toBeLessThan(0.5);
 
   const error = inline.getByRole("alert").last();
-  const firstLine = await error.locator(".kit-notice__message").evaluate((element) => {
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    const lines = range.getClientRects();
-    return { y: lines[0]!.y, height: lines[0]!.height, count: lines.length };
+  const checkIconAlignment = async () => {
+    const alignment = await error.evaluate((notice) => {
+      const message = notice.querySelector<HTMLElement>(".kit-notice__message")!;
+      const icon = notice.querySelector(".kit-notice__icon")!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(message);
+      const lineHeight = parseFloat(getComputedStyle(message).lineHeight);
+      const lineTop = message.getBoundingClientRect().top;
+      return {
+        lines: range.getClientRects().length,
+        iconWidth: icon.width,
+        offset: icon.y + icon.height / 2 - lineTop - lineHeight / 2,
+      };
+    });
+    expect(alignment.lines).toBeGreaterThan(1);
+    expect(alignment.iconWidth).toBe(14);
+    expect(Math.abs(alignment.offset)).toBeLessThan(0.5);
+  };
+  await checkIconAlignment();
+
+  // The optional font can be skipped on a cold load. Exercise it explicitly:
+  // its text bounds and line box have centers half a pixel apart.
+  await error.locator(".kit-notice__message").evaluate(async (message) => {
+    const font = new FontFace("Notice test Inter", 'url("/src/lib/fonts/inter-var.woff2")');
+    document.fonts.add(await font.load());
+    (message as HTMLElement).style.fontFamily = '"Notice test Inter"';
   });
-  const icon = (await error.locator(".kit-notice__icon").boundingBox())!;
-  expect(firstLine.count).toBeGreaterThan(1);
-  expect(icon.width).toBe(14);
-  expect(Math.abs(icon.y + icon.height / 2 - firstLine.y - firstLine.height / 2)).toBeLessThan(0.5);
+  await checkIconAlignment();
 
   const errorBox = (await error.boundingBox())!;
   const buttonBox = (await error.getByRole("button").boundingBox())!;
