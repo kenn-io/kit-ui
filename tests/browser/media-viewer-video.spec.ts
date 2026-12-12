@@ -216,6 +216,23 @@ test("blocked storage keeps the chosen speed in the expanded player", async ({ p
   await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.2);
 });
 
+test("a full store keeps the chosen speed when opening the expanded player", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kit-ui:video-playback-rate", "1");
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  await page.reload();
+  await page.locator(".content__heading").waitFor();
+  await inlinePlayer(page)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1.2);
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.2);
+});
+
 test("a stored speed of the wrong shape plays at 1×", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("kit-ui:video-playback-rate", "fast"));
   await page.reload();

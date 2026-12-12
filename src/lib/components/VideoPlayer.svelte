@@ -35,8 +35,9 @@
     },
   };
 
-  // The last speed picked in this visit. With storage blocked it is all a
-  // player opened later, such as the expanded one, has to start from.
+  // The last speed picked in this visit. It wins over the stored speed, which
+  // a blocked or full store leaves stale for a player opened later, such as
+  // the expanded one.
   let visitRate: number | null = null;
 
   // Video.js's clock: it rounds down and pads to fit the video's length, so
@@ -126,7 +127,7 @@
   // otherwise a reload would drop back to the old speed and save it.
   function rememberPlaybackRate(player: HTMLVideoElement) {
     const speed = new Setting<number | null>(PLAYBACK_RATE_KEY, null, playbackRateCodec);
-    const saved = speed.value ?? visitRate;
+    const saved = visitRate ?? speed.value;
     if (saved !== null) {
       player.defaultPlaybackRate = saved;
       player.playbackRate = saved;
