@@ -331,6 +331,13 @@
     gridEl?.querySelector<HTMLElement>(`[data-date="${target}"]`)?.focus();
   }
 
+  /** Show the day grid of the month containing `date`, leaving the month
+   * or year grid if the user was browsing one. */
+  export function showMonth(date: string): void {
+    month = date;
+    view = "days";
+  }
+
   /** Focus a day, e.g. when a picker opens the calendar. */
   export function focus(options?: FocusOptions): void {
     const day = strip

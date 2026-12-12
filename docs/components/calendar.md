@@ -96,6 +96,9 @@ do nothing there.
 
 `focus(options?)`, called through `bind:this`, moves focus to the tab stop.
 `DatePicker` and `DateRangePicker` call it when they open.
+`showMonth(date)` shows the day grid of the month containing `date`, leaving
+the month or year grid if one is open; the pickers call it when typed text
+names a date.
 
 ## Activity
 

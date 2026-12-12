@@ -41,6 +41,18 @@ interface Props extends CalendarNavLabels {
      * locale. (`| undefined` keeps forwarding consumers with
      * exactOptionalPropertyTypes happy.) */
     locale?: string | undefined;
+    /** Add a field above the tabs for typing dates ("last 30 days",
+     * "Sep 10 to Oct 20", "since March"); Enter applies them. A typed
+     * window that matches a preset applies that preset, anything else a
+     * custom range. Off by default. */
+    textEntry?: boolean;
+    textEntryPlaceholder?: string;
+    /** Accessible name of the text field. */
+    textEntryLabel?: string;
+    /** Shown when Enter is pressed on text that isn't a date or range. */
+    noMatchLabel?: string;
+    /** Shown after the typed range while Enter would apply it. */
+    applyLabel?: string;
 }
 declare const DateRangePicker: import("svelte").Component<Props, {}, "">;
 type DateRangePicker = ReturnType<typeof DateRangePicker>;
