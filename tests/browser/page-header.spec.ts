@@ -22,7 +22,7 @@ test.describe("PageHeader", () => {
     });
   }
 
-  test("actions share the title row on wide screens and wrap under it on narrow ones", async ({
+  test("actions share the title row in a wide header and wrap under it in a 200px one", async ({
     page,
   }) => {
     const rows = async () =>
@@ -40,7 +40,9 @@ test.describe("PageHeader", () => {
     await gotoPage(page, "page-header");
     expect(await rows()).toEqual({ actionsBelowText: false, actionsRight: true });
 
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.getByTestId("page-with-back-link").evaluate((element) => {
+      (element as HTMLElement).style.maxWidth = "200px";
+    });
     expect(await rows()).toEqual({ actionsBelowText: true, actionsRight: false });
   });
 
