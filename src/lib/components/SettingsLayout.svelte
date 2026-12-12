@@ -21,6 +21,11 @@
     sidebarHeader?: Snippet;
     /** Pinned below the scrollable content, e.g. save/cancel actions. */
     footer?: Snippet;
+    /** Where the categories sit. "left" is a list beside the content that
+     * becomes a row above it on narrow screens; "top" is always a row of
+     * pills above the content, for apps whose own sidebar leaves no room for
+     * a second left column. */
+    categoriesPlacement?: "left" | "top";
   }
 
   let {
@@ -30,6 +35,7 @@
     title = "Settings",
     sidebarHeader = undefined,
     footer = undefined,
+    categoriesPlacement = "left",
   }: Props = $props();
 
   type SizedIcon = Component<{ size?: number; "aria-hidden"?: "true" }>;
@@ -72,7 +78,7 @@
   let contentEl = $state<HTMLDivElement>();
 </script>
 
-<div class="kit-settings">
+<div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
   <aside class="kit-settings__sidebar" {@attach overlayScrollbars({ axis: "both" })}>
     {#if title}
       <h2 class="kit-settings__title">{title}</h2>
@@ -103,7 +109,9 @@
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
             {/if}
             <span class="kit-settings__nav-text">
-              <span class="kit-settings__nav-label">{category.label}</span>
+              <span class="kit-settings__nav-label" data-label={category.label}
+                >{category.label}</span
+              >
               {#if category.summary}
                 <span class="kit-settings__nav-summary">{category.summary}</span>
               {/if}
@@ -319,6 +327,79 @@
       display: none;
     }
   }
+  /* Categories across the top, at every width: the narrow strip above, with
+   * the categories as the top bar's tab pills — a filled pill for the
+   * selected one inside a darker track. */
+  .kit-settings--top {
+    flex-direction: column;
+  }
+
+  .kit-settings--top .kit-settings__sidebar {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    padding: var(--space-4) var(--space-5);
+    border-right: 0;
+    border-bottom: 1px solid var(--border-default);
+    overflow-y: visible;
+    overflow-x: auto;
+  }
+
+  .kit-settings--top .kit-settings__title {
+    padding: 0;
+  }
+
+  .kit-settings--top .kit-settings__group-title,
+  .kit-settings--top .kit-settings__nav-icon,
+  .kit-settings--top .kit-settings__nav-summary {
+    display: none;
+  }
+
+  .kit-settings--top .kit-settings__nav {
+    flex-direction: row;
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-inset);
+    border-radius: var(--radius-md);
+  }
+
+  .kit-settings--top .kit-settings__nav-item {
+    align-items: center;
+    padding: 4px 14px;
+    border-radius: calc(var(--radius-md) - 2px);
+    font-size: var(--font-size-md);
+    line-height: 1.4;
+    transition:
+      background var(--transition-fast) var(--transition-ease, ease),
+      color var(--transition-fast) var(--transition-ease, ease);
+  }
+
+  .kit-settings--top .kit-settings__nav-item.kit-settings__nav-item--active,
+  .kit-settings--top .kit-settings__nav-item.kit-settings__nav-item--active:hover {
+    background: var(--selected-strong-bg);
+    font-weight: var(--selected-strong-weight);
+    box-shadow: var(--shadow-raised, var(--selected-strong-edge));
+  }
+
+  /* A hidden copy at the selected weight reserves the pill's width, so no
+   * pill moves when the selection changes. */
+  .kit-settings--top .kit-settings__nav-label {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .kit-settings--top .kit-settings__nav-label::after {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: var(--selected-strong-weight);
+    user-select: none;
+    pointer-events: none;
+  }
+
   /* Normalized keyboard focus (gyp8): one ring token, :focus-visible only. */
   .kit-settings__nav-item:focus-visible {
     outline: var(--focus-ring);

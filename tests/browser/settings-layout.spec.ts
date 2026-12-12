@@ -45,3 +45,69 @@ test("the current settings category keeps each theme's list fill", async ({ page
     await page.mouse.move(0, 0);
   }
 });
+
+test.describe("categories across the top", () => {
+  const top = (page: import("@playwright/test").Page) => page.locator(".kit-settings--top").first();
+
+  for (const [name, width] of [
+    ["desktop", 1280],
+    ["phone", 390],
+  ] as const) {
+    test(`shows pills in a track above the panel at ${name} width`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const layout = top(page);
+      await layout.scrollIntoViewIfNeeded();
+      const nav = layout.locator(".kit-settings__nav");
+      const panel = layout.locator(".kit-settings__panel");
+      const items = nav.locator(".kit-settings__nav-item");
+      await expect(items).toHaveCount(4);
+
+      const navBox = (await nav.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      expect(navBox.y + navBox.height).toBeLessThanOrEqual(panelBox.y);
+      // One row: every pill shares the first pill's top edge.
+      const tops = await items.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().top),
+      );
+      expect(new Set(tops.map(Math.round)).size).toBe(1);
+
+      const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
+      const track = await resolvedStyle(page, "background-color", "var(--bg-inset)");
+      await expect(items.first()).toHaveAttribute("aria-current", "true");
+      await expect(items.first()).toHaveCSS("background-color", fill);
+      await expect(nav).toHaveCSS("background-color", track);
+      await expect(items.nth(1)).not.toHaveCSS("background-color", fill);
+    });
+  }
+
+  test("selects a category from the keyboard and keeps the selected pill filled on hover", async ({
+    page,
+  }) => {
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const items = layout.locator(".kit-settings__nav-item");
+    const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
+
+    await items.nth(2).focus();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(2)).toHaveAttribute("aria-current", "true");
+    await expect(items.first()).not.toHaveAttribute("aria-current", "true");
+    await expect(layout.locator(".kit-settings__panel")).toContainText("Appearance");
+    await items.nth(2).hover();
+    await expect(items.nth(2)).toHaveCSS("background-color", fill);
+  });
+
+  test("leaves the default layout as the left list", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const left = page.locator(".kit-settings:not(.kit-settings--top)").first();
+    const sidebar = left.locator(".kit-settings__sidebar");
+    const panel = left.locator(".kit-settings__panel");
+    const sidebarBox = (await sidebar.boundingBox())!;
+    const panelBox = (await panel.boundingBox())!;
+    expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(panelBox.x);
+    await expect(left.locator(".kit-settings__group-title").first()).toBeVisible();
+  });
+});

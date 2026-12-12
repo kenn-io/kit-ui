@@ -41,6 +41,7 @@
   ];
 
   let active = $state("general");
+  let topActive = $state("general");
   let query = $state("");
   const visibleCategories = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -176,6 +177,44 @@
             </div>
           </SettingsSection>
         {/if}
+      {/snippet}
+      {#snippet footer()}
+        <Button
+          label="Save changes"
+          surface="solid"
+          tone="info"
+          onclick={() => showFlash("Settings saved (not really)")}
+        />
+      {/snippet}
+    </SettingsLayout>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Categories across the top"
+  description="Setting categoriesPlacement to top shows the categories as a row of pills above the panel at every width, the selected one filled inside a darker track like the top bar tabs. For apps whose own sidebar leaves no room for a second left column. Group headings, icons and summaries are hidden, as in the narrow strip."
+  code={`<SettingsLayout categories={categories} bind:active categoriesPlacement="top">
+  {#snippet panel(id)}…{/snippet}
+  {#snippet footer()}
+    <Button label="Save changes" surface="solid" tone="info" onclick={save} />
+  {/snippet}
+</SettingsLayout>`}
+>
+  <div class="settings-host">
+    <SettingsLayout {categories} bind:active={topActive} categoriesPlacement="top">
+      {#snippet panel(id)}
+        <SettingsSection
+          title={categories.find((c) => c.id === id)?.label ?? id}
+          description="The open category's panel sits below the pills."
+        >
+          <div class="row">
+            <span class="row__text">
+              <span class="row__label">Auto-sync</span>
+              <span class="row__hint">Poll providers every few minutes.</span>
+            </span>
+            <Toggle bind:checked={autoSync} ariaLabel="Auto-sync" />
+          </div>
+        </SettingsSection>
       {/snippet}
       {#snippet footer()}
         <Button

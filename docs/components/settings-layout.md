@@ -71,6 +71,15 @@ clearing the filter restores the original selection. Clicking a category
 commits it to `active` as usual. With an empty `categories` array no panel
 renders at all; put the "no matches" notice inside `sidebarHeader`.
 
+### Categories across the top
+
+`categoriesPlacement="top"` puts the categories in a row above the panel at
+every width, for an app whose own sidebar leaves no room for a second left
+column. The categories render as the top bar's tab pills: the selected one
+filled, inside a darker track. As in the narrow strip, `title` and
+`sidebarHeader` flow inline and group headings, icons and summaries are
+hidden. The default, `"left"`, keeps the left list and the narrow strip.
+
 ### Narrow strip
 
 Below 760px the sidebar becomes a horizontal strip: `title`, `sidebarHeader`
@@ -82,14 +91,15 @@ in reading order); a category's summary is part of its button's accessible name.
 
 ## Props
 
-| Prop            | Type                 | Default           | Notes                                                        |
-| --------------- | -------------------- | ----------------- | ------------------------------------------------------------ |
-| `categories`    | `SettingsCategory[]` | —                 | `{ id, label, group?, summary?, icon? }` per category        |
-| `active`        | `string` (bindable)  | first category id | Selected category                                            |
-| `panel`         | `Snippet<[string]>`  | —                 | Content for the active category; receives its id             |
-| `title`         | `string`             | `"Settings"`      | Sidebar heading; pass `""` to hide                           |
-| `sidebarHeader` | `Snippet`            | —                 | Above the nav: settings search, back-to-app button, and such |
-| `footer`        | `Snippet`            | —                 | Pinned action row below the scrollable content               |
+| Prop                  | Type                 | Default           | Notes                                                        |
+| --------------------- | -------------------- | ----------------- | ------------------------------------------------------------ |
+| `categories`          | `SettingsCategory[]` | —                 | `{ id, label, group?, summary?, icon? }` per category        |
+| `active`              | `string` (bindable)  | first category id | Selected category                                            |
+| `panel`               | `Snippet<[string]>`  | —                 | Content for the active category; receives its id             |
+| `title`               | `string`             | `"Settings"`      | Sidebar heading; pass `""` to hide                           |
+| `sidebarHeader`       | `Snippet`            | —                 | Above the nav: settings search, back-to-app button, and such |
+| `footer`              | `Snippet`            | —                 | Pinned action row below the scrollable content               |
+| `categoriesPlacement` | `"left" \| "top"`    | `"left"`          | `"top"`: a row of pills above the content at every width     |
 
 `SettingsCategory` is exported from the package root.
 
