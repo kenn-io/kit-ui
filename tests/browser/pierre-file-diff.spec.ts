@@ -1,0 +1,194 @@
+import { expect, test } from "@playwright/test";
+import { gotoPage, setTheme } from "./helpers.js";
+
+test.describe("pierre-dom helpers", () => {
+  test("identifies rendered code columns and sides", async ({ page }) => {
+    await gotoPage(page, "pierre-file-diff");
+    const result = await page.evaluate(async () => {
+      const { renderedCodeColumns, renderedCodeSide } =
+        await import("/src/lib/utils/pierre-dom.ts");
+
+      const explicitPre = document.createElement("pre");
+      const left = document.createElement("code");
+      left.setAttribute("data-deletions", "");
+      const right = document.createElement("code");
+      right.setAttribute("data-additions", "");
+      const sep = document.createElement("div");
+      explicitPre.append(left, sep, right);
+
+      const positionalPre = document.createElement("pre");
+      const first = document.createElement("code");
+      const second = document.createElement("code");
+      positionalPre.append(first, second);
+
+      return {
+        columnCount: renderedCodeColumns(explicitPre).length,
+        explicitLeft: renderedCodeSide(left),
+        explicitRight: renderedCodeSide(right),
+        positionalFirst: renderedCodeSide(first),
+        positionalSecond: renderedCodeSide(second),
+      };
+    });
+
+    expect(result).toEqual({
+      columnCount: 2,
+      explicitLeft: "deletions",
+      explicitRight: "additions",
+      positionalFirst: "deletions",
+      positionalSecond: "additions",
+    });
+  });
+});
+
+test.describe("PierreFileDiff component", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "pierre-file-diff"));
+
+  test("renders unified and split code diffs, expands context on demand, and supports keyboard line selection", async ({
+    page,
+  }) => {
+    const demo = page.getByTestId("pierre-file-diff-demo");
+    const container = demo.locator("diffs-container");
+
+    // Wait for Pierre shadow DOM to render the unified diff with line target attributes.
+    const unifiedPre = container.locator('pre[data-diff][data-diff-type="single"]');
+    await expect(unifiedPre).toBeVisible();
+    await expect(
+      container.locator('[data-diff-path="src/scheduler.ts"][data-diff-new-line="10"]').first(),
+    ).toBeVisible();
+
+    // Keyboard line selection updates the active range and reports selection state.
+    const lineTarget = container
+      .locator('[data-column-number][data-diff-new-line="10"] [data-kit-diff-line-number]')
+      .first();
+    await lineTarget.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Lines 10–10")).toBeVisible();
+    await expect(
+      container.locator('[data-kit-diff-active-range-line][data-diff-new-line="10"]').first(),
+    ).toBeVisible();
+
+    // Clicking an expand separator fetches full context and renders expanded lines.
+    const expandButton = container.locator("[data-expand-button]").first();
+    await expect(expandButton).toBeVisible();
+    await expandButton.click();
+    await expect(container.locator('[data-line-type="context-expanded"]').first()).toBeVisible();
+    await expect(container).toContainText("export interface Task");
+
+    // Expanded unchanged lines are keyboard-focusable and selectable in unified view.
+    const expandedUnifiedTarget = container
+      .locator('[data-column-number][data-diff-new-line="1"] [data-kit-diff-line-number]')
+      .first();
+    await expect(expandedUnifiedTarget).toHaveAttribute("role", "button");
+    await expect(expandedUnifiedTarget).toHaveAttribute("tabindex", "0");
+    await expandedUnifiedTarget.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Lines 1–1")).toBeVisible();
+
+    // Switching to split view renders two side-by-side code columns and preserves
+    // keyboard selection on expanded lines in both old and new columns.
+    await page.getByRole("radio", { name: "Split" }).click();
+    const splitPre = container.locator('pre[data-diff][data-diff-type="split"]');
+    await expect(splitPre).toBeVisible();
+    expect(await container.locator("pre[data-diff] > code").count()).toBe(2);
+
+    const expandedSplitOldTarget = container
+      .locator(
+        'code[data-deletions] [data-column-number][data-diff-old-line="2"] [data-kit-diff-line-number]',
+      )
+      .first();
+    const expandedSplitNewTarget = container
+      .locator(
+        'code[data-additions] [data-column-number][data-diff-new-line="2"] [data-kit-diff-line-number]',
+      )
+      .first();
+    await expect(expandedSplitOldTarget).toHaveAttribute("role", "button");
+    await expect(expandedSplitNewTarget).toHaveAttribute("role", "button");
+    await expandedSplitOldTarget.focus();
+    await page.keyboard.press("Space");
+    await expect(page.getByText("Lines 2–2")).toBeVisible();
+
+    // Theme switching updates Pierre's rendered surface background color.
+    await setTheme(page, { dark: false });
+    const lightBg = await splitPre.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await setTheme(page, { dark: true });
+    const darkBg = await splitPre.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(lightBg).not.toBe(darkBg);
+  });
+
+  test("skips automatic syntax prefetch when highlighting is disabled, invalidates cache on identity change, and announces load errors", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, { target: document.body });
+    });
+
+    const fixture = page.getByTestId("context-fixture");
+    const container = fixture.locator("diffs-container");
+    const loadCalls = page.getByTestId("load-calls");
+
+    // Plain-text diff renders immediately without triggering automatic syntax-context prefetch.
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+    await expect(loadCalls).toHaveText("0");
+
+    // Manual expansion still loads full context for commit-a.
+    await container.locator("[data-expand-button]").first().click();
+    await expect(loadCalls).toHaveText("1");
+    await expect(container).toContainText("// commit-a-line-1");
+
+    // Switching contextPrefetchIdentity with identical path/patch invalidates cached context.
+    await page.getByRole("button", { name: "Switch to commit-b" }).click();
+    await expect(container.locator("[data-expand-button]").first()).toBeVisible();
+    await container.locator("[data-expand-button]").first().click();
+    await expect(loadCalls).toHaveText("2");
+    await expect(container).toContainText("// commit-b-line-1");
+    await expect(container).not.toContainText("// commit-a-line-1");
+
+    // Context loading failures are announced via role="alert" and Retry replays the expansion.
+    await page.getByRole("button", { name: "Switch to failing commit" }).click();
+    await container.locator("[data-expand-button]").first().click();
+    const alert = fixture.getByRole("alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("context fetch failed");
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(container).toContainText("// commit-err-line-1");
+  });
+
+  test("renders available patch after background syntax-context failure and retries on activation", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, {
+        target: document.body,
+        props: {
+          initialActive: false,
+          initialDisableSyntaxHighlighting: false,
+          failFirstLoadOnly: true,
+          useVirtualizer: true,
+        },
+      });
+    });
+
+    const fixture = page.getByTestId("context-fixture");
+    const container = fixture.locator("diffs-container");
+    const loadCalls = page.getByTestId("load-calls");
+
+    // Background prefetch fails once, releasing rendering so the patch is shown instead of staying loading.
+    await expect(loadCalls).toHaveText("1");
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+    await expect(fixture.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+
+    // Activating the viewer retries syntax-context loading in the foreground and succeeds.
+    await page.getByRole("button", { name: "Activate viewer" }).click();
+    await expect(loadCalls).toHaveText("2");
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+  });
+});

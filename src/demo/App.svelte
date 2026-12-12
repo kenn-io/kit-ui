@@ -66,6 +66,7 @@
   import PageFrameDemo from "./pages/PageFrameDemo.svelte";
   import PageHeaderDemo from "./pages/PageHeaderDemo.svelte";
   import PanZoomDemo from "./pages/PanZoomDemo.svelte";
+  import PierreFileDiffDemo from "./pages/PierreFileDiffDemo.svelte";
   import ProviderBrandDemo from "./pages/ProviderBrandDemo.svelte";
   import DatePickerDemo from "./pages/DatePickerDemo.svelte";
   import DateRangePickerDemo from "./pages/DateRangePickerDemo.svelte";
@@ -170,6 +171,7 @@
     { id: "page-header", label: "PageHeader", component: PageHeaderDemo },
     { id: "palette", label: "Palette", component: PaletteDemo },
     { id: "pan-zoom", label: "Pan and zoom", component: PanZoomDemo },
+    { id: "pierre-file-diff", label: "PierreFileDiff", component: PierreFileDiffDemo },
     { id: "provider-brand", label: "Provider brand", component: ProviderBrandDemo },
     { id: "date-picker", label: "DatePicker", component: DatePickerDemo },
     { id: "date-range-picker", label: "DateRangePicker", component: DateRangePickerDemo },
