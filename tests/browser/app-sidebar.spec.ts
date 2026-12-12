@@ -1611,8 +1611,10 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(footer.x).toBeCloseTo(row.x, 0);
   expect(footer.width).toBeCloseTo(row.width, 0);
   await page.setViewportSize({ width: 1024, height: 800 });
+  const expand = page.getByRole("button", { name: "Expand sidebar" });
+  await expect(expand).toBeVisible();
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
-  const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
+  const pin = (await expand.boundingBox())!;
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);
 
   await open(page, "home", 760);
