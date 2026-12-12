@@ -139,6 +139,25 @@ test.describe("categories across the top", () => {
     await expect(sidebar).toHaveCSS("mask-image", "none");
   });
 
+  test("brings a selected pill hidden past the phone row's edge into view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const last = layout.locator(".kit-settings__nav-item").last();
+    await sidebar.evaluate((el) => (el.scrollLeft = 0));
+    // Select it without Playwright scrolling it into view first.
+    await last.evaluate((el: HTMLButtonElement) => el.click());
+    await expect(last).toHaveAttribute("aria-current", "true");
+    await expect
+      .poll(async () => {
+        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+        return row && pill ? pill.x + pill.width <= row.x + row.width + 1 : false;
+      })
+      .toBe(true);
+  });
+
   test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await gotoPage(page, "settings-layout");

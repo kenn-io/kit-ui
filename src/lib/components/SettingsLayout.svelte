@@ -76,6 +76,16 @@
   });
 
   let contentEl = $state<HTMLDivElement>();
+
+  // Across the top, the row can scroll sideways; bring the selected pill into
+  // view when it changes, including a category opened by a link.
+  function revealWhenActive(isActive: boolean) {
+    return (button: HTMLButtonElement) => {
+      if (isActive && categoriesPlacement === "top") {
+        button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    };
+  }
 </script>
 
 <div class={["kit-settings", categoriesPlacement === "top" && "kit-settings--top"]}>
@@ -104,6 +114,7 @@
             type="button"
             aria-current={resolvedActive === category.id ? "true" : undefined}
             onclick={() => (active = category.id)}
+            {@attach revealWhenActive(resolvedActive === category.id)}
           >
             {#if Icon}
               <span class="kit-settings__nav-icon"><Icon size={16} aria-hidden="true" /></span>
