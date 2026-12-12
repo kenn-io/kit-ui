@@ -199,6 +199,22 @@ test("a chosen speed carries to every player, the viewer, and the next visit", a
     .toBe("1.5");
 });
 
+test("a player opened after another tab changes the speed uses the new speed", async ({ page }) => {
+  await expect(inlinePlayer(page).locator("video")).toHaveJSProperty("playbackRate", 1);
+  const other = await page.context().newPage();
+  await gotoPage(other, "media-viewer");
+  await other.locator("pre.mermaid.kit-mermaid-viewer").waitFor({ timeout: 15_000 });
+  await inlinePlayer(other)
+    .getByRole("button", { name: /^Playback rate/ })
+    .click();
+  await expect
+    .poll(() => other.evaluate(() => localStorage.getItem("kit-ui:video-playback-rate")))
+    .toBe("1.2");
+  await other.close();
+  await expandAt(page, 0, false);
+  await expect(expanded(page)).toHaveJSProperty("playbackRate", 1.2);
+});
+
 test("blocked storage keeps the chosen speed in the expanded player", async ({ page }) => {
   await page.addInitScript(() => {
     const blocked = () => {

@@ -782,7 +782,7 @@ Changing the storage area leaves existing drafts in their original area; it does
 
 ## Saved settings
 
-`Setting` keeps one setting in local storage: `const size = new Setting("size", "medium", jsonCodec(isSize))`. `size.value` is the stored value when the codec accepts it, else the default. `size.set(value)` changes it and saves it; `size.reset()` returns to the default and clears the saved value. A stored value of the wrong shape shows the default and raises no error. When storage is blocked or full, `set` still changes `value` for the rest of the visit.
+`Setting` keeps one setting in local storage: `const size = new Setting("size", "medium", jsonCodec(isSize))`. `size.value` is the stored value when the codec accepts it, else the default. `size.set(value)` changes it and saves it; `size.reset()` returns to the default and clears the saved value. A change another tab saves shows in `size.value` at once. A stored value of the wrong shape shows the default and raises no error. When storage is blocked or full, `set` still changes `value` for the rest of the visit.
 
 `jsonCodec(valid)` stores JSON and keeps what `valid` accepts. A schema library plugs in as its check, such as `(value): value is Size => schema.safeParse(value).success`, and apps without one write a small type guard. For text another app already stores, give `Setting` your own codec: `parse(text)` returns the value or `undefined` for text it rejects, and `format(value)` returns the text to store (default `String(value)`). The theme, the sidebar's collapse and width, and the video player's speed use it.
 

@@ -7,7 +7,9 @@ Reflect.set(
   Object.assign((value: unknown) => value, { raw: (v: unknown) => v }),
 );
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
 let values: Map<string, string>;
+let windowEvents: EventTarget;
 
 function install(storage: Partial<Storage>) {
   Object.defineProperty(globalThis, "localStorage", {
@@ -18,6 +20,8 @@ function install(storage: Partial<Storage>) {
 
 beforeEach(() => {
   values = new Map();
+  windowEvents = new EventTarget();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: windowEvents });
   install({
     getItem: (key) => values.get(key) ?? null,
     removeItem: (key) => {
@@ -32,6 +36,8 @@ beforeEach(() => {
 afterEach(() => {
   if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
   else Reflect.deleteProperty(globalThis, "localStorage");
+  if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+  else Reflect.deleteProperty(globalThis, "window");
 });
 
 const sizes = ["small", "large"] as const;
@@ -97,4 +103,24 @@ test("no storage at all keeps the choice for the visit", () => {
   const setting = open();
   setting.set("large");
   expect(setting.value).toBe("large");
+});
+
+const storageEvent = (key: string | null) =>
+  windowEvents.dispatchEvent(Object.assign(new Event("storage"), { key }));
+
+test("a change another tab saves shows in a setting that is already open", () => {
+  const setting = open();
+  values.set("size", '"large"');
+  storageEvent("size");
+  expect(setting.value).toBe("large");
+  values.delete("size");
+  storageEvent(null);
+  expect(setting.value).toBe("small");
+});
+
+test("another key's change leaves the value alone", () => {
+  const setting = open();
+  values.set("size", '"large"');
+  storageEvent("other");
+  expect(setting.value).toBe("small");
 });

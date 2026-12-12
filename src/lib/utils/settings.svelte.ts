@@ -29,8 +29,8 @@ export function jsonCodec<T>(valid: (value: unknown) => value is T): SettingCode
 
 /**
  * One saved setting. `value` is the stored value when it is valid, else
- * `fallback`. When storage is blocked or full, `set` still changes `value`
- * for the rest of the visit.
+ * `fallback`, and it follows a change another tab saves. When storage is
+ * blocked or full, `set` still changes `value` for the rest of the visit.
  */
 export class Setting<T> {
   #key: string;
@@ -43,6 +43,17 @@ export class Setting<T> {
     this.#fallback = fallback;
     this.#codec = codec;
     this.#value = this.#read();
+    if (typeof window !== "undefined") {
+      // Another tab's change arrives as an event. The listener holds the
+      // setting weakly, so a discarded setting does not stay alive.
+      const ref = new WeakRef(this);
+      const onStorage = (event: StorageEvent) => {
+        const setting = ref.deref();
+        if (!setting) window.removeEventListener("storage", onStorage);
+        else if (event.key === null || event.key === setting.#key) setting.#value = setting.#read();
+      };
+      window.addEventListener("storage", onStorage);
+    }
   }
 
   #read(): T {
