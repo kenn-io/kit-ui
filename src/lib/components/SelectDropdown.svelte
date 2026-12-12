@@ -283,6 +283,11 @@
 </div>
 
 <style>
+  @property --kit-select-dropdown-half {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
   .kit-select-dropdown {
     position: relative;
     min-width: 150px;

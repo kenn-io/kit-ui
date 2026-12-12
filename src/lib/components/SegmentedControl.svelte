@@ -114,6 +114,11 @@
 </div>
 
 <style>
+  @property --kit-segmented-half {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
   .kit-segmented {
     --kit-segmented-radius: var(--kit-control-radius, var(--radius-sm));
     --kit-segmented-height: var(--kit-control-height, 24px);

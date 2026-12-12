@@ -104,6 +104,10 @@ Square-cornered and low-radius themes are virtually unchanged. `FilterDropdown`,
 `SelectDropdown`, `SegmentedControl`, and `MenuTrigger` apply the same curve
 compensation when given a pill or large `--kit-control-radius`.
 
+Give `--kit-control-radius` in `px`, using a large value such as `999px` for a
+pill. WebKitGTK 2.52 miscomputes `rem` and `em` radii in the corner-ratio inset,
+which makes the control wider than a `px` pill.
+
 | Property                    | Default                                   | Notes                                        |
 | --------------------------- | ----------------------------------------- | -------------------------------------------- |
 | `--kit-button-radius`       | `--kit-control-radius`, else theme radius | Shared radius for both ends                  |
