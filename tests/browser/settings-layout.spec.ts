@@ -45,3 +45,170 @@ test("the current settings category keeps each theme's list fill", async ({ page
     await page.mouse.move(0, 0);
   }
 });
+
+test.describe("categories across the top", () => {
+  const top = (page: import("@playwright/test").Page) => page.locator(".kit-settings--top").first();
+
+  for (const [name, width] of [
+    ["desktop", 1280],
+    ["phone", 390],
+  ] as const) {
+    test(`shows pills in a track above the panel at ${name} width`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const layout = top(page);
+      await layout.scrollIntoViewIfNeeded();
+      const nav = layout.locator(".kit-settings__nav");
+      const panel = layout.locator(".kit-settings__panel");
+      const items = nav.locator(".kit-settings__nav-item");
+      await expect(items).toHaveCount(4);
+
+      const navBox = (await nav.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      expect(navBox.y + navBox.height).toBeLessThanOrEqual(panelBox.y);
+      // One row: every pill shares the first pill's top edge.
+      const tops = await items.evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect().top),
+      );
+      expect(new Set(tops.map(Math.round)).size).toBe(1);
+
+      const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
+      const track = await resolvedStyle(page, "background-color", "var(--bg-inset)");
+      await expect(items.first()).toHaveAttribute("aria-current", "true");
+      await expect(items.first()).toHaveCSS("background-color", fill);
+      await expect(nav).toHaveCSS("background-color", track);
+      await expect(items.nth(1)).not.toHaveCSS("background-color", fill);
+    });
+  }
+
+  test("selects a category from the keyboard and keeps the selected pill filled on hover", async ({
+    page,
+  }) => {
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const items = layout.locator(".kit-settings__nav-item");
+    const fill = await resolvedStyle(page, "background-color", "var(--selected-strong-bg)");
+
+    await items.nth(2).focus();
+    await page.keyboard.press("Enter");
+    await expect(items.nth(2)).toHaveAttribute("aria-current", "true");
+    await expect(items.first()).not.toHaveAttribute("aria-current", "true");
+    await expect(layout.locator(".kit-settings__panel")).toContainText("Color scheme");
+    await items.nth(2).hover();
+    await expect(items.nth(2)).toHaveCSS("background-color", fill);
+  });
+
+  test("lines the title, panel card, and footer up on both edges", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const left = async (selector: string) =>
+      (await layout.locator(selector).first().boundingBox())!.x;
+    const right = async (selector: string) => {
+      const box = (await layout.locator(selector).first().boundingBox())!;
+      return box.x + box.width;
+    };
+    const title = layout.locator(".kit-settings__title");
+    const nav = layout.locator(".kit-settings__nav");
+    expect(
+      Math.abs((await left(".kit-settings__title")) - (await left(".kit-settings-section"))),
+    ).toBeLessThan(1);
+    expect(
+      Math.abs(
+        (await right(".kit-settings-section")) - (await right(".kit-settings__footer button")),
+      ),
+    ).toBeLessThan(1);
+    // The title sits inline, before the pills.
+    const titleBox = (await title.boundingBox())!;
+    const navBox = (await nav.boundingBox())!;
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(navBox.x);
+    expect(
+      Math.abs(titleBox.y + titleBox.height / 2 - (navBox.y + navBox.height / 2)),
+    ).toBeLessThan(2);
+  });
+
+  test("scrolls the row on a phone without masking its edges", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+    await expect(sidebar).toHaveCSS("mask-image", "none");
+  });
+
+  test("brings a selected pill hidden past the phone row's edge into view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const sidebar = layout.locator(".kit-settings__sidebar");
+    const last = layout.locator(".kit-settings__nav-item").last();
+    await sidebar.evaluate((el) => (el.scrollLeft = 0));
+    // Select it without Playwright scrolling it into view first.
+    await last.evaluate((el: HTMLButtonElement) => el.click());
+    await expect(last).toHaveAttribute("aria-current", "true");
+    await expect
+      .poll(async () => {
+        const [row, pill] = await Promise.all([sidebar.boundingBox(), last.boundingBox()]);
+        return row && pill ? pill.x + pill.width <= row.x + row.width + 1 : false;
+      })
+      .toBe(true);
+  });
+
+  test("leaves the page scroll alone when the top layout loads below view", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await gotoPage(page, "settings-layout");
+    await page.waitForTimeout(300);
+    const scrolled = await page.evaluate(
+      () => [...document.querySelectorAll("*")].filter((el) => el.scrollTop > 0).length,
+    );
+    expect(scrolled).toBe(0);
+  });
+
+  test("keeps the focus ring inside the pill, clear of its neighbor", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await gotoPage(page, "settings-layout");
+    const layout = top(page);
+    await layout.scrollIntoViewIfNeeded();
+    const items = layout.locator(".kit-settings__nav-item");
+    await items.nth(0).focus();
+    await page.keyboard.press("Tab");
+    await expect(items.nth(1)).toBeFocused();
+    const ring = await items.nth(1).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { style: style.outlineStyle, offset: parseFloat(style.outlineOffset) };
+    });
+    expect(ring.style).not.toBe("none");
+    expect(ring.offset).toBeLessThan(0);
+  });
+
+  for (const [name, width] of [
+    ["desktop", 1280],
+    ["phone", 390],
+  ] as const) {
+    test(`leaves the default layout as it was at ${name} width`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoPage(page, "settings-layout");
+      const left = page.locator(".kit-settings:not(.kit-settings--top)").first();
+      const sidebar = left.locator(".kit-settings__sidebar");
+      const panel = left.locator(".kit-settings__panel");
+      const sidebarBox = (await sidebar.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      const groupTitle = left.locator(".kit-settings__group-title").first();
+      if (width > 760) {
+        expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(panelBox.x);
+        await expect(groupTitle).toBeVisible();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeVisible();
+      } else {
+        expect(sidebarBox.y + sidebarBox.height).toBeLessThanOrEqual(panelBox.y);
+        await expect(groupTitle).toBeHidden();
+        await expect(left.locator(".kit-settings__nav-summary").first()).toBeHidden();
+      }
+      // No pill track, and no hidden width-reserving label copy.
+      await expect(left.locator(".kit-settings__nav-label[data-label]")).toHaveCount(0);
+    });
+  }
+});
