@@ -44,6 +44,10 @@
      * narrow drawer. Until someone chooses, the sidebar's width decides: the rail
      * below 1440px, except on touch screens, where views must stay reachable
      * without hover, and the full sidebar from 1440px.
+     *
+     * With storage blocked, the choice lasts while the sidebar stays mounted.
+     * A host that remounts the sidebar should pass `collapsed` and `width` and
+     * keep them with `oncollapsedchange` and `onwidthchange`.
      */
     storageKey: string;
     /**
