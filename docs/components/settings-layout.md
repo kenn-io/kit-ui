@@ -82,9 +82,8 @@ hidden. The row's edges line up with the panel and footer, and pills that
 don't fit wrap onto the next line, below the title and header when they
 don't fit beside them; a label, a single word, or a long title wider than the row wraps inside its
 pill or line, and past half the host's height the row scrolls inside itself, with its scrollbar
-showing, so the panel keeps the rest. Changing the selection scrolls the new pill into view; resizing
-the host can leave the selected pill scrolled out of sight. The default, `"left"`, keeps the left list
-and the narrow strip.
+showing, so the panel keeps the rest. Changing the selection scrolls the new pill into view. The
+default, `"left"`, keeps the left list and the narrow strip.
 
 ### Narrow strip
 

@@ -385,7 +385,6 @@
   }
 
   .kit-settings--top .kit-settings__title {
-    min-width: 0;
     overflow-wrap: anywhere;
   }
 
@@ -397,7 +396,6 @@
   .kit-settings--top .kit-settings__nav {
     flex: 1 1 auto;
     flex-wrap: wrap;
-    min-width: 0;
     gap: 4px 2px;
     padding: 4px;
     background: var(--bg-inset);
@@ -411,7 +409,6 @@
     font-size: var(--font-size-md);
     line-height: 1.4;
     white-space: normal;
-    min-width: 0;
     overflow-wrap: anywhere;
     transition:
       background var(--transition-fast) var(--transition-ease, ease),
