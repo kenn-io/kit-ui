@@ -74,6 +74,12 @@ export type {
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";
+export { default as MarkdownDiff } from "./components/MarkdownDiff.svelte";
+export type {
+  MarkdownDiffBlockContext,
+  MarkdownDiffHandle,
+  MarkdownDiffViewMode,
+} from "./components/markdown-diff.js";
 export { default as MediaViewer } from "./components/MediaViewer.svelte";
 export { default as Menu } from "./components/Menu.svelte";
 export { default as MenuContent } from "./components/MenuContent.svelte";
@@ -321,6 +327,15 @@ export {
   type SeriesStyle,
 } from "./utils/palette.js";
 export { debounce, type DebouncedFn } from "./utils/debounce.js";
+export {
+  parseUnifiedDiffHunks,
+  type DiffFileInput,
+  type DiffFileStatus,
+  type DiffHunk,
+  type DiffLine,
+  type DiffViewMode,
+  type NormalizedDiffFile,
+} from "./utils/diff.js";
 export { trapFocus } from "./utils/focus-trap.js";
 export { isComposingKey } from "./utils/ime.js";
 export { autoReposition, dismissable, type DismissableOptions } from "./utils/popover.js";
@@ -376,14 +391,35 @@ export {
   codeFenceLanguage,
   createMarkdownRenderer,
   escapeHtml,
+  extractMarkdownDefinitionLines,
   highlightCode,
   renderMarkdown,
+  renderMarkdownBlocks,
   renderMarkdownSync,
   DEFAULT_MARKDOWN_ALERT_LABELS,
   type MarkdownAlertKind,
   type MarkdownRenderer,
   type MarkdownRendererOptions,
+  type RenderedMarkdownBlock,
 } from "./utils/markdown.js";
+export {
+  finalizeMarkdownDiffHtml,
+  renderMarkdownDiff,
+  renderMarkdownSplitDiff,
+  type MarkdownDiffOptions,
+  type MarkdownDiffSide,
+  type MarkdownSplitDiffResult,
+} from "./utils/markdown-diff.js";
+export {
+  buildMarkdownRichPreview,
+  resolveMarkdownAnchorSplitLines,
+  type MarkdownAnchorTarget,
+  type MarkdownBlockRenderer,
+  type MarkdownRichPreview,
+  type MarkdownRichPreviewBlock,
+  type MarkdownRichPreviewOptions,
+  type MarkdownRichPreviewSource,
+} from "./utils/markdown-rich-preview.js";
 export {
   initMarkdownImageViewer,
   type MarkdownImageViewerController,
