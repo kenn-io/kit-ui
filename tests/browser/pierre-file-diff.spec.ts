@@ -154,4 +154,38 @@ test.describe("PierreFileDiff component", () => {
     await expect(alert).toBeVisible();
     await expect(alert).toContainText("context fetch failed");
   });
+
+  test("renders available patch after background syntax-context failure and retries on activation", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, {
+        target: document.body,
+        props: {
+          initialActive: false,
+          initialDisableSyntaxHighlighting: false,
+          failFirstLoadOnly: true,
+          useVirtualizer: true,
+        },
+      });
+    });
+
+    const fixture = page.getByTestId("context-fixture");
+    const container = fixture.locator("diffs-container");
+    const loadCalls = page.getByTestId("load-calls");
+
+    // Background prefetch fails once, releasing rendering so the patch is shown instead of staying loading.
+    await expect(loadCalls).toHaveText("1");
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+    await expect(fixture.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+
+    // Activating the viewer retries syntax-context loading in the foreground and succeeds.
+    await page.getByRole("button", { name: "Activate viewer" }).click();
+    await expect(loadCalls).toHaveText("2");
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+  });
 });

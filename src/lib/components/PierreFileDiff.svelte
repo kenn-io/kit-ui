@@ -294,7 +294,7 @@
   let manualContextController: AbortController | undefined;
   let contextReadyVersion = $state(0);
   let contextError = $state<string | null>(null);
-  let syntaxContextPrefetchFailedFileKey = "";
+  let syntaxContextPrefetchFailedFileKey = $state("");
   let syntaxContextLoadFailedFileKey = $state("");
   let observedThemeType = $state<ThemeTypes>(appThemeType());
   let rendered = $state(false);
@@ -600,7 +600,10 @@
     if (pierreDiff instanceof VirtualizedFileDiff && isHostInScrollViewport()) {
       pierreDiff.setVisibility(true);
     }
-    if (needsFullContextForSyntax && !fullContext && syntaxContextLoadFailedFileKey !== fileKey) {
+    const syntaxContextFailedForCurrentPriority =
+      syntaxContextLoadFailedFileKey === fileKey ||
+      (!active && syntaxContextPrefetchFailedFileKey === fileKey);
+    if (needsFullContextForSyntax && !fullContext && !syntaxContextFailedForCurrentPriority) {
       rendered = false;
       clearRenderedDomState();
       return;

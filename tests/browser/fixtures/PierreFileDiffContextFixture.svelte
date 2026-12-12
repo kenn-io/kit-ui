@@ -1,11 +1,41 @@
 <script lang="ts">
+  import { Virtualizer } from "@pierre/diffs";
+  import { onMount } from "svelte";
   import PierreFileDiff from "../../../src/lib/components/PierreFileDiff.svelte";
   import type { DiffFileInput } from "../../../src/lib/utils/diff.js";
 
+  interface Props {
+    initialActive?: boolean | undefined;
+    initialDisableSyntaxHighlighting?: boolean | undefined;
+    failFirstLoadOnly?: boolean | undefined;
+    useVirtualizer?: boolean | undefined;
+  }
+
+  const {
+    initialActive = true,
+    initialDisableSyntaxHighlighting = true,
+    failFirstLoadOnly = false,
+    useVirtualizer = false,
+  }: Props = $props();
+
   let identity = $state("commit-a");
-  let disableSyntaxHighlighting = $state(true);
+  let active = $state(initialActive);
+  let disableSyntaxHighlighting = $state(initialDisableSyntaxHighlighting);
   let shouldFail = $state(false);
   let loadCalls = $state(0);
+  let scrollRoot = $state<HTMLDivElement>();
+  let virtualizer = $state<Virtualizer | undefined>();
+
+  onMount(() => {
+    if (!useVirtualizer || !scrollRoot) return;
+    const instance = new Virtualizer();
+    instance.setup(scrollRoot);
+    virtualizer = instance;
+    return () => {
+      instance.cleanUp();
+      virtualizer = undefined;
+    };
+  });
 
   const file: DiffFileInput = {
     path: "src/template.ts",
@@ -49,7 +79,7 @@
 
   async function loadFileContext(): Promise<{ oldText: string; newText: string }> {
     loadCalls += 1;
-    if (shouldFail) {
+    if (shouldFail || (failFirstLoadOnly && loadCalls === 1)) {
       throw new Error("context fetch failed");
     }
     const commit = identity;
@@ -60,8 +90,15 @@
   }
 </script>
 
-<div data-testid="context-fixture">
+<div bind:this={scrollRoot} data-testid="context-fixture" style="height: 400px; overflow: auto;">
   <div data-testid="load-calls">{loadCalls}</div>
+  <button
+    onclick={() => {
+      active = true;
+    }}
+  >
+    Activate viewer
+  </button>
   <button
     onclick={() => {
       shouldFail = false;
@@ -80,8 +117,12 @@
   </button>
   <PierreFileDiff
     {file}
+    {active}
     contextPrefetchIdentity={identity}
     {disableSyntaxHighlighting}
+    workerPool={useVirtualizer ? null : undefined}
+    {virtualizer}
+    scrollViewportSelector={'[data-testid="context-fixture"]'}
     {loadFileContext}
   />
 </div>
