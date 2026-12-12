@@ -39,13 +39,16 @@
     unreachableLabel = "Couldn't reach the server.",
   }: Props = $props();
 
-  let copied = $state(false);
+  let copiedText = $state<string | null>(null);
   let generation = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const codeText = $derived(unreachable ? "network" : String(code ?? "") || "unknown");
   const codeLine = $derived(`${codeLabel}: ${codeText}`);
   const description = $derived(unreachable ? `${unreachableLabel} ${codeLine}` : codeLine);
+  const details = $derived([title, codeLine, message].filter(Boolean).join("\n"));
+  // Copied shows only while the clipboard still holds the current details.
+  const copied = $derived(copiedText === details);
 
   $effect(() => () => {
     generation++;
@@ -54,11 +57,12 @@
 
   async function copy() {
     const request = ++generation;
-    const text = [title, codeLine, message].filter(Boolean).join("\n");
-    if (!(await copyToClipboard(text)) || request !== generation) return;
-    copied = true;
+    const text = details;
     clearTimeout(timer);
-    timer = setTimeout(() => (copied = false), 1500);
+    copiedText = null;
+    if (!(await copyToClipboard(text)) || request !== generation) return;
+    copiedText = text;
+    timer = setTimeout(() => (copiedText = null), 1500);
   }
 </script>
 
@@ -76,6 +80,7 @@
       <span class:kit-load-error__hidden={!copied}>{copiedLabel}</span>
     </span>
   </Button>
+  <span class="kit-sr-only" role="status">{copied ? copiedLabel : ""}</span>
 </EmptyState>
 
 <style>

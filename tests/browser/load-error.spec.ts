@@ -42,3 +42,15 @@ test("Copy details copies the title, code, and message, then reverts", async ({
   await expect(copied).toBeVisible();
   await expect(copy).toBeVisible({ timeout: 3000 });
 });
+
+test("a new failure replaces Copied with Copy details", async ({ page, context }) => {
+  await gotoPage(page, "load-error");
+  const host = page.getByTestId("load-error-server");
+  await clipboardReader(page, context);
+  await host.getByRole("button", { name: "Copy details" }).click();
+  await expect(host.getByRole("button", { name: "Copied" })).toBeVisible();
+  await host.getByRole("button", { name: "Try again" }).click();
+  await expect(host.getByText("Error code: 503")).toBeVisible();
+  await expect(host.getByRole("button", { name: "Copy details" })).toBeVisible();
+  await expect(host.getByRole("button", { name: "Copied" })).toHaveCount(0);
+});

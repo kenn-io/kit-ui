@@ -1,11 +1,13 @@
 <script lang="ts">
   import { LoadError, showFlash } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
+
+  let serverCode = $state(500);
 </script>
 
 <DemoSection
   title="Server error"
-  description="The server answered with a failure. The message is copied with the code, never shown."
+  description="The server answered with a failure. The message is copied with the code, never shown. Try again fails once more with 503."
   code={`<LoadError
   title="Can't load activity"
   code={500}
@@ -16,9 +18,12 @@
   <div class="host" data-testid="load-error-server">
     <LoadError
       title="Can't load activity"
-      code={500}
+      code={serverCode}
       message="internal error"
-      onretry={() => showFlash("Would reload")}
+      onretry={() => {
+        showFlash("Would reload");
+        serverCode = 503;
+      }}
     />
   </div>
 </DemoSection>

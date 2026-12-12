@@ -40,7 +40,6 @@
   import DraftsDemo from "./pages/DraftsDemo.svelte";
   import DisclosureDemo from "./pages/DisclosureDemo.svelte";
   import EmptyStateDemo from "./pages/EmptyStateDemo.svelte";
-  import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import FilterDropdownDemo from "./pages/FilterDropdownDemo.svelte";
   import FindBarDemo from "./pages/FindBarDemo.svelte";
   import FitStagesDemo from "./pages/FitStagesDemo.svelte";
@@ -50,6 +49,7 @@
   import IconButtonDemo from "./pages/IconButtonDemo.svelte";
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
+  import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
   import MarkdownDemo from "./pages/MarkdownDemo.svelte";
   import MediaViewerDemo from "./pages/MediaViewerDemo.svelte";
@@ -146,7 +146,6 @@
     { id: "disclosure", label: "Disclosure", component: DisclosureDemo },
     { id: "drafts", label: "Drafts", component: DraftsDemo },
     { id: "empty-state", label: "EmptyState", component: EmptyStateDemo },
-    { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "filter-dropdown", label: "FilterDropdown", component: FilterDropdownDemo },
     { id: "find-bar", label: "FindBar", component: FindBarDemo },
     { id: "fit-stages", label: "FitStages", component: FitStagesDemo },
@@ -156,6 +155,7 @@
     { id: "icon-button", label: "IconButton", component: IconButtonDemo },
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
+    { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },
     { id: "markdown", label: "Markdown", component: MarkdownDemo },
     { id: "media-viewer", label: "MediaViewer", component: MediaViewerDemo },
