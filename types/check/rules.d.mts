@@ -263,6 +263,12 @@ export function checkHandRolledStatusDot(source: any): {
     line: number;
     message: string;
 }[];
+/** Hand-rolled folder pickers duplicate FolderBrowser. */
+export function checkHandRolledFolderBrowser(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Hand-rolled avatars duplicate Avatar. Matches an avatar class name on its
  * own or as the last part of a longer one (identity-avatar,
  * user-picker__avatar); kit-avatar and suffixed names such as avatar-stack
@@ -488,6 +494,7 @@ export const ALL_RULES: {
     "hand-rolled-find-bar": typeof checkHandRolledFindBar;
     "hand-rolled-status-dot": typeof checkHandRolledStatusDot;
     "hand-rolled-avatar": typeof checkHandRolledAvatar;
+    "hand-rolled-folder-browser": typeof checkHandRolledFolderBrowser;
     "hand-rolled-checkbox": typeof checkHandRolledCheckbox;
     "hand-rolled-radio": typeof checkHandRolledRadio;
     "hand-rolled-toggle": typeof checkHandRolledToggle;

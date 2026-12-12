@@ -1028,6 +1028,25 @@ export function checkHandRolledStatusDot(source) {
   return findings;
 }
 
+/** Hand-rolled folder pickers duplicate FolderBrowser. */
+export function checkHandRolledFolderBrowser(source) {
+  const findings = [];
+  const hasPickerControls =
+    /(?:aria-label|ariaLabel)=["']folder path["']/i.test(source) && /<button\b/i.test(source);
+  const re =
+    /class=["'][^"']*?(?<![\w-])(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])|(?<![\w$)\]?])\.(?!kit-)(?:[\w-]*[-_])?(?:folders?|directory)-(?:list|picker|browser|frame)(?![\w-])/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    if (!hasPickerControls) continue;
+    findings.push({
+      rule: "hand-rolled-folder-browser",
+      line: lineOfIndex(source, match.index),
+      message: "folder picker markup — use FolderBrowser from @kenn-io/kit-ui",
+    });
+  }
+  return findings;
+}
+
 /** Hand-rolled avatars duplicate Avatar. Matches an avatar class name on its
  * own or as the last part of a longer one (identity-avatar,
  * user-picker__avatar); kit-avatar and suffixed names such as avatar-stack
@@ -2253,6 +2272,7 @@ export const ALL_RULES = {
   "hand-rolled-find-bar": checkHandRolledFindBar,
   "hand-rolled-status-dot": checkHandRolledStatusDot,
   "hand-rolled-avatar": checkHandRolledAvatar,
+  "hand-rolled-folder-browser": checkHandRolledFolderBrowser,
   "hand-rolled-checkbox": checkHandRolledCheckbox,
   "hand-rolled-radio": checkHandRolledRadio,
   "hand-rolled-toggle": checkHandRolledToggle,
