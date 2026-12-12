@@ -79,27 +79,5 @@
     <TriangleAlertIcon size="24" aria-hidden="true" />
   {/snippet}
   <Button label={retryLabel} surface="solid" tone="info" onclick={onretry} />
-  <Button onclick={copy}>
-    <!-- Both labels share one grid cell, so the button keeps the wider width. -->
-    <span class="kit-load-error__label">
-      <span class:kit-load-error__hidden={copied}>{copyLabel}</span>
-      <span class:kit-load-error__hidden={!copied}>{copiedLabel}</span>
-    </span>
-  </Button>
-  <span class="kit-sr-only" role="status">{copied ? copiedLabel : ""}</span>
+  <Button label={copied ? copiedLabel : copyLabel} onclick={copy} />
 </EmptyState>
-
-<style>
-  .kit-load-error__label {
-    display: inline-grid;
-    justify-items: center;
-  }
-
-  .kit-load-error__label > * {
-    grid-area: 1 / 1;
-  }
-
-  .kit-load-error__hidden {
-    visibility: hidden;
-  }
-</style>
