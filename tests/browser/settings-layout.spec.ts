@@ -170,9 +170,7 @@ test.describe("categories across the top", () => {
     });
   }
 
-  test("wraps unbroken text wider than the row inside its pill and the title", async ({
-    page,
-  }) => {
+  test("wraps unbroken text wider than the row inside its pill and the title", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await gotoPage(page, "settings-layout");
     const layout = top(page);
