@@ -11,7 +11,7 @@
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -40,7 +40,10 @@
   }: Props = $props();
 
   let open = $state(false);
-  let highlightedIndex = $state(0);
+  // The highlight names its option by value, so a list that changes while open
+  // cannot slide another choice under it. While that value is missing from the
+  // list, nothing is highlighted and Enter does nothing.
+  let highlightedValue = $state<string>();
   let containerEl = $state<HTMLDivElement>();
   let buttonEl = $state<HTMLButtonElement>();
   let listEl = $state<HTMLDivElement>();
@@ -55,6 +58,9 @@
   // options (or derive anything used for submission with the same fallback),
   // otherwise the trigger can show one option while submit acts on a stale value.
   const selectedOption = $derived(options.find((option) => option.value === value) ?? options[0]);
+  const highlightedIndex = $derived(
+    options.findIndex((option) => option.value === highlightedValue),
+  );
   const triggerText = $derived(selectedOption?.triggerLabel ?? selectedOption?.label ?? value);
   // A row of M's, the widest letter, as long as the longest trigger text any
   // option can show. It sits invisibly under the current text, so the
@@ -91,6 +97,21 @@
     return () => cleanups.forEach((cleanup) => cleanup());
   });
 
+  // Options arriving while the menu is open can push the highlighted row out of
+  // view. Only a change that moves that row scrolls: hovering, or options
+  // arriving after it, leaves the user's scroll position alone.
+  const optionValues = $derived(JSON.stringify(options.map((option) => option.value)));
+  let shownValues: string[] = [];
+  $effect(() => {
+    const values: string[] = JSON.parse(optionValues);
+    untrack(() => {
+      const moved = values.indexOf(highlightedValue!) !== shownValues.indexOf(highlightedValue!);
+      shownValues = values;
+      if (!open || !moved) return;
+      document.getElementById(optionID(highlightedIndex))?.scrollIntoView({ block: "nearest" });
+    });
+  });
+
   // Fixed positioning so the menu is never clipped by an overflow-hidden
   // ancestor: aligned to the trigger's start edge, clamped to the viewport,
   // flipped above when there is no room below.
@@ -123,10 +144,7 @@
   async function openDropdown(): Promise<void> {
     if (disabled) return;
     open = !open;
-    highlightedIndex = Math.max(
-      0,
-      options.findIndex((option) => option.value === value),
-    );
+    highlightedValue = selectedOption?.value ?? value;
     if (open) {
       await tick();
       positionList();
@@ -144,11 +162,12 @@
 
   function moveHighlight(delta: number): void {
     if (options.length === 0) return;
-    let next = highlightedIndex;
+    // With no highlight, ArrowUp starts at the last option.
+    let next = highlightedIndex < 0 && delta < 0 ? 0 : highlightedIndex;
     for (let i = 0; i < options.length; i += 1) {
       next = (next + delta + options.length) % options.length;
       if (!options[next]?.disabled) {
-        highlightedIndex = next;
+        highlightedValue = options[next]!.value;
         // The list scrolls internally when it caps out; keep the
         // highlighted option in view during keyboard navigation.
         document.getElementById(optionID(next))?.scrollIntoView({ block: "nearest" });
@@ -220,7 +239,7 @@
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-controls={listboxID}
-    aria-activedescendant={open ? optionID(highlightedIndex) : undefined}
+    aria-activedescendant={open && highlightedIndex >= 0 ? optionID(highlightedIndex) : undefined}
     aria-label={triggerLabel}
     {title}
     {disabled}
@@ -261,8 +280,8 @@
           aria-selected={option.value === value}
           disabled={disabled || option.disabled}
           onclick={() => selectOption(option)}
-          onmouseenter={() => {
-            highlightedIndex = index;
+          onpointermove={() => {
+            highlightedValue = option.value;
           }}
         >
           <span class="kit-select-dropdown__option-label">
@@ -421,8 +440,7 @@
     white-space: nowrap;
   }
 
-  .kit-select-dropdown__option.highlighted,
-  .kit-select-dropdown__option:hover:not(:disabled) {
+  .kit-select-dropdown__option.highlighted {
     background: var(--bg-surface-hover);
     color: var(--text-primary);
   }
