@@ -8,6 +8,7 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import { glyphNames } from "./kbd-badge.js";
 
   interface Props {
     /** Key glyphs to display, e.g. ["⌘", "K"] or ["Ctrl", "Shift", "P"]. */
@@ -19,18 +20,6 @@
   }
 
   let { keys, joiner = "keys", ariaLabel = undefined }: Props = $props();
-
-  const glyphNames: Record<string, string> = {
-    "⌘": "Command",
-    "⌥": "Option",
-    "⌃": "Control",
-    "⇧": "Shift",
-    "↵": "Enter",
-    "↑": "Arrow up",
-    "↓": "Arrow down",
-    "←": "Arrow left",
-    "→": "Arrow right",
-  };
 
   const symbolIcons: Record<string, typeof Command> = {
     "⌘": Command,

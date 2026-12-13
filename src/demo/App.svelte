@@ -59,6 +59,7 @@
   import AppSidebarFrame from "./AppSidebarFrame.svelte";
   import MobileFrame from "./MobileFrame.svelte";
   import ModalDemo from "./pages/ModalDemo.svelte";
+  import ShortcutSheetDemo from "./pages/ShortcutSheetDemo.svelte";
   import NoticeDemo from "./pages/NoticeDemo.svelte";
   import SearchByMeaningDemo from "./pages/SearchByMeaningDemo.svelte";
   import NumberInputDemo from "./pages/NumberInputDemo.svelte";
@@ -161,6 +162,7 @@
     { id: "mention-textarea", label: "MentionTextarea", component: MentionTextareaDemo },
     { id: "mermaid", label: "Mermaid", component: MermaidDemo },
     { id: "modal", label: "Modal", component: ModalDemo },
+    { id: "shortcut-sheet", label: "ShortcutSheet", component: ShortcutSheetDemo },
     { id: "notice", label: "Notice", component: NoticeDemo },
     { id: "search-by-meaning", label: "Search by meaning", component: SearchByMeaningDemo },
     { id: "number-input", label: "NumberInput", component: NumberInputDemo },

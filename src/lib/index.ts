@@ -88,6 +88,8 @@ export type { MentionOption, MentionTrigger } from "./components/mention.js";
 export { default as MetricCard } from "./components/MetricCard.svelte";
 export { default as Modal } from "./components/Modal.svelte";
 export type { ModalTone } from "./components/modal.js";
+export { default as ShortcutSheet } from "./components/ShortcutSheet.svelte";
+export type { ShortcutGroup, ShortcutItem } from "./components/shortcut-sheet.js";
 export { default as NumberInput } from "./components/NumberInput.svelte";
 export { default as PageHeader } from "./components/PageHeader.svelte";
 export { default as ProviderBrandMark } from "./components/ProviderBrandMark.svelte";
