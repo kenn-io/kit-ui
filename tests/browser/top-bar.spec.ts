@@ -110,6 +110,28 @@ test("the hidden measurement probe adds no sideways scroll to a narrow container
   }
   await expect(dropdown).toBeVisible();
 
+  // The nav slot is narrower than SelectDropdown's 150px floor, and the
+  // collapsed dropdown shrinks with it instead of covering the search.
+  const expectClearOfSearch = async () => {
+    const layout = await bar.evaluate((el) => {
+      const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+      return {
+        nav: box(".kit-top-bar__nav").width,
+        trigger: box(".kit-top-bar__nav-select .kit-select-dropdown__trigger").right,
+        search: box(".kit-top-bar__search").left,
+      };
+    });
+    expect(layout.nav).toBeLessThan(150);
+    expect(layout.trigger).toBeLessThanOrEqual(layout.search);
+  };
+  await expectClearOfSearch();
+
+  // Phone styles keep it clear too.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expectClearOfSearch();
+  await page.setViewportSize(desktop);
+
   // The probe still lays out the full row, wider than the bar…
   const probeWidth = await probe.evaluate((el) => (el as HTMLElement).offsetWidth);
   const barWidth = await bar.evaluate((el) => el.clientWidth);
@@ -125,6 +147,27 @@ test("the hidden measurement probe adds no sideways scroll to a narrow container
   await expect(dropdown).not.toBeVisible();
   const expanded = await overflow();
   expect(expanded.scrollWidth).toBeLessThanOrEqual(expanded.clientWidth);
+});
+
+test("at phone width the collapsed dropdown is as wide as its current label", async ({ page }) => {
+  await gotoPage(page, "top-bar");
+
+  const bar = page.locator(".bar-host").nth(1).locator(".kit-top-bar");
+  const trigger = bar.locator(".kit-top-bar__nav-select .kit-select-dropdown__trigger");
+  const slider = page.locator('input[type="range"]').nth(1);
+  const widthFor = async (label: string) => {
+    await trigger.click();
+    await page.getByRole("option", { name: label }).click();
+    await expect(trigger).toHaveText(label);
+    return (await trigger.boundingBox())!.width;
+  };
+  await setSlider(slider, 560);
+
+  // Wider windows reserve room for the longest label.
+  expect(await widthFor("Trends")).toBe(await widthFor("Sessions"));
+
+  await page.setViewportSize({ width: 640, height: 800 });
+  expect(await widthFor("Trends")).toBeLessThan(await widthFor("Sessions"));
 });
 
 test("a page outside the tab set leaves every tab inactive in both modes", async ({ page }) => {
