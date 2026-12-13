@@ -41,7 +41,8 @@
 
   let open = $state(false);
   // The highlight names its option by value, so a list that changes while open
-  // cannot slide another choice under it. A missing value highlights the first.
+  // cannot slide another choice under it. While that value is missing from the
+  // list, nothing is highlighted and Enter does nothing.
   let highlightedValue = $state<string>();
   let containerEl = $state<HTMLDivElement>();
   let buttonEl = $state<HTMLButtonElement>();
@@ -58,10 +59,7 @@
   // otherwise the trigger can show one option while submit acts on a stale value.
   const selectedOption = $derived(options.find((option) => option.value === value) ?? options[0]);
   const highlightedIndex = $derived(
-    Math.max(
-      0,
-      options.findIndex((option) => option.value === highlightedValue),
-    ),
+    options.findIndex((option) => option.value === highlightedValue),
   );
   const triggerText = $derived(selectedOption?.triggerLabel ?? selectedOption?.label ?? value);
   // A row of M's, the widest letter, as long as the longest trigger text any
@@ -149,7 +147,8 @@
 
   function moveHighlight(delta: number): void {
     if (options.length === 0) return;
-    let next = highlightedIndex;
+    // With no highlight, ArrowUp starts at the last option.
+    let next = highlightedIndex < 0 && delta < 0 ? 0 : highlightedIndex;
     for (let i = 0; i < options.length; i += 1) {
       next = (next + delta + options.length) % options.length;
       if (!options[next]?.disabled) {
@@ -225,7 +224,7 @@
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-controls={listboxID}
-    aria-activedescendant={open ? optionID(highlightedIndex) : undefined}
+    aria-activedescendant={open && highlightedIndex >= 0 ? optionID(highlightedIndex) : undefined}
     aria-label={triggerLabel}
     {title}
     {disabled}

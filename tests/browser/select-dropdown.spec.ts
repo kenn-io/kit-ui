@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers";
 
-test("Enter picks the highlighted option after an earlier one arrives", async ({ page }) => {
+// Opens the list with Beta highlighted and records each pick on the body.
+async function openOnBeta(page: Page) {
   await gotoPage(page, "select-dropdown");
   const fixture = await page.evaluateHandle(async () => {
     const [{ mountReactive }, { default: SelectDropdown }] = await Promise.all([
@@ -24,6 +25,11 @@ test("Enter picks the highlighted option after an earlier one arrives", async ({
   const trigger = page.getByRole("combobox", { name: "Pick: Alpha" });
   await trigger.press("Enter");
   await trigger.press("ArrowDown");
+  return { fixture, trigger };
+}
+
+test("Enter picks the highlighted option after an earlier one arrives", async ({ page }) => {
+  const { fixture, trigger } = await openOnBeta(page);
   await fixture.evaluate((dropdown) =>
     dropdown.update({
       options: [
@@ -36,4 +42,28 @@ test("Enter picks the highlighted option after an earlier one arrives", async ({
   await expect(page.getByRole("option", { name: "New" })).toBeVisible();
   await trigger.press("Enter");
   await expect(page.locator("body")).toHaveAttribute("data-value", "beta");
+});
+
+test("nothing is highlighted while the highlighted option is gone", async ({ page }) => {
+  const { fixture, trigger } = await openOnBeta(page);
+  const alpha = { value: "alpha", label: "Alpha" };
+  const gamma = { value: "gamma", label: "Gamma" };
+  const highlighted = page.locator(".kit-select-dropdown__option.highlighted");
+  await fixture.evaluate((dropdown, options) => dropdown.update({ options }), [alpha, gamma]);
+  await expect(highlighted).toHaveCount(0);
+  await expect(trigger).not.toHaveAttribute("aria-activedescendant");
+
+  await trigger.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-value");
+
+  await fixture.evaluate(
+    (dropdown, options) => dropdown.update({ options }),
+    [alpha, { value: "beta", label: "Beta" }, gamma],
+  );
+  await expect(highlighted).toHaveText("Beta");
+
+  await fixture.evaluate((dropdown, options) => dropdown.update({ options }), [alpha, gamma]);
+  await trigger.press("ArrowUp");
+  await expect(highlighted).toHaveText("Gamma");
 });
