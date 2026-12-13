@@ -74,32 +74,34 @@
         {clearLabel}
       />
       <!-- Only the list scrolls, so the search box stays on screen. -->
-      <ScrollBox label={title} class="kit-shortcut-sheet__list">
-        {#if shown.length === 0}
-          <EmptyState title={emptyTitle} role="status" />
-        {:else}
-          <div class="kit-shortcut-sheet__columns">
-            {#each shown as group}
-              <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-                <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-                {#each group.items as item}
-                  <div class="kit-shortcut-sheet__row">
-                    <span>{item.label}</span>
-                    <span class="kit-shortcut-sheet__keys">
-                      <KbdBadge keys={item.keys} />
-                      {#if item.alternate}
-                        <span aria-hidden="true">/</span>
-                        <span class="kit-sr-only">{alternateLabel}</span>
-                        <KbdBadge keys={item.alternate} />
-                      {/if}
-                    </span>
-                  </div>
-                {/each}
-              </section>
-            {/each}
-          </div>
-        {/if}
-      </ScrollBox>
+      {#key query}
+        <ScrollBox label={title} class="kit-shortcut-sheet__list">
+          {#if shown.length === 0}
+            <EmptyState title={emptyTitle} role="status" />
+          {:else}
+            <div class="kit-shortcut-sheet__columns">
+              {#each shown as group}
+                <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+                  <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+                  {#each group.items as item}
+                    <div class="kit-shortcut-sheet__row">
+                      <span>{item.label}</span>
+                      <span class="kit-shortcut-sheet__keys">
+                        <KbdBadge keys={item.keys} />
+                        {#if item.alternate}
+                          <span aria-hidden="true">/</span>
+                          <span class="kit-sr-only">{alternateLabel}</span>
+                          <KbdBadge keys={item.alternate} />
+                        {/if}
+                      </span>
+                    </div>
+                  {/each}
+                </section>
+              {/each}
+            </div>
+          {/if}
+        </ScrollBox>
+      {/key}
     </div>
   </Modal>
 </div>

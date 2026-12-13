@@ -42,6 +42,10 @@ test("a long list scrolls under the search box", async ({ page }) => {
   await page.mouse.wheel(0, 2000);
   await expect(last).toBeInViewport();
   expect(await search.boundingBox()).toEqual(before);
+
+  // "o" still matches enough to scroll, so the old offset would hide the top.
+  await search.fill("o");
+  await expect(dialog.getByText("Open command palette")).toBeInViewport();
 });
 
 test("app shortcuts pause while the sheet is open", async ({ page }) => {
