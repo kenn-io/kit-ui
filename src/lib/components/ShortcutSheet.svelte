@@ -163,6 +163,10 @@
     margin-bottom: var(--space-6);
   }
 
+  .kit-shortcut-sheet__group:last-child {
+    margin-bottom: 0;
+  }
+
   .kit-shortcut-sheet__heading {
     margin: 0 0 var(--space-3);
     font-size: var(--font-size-sm);
