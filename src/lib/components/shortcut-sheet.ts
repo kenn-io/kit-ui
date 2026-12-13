@@ -1,6 +1,14 @@
 import { glyphNames } from "./kbd-badge.js";
 
-const shortNames: Record<string, string> = { "⌘": "Cmd", "⌃": "Ctrl" };
+const shortNames: Record<string, string> = {
+  "⌘": "Cmd",
+  "⌃": "Ctrl",
+  Ctrl: "Control",
+  Esc: "Escape",
+  PgUp: "Page up",
+  PgDn: "Page down",
+  Win: "Windows",
+};
 
 export interface ShortcutItem {
   /** What the shortcut does, in plain words ("Open command palette"). */

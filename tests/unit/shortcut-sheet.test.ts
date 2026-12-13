@@ -96,6 +96,11 @@ describe("filterShortcutGroups", () => {
       [["⎋"], "escape"],
       [["⎋"], "esc"],
       [["⌫"], "delete"],
+      [["Ctrl", "K"], "control+k"],
+      [["Esc"], "escape"],
+      [["PgUp"], "page up"],
+      [["PgDn"], "page down"],
+      [["Win", "K"], "windows+k"],
     ] as const) {
       expect(filterShortcutGroups(item([...keys]), query)).toEqual(item([...keys]));
     }
