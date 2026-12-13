@@ -257,6 +257,12 @@ export function checkHandRolledFindBar(source: any): {
     line: number;
     message: string;
 }[];
+/** Hand-rolled shortcut help dialogs duplicate ShortcutSheet; kit-shortcut-sheet is exempt. */
+export function checkHandRolledShortcutSheet(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Hand-rolled status dots duplicate StatusDot; kit-status-dot is exempt. */
 export function checkHandRolledStatusDot(source: any): {
     rule: string;
@@ -492,6 +498,7 @@ export const ALL_RULES: {
     "hand-rolled-toast": typeof checkHandRolledToast;
     "hand-rolled-drawer": typeof checkHandRolledDrawer;
     "hand-rolled-find-bar": typeof checkHandRolledFindBar;
+    "hand-rolled-shortcut-sheet": typeof checkHandRolledShortcutSheet;
     "hand-rolled-status-dot": typeof checkHandRolledStatusDot;
     "hand-rolled-avatar": typeof checkHandRolledAvatar;
     "hand-rolled-folder-browser": typeof checkHandRolledFolderBrowser;
