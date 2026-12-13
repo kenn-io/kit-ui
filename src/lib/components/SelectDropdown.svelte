@@ -98,13 +98,16 @@
   });
 
   // Options arriving while the menu is open can push the highlighted row out of
-  // view. Only a change of values scrolls: hovering, or a caller passing the
-  // same list again, leaves the user's scroll position alone.
+  // view. Only a change that moves that row scrolls: hovering, or options
+  // arriving after it, leaves the user's scroll position alone.
   const optionValues = $derived(JSON.stringify(options.map((option) => option.value)));
+  let shownValues: string[] = [];
   $effect(() => {
-    void optionValues;
+    const values: string[] = JSON.parse(optionValues);
     untrack(() => {
-      if (!open) return;
+      const moved = values.indexOf(highlightedValue!) !== shownValues.indexOf(highlightedValue!);
+      shownValues = values;
+      if (!open || !moved) return;
       document.getElementById(optionID(highlightedIndex))?.scrollIntoView({ block: "nearest" });
     });
   });
@@ -277,7 +280,7 @@
           aria-selected={option.value === value}
           disabled={disabled || option.disabled}
           onclick={() => selectOption(option)}
-          onmouseenter={() => {
+          onpointermove={() => {
             highlightedValue = option.value;
           }}
         >
@@ -437,8 +440,7 @@
     white-space: nowrap;
   }
 
-  .kit-select-dropdown__option.highlighted,
-  .kit-select-dropdown__option:hover:not(:disabled) {
+  .kit-select-dropdown__option.highlighted {
     background: var(--bg-surface-hover);
     color: var(--text-primary);
   }

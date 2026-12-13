@@ -80,9 +80,41 @@ test("the highlighted option stays in view when many arrive before it", async ({
   const list = page.getByRole("listbox");
   await list.evaluate((element) => (element.scrollTop = 0));
   const first = page.getByRole("option", { name: "New 0", exact: true });
-  await beta.dispatchEvent("mouseenter");
+  await beta.dispatchEvent("pointermove");
   await expect(beta).toHaveClass(/highlighted/);
   await fixture.evaluate((dropdown, next) => dropdown.update({ options: next }), [...options]);
   await expect(first).toBeInViewport({ ratio: 1 });
   await expect(beta).not.toBeInViewport();
+
+  // Neither does an option arriving after the highlighted one.
+  const appended = [...options, { value: "gamma", label: "Gamma" }];
+  await fixture.evaluate((dropdown, next) => dropdown.update({ options: next }), appended);
+  await expect(page.getByRole("option", { name: "Gamma" })).toBeAttached();
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect(beta).not.toBeInViewport();
+});
+
+test("a resting pointer keeps the keyboard highlight when options move under it", async ({
+  page,
+}) => {
+  const { fixture, trigger } = await openOnBeta(page);
+  const highlighted = page.locator(".kit-select-dropdown__option.highlighted");
+  await page.getByRole("option", { name: "Alpha" }).hover();
+  await expect(highlighted).toHaveText("Alpha");
+  await trigger.press("ArrowDown");
+  await expect(highlighted).toHaveText("Beta");
+  // Only the highlighted row looks highlighted, though the pointer is still on Alpha.
+  await expect(page.getByRole("option", { name: "Alpha" })).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+
+  const options = ["New", "Alpha", "Beta"].map((label) => ({ value: label.toLowerCase(), label }));
+  await fixture.evaluate((dropdown, next) => dropdown.update({ options: next }), options);
+  // The browser reports the row that slid under the pointer after the next layout.
+  await page.waitForFunction(() => document.querySelector('[role="option"]:hover'));
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 100))),
+  );
+  await expect(highlighted).toHaveText("Beta");
 });
