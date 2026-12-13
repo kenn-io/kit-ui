@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { scrollFade } from "../utils/scroll-fade.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { filterShortcutGroups } from "./shortcut-sheet.js";
   import EmptyState from "./EmptyState.svelte";
@@ -46,6 +48,7 @@
   const uid = $props.id();
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
+  let sheetEl = $state<HTMLDivElement>();
 
   // Suspend page-level shortcuts while the sheet is up.
   $effect(() => appShortcuts.pushScope(`kit-shortcut-sheet-${uid}`));
@@ -63,7 +66,7 @@
     maxWidth="min(720px, calc(100vw - 32px))"
     maxHeight="calc(88svh - 32px)"
   >
-    <div class="kit-shortcut-sheet">
+    <div class="kit-shortcut-sheet" bind:this={sheetEl}>
       <SearchInput
         bind:value={query}
         block
@@ -72,30 +75,42 @@
         ariaLabel={searchLabel}
         {clearLabel}
       />
-      {#if shown.length === 0}
-        <EmptyState title={emptyTitle} role="status" />
-      {:else}
-        <div class="kit-shortcut-sheet__columns">
-          {#each shown as group}
-            <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-              <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-              {#each group.items as item}
-                <div class="kit-shortcut-sheet__row">
-                  <span class="kit-shortcut-sheet__label">{item.label}</span>
-                  <span class="kit-shortcut-sheet__keys">
-                    <KbdBadge keys={item.keys} />
-                    {#if item.alternate}
-                      <span aria-hidden="true">/</span>
-                      <span class="kit-sr-only">{alternateLabel}</span>
-                      <KbdBadge keys={item.alternate} />
-                    {/if}
-                  </span>
-                </div>
-              {/each}
-            </section>
-          {/each}
-        </div>
-      {/if}
+      <!-- Only the list scrolls, so the search box stays on screen. -->
+      <!-- Scrollable regions need keyboard access. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        class="kit-shortcut-sheet__list"
+        role="region"
+        aria-label={title}
+        tabindex="0"
+        {@attach scrollFade}
+        {@attach overlayScrollbars({ axis: "y", host: sheetEl })}
+      >
+        {#if shown.length === 0}
+          <EmptyState title={emptyTitle} role="status" />
+        {:else}
+          <div class="kit-shortcut-sheet__columns">
+            {#each shown as group}
+              <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+                <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+                {#each group.items as item}
+                  <div class="kit-shortcut-sheet__row">
+                    <span class="kit-shortcut-sheet__label">{item.label}</span>
+                    <span class="kit-shortcut-sheet__keys">
+                      <KbdBadge keys={item.keys} />
+                      {#if item.alternate}
+                        <span aria-hidden="true">/</span>
+                        <span class="kit-sr-only">{alternateLabel}</span>
+                        <KbdBadge keys={item.alternate} />
+                      {/if}
+                    </span>
+                  </div>
+                {/each}
+              </section>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
   </Modal>
 </div>
@@ -111,10 +126,39 @@
     padding-top: 12svh;
   }
 
+  /* The list scrolls instead of the dialog body, and runs to the dialog's
+   * bottom edge so the fade sits there. */
+  .kit-shortcut-sheet-layer :global(.kit-modal-body) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
   .kit-shortcut-sheet {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+    min-height: 0;
+  }
+
+  /* The search box keeps its height; the list gives up the room. */
+  .kit-shortcut-sheet > :global(:first-child) {
+    flex-shrink: 0;
+  }
+
+  /* Full dialog width, so the scrollbar clears the keys. The bottom space
+   * sits on the columns: padding here would lift the fade off the edge. */
+  .kit-shortcut-sheet__list {
+    min-height: 0;
+    overflow-y: auto;
+    margin-inline: calc(-1 * var(--card-pad-inline));
+    padding-inline: var(--card-pad-inline);
+    --kit-scroll-fade-color: var(--bg-modal);
+  }
+
+  .kit-shortcut-sheet__list:focus-visible {
+    outline-offset: -2px;
   }
 
   .kit-shortcut-sheet :global(.kit-kbd-badge) {
@@ -124,6 +168,7 @@
   .kit-shortcut-sheet__columns {
     columns: 2;
     column-gap: var(--space-8);
+    padding-bottom: var(--card-pad-inline);
   }
 
   .kit-shortcut-sheet__group {
@@ -164,6 +209,10 @@
   @media (max-width: 640px) {
     .kit-shortcut-sheet__columns {
       columns: 1;
+    }
+
+    .kit-shortcut-sheet__group:last-child {
+      margin-bottom: 0;
     }
   }
 </style>
