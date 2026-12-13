@@ -611,7 +611,10 @@ describe("hand-rolled components", () => {
   });
 
   test("load error: ignores form validation error states", () => {
-    const src = svelte(`.error-state { color: red; }`, `<input class="error-state" aria-invalid="true" />`);
+    const src = svelte(
+      `.error-state { color: red; }`,
+      `<input class="error-state" aria-invalid="true" />`,
+    );
     expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
   });
 

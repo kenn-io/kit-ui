@@ -19,10 +19,7 @@ test("failures show the server code, network, or unknown", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("Copy details reverts after a delay or a new failure", async ({
-  page,
-  context,
-}) => {
+test("Copy details reverts after a delay or a new failure", async ({ page, context }) => {
   const now = new Date();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(now);
