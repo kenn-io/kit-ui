@@ -56,11 +56,6 @@
   // Copied shows only while the clipboard still holds the current details.
   const copied = $derived(copiedText === details);
 
-  $effect(() => () => {
-    generation++;
-    clearTimeout(timer);
-  });
-
   async function copy() {
     const request = ++generation;
     const text = details;
