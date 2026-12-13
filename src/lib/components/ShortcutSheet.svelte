@@ -84,7 +84,7 @@
                 <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
                 {#each group.items as item}
                   <div class="kit-shortcut-sheet__row">
-                    <span class="kit-shortcut-sheet__label">{item.label}</span>
+                    <span>{item.label}</span>
                     <span class="kit-shortcut-sheet__keys">
                       <KbdBadge keys={item.keys} />
                       {#if item.alternate}
@@ -182,11 +182,6 @@
     min-height: 30px;
     font-size: var(--font-size-sm);
     color: var(--text-primary);
-  }
-
-  .kit-shortcut-sheet__label {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   .kit-shortcut-sheet__keys {

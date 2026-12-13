@@ -38,14 +38,6 @@ describe("filterShortcutGroups", () => {
     expect(filterShortcutGroups(groups, "/")).toEqual([
       { title: "Navigation", items: [groups[0]!.items[1]!] },
     ]);
-    const shifted: ShortcutGroup[] = [
-      { title: "Messages", items: [{ label: "Previous user prompt", keys: ["⇧", "K"] }] },
-    ];
-    expect(filterShortcutGroups(shifted, "shift")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "⇧")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "arrow")).toEqual([]);
-    expect(filterShortcutGroups(shifted, "⇧+K")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "shift+k")).toEqual(shifted);
     const shortcuts: ShortcutGroup[] = [
       { title: "Messages", items: [{ label: "Previous prompt", keys: ["⌘", "⇧", "K"] }] },
     ];

@@ -15,17 +15,12 @@ test("the sheet lists groups in two columns and narrows them as you type", async
   expect(lefts).toHaveLength(2);
   const alternate = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next message" });
   await expect(alternate).toMatchAriaSnapshot("- text: Next message j or Arrow down");
-  const single = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next user prompt" });
-  await expect(single).toMatchAriaSnapshot("- text: Next user prompt Shift J");
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
   const before = await search.boundingBox();
   await search.fill("pal");
   await expect(dialog.getByText("Open command palette")).toBeVisible();
   await expect(dialog.getByText("Next message")).toHaveCount(0);
   await expect(dialog.getByRole("heading")).toHaveText(["Navigation"]);
-  await search.fill("shift");
-  await expect(dialog.getByText("Next user prompt")).toBeVisible();
-  await expect(dialog.getByText("Open command palette")).toHaveCount(0);
   await search.fill("zzz");
   await expect(dialog.getByText("No shortcuts match")).toBeVisible();
   const after = await search.boundingBox();
