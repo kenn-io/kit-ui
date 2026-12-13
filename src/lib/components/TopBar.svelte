@@ -337,6 +337,19 @@
     min-width: auto;
   }
 
+  /* On phones the collapsed dropdown is as wide as its current label, not
+   * its longest option, and keeps about five characters before the ellipsis
+   * when the bar is short. */
+  @media (max-width: 640px) {
+    .kit-top-bar__nav :global(.kit-top-bar__nav-select .kit-select-dropdown__value-box) {
+      min-width: 6ch;
+    }
+
+    .kit-top-bar__nav :global(.kit-top-bar__nav-select .kit-select-dropdown__value-box::after) {
+      content: none;
+    }
+  }
+
   /* "Centered" means centered in the free space between the reserved
    * regions: the nav takes all remaining width and centers its content.
    * (Competing auto margins would split the space unevenly instead.) */

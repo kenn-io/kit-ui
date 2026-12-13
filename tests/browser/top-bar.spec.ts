@@ -140,6 +140,27 @@ test("the hidden measurement probe adds no sideways scroll to a narrow container
   expect(expanded.scrollWidth).toBeLessThanOrEqual(expanded.clientWidth);
 });
 
+test("at phone width the collapsed dropdown is as wide as its current label", async ({ page }) => {
+  await gotoPage(page, "top-bar");
+
+  const bar = page.locator(".bar-host").nth(1).locator(".kit-top-bar");
+  const trigger = bar.locator(".kit-top-bar__nav-select .kit-select-dropdown__trigger");
+  const slider = page.locator('input[type="range"]').nth(1);
+  const widthFor = async (label: string) => {
+    await trigger.click();
+    await page.getByRole("option", { name: label }).click();
+    await expect(trigger).toHaveText(label);
+    return (await trigger.boundingBox())!.width;
+  };
+  await setSlider(slider, 560);
+
+  // Wider windows reserve room for the longest label.
+  expect(await widthFor("Trends")).toBe(await widthFor("Sessions"));
+
+  await page.setViewportSize({ width: 640, height: 800 });
+  expect(await widthFor("Trends")).toBeLessThan(await widthFor("Sessions"));
+});
+
 test("a page outside the tab set leaves every tab inactive in both modes", async ({ page }) => {
   await gotoPage(page, "top-bar");
 
