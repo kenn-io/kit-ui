@@ -55,6 +55,7 @@ describe("filterShortcutGroups", () => {
       [["⌃", "K"], "ctrl+k"],
       [["⎋"], "escape"],
       [["⌫"], "delete"],
+      [["Del"], "delete"],
       [["Ctrl", "K"], "control+k"],
       [["Esc"], "escape"],
       [["PgUp"], "page up"],

@@ -4,6 +4,7 @@ const shortNames: Record<string, string> = {
   "⌘": "Cmd",
   "⌃": "Ctrl",
   Ctrl: "Control",
+  Del: "Delete",
   Esc: "Escape",
   PgUp: "Page up",
   PgDn: "Page down",
