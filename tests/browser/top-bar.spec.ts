@@ -112,16 +112,25 @@ test("the hidden measurement probe adds no sideways scroll to a narrow container
 
   // The nav slot is narrower than SelectDropdown's 150px floor, and the
   // collapsed dropdown shrinks with it instead of covering the search.
-  const layout = await bar.evaluate((el) => {
-    const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
-    return {
-      nav: box(".kit-top-bar__nav").width,
-      trigger: box(".kit-top-bar__nav-select .kit-select-dropdown__trigger").right,
-      search: box(".kit-top-bar__search").left,
-    };
-  });
-  expect(layout.nav).toBeLessThan(150);
-  expect(layout.trigger).toBeLessThanOrEqual(layout.search);
+  const expectClearOfSearch = async () => {
+    const layout = await bar.evaluate((el) => {
+      const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+      return {
+        nav: box(".kit-top-bar__nav").width,
+        trigger: box(".kit-top-bar__nav-select .kit-select-dropdown__trigger").right,
+        search: box(".kit-top-bar__search").left,
+      };
+    });
+    expect(layout.nav).toBeLessThan(150);
+    expect(layout.trigger).toBeLessThanOrEqual(layout.search);
+  };
+  await expectClearOfSearch();
+
+  // Phone styles keep it clear too.
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 640, height: 800 });
+  await expectClearOfSearch();
+  await page.setViewportSize(desktop);
 
   // The probe still lays out the full row, wider than the bar…
   const probeWidth = await probe.evaluate((el) => (el as HTMLElement).offsetWidth);

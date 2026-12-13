@@ -120,7 +120,7 @@ interface TopBarTabIndicator {
   The collapsed dropdown shrinks with what's left, ellipsizing its label
   down to just the chevron, instead of spilling over the regions after it.
   At 640px and narrower it is as wide as the current label, not the longest
-  one, and keeps about five characters before the ellipsis.
+  one.
 - Exactly one region owns the flexible middle: the `search` slot when
   present (`margin-inline: auto`), otherwise the tab group when
   `centerTabs` is set. Combining both would fight over the slack, so

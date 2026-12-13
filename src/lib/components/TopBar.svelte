@@ -338,13 +338,9 @@
   }
 
   /* On phones the collapsed dropdown is as wide as its current label, not
-   * its longest option, and keeps about five characters before the ellipsis
-   * when the bar is short. */
+   * its longest option. It has no minimum label width: in a short bar that
+   * would push it over its neighbours. */
   @media (max-width: 640px) {
-    .kit-top-bar__nav :global(.kit-top-bar__nav-select .kit-select-dropdown__value-box) {
-      min-width: 6ch;
-    }
-
     .kit-top-bar__nav :global(.kit-top-bar__nav-select .kit-select-dropdown__value-box::after) {
       content: none;
     }
