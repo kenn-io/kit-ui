@@ -40,7 +40,9 @@
   }: Props = $props();
 
   let open = $state(false);
-  let highlightedIndex = $state(0);
+  // The highlight names its option by value, so a list that changes while open
+  // cannot slide another choice under it. A missing value highlights the first.
+  let highlightedValue = $state<string>();
   let containerEl = $state<HTMLDivElement>();
   let buttonEl = $state<HTMLButtonElement>();
   let listEl = $state<HTMLDivElement>();
@@ -55,6 +57,12 @@
   // options (or derive anything used for submission with the same fallback),
   // otherwise the trigger can show one option while submit acts on a stale value.
   const selectedOption = $derived(options.find((option) => option.value === value) ?? options[0]);
+  const highlightedIndex = $derived(
+    Math.max(
+      0,
+      options.findIndex((option) => option.value === highlightedValue),
+    ),
+  );
   const triggerText = $derived(selectedOption?.triggerLabel ?? selectedOption?.label ?? value);
   // A row of M's, the widest letter, as long as the longest trigger text any
   // option can show. It sits invisibly under the current text, so the
@@ -123,10 +131,7 @@
   async function openDropdown(): Promise<void> {
     if (disabled) return;
     open = !open;
-    highlightedIndex = Math.max(
-      0,
-      options.findIndex((option) => option.value === value),
-    );
+    highlightedValue = selectedOption?.value;
     if (open) {
       await tick();
       positionList();
@@ -148,7 +153,7 @@
     for (let i = 0; i < options.length; i += 1) {
       next = (next + delta + options.length) % options.length;
       if (!options[next]?.disabled) {
-        highlightedIndex = next;
+        highlightedValue = options[next]!.value;
         // The list scrolls internally when it caps out; keep the
         // highlighted option in view during keyboard navigation.
         document.getElementById(optionID(next))?.scrollIntoView({ block: "nearest" });
@@ -262,7 +267,7 @@
           disabled={disabled || option.disabled}
           onclick={() => selectOption(option)}
           onmouseenter={() => {
-            highlightedIndex = index;
+            highlightedValue = option.value;
           }}
         >
           <span class="kit-select-dropdown__option-label">
