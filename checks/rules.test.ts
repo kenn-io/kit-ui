@@ -613,7 +613,12 @@ describe("hand-rolled components", () => {
       `.field-error-state, .load-error-message { color: red; } .error-state:hover { color: red; }`,
       `<div class="field-error-state load-error-message"></div><div class='other load-failed'></div>`,
     );
-    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(2);
+    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(1);
+  });
+
+  test("load error: ignores form validation error states", () => {
+    const src = svelte(`.error-state { color: red; }`, `<input class="error-state" aria-invalid="true" />`);
+    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
   });
 
   test("page header: page-header and page-heading classes and selectors", () => {
