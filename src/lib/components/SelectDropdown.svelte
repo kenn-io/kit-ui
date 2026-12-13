@@ -11,7 +11,7 @@
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -95,6 +95,18 @@
       autoReposition(() => [listEl, buttonEl, containerEl], positionList),
     ];
     return () => cleanups.forEach((cleanup) => cleanup());
+  });
+
+  // Options arriving while the menu is open can push the highlighted row out of
+  // view. Only a change of values scrolls: hovering, or a caller passing the
+  // same list again, leaves the user's scroll position alone.
+  const optionValues = $derived(JSON.stringify(options.map((option) => option.value)));
+  $effect(() => {
+    void optionValues;
+    untrack(() => {
+      if (!open) return;
+      document.getElementById(optionID(highlightedIndex))?.scrollIntoView({ block: "nearest" });
+    });
   });
 
   // Fixed positioning so the menu is never clipped by an overflow-hidden

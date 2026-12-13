@@ -67,3 +67,22 @@ test("nothing is highlighted while the highlighted option is gone", async ({ pag
   await trigger.press("ArrowUp");
   await expect(highlighted).toHaveText("Gamma");
 });
+
+test("the highlighted option stays in view when many arrive before it", async ({ page }) => {
+  const { fixture } = await openOnBeta(page);
+  const many = Array.from({ length: 40 }, (_, i) => ({ value: `new-${i}`, label: `New ${i}` }));
+  const options = [...many, { value: "alpha", label: "Alpha" }, { value: "beta", label: "Beta" }];
+  await fixture.evaluate((dropdown, next) => dropdown.update({ options: next }), options);
+  const beta = page.getByRole("option", { name: "Beta" });
+  await expect(beta).toBeInViewport({ ratio: 1 });
+
+  // Hovering a row out of view, or passing the same values again, scrolls nothing.
+  const list = page.getByRole("listbox");
+  await list.evaluate((element) => (element.scrollTop = 0));
+  const first = page.getByRole("option", { name: "New 0", exact: true });
+  await beta.dispatchEvent("mouseenter");
+  await expect(beta).toHaveClass(/highlighted/);
+  await fixture.evaluate((dropdown, next) => dropdown.update({ options: next }), [...options]);
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect(beta).not.toBeInViewport();
+});
