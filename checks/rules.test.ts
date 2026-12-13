@@ -852,11 +852,13 @@ describe("hand-rolled components", () => {
   });
 
   test("shortcut sheet: class match, kit-shortcut-sheet exempt", () => {
-    const bad = svelte(``, `<div class="keyboard-shortcut-help"></div>`);
-    expect(checkSource(bad, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(1);
+    for (const name of ["keyboard-shortcut-list", "shortcuts-body"]) {
+      const bad = svelte(``, `<div class="${name}"></div>`);
+      expect(checkSource(bad, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(1);
+    }
     const ok = svelte(
       ``,
-      `<div class="kit-shortcut-sheet"></div><button class="shortcut-help">Help</button>`,
+      `<div class="kit-shortcut-sheet"></div><div class="shortcut-help">Help</div>`,
     );
     expect(checkSource(ok, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
   });
