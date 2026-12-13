@@ -118,3 +118,30 @@ test("a resting pointer keeps the keyboard highlight when options move under it"
   );
   await expect(highlighted).toHaveText("Beta");
 });
+
+test("the current value is highlighted when options arrive after opening", async ({ page }) => {
+  await gotoPage(page, "select-dropdown");
+  const fixture = await page.evaluateHandle(async () => {
+    const [{ mountReactive }, { default: SelectDropdown }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/SelectDropdown.svelte"),
+    ]);
+    document.body.replaceChildren();
+    return mountReactive(SelectDropdown, document.body, {
+      value: "beta",
+      title: "Pick",
+      options: [] as { value: string; label: string }[],
+      onchange: () => {},
+    });
+  });
+  await page.getByRole("combobox", { name: "Pick: beta" }).press("Enter");
+  await fixture.evaluate((dropdown) =>
+    dropdown.update({
+      options: [
+        { value: "alpha", label: "Alpha" },
+        { value: "beta", label: "Beta" },
+      ],
+    }),
+  );
+  await expect(page.locator(".kit-select-dropdown__option.highlighted")).toHaveText("Beta");
+});

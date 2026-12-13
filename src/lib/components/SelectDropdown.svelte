@@ -144,7 +144,7 @@
   async function openDropdown(): Promise<void> {
     if (disabled) return;
     open = !open;
-    highlightedValue = selectedOption?.value;
+    highlightedValue = selectedOption?.value ?? value;
     if (open) {
       await tick();
       positionList();
