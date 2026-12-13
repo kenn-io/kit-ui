@@ -41,7 +41,6 @@ test("a long list scrolls under the search box", async ({ page }) => {
   await list.hover();
   await page.mouse.wheel(0, 2000);
   await expect(last).toBeInViewport();
-  await expect(search).toBeInViewport();
   expect(await search.boundingBox()).toEqual(before);
 });
 

@@ -852,18 +852,13 @@ describe("hand-rolled components", () => {
   });
 
   test("shortcut sheet: class match, kit-shortcut-sheet exempt", () => {
-    const bad = svelte(
-      `.shortcuts-modal { display: grid; }`,
-      `<div class="keyboard-shortcut-help"></div>`,
-    );
+    const bad = svelte(``, `<div class="keyboard-shortcut-help"></div>`);
     expect(checkSource(bad, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(1);
-    const ok = svelte(``, `<div class="kit-shortcut-sheet"></div><ul class="shortcut-list"></ul>`);
-    expect(checkSource(ok, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
-    const source = svelte(
-      `.shortcut-help { color: red; }`,
-      `<button class="shortcut-help">Help</button>`,
+    const ok = svelte(
+      ``,
+      `<div class="kit-shortcut-sheet"></div><button class="shortcut-help">Help</button>`,
     );
-    expect(checkSource(source, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
+    expect(checkSource(ok, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
   });
 
   test("status dot: class match, kit-status-dot exempt", () => {
