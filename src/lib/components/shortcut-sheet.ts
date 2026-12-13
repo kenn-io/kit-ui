@@ -25,7 +25,12 @@ export interface ShortcutGroup {
 export function filterShortcutGroups(groups: ShortcutGroup[], query: string): ShortcutGroup[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return groups;
-  const keyNeedle = needle.replace(/(?<=\S)\s*\+\s*(?=\S)/g, " ");
+  const normalizeGlyphs = (text: string) =>
+    Object.entries(glyphNames).reduce(
+      (result, [glyph, name]) => result.replaceAll(glyph, name.toLowerCase()),
+      text,
+    );
+  const keyNeedle = normalizeGlyphs(needle.replace(/(?<=\S)\s*\+\s*(?=\S)/g, " "));
   // Spellings of the same keys: as displayed ("⌘ K") and with each glyph
   // swapped for a name ("Command K", "Cmd K"), so a query can use either
   // across keys.
@@ -37,7 +42,7 @@ export function filterShortcutGroups(groups: ShortcutGroup[], query: string): Sh
   const matches = (item: ShortcutItem) =>
     item.label.toLowerCase().includes(needle) ||
     [...keyTexts(item.keys), ...keyTexts(item.alternate ?? [])].some((text) =>
-      text.toLowerCase().includes(keyNeedle),
+      normalizeGlyphs(text.toLowerCase()).includes(keyNeedle),
     );
   return groups
     .map((group) => ({ ...group, items: group.items.filter(matches) }))

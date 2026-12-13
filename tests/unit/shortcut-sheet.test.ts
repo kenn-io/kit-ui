@@ -53,6 +53,15 @@ describe("filterShortcutGroups", () => {
     expect(filterShortcutGroups(shifted, "shift+k")).toEqual(shifted);
   });
 
+  test("finds shortcuts using mixed glyphs and key names", () => {
+    const shortcuts: ShortcutGroup[] = [
+      { title: "Messages", items: [{ label: "Previous prompt", keys: ["⌘", "⇧", "K"] }] },
+    ];
+    for (const query of ["⌘+shift+k", "cmd+⇧+k", "command+shift+k"]) {
+      expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
+    }
+  });
+
   test("reads + between keys as a space", () => {
     const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
     expect(filterShortcutGroups(groups, "Ctrl+K")).toEqual(expected);
