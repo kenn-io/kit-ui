@@ -15,6 +15,7 @@ interface Props {
     retryLabel?: string;
     copyLabel?: string;
     copiedLabel?: string;
+    failedLabel?: string;
     codeLabel?: string;
     unreachableLabel?: string;
     /** The code shown when `unreachable` is set. */

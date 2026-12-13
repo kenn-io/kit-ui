@@ -33,7 +33,9 @@ The caller passes the code; the component does not read an app's error type.
 ## Copy details
 
 Copy details writes three lines: the title, the code line, and `message` when
-set. The button reads "Copied" for 1.5 seconds after a successful copy, while the details still match what was copied.
+set. For 1.5 seconds the button reads "Copied", or "Couldn't copy" when both copy
+methods fail, while the details still match what was tried. Screen readers hear the
+failure.
 
 ## Props
 
@@ -48,6 +50,7 @@ set. The button reads "Copied" for 1.5 seconds after a successful copy, while th
 | `retryLabel`       | `string`            | `"Try again"`                  |                                                     |
 | `copyLabel`        | `string`            | `"Copy details"`               |                                                     |
 | `copiedLabel`      | `string`            | `"Copied"`                     |                                                     |
+| `failedLabel`      | `string`            | `"Couldn't copy"`              |                                                     |
 | `codeLabel`        | `string`            | `"Error code"`                 |                                                     |
 | `unreachableLabel` | `string`            | `"Couldn't reach the server."` |                                                     |
 | `networkLabel`     | `string`            | `"network"`                    | Code shown when `unreachable`                       |

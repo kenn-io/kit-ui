@@ -45,3 +45,19 @@ test("Copy details reverts after a delay or a new failure", async ({ page, conte
   await expect(host.getByText("Error code: 503")).toBeVisible();
   await expect(host.getByRole("button", { name: "Copy details" })).toBeVisible();
 });
+
+test("Copy details says when copying fails", async ({ page }) => {
+  await gotoPage(page, "load-error");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+    document.execCommand = () => false;
+  });
+  const host = page.getByTestId("load-error-server");
+  await host.getByRole("button", { name: "Copy details" }).click();
+  await expect(host.getByRole("button", { name: "Couldn't copy" })).toBeVisible();
+  await expect(host.locator(".kit-sr-only[role=status]")).toHaveText("Couldn't copy");
+  await expect(host.getByRole("button", { name: "Copy details" })).toBeVisible();
+});
