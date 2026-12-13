@@ -69,3 +69,15 @@ test("app shortcuts pause while the sheet is open", async ({ page }) => {
   await page.keyboard.press("Control+k");
   expect(await fires()).toBe(1);
 });
+
+test.describe("on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("opening the sheet leaves the search box unfocused", async ({ page }) => {
+    await gotoPage(page, "shortcut-sheet");
+    await page.getByRole("button", { name: "Show shortcuts" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("searchbox", { name: "Search shortcuts" })).not.toBeFocused();
+  });
+});

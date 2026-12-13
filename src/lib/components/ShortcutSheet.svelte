@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
+  import { MEDIA } from "../breakpoints.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { filterShortcutGroups } from "./shortcut-sheet.js";
   import EmptyState from "./EmptyState.svelte";
@@ -47,14 +49,16 @@
   const uid = $props.id();
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
+  // On touch devices the on-screen keyboard would cover the shortcuts.
+  const touch = new MediaQuery(MEDIA.touch);
 
   // Suspend page-level shortcuts while the sheet is up.
   $effect(() => appShortcuts.pushScope(`kit-shortcut-sheet-${uid}`));
 </script>
 
 <!-- Extends Modal with a search box and a two-column list. KbdBadge hides on
-     touch pointers, but a sheet opened with ? has a physical keyboard, so its
-     keys stay visible. -->
+     touch pointers, but the keys are the sheet's content, so they stay
+     visible. -->
 <div class="kit-shortcut-sheet-layer">
   <Modal
     {title}
@@ -68,7 +72,7 @@
       <SearchInput
         bind:value={query}
         block
-        autofocus
+        autofocus={!touch.current}
         placeholder={searchPlaceholder}
         ariaLabel={searchLabel}
         {clearLabel}

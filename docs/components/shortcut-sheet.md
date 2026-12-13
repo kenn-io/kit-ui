@@ -34,10 +34,11 @@ Render it conditionally, as with `Modal`; the parent owns the open state:
 {/if}
 ```
 
-The search box takes focus when the sheet opens. With text in the focused search
+The search box takes focus when the sheet opens, except on touch devices, where
+the on-screen keyboard would cover the shortcuts. With text in the focused search
 box, the first Escape clears it and the next closes the sheet. Key badges stay
-visible on touch devices, since the sheet opens from a keyboard. Shortcuts registered with
-`appShortcuts` are suspended while the sheet is open.
+visible on touch devices. Shortcuts registered with `appShortcuts` are suspended
+while the sheet is open.
 
 ## Props
 
