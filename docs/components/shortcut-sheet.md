@@ -50,6 +50,7 @@ touch devices, since the sheet opens from a keyboard.
 | `searchLabel`       | `string`          | `"Search shortcuts"`   | Accessible name of the search box                |
 | `clearLabel`        | `string`          | `"Clear search"`       | Accessible name of the search box's clear button |
 | `closeLabel`        | `string`          | `"Close"`              | Accessible name of the close button              |
+| `alternateLabel`    | `string`          | `"or"`                 | Spoken between alternative shortcuts             |
 | `emptyTitle`        | `string`          | `"No shortcuts match"` | Shown when the search matches nothing            |
 
 Group titles and action labels may repeat.

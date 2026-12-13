@@ -24,6 +24,8 @@
     clearLabel?: string;
     /** Accessible label for the dialog's close button. */
     closeLabel?: string;
+    /** Spoken between alternative shortcuts. */
+    alternateLabel?: string;
     /** Shown when the search matches nothing. */
     emptyTitle?: string;
   }
@@ -36,6 +38,7 @@
     searchLabel = "Search shortcuts",
     clearLabel = "Clear search",
     closeLabel = "Close",
+    alternateLabel = "or",
     emptyTitle = "No shortcuts match",
   }: Props = $props();
 
@@ -73,6 +76,7 @@
                   <KbdBadge keys={item.keys} />
                   {#if item.alternate}
                     <span aria-hidden="true">/</span>
+                    <span class="kit-sr-only">{alternateLabel}</span>
                     <KbdBadge keys={item.alternate} />
                   {/if}
                 </span>

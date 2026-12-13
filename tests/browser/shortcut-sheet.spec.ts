@@ -13,6 +13,10 @@ test("the sheet lists groups in two columns", async ({ page }) => {
       ...new Set(headings.map((heading) => Math.round(heading.getBoundingClientRect().left))),
     ]);
   expect(lefts).toHaveLength(2);
+  const alternate = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next message" });
+  await expect(alternate).toMatchAriaSnapshot("- text: Next message j or Arrow down");
+  const single = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next user prompt" });
+  await expect(single).toMatchAriaSnapshot("- text: Next user prompt Shift J");
 });
 
 test("typing narrows the list to matching actions and keys", async ({ page }) => {
@@ -70,6 +74,8 @@ test("the close and clear controls take localized labels", async ({ page }) => {
   await gotoPage(page, "shortcut-sheet");
   await page.getByRole("button", { name: "Show localized labels" }).click();
   const dialog = page.getByRole("dialog", { name: "Raccourcis clavier" });
+  const row = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next message" });
+  await expect(row).toMatchAriaSnapshot("- text: Next message j ou Arrow down");
   await dialog.getByRole("searchbox", { name: "Rechercher" }).fill("pal");
   await expect(dialog.getByRole("button", { name: "Effacer la recherche" })).toBeVisible();
   await dialog.getByRole("button", { name: "Fermer" }).click();

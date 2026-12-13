@@ -13,6 +13,8 @@ interface Props {
     clearLabel?: string;
     /** Accessible label for the dialog's close button. */
     closeLabel?: string;
+    /** Spoken between alternative shortcuts. */
+    alternateLabel?: string;
     /** Shown when the search matches nothing. */
     emptyTitle?: string;
 }

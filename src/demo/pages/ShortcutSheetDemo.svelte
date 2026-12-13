@@ -95,6 +95,7 @@
       searchPlaceholder="Rechercher un raccourci"
       clearLabel="Effacer la recherche"
       closeLabel="Fermer"
+      alternateLabel="ou"
     />
   {/if}
 </DemoSection>
