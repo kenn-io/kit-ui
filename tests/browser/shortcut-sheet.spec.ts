@@ -42,3 +42,25 @@ test("typing narrows the list to matching actions and keys", async ({ page }) =>
   await expect(search).toHaveValue("?");
   await expect(dialog.getByText("Show shortcuts")).toBeVisible();
 });
+
+test("app shortcuts pause while the sheet is open", async ({ page }) => {
+  await gotoPage(page, "shortcut-sheet");
+  const fired = await page.evaluateHandle(async () => {
+    const { appShortcuts, initShortcuts } = await import("/src/lib/utils/shortcuts.ts");
+    const count = { value: 0 };
+    initShortcuts();
+    appShortcuts.register("ctrl+k", () => (count.value += 1));
+    return count;
+  });
+  const fires = () => fired.evaluate((count) => count.value);
+
+  await page.getByRole("button", { name: "Show shortcuts" }).click();
+  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await dialog.getByRole("searchbox", { name: "Search shortcuts" }).press("Control+k");
+  expect(await fires()).toBe(0);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  expect(await fires()).toBe(1);
+});

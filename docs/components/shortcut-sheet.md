@@ -35,7 +35,8 @@ Render it conditionally, as with `Modal`; the parent owns the open state:
 ```
 
 The search box takes focus when the sheet opens. Key badges stay visible on
-touch devices, since the sheet opens from a keyboard.
+touch devices, since the sheet opens from a keyboard. Shortcuts registered with
+`appShortcuts` are suspended while the sheet is open.
 
 ## Props
 
@@ -54,6 +55,3 @@ touch devices, since the sheet opens from a keyboard.
 A `ShortcutItem` is `{ label, keys, alternate? }`. `keys` and `alternate` are
 glyph lists as `KbdBadge` takes them; `alternate` is a second way to do the
 same thing, shown after a slash.
-
-`filterShortcutGroups(groups, query)` is the matching rule, exported for apps
-that filter elsewhere.
