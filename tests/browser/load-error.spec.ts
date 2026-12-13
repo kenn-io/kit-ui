@@ -38,11 +38,18 @@ test("Copy details copies the title, code, and message, then reverts", async ({
   await page.clock.pauseAt(now);
   await gotoPage(page, "load-error");
   const read = await clipboardReader(page, context);
-  const copy = page.getByTestId("load-error-server").getByRole("button", { name: "Copy details" });
+  const host = page.getByTestId("load-error-server");
+  const copy = host.getByRole("button", { name: "Copy details" });
+  const retry = host.getByRole("button", { name: "Try again" });
+  const retryBox = await retry.boundingBox();
+  const copyBox = await copy.boundingBox();
   await copy.click();
   expect(await read()).toBe("Can't load activity\nError code: 500\ninternal error");
   const copied = page.getByTestId("load-error-server").getByRole("button", { name: "Copied" });
   await expect(copied).toBeVisible();
+  // Neither button moves, so a second click cannot land on Try again.
+  expect(await retry.boundingBox()).toEqual(retryBox);
+  expect(await copied.boundingBox()).toEqual(copyBox);
   await page.clock.fastForward(1500);
   await expect(copy).toBeVisible();
 });
