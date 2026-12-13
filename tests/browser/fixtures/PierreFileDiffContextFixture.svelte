@@ -9,6 +9,7 @@
     initialDisableSyntaxHighlighting?: boolean | undefined;
     failFirstLoadOnly?: boolean | undefined;
     useVirtualizer?: boolean | undefined;
+    withSyntaxGap?: boolean | undefined;
   }
 
   const {
@@ -16,6 +17,7 @@
     initialDisableSyntaxHighlighting = true,
     failFirstLoadOnly = false,
     useVirtualizer = false,
+    withSyntaxGap = false,
   }: Props = $props();
 
   let identity = $state("commit-a");
@@ -37,6 +39,10 @@
     };
   });
 
+  const bodyBefore = withSyntaxGap ? "  return `before" : '  return "before";';
+  const bodyAfter = withSyntaxGap ? "  return `after" : '  return "after";';
+  const middleEnd = withSyntaxGap ? "middle-end`;" : "// middle-end";
+
   const file: DiffFileInput = {
     path: "src/template.ts",
     old_path: "src/template.ts",
@@ -47,11 +53,11 @@
       "+++ b/src/template.ts",
       "@@ -4,3 +4,3 @@",
       " export function template(): string {",
-      "-  return `before",
-      "+  return `after",
+      `-${bodyBefore}`,
+      `+${bodyAfter}`,
       " middle-start",
       "@@ -10,3 +10,3 @@",
-      " middle-end`;",
+      ` ${middleEnd}`,
       "-  // old end",
       "+  // new end",
       " }",
@@ -70,7 +76,7 @@
       "gap-line-7",
       "gap-line-8",
       "gap-line-9",
-      "middle-end`;",
+      middleEnd,
       endLine,
       "}",
       "",
@@ -88,8 +94,8 @@
     }
     const commit = identity;
     return {
-      oldText: fullText(commit, "  return `before", "  // old end"),
-      newText: fullText(commit, "  return `after", "  // new end"),
+      oldText: fullText(commit, bodyBefore, "  // old end"),
+      newText: fullText(commit, bodyAfter, "  // new end"),
     };
   }
 </script>

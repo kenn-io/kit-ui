@@ -58,7 +58,6 @@
   import {
     diffTokenizeMaxLineLength,
     getSharedPierreDiffWorkerPool,
-    syntaxHighlightingDisabledForAutomation,
   } from "../utils/pierre-worker-pool.js";
 
   interface Props {
@@ -338,9 +337,6 @@
   );
   const fileHunks = $derived(effectiveDiffHunks(renderFile));
   const resolvedThemeType = $derived<ThemeTypes>(explicitThemeType ?? observedThemeType);
-  const syntaxHighlightingDisabled = $derived(
-    disableSyntaxHighlighting ?? syntaxHighlightingDisabledForAutomation(),
-  );
   const activeWorkerPool = $derived<WorkerPoolManager | undefined>(
     !mounted || !workerPoolReady || disableSyntaxHighlighting === true
       ? undefined
@@ -367,8 +363,7 @@
   );
   const emptyTextualDiff = $derived(!renderFile.patch.trim() || !hasRenderablePierreDiff);
   const needsFullContextForSyntax = $derived(
-    !syntaxHighlightingDisabled &&
-      Boolean(loadFileContext) &&
+    Boolean(loadFileContext) &&
       hasCollapsedContext(renderFile) &&
       sparseContextMayDistortSyntax(renderFile),
   );

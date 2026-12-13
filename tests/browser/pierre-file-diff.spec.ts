@@ -115,7 +115,7 @@ test.describe("PierreFileDiff component", () => {
     expect(lightBg).not.toBe(darkBg);
   });
 
-  test("skips automatic syntax prefetch when highlighting is disabled, invalidates cache on identity change, and announces load errors", async ({
+  test("invalidates cached context on identity change and announces load errors with Retry", async ({
     page,
   }) => {
     await page.evaluate(async () => {
@@ -130,7 +130,7 @@ test.describe("PierreFileDiff component", () => {
     const container = fixture.locator("diffs-container");
     const loadCalls = page.getByTestId("load-calls");
 
-    // Plain-text diff renders immediately without triggering automatic syntax-context prefetch.
+    // Diff without a syntax-state gap renders immediately without eager context loading.
     await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
     await expect(loadCalls).toHaveText("0");
 
@@ -173,6 +173,7 @@ test.describe("PierreFileDiff component", () => {
           initialDisableSyntaxHighlighting: false,
           failFirstLoadOnly: true,
           useVirtualizer: true,
+          withSyntaxGap: true,
         },
       });
     });
