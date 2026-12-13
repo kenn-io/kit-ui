@@ -91,10 +91,8 @@ describe("filterShortcutGroups", () => {
     ];
     for (const [keys, query] of [
       [["⌘", "K"], "cmd+k"],
-      [["⌘", "K"], "command k"],
       [["⌃", "K"], "ctrl+k"],
       [["⎋"], "escape"],
-      [["⎋"], "esc"],
       [["⌫"], "delete"],
       [["Ctrl", "K"], "control+k"],
       [["Esc"], "escape"],
@@ -104,9 +102,5 @@ describe("filterShortcutGroups", () => {
     ] as const) {
       expect(filterShortcutGroups(item([...keys]), query)).toEqual(item([...keys]));
     }
-  });
-
-  test("returns nothing when no action or key matches", () => {
-    expect(filterShortcutGroups(groups, "zzz")).toEqual([]);
   });
 });

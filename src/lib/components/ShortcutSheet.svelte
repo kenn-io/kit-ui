@@ -5,12 +5,12 @@
 </script>
 
 <script lang="ts">
-  import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { filterShortcutGroups } from "./shortcut-sheet.js";
   import EmptyState from "./EmptyState.svelte";
   import KbdBadge from "./KbdBadge.svelte";
   import Modal from "./Modal.svelte";
+  import ScrollBox from "./ScrollBox.svelte";
   import SearchInput from "./SearchInput.svelte";
 
   interface Props {
@@ -47,7 +47,6 @@
   const uid = $props.id();
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
-  let sheetEl = $state<HTMLDivElement>();
 
   // Suspend page-level shortcuts while the sheet is up.
   $effect(() => appShortcuts.pushScope(`kit-shortcut-sheet-${uid}`));
@@ -65,7 +64,7 @@
     maxWidth="min(720px, calc(100vw - 32px))"
     maxHeight="calc(88svh - 32px)"
   >
-    <div class="kit-shortcut-sheet" bind:this={sheetEl}>
+    <div class="kit-shortcut-sheet">
       <SearchInput
         bind:value={query}
         block
@@ -75,15 +74,7 @@
         {clearLabel}
       />
       <!-- Only the list scrolls, so the search box stays on screen. -->
-      <!-- Scrollable regions need keyboard access. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        class="kit-shortcut-sheet__list"
-        role="region"
-        aria-label={title}
-        tabindex="0"
-        {@attach overlayScrollbars({ axis: "y", host: sheetEl })}
-      >
+      <ScrollBox label={title} class="kit-shortcut-sheet__list">
         {#if shown.length === 0}
           <EmptyState title={emptyTitle} role="status" />
         {:else}
@@ -108,7 +99,7 @@
             {/each}
           </div>
         {/if}
-      </div>
+      </ScrollBox>
     </div>
   </Modal>
 </div>
@@ -144,14 +135,17 @@
   }
 
   /* Full dialog width, so the scrollbar clears the keys. */
-  .kit-shortcut-sheet__list {
-    min-height: 0;
-    overflow-y: auto;
+  .kit-shortcut-sheet :global(.kit-shortcut-sheet__list) {
+    display: flex;
+    flex-direction: column;
     margin-inline: calc(-1 * var(--card-pad-inline));
+  }
+
+  .kit-shortcut-sheet :global(.kit-scrollbox__content) {
     padding-inline: var(--card-pad-inline);
   }
 
-  .kit-shortcut-sheet__list:focus-visible {
+  .kit-shortcut-sheet :global(.kit-scrollbox__viewport:focus-visible) {
     outline-offset: -2px;
   }
 
@@ -202,10 +196,6 @@
   @media (max-width: 640px) {
     .kit-shortcut-sheet__columns {
       columns: 1;
-    }
-
-    .kit-shortcut-sheet__group:last-child {
-      margin-bottom: 0;
     }
   }
 </style>

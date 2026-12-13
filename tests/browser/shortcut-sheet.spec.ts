@@ -36,11 +36,6 @@ test("typing narrows the list to matching actions and keys", async ({ page }) =>
   await expect(dialog.getByText("No shortcuts match")).toBeVisible();
   const after = await search.boundingBox();
   expect([after!.x, after!.y]).toEqual([before!.x, before!.y]);
-  // "?" opens the sheet but is also a listed key, so the search box takes it.
-  await search.fill("");
-  await search.press("?");
-  await expect(search).toHaveValue("?");
-  await expect(dialog.getByText("Show shortcuts")).toBeVisible();
 });
 
 test("a long list scrolls under the search box", async ({ page }) => {

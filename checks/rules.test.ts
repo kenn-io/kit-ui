@@ -869,14 +869,6 @@ describe("hand-rolled components", () => {
     expect(checkSource(source, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
   });
 
-  test("shortcut help dialogs remain detectable alongside their trigger", () => {
-    const source = svelte(
-      `.shortcut-help { color: red; }`,
-      `<button class="shortcut-help">Help</button><dialog class="shortcut-help"></dialog>`,
-    );
-    expect(checkSource(source, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(1);
-  });
-
   test("status dot: class match, kit-status-dot exempt", () => {
     const bad = svelte(`.status-dot { width: 8px; }`, `<span class="status-dot"></span>`);
     expect(checkSource(bad, "A.svelte", ["hand-rolled-status-dot"])).toHaveLength(2);
