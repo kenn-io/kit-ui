@@ -171,6 +171,12 @@ export function checkHandRolledEmptyState(source: any): {
     line: number;
     message: string;
 }[];
+/** Hand-rolled failed-load messages duplicate LoadError. */
+export function checkHandRolledLoadError(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Hand-rolled image preview panels duplicate ImagePreview. Matches
  * image-preview class names (including prefixed diff-image-preview);
  * kit-image-preview is exempt. */
@@ -486,6 +492,7 @@ export const ALL_RULES: {
     "hand-rolled-copy-command": typeof checkHandRolledCopyCommand;
     "hand-rolled-empty-state": typeof checkHandRolledEmptyState;
     "hand-rolled-icon-button": typeof checkHandRolledIconButton;
+    "hand-rolled-load-error": typeof checkHandRolledLoadError;
     "hand-rolled-image-preview": typeof checkHandRolledImagePreview;
     "hand-rolled-lightbox": typeof checkHandRolledLightbox;
     "hand-rolled-video-player": typeof checkHandRolledVideoPlayer;
