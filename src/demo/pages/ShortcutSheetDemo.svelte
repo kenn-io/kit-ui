@@ -3,22 +3,6 @@
   import DemoSection from "../DemoSection.svelte";
 
   let open = $state(false);
-  let openRepeated = $state(false);
-  let openLocalized = $state(false);
-
-  // Apps list the same heading or action once per context; neither has to be
-  // unique.
-  const repeated: ShortcutGroup[] = [
-    {
-      title: "List",
-      items: [
-        { label: "Open", keys: ["↵"] },
-        { label: "Open", keys: ["o"] },
-      ],
-    },
-    { title: "List", items: [{ label: "Open", keys: ["Ctrl", "O"] }] },
-  ];
-
   const groups: ShortcutGroup[] = [
     {
       title: "Navigation",
@@ -80,22 +64,5 @@
   <Button label="Show shortcuts" onclick={() => (open = true)} />
   {#if open}
     <ShortcutSheet {groups} onclose={() => (open = false)} />
-  {/if}
-  <Button label="Show repeated names" onclick={() => (openRepeated = true)} />
-  {#if openRepeated}
-    <ShortcutSheet groups={repeated} onclose={() => (openRepeated = false)} />
-  {/if}
-  <Button label="Show localized labels" onclick={() => (openLocalized = true)} />
-  {#if openLocalized}
-    <ShortcutSheet
-      {groups}
-      onclose={() => (openLocalized = false)}
-      title="Raccourcis clavier"
-      searchLabel="Rechercher"
-      searchPlaceholder="Rechercher un raccourci"
-      clearLabel="Effacer la recherche"
-      closeLabel="Fermer"
-      alternateLabel="ou"
-    />
   {/if}
 </DemoSection>

@@ -5,11 +5,7 @@ with a search box and a two-column list: each group has a plain heading, each
 action sits on the left, and its keys ([KbdBadge](kbd-badge.md)) on the right.
 Typing in the search box keeps the shortcuts whose action or keys contain the
 text, ignoring case, and hides groups left empty; `shift` finds a `⇧` key, and
-`ctrl+k` reads as `ctrl k`. The dialog keeps its height while the list
-narrows, and a single remaining group uses the full width. On a narrow screen
-the columns stack. With focus in the search field, the first Escape clears a
-non-empty search and the next one closes the sheet. Escape from anywhere else,
-such as a button, closes it at once.
+`ctrl+k` reads as `ctrl k`. On a narrow screen the columns stack.
 
 Render it conditionally, as with `Modal`; the parent owns the open state:
 
@@ -52,8 +48,6 @@ touch devices, since the sheet opens from a keyboard.
 | `closeLabel`        | `string`          | `"Close"`              | Accessible name of the close button              |
 | `alternateLabel`    | `string`          | `"or"`                 | Spoken between alternative shortcuts             |
 | `emptyTitle`        | `string`          | `"No shortcuts match"` | Shown when the search matches nothing            |
-
-Group titles and action labels may repeat.
 
 A `ShortcutItem` is `{ label, keys, alternate? }`. `keys` and `alternate` are
 glyph lists as `KbdBadge` takes them; `alternate` is a second way to do the

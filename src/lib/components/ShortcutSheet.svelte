@@ -62,10 +62,7 @@
     {#if shown.length === 0}
       <EmptyState title={emptyTitle} role="status" />
     {:else}
-      <div
-        class="kit-shortcut-sheet__columns"
-        class:kit-shortcut-sheet__columns--single={shown.length === 1}
-      >
+      <div class="kit-shortcut-sheet__columns">
         {#each shown as group}
           <section class="kit-shortcut-sheet__group" aria-label={group.title}>
             <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
@@ -138,10 +135,6 @@
     gap: var(--space-2);
     flex-shrink: 0;
     color: var(--text-secondary);
-  }
-
-  .kit-shortcut-sheet__columns--single {
-    columns: 1;
   }
 
   @media (max-width: 640px) {
