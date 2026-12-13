@@ -40,6 +40,12 @@ describe("filterShortcutGroups", () => {
     for (const query of ["⌘+shift+k", "cmd+⇧+k", "command+shift+k"]) {
       expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
     }
+    const chord: ShortcutGroup[] = [
+      { title: "Navigation", items: [{ label: "Find", keys: ["⌃", "⌘", "F"] }] },
+    ];
+    for (const query of ["ctrl+command+f", "ctrl+⌘+f"]) {
+      expect(filterShortcutGroups(chord, query)).toEqual(chord);
+    }
     const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
     expect(filterShortcutGroups(groups, "ctrl + k")).toEqual(expected);
     const item = (keys: string[]): ShortcutGroup[] => [
