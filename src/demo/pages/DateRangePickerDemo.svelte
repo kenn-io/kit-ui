@@ -31,6 +31,8 @@
     unit: "week",
     anchor: "2026-06-15",
   });
+  let typedSelection = $state.raw<RangeSelection>({ mode: "relative", days: 7 });
+
   const sundayRange = $derived(resolveRange(sundaySelection, undefined, "sunday"));
 
   let blockSelection = $state.raw<RangeSelection>({
@@ -139,6 +141,22 @@
   </div>
 </DemoSection>
 
+<DemoSection
+  title="Typed dates"
+  description="textEntry adds a field for typing dates such as last 30 days, Sep 10 to Oct 20 or since March. A window that matches a preset previews on its pill; anything else previews on the Custom calendar. Enter applies it."
+  code={`<DateRangePicker {selection} onSelect={...} maxDate={todayStr()} textEntry />`}
+>
+  <div data-testid="typed-range-picker">
+    <DateRangePicker
+      selection={typedSelection}
+      onSelect={(sel) => (typedSelection = sel)}
+      maxDate={todayStr()}
+      textEntry
+    />
+    <output>{JSON.stringify(typedSelection)}</output>
+  </div>
+</DemoSection>
+
 <style>
   .readout {
     display: flex;
@@ -149,6 +167,7 @@
 
   .external-row {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-3);
   }
 

@@ -270,6 +270,9 @@ property is absent.
 | `--kit-control-font-size` | Shared default label size                            |
 | `--kit-control-radius`    | Shared corner radius for the control's resting frame |
 
+Give `--kit-control-radius` in `px`, using a large value such as `999px` for a
+pill. WebKitGTK 2.52 miscomputes `rem` and `em` radii in the corner-ratio inset.
+
 `AdaptiveActionGrid` owns these values for its children. `Button`,
 `IconButton`, `SegmentedControl`, `FilterDropdown`, and `SelectDropdown` read
 the properties. Explicit `Button` and `IconButton` size variants keep their
@@ -850,7 +853,9 @@ setHighContrast(true); // adds the high-contrast class
 The mode persists to `localStorage` under `"kit-ui-theme"` (override with
 `initTheme({ storageKey })`; high contrast persists under
 `` `${storageKey}-high-contrast` `` and the theme name under
-`` `${storageKey}-name` ``). In `system` mode a
+`` `${storageKey}-name` ``). Another tab's change to these keys updates
+this tab. Pass `initTheme({ storage: "session" })` to keep them per tab,
+so no other tab changes this one. In `system` mode a
 `prefers-color-scheme` listener tracks OS changes until the mode is set
 explicitly. The getters are reactive (`$state`-backed), so they can drive
 templates directly. Storage-blocked contexts (private mode, sandboxed

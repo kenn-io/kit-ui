@@ -24,13 +24,14 @@ test("a taller settings category keeps the centered panel in place with zero gut
 }) => {
   await page.setViewportSize({ width: 1700, height: 900 });
   await gotoPage(page, "settings-layout");
-  const scroller = page.locator(".kit-settings__scroll");
-  const firstHeading = page.locator(".kit-settings-section__header").first();
+  const host = page.locator(".settings-host").first();
+  const scroller = host.locator(".kit-settings__scroll");
+  const firstHeading = host.locator(".kit-settings-section__header").first();
   expect(await overflows(scroller)).toBe(false);
   const before = await leftEdge(firstHeading);
 
-  await page.getByRole("button", { name: /^Appearance/ }).click();
-  await expect(page.getByText("Density", { exact: true })).toBeVisible();
+  await host.getByRole("button", { name: /^Appearance/ }).click();
+  await expect(host.getByText("Density", { exact: true })).toBeVisible();
 
   expect(await overflows(scroller)).toBe(true);
   expect(await scrollbarWidth(scroller)).toBe(0);

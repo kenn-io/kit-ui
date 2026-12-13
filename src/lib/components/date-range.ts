@@ -83,7 +83,7 @@ export const DEFAULT_RANGE_PRESETS: RangePreset[] = [
 ];
 
 /** Parse and format civil dates without local timezone transitions. */
-function parseDate(date: string): Date {
+export function parseDate(date: string): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
@@ -225,7 +225,7 @@ export function dayGridKeyTarget(
   }
 }
 
-function addDays(anchor: string, days: number): string {
+export function addDays(anchor: string, days: number): string {
   const d = parseDate(anchor);
   d.setUTCDate(d.getUTCDate() + days);
   return dateStr(d);
@@ -265,7 +265,7 @@ export function monthGridDates(anchor: string, weekStart: WeekStart = "monday"):
  * happens client-side. */
 const CACHE_MAX = 64;
 
-function capped<V>(cache: Map<string, V>, key: string, value: V): V {
+export function capped<V>(cache: Map<string, V>, key: string, value: V): V {
   if (cache.size >= CACHE_MAX) {
     cache.delete(cache.keys().next().value as string);
   }

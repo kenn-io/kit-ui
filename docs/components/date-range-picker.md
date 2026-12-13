@@ -24,6 +24,27 @@ grid, where the [calendar keys](calendar.md#keyboard) move between days and
 Enter picks one. The Relative tab has no grid, so opening there leaves
 focus on the trigger.
 
+**Typed dates**: `textEntry` adds a text field above the tabs. It is off by
+default. When it is on, the popover opens with focus in the field, except on
+touch devices. A phrase previews where it would apply: a window of days or
+weeks ending today that matches a preset (`last 30 days`, `past week`)
+lights that preset's pill on the Relative tab, and anything else shows on the
+Custom tab's calendar and readout. A line under the field names the dates.
+Enter applies the phrase as a click would: a preset match commits
+`{ mode: "relative", days }`, anything else a `custom` range. Clicking a pill,
+tab, or day takes over from the typed text, and clearing the text returns to
+the tab it left. Ranges are cut off at `maxDate`; a range that starts after it
+is no match.
+
+The field reads single dates (as in [DatePicker](date-picker.md#typed-dates))
+and ranges: `Sep 10 to Oct 20`, `from Sep 10 until Oct 20`,
+`between Sep 1 and Sep 5`, `Sep 10-20`, `since March`, `this week`,
+`last month`, `next year`, `last 30 days`, `past 2 weeks`, `next 10 days`,
+`September`, `Sep 2026`, and `2025`. An end without a year takes the other
+end's year, or the next year when the range crosses New Year
+(`Dec 20 to Jan 5`). Ends typed in the wrong order are swapped. Sets of
+separate days (`last 3 Fridays`) and times of day are no match.
+
 The mode tabs (Relative / Calendar / Custom) are a normal SegmentedControl.
 The chosen mode's options (7d … All, or Day / Week / Month) are a lower tier
 tucked under the tabs: flush with their bottom edge, square on top and
@@ -98,6 +119,10 @@ shift adjacent toolbar controls. Labels that do not fit are ellipsized; the
 button's accessible name and `title` retain the complete label. In `block`
 mode the trigger follows its container width and applies the same overflow
 handling.
+
+Typed entry adds `textEntry` (`false`), `textEntryPlaceholder` and
+`textEntryLabel` (`"Type dates"`), `noMatchLabel` (`"No dates match that"`),
+and `applyLabel` (`"Press Enter to apply"`).
 
 ## Types and helpers (`date-range.ts`)
 

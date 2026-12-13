@@ -20,6 +20,16 @@ interface Props extends CalendarNavLabels {
      * locale. (`| undefined` keeps exactOptionalPropertyTypes consumers
      * happy.) */
     locale?: string | undefined;
+    /** Add a field above the calendar for typing a date ("tomorrow",
+     * "Sep 10", "last Friday"); Enter picks it. Off by default. */
+    textEntry?: boolean;
+    textEntryPlaceholder?: string;
+    /** Accessible name of the text field. */
+    textEntryLabel?: string;
+    /** Shown when Enter is pressed on text that isn't a date. */
+    noMatchLabel?: string;
+    /** Shown after the typed date while Enter would pick it. */
+    applyLabel?: string;
 }
 declare const DatePicker: import("svelte").Component<Props, {}, "">;
 type DatePicker = ReturnType<typeof DatePicker>;

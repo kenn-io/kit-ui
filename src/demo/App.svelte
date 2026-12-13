@@ -1,11 +1,14 @@
 <script lang="ts">
   import type { Component } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import {
+    Disclosure,
     FlashBanner,
     getHighContrast,
     getThemeName,
     initTheme,
     KIT_THEMES,
+    MEDIA,
     overlayScrollbars,
     SearchInput,
     SelectDropdown,
@@ -34,6 +37,7 @@
   import CopyValueDemo from "./pages/CopyValueDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
   import DetailDrawerDemo from "./pages/DetailDrawerDemo.svelte";
+  import DraftsDemo from "./pages/DraftsDemo.svelte";
   import DisclosureDemo from "./pages/DisclosureDemo.svelte";
   import EmptyStateDemo from "./pages/EmptyStateDemo.svelte";
   import FilterDropdownDemo from "./pages/FilterDropdownDemo.svelte";
@@ -66,6 +70,7 @@
   import DateRangePickerDemo from "./pages/DateRangePickerDemo.svelte";
   import RadioGroupDemo from "./pages/RadioGroupDemo.svelte";
   import RefreshControlDemo from "./pages/RefreshControlDemo.svelte";
+  import SavedSettingsDemo from "./pages/SavedSettingsDemo.svelte";
   import ScrollBoxDemo from "./pages/ScrollBoxDemo.svelte";
   import SegmentedControlDemo from "./pages/SegmentedControlDemo.svelte";
   import SelectDropdownDemo from "./pages/SelectDropdownDemo.svelte";
@@ -82,6 +87,7 @@
   import TimelineDemo from "./pages/TimelineDemo.svelte";
   import ThemeDemo from "./pages/ThemeDemo.svelte";
   import ThemeModeDemo from "./pages/ThemeModeDemo.svelte";
+  import FolderBrowserDemo from "./pages/FolderBrowserDemo.svelte";
   import ThemePickerDemo from "./pages/ThemePickerDemo.svelte";
   import ThemesDemo from "./pages/ThemesDemo.svelte";
   import ThemeToggleDemo from "./pages/ThemeToggleDemo.svelte";
@@ -137,6 +143,7 @@
     { id: "copy-button", label: "CopyButton", component: CopyButtonDemo },
     { id: "detail-drawer", label: "DetailDrawer", component: DetailDrawerDemo },
     { id: "disclosure", label: "Disclosure", component: DisclosureDemo },
+    { id: "drafts", label: "Drafts", component: DraftsDemo },
     { id: "empty-state", label: "EmptyState", component: EmptyStateDemo },
     { id: "filter-dropdown", label: "FilterDropdown", component: FilterDropdownDemo },
     { id: "find-bar", label: "FindBar", component: FindBarDemo },
@@ -166,6 +173,7 @@
     { id: "date-range-picker", label: "DateRangePicker", component: DateRangePickerDemo },
     { id: "radio-group", label: "RadioGroup", component: RadioGroupDemo },
     { id: "refresh-control", label: "RefreshControl", component: RefreshControlDemo },
+    { id: "saved-settings", label: "Saved settings", component: SavedSettingsDemo },
     { id: "scroll-box", label: "ScrollBox", component: ScrollBoxDemo },
     { id: "segmented-control", label: "SegmentedControl", component: SegmentedControlDemo },
     { id: "select-dropdown", label: "SelectDropdown", component: SelectDropdownDemo },
@@ -182,6 +190,7 @@
     { id: "timeline", label: "Timeline", component: TimelineDemo },
     { id: "toggle", label: "Toggle", component: ToggleDemo },
     { id: "theme-mode", label: "Theme mode", component: ThemeModeDemo },
+    { id: "folder-browser", label: "FolderBrowser", component: FolderBrowserDemo },
     { id: "theme-picker", label: "ThemePicker", component: ThemePickerDemo },
     { id: "theme-toggle", label: "ThemeToggle", component: ThemeToggleDemo },
     { id: "tooltip", label: "Tooltip", component: TooltipDemo },
@@ -220,15 +229,34 @@
   const activePage = $derived(pages.find((p) => p.id === activeId) ?? pages[0]!);
   const ActiveComponent = $derived(activePage.component);
 
+  // On phones the component list folds into a "Components" row above the demo.
+  const compact = new MediaQuery(MEDIA.compact);
+  let navOpen = $state(false);
+  let compactNavEl = $state<HTMLElement>();
+
+  // Leaving compact closes the list, so a return to compact starts closed.
+  $effect(() => {
+    if (!compact.current) navOpen = false;
+  });
+
   function navigate(id: string) {
     activeId = id;
     location.hash = id;
+    if (compact.current) {
+      navOpen = false;
+      compactNavEl?.querySelector("summary")?.focus();
+    }
   }
   let navFrameEl = $state<HTMLDivElement>();
   let contentEl = $state<HTMLElement>();
 </script>
 
-<svelte:window onhashchange={() => (activeId = pageForHash(location.hash.slice(1)))} />
+<svelte:window
+  onhashchange={() => {
+    activeId = pageForHash(location.hash.slice(1));
+    navOpen = false;
+  }}
+/>
 
 {#if isMobileFrame}
   <MobileFrame />
@@ -249,41 +277,58 @@
   </button>
 {/snippet}
 
+{#snippet brand()}
+  <div class="sidebar__brand">
+    <span class="sidebar__title">kit-ui</span>
+    <span class="sidebar__subtitle">component gallery</span>
+  </div>
+{/snippet}
+
+{#snippet navList()}
+  <div class="sidebar__filter">
+    <SearchInput
+      bind:value={filter}
+      placeholder="Filter components…"
+      ariaLabel="Filter components"
+      size="sm"
+      block
+    />
+  </div>
+  <div class="sidebar__nav-frame" bind:this={navFrameEl}>
+    <nav class="sidebar__nav" {@attach overlayScrollbars({ axis: "both", host: navFrameEl })}>
+      {#each visibleMeta as page (page.id)}
+        {@render navLink(page)}
+      {/each}
+      {#if visibleMeta.length > 0 && visibleComponents.length > 0}
+        <div class="sidebar__divider" aria-hidden="true"></div>
+      {/if}
+      {#each visibleComponents as page (page.id)}
+        {@render navLink(page)}
+      {/each}
+      {#if visibleMeta.length === 0 && visibleComponents.length === 0}
+        <span class="sidebar__empty">No matches</span>
+      {/if}
+    </nav>
+  </div>
+{/snippet}
+
 {#snippet gallery()}
   <FlashBanner top="16px" />
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="sidebar__brand">
-        <span class="sidebar__title">kit-ui</span>
-        <span class="sidebar__subtitle">component gallery</span>
-      </div>
-      <div class="sidebar__filter">
-        <SearchInput
-          bind:value={filter}
-          placeholder="Filter components…"
-          ariaLabel="Filter components"
-          size="sm"
-          block
-        />
-      </div>
-      <div class="sidebar__nav-frame" bind:this={navFrameEl}>
-        <nav class="sidebar__nav" {@attach overlayScrollbars({ axis: "both", host: navFrameEl })}>
-          {#each visibleMeta as page (page.id)}
-            {@render navLink(page)}
-          {/each}
-          {#if visibleMeta.length > 0 && visibleComponents.length > 0}
-            <div class="sidebar__divider" aria-hidden="true"></div>
-          {/if}
-          {#each visibleComponents as page (page.id)}
-            {@render navLink(page)}
-          {/each}
-          {#if visibleMeta.length === 0 && visibleComponents.length === 0}
-            <span class="sidebar__empty">No matches</span>
-          {/if}
-        </nav>
-      </div>
-    </aside>
+  <div class="shell" class:shell--compact={compact.current}>
+    {#if compact.current}
+      <header class="compact-nav" bind:this={compactNavEl}>
+        {@render brand()}
+        <Disclosure variant="plain" title="Components" bind:open={navOpen}>
+          {@render navList()}
+        </Disclosure>
+      </header>
+    {:else}
+      <aside class="sidebar">
+        {@render brand()}
+        {@render navList()}
+      </aside>
+    {/if}
 
     <main class="content" bind:this={contentEl}>
       <header class="content__topbar">
@@ -443,5 +488,35 @@
     font-size: var(--font-size-xl);
     font-weight: 700;
     margin: 0;
+  }
+
+  .compact-nav {
+    padding: var(--space-4) 16px;
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-surface);
+  }
+
+  .compact-nav .sidebar__brand {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding: 0;
+  }
+
+  .compact-nav .sidebar__nav-frame {
+    max-height: 50dvh;
+  }
+
+  .shell--compact {
+    flex-direction: column;
+  }
+
+  .shell--compact .content {
+    min-height: 0;
+  }
+
+  .shell--compact .content__topbar,
+  .shell--compact .content__body {
+    padding-inline: 16px;
   }
 </style>

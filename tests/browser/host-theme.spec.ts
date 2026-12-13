@@ -354,6 +354,158 @@ test("host tokens beat kit-ui's tokens and the app's kit.app layer, not unlayere
   await expect.poll(() => token(page, "--bg-primary")).toBe("rgb(4, 5, 6)");
 });
 
+test("stored mode and high contrast of the wrong shape leave the defaults", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("kit-ui-theme", "sepia");
+    localStorage.setItem("kit-ui-theme-high-contrast", "yes");
+  });
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(
+    await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches),
+  );
+});
+
+test("initTheme and setThemeMode run inside an effect without looping", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ThemeInitEffect.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => localStorage.getItem("kit-ui-test-effect-theme"))).toBe("dark");
+});
+
+test("initTheme, setHighContrast, and setThemeName run inside an effect without looping", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ThemeInitEffectAppearance.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  const saved = await page.evaluate(() => [
+    localStorage.getItem("kit-ui-test-effect-appearance-name"),
+    localStorage.getItem("kit-ui-test-effect-appearance-high-contrast"),
+  ]);
+  expect(saved).toEqual(["harbor", "true"]);
+
+  // The effect doesn't rerun on later preference changes; they still apply.
+  await page.evaluate(async () => {
+    const { setThemeMode, setHighContrast } = await import("/src/lib/stores/theme.svelte.ts");
+    setThemeMode("light");
+    setHighContrast(false);
+    await new Promise((settle) => setTimeout(settle, 100));
+  });
+  expect(errors).toEqual([]);
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+});
+
+test("another tab's theme choices change this tab's appearance", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme", "light"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  const other = await context.newPage();
+  await gotoPage(other, "chip");
+  await other.evaluate(() => {
+    localStorage.setItem("kit-ui-theme", "dark");
+    localStorage.setItem("kit-ui-theme-high-contrast", "true");
+    localStorage.setItem("kit-ui-theme-name", "harbor");
+  });
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+  await other.evaluate(() => localStorage.clear());
+  await expect(root(page)).not.toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).not.toHaveAttribute("data-kit-theme", "harbor");
+  await other.close();
+});
+
+test("another tab's changes leave the theme alone before initTheme and after cleanupTheme", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("kit-ui-theme", "light"));
+  await gotoPage(page, "chip");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  const change = (mode: string) =>
+    page.evaluate((value) => {
+      const event = new Event("storage");
+      Object.assign(event, {
+        key: "kit-ui-theme",
+        newValue: value,
+        storageArea: localStorage,
+      });
+      localStorage.setItem("kit-ui-theme", value);
+      globalThis.dispatchEvent(event);
+    }, mode);
+  await page.evaluate(async () => (await import("/src/lib/stores/theme.svelte.ts")).cleanupTheme());
+  await change("dark");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+  await page.evaluate(async () => (await import("/src/lib/stores/theme.svelte.ts")).initTheme());
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await change("light");
+  await expect(root(page)).not.toHaveClass(/\bdark\b/);
+});
+
+test("a per-tab theme stays in session storage and ignores other tabs", async ({ page }) => {
+  await gotoPage(page, "chip");
+  await page.evaluate(async () => {
+    const { initTheme, setThemeMode, setHighContrast, setThemeName } =
+      await import("/src/lib/stores/theme.svelte.ts");
+    initTheme({ storageKey: "kit-ui-test-tab-theme", storage: "session" });
+    setThemeMode("dark");
+    setHighContrast(true);
+    setThemeName("harbor");
+  });
+  const stored = (area: "localStorage" | "sessionStorage") =>
+    page.evaluate(
+      (name) =>
+        ["", "-high-contrast", "-name"].map((suffix) =>
+          window[name].getItem(`kit-ui-test-tab-theme${suffix}`),
+        ),
+      area,
+    );
+  expect(await stored("sessionStorage")).toEqual(["dark", "true", "harbor"]);
+  expect(await stored("localStorage")).toEqual([null, null, null]);
+  // Another tab writing the same keys to local storage changes nothing here.
+  await page.evaluate(() => {
+    const changes: [string, string][] = [
+      ["", "light"],
+      ["-high-contrast", "false"],
+      ["-name", "other"],
+    ];
+    for (const [suffix, value] of changes) {
+      const key = `kit-ui-test-tab-theme${suffix}`;
+      localStorage.setItem(key, value);
+      const event = new Event("storage");
+      Object.assign(event, { key, newValue: value, storageArea: localStorage });
+      globalThis.dispatchEvent(event);
+    }
+  });
+  await expect(root(page)).toHaveClass(/\bdark\b/);
+  await expect(root(page)).toHaveClass(/\bhigh-contrast\b/);
+  await expect(root(page)).toHaveAttribute("data-kit-theme", "harbor");
+});
+
 test("high contrast beats the host's tokens", async ({ page }) => {
   await hostChoice(page, harbor);
   await page.addInitScript(() => localStorage.setItem("kit-ui-theme-high-contrast", "true"));

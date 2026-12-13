@@ -30,6 +30,23 @@ const flyout = (page: Page) => page.locator(".kit-app-sidebar__flyout");
 const sidebarWidth = (page: Page) =>
   sidebar(page).evaluate((element) => element.getBoundingClientRect().width);
 
+function waitForCollapsedSidebar(page: Page): Promise<void> {
+  return sidebar(page).evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        const finishWhenCollapsed = () => {
+          if (element.classList.contains("kit-app-sidebar--rail")) {
+            observer.disconnect();
+            resolve();
+          }
+        };
+        const observer = new MutationObserver(finishWhenCollapsed);
+        observer.observe(element, { attributes: true, attributeFilter: ["class"] });
+        finishWhenCollapsed();
+      }),
+  );
+}
+
 async function tab(page: Page, times: number): Promise<void> {
   for (let i = 0; i < times; i++) await page.keyboard.press("Tab");
 }
@@ -978,6 +995,18 @@ test("a host-saved width wins over storage and hears every change", async ({ pag
   ).toEqual([280, 304]);
 });
 
+test("stored values of the wrong shape leave the defaults", async ({ page }) => {
+  await page.addInitScript(
+    ([choice, width]) => {
+      localStorage.setItem(choice!, "sideways");
+      localStorage.setItem(width!, "wide");
+    },
+    [STORAGE_KEY, WIDTH_KEY],
+  );
+  await open(page, "home", 1440);
+  expect(await sidebarWidth(page)).toBe(240);
+});
+
 test("a stored width outside the limits is brought inside them", async ({ page }) => {
   await page.addInitScript((key) => localStorage.setItem(key, "9000"), WIDTH_KEY);
   await open(page, "home", 1440);
@@ -1171,6 +1200,38 @@ test("collapsing from a current view's link moves focus to its section", async (
   await nav(page).getByRole("link", { name: "Overview" }).focus();
   await page.keyboard.press("ControlOrMeta+b");
   await expect(sectionLink(page, "Reports")).toBeFocused();
+});
+
+/** Another tab saves its sidebar choice: storage changes and this tab hears it. */
+const otherTabChooses = (page: Page, value: string) =>
+  page.evaluate(
+    ([key, text]: [string, string]) => {
+      const event = new Event("storage");
+      Object.assign(event, { key, newValue: text, storageArea: localStorage });
+      localStorage.setItem(key, text);
+      globalThis.dispatchEvent(event);
+    },
+    [STORAGE_KEY, value] as [string, string],
+  );
+
+test("another tab collapsing from a current view's link moves focus to its section", async ({
+  page,
+}) => {
+  await open(page, "reports/overview", 1440);
+  await nav(page).getByRole("link", { name: "Overview" }).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(sectionLink(page, "Reports")).toBeFocused();
+});
+
+test("another tab collapsing while the edge has focus moves focus to the expand button", async ({
+  page,
+}) => {
+  await open(page, "home", 1440);
+  await edge(page).focus();
+  await otherTabChooses(page, "collapsed");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
 });
 
 test("the pin still works when storage throws", async ({ page }) => {
@@ -1566,7 +1627,9 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
   expect(row.x - panel.x).toBeCloseTo(panel.x + panel.width - 1 - row.x - row.width, 0);
   expect(footer.x).toBeCloseTo(row.x, 0);
   expect(footer.width).toBeCloseTo(row.width, 0);
+  const railReady = waitForCollapsedSidebar(page);
   await page.setViewportSize({ width: 1024, height: 800 });
+  await railReady;
   const railRow = (await sectionLink(page, "Home").boundingBox())!;
   const pin = (await page.getByRole("button", { name: "Expand sidebar" }).boundingBox())!;
   expect(pin.x + pin.width / 2).toBeCloseTo(railRow.x + railRow.width / 2, 0);

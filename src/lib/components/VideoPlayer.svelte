@@ -22,28 +22,23 @@
   import "@videojs/html/ui/playback-rate-button";
   import "@videojs/html/ui/hotkey";
   import "@videojs/html/ui/gesture";
+  import { Setting, type SettingCodec } from "../utils/settings.svelte";
 
   // The playback speed a reader last picked, shared by every player on the
   // site, so a reader who watches at 1.2× gets 1.2× everywhere.
   const PLAYBACK_RATE_KEY = "kit-ui:video-playback-rate";
 
-  function savedPlaybackRate(): number | null {
-    try {
-      const rate = Number(localStorage.getItem(PLAYBACK_RATE_KEY));
-      return Number.isFinite(rate) && rate > 0 && rate <= 16 ? rate : null;
-    } catch {
-      // Storage blocked (private modes, sandboxed frames): play at 1×.
-      return null;
-    }
-  }
+  const playbackRateCodec: SettingCodec<number | null> = {
+    parse(text) {
+      const rate = Number(text);
+      return rate > 0 && rate <= 16 ? rate : undefined;
+    },
+  };
 
-  function savePlaybackRate(rate: number): void {
-    try {
-      localStorage.setItem(PLAYBACK_RATE_KEY, String(rate));
-    } catch {
-      // Storage blocked; the speed lasts only for this player.
-    }
-  }
+  // The last speed picked in this visit when storage couldn't save it. It wins
+  // over the stored speed, which that leaves stale for a player opened later,
+  // such as the expanded one. A saved speed is read from storage instead.
+  let visitRate: number | null = null;
 
   // Video.js's clock: it rounds down and pads to fit the video's length, so
   // a known length reads the same as the video's own once that replaces it.
@@ -131,7 +126,8 @@
   // resets the speed to defaultPlaybackRate, so a change sets that too;
   // otherwise a reload would drop back to the old speed and save it.
   function rememberPlaybackRate(player: HTMLVideoElement) {
-    const saved = savedPlaybackRate();
+    const speed = new Setting<number | null>(PLAYBACK_RATE_KEY, null, playbackRateCodec);
+    const saved = visitRate ?? speed.value;
     if (saved !== null) {
       player.defaultPlaybackRate = saved;
       player.playbackRate = saved;
@@ -140,7 +136,7 @@
       // Setting the default fires another ratechange, which finds them equal.
       if (player.defaultPlaybackRate !== player.playbackRate)
         player.defaultPlaybackRate = player.playbackRate;
-      savePlaybackRate(player.playbackRate);
+      visitRate = speed.set(player.playbackRate) ? null : player.playbackRate;
     };
     player.addEventListener("ratechange", save);
     return () => player.removeEventListener("ratechange", save);

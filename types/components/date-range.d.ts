@@ -56,6 +56,8 @@ export interface RangePreset {
     days: number;
 }
 export declare const DEFAULT_RANGE_PRESETS: RangePreset[];
+/** Parse and format civil dates without local timezone transitions. */
+export declare function parseDate(date: string): Date;
 /** Format a Date as a local-timezone YYYY-MM-DD string. */
 export declare function localDateStr(d: Date): string;
 /** Local date string for `n` days before today. */
@@ -101,12 +103,14 @@ export declare function dayGridKeyTarget(key: string, from: string, options?: {
     weekStart?: WeekStart;
     rtl?: boolean;
 }): string | null;
+export declare function addDays(anchor: string, days: number): string;
 /**
  * The 42 dates (six weeks, Monday-first by default) covering `anchor`'s month — the
  * cells of a fixed-height month grid. Leading/trailing dates belong to the
  * adjacent months.
  */
 export declare function monthGridDates(anchor: string, weekStart?: WeekStart): string[];
+export declare function capped<V>(cache: Map<string, V>, key: string, value: V): V;
 /** Configurable first weekday, Monday by default. Weekday column labels ("Mon", …, or
  * "M", … with `style` "narrow"). `locale` is a BCP 47 tag; omitted = the browser locale. */
 export declare function weekdayLabels(locale?: string, weekStart?: WeekStart, style?: "short" | "narrow"): string[];

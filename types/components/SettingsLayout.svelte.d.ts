@@ -14,6 +14,11 @@ interface Props {
     sidebarHeader?: Snippet;
     /** Pinned below the scrollable content, e.g. save/cancel actions. */
     footer?: Snippet;
+    /** Where the categories sit. "left" is a list beside the content that
+     * becomes a row above it on narrow screens; "top" is always a row of
+     * pills above the content, for apps whose own sidebar leaves no room for
+     * a second left column. */
+    categoriesPlacement?: "left" | "top";
 }
 declare const SettingsLayout: Component<Props, {}, "active">;
 type SettingsLayout = ReturnType<typeof SettingsLayout>;

@@ -36,6 +36,7 @@ interface Props extends CalendarNavLabels {
     class?: string;
 }
 declare const Calendar: import("svelte").Component<Props, {
+    showMonth: (date: string) => void;
     focus: (options?: FocusOptions) => void;
 }, "month">;
 type Calendar = ReturnType<typeof Calendar>;

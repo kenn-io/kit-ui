@@ -22,20 +22,43 @@ picks one.
 <DatePicker value={start} onchange={(date) => (start = date)} ariaLabel="Start date" />
 ```
 
+## Typed dates
+
+`textEntry` adds a text field above the calendar. It is off by default. When
+it is on, the popover opens with focus in the field, except on touch devices,
+where focus goes to the calendar so the on-screen keyboard stays closed.
+As you type, the calendar shows the date the text means, and a line under
+the field names it. Enter picks that date, the same as a click. Enter on text
+that is not a date shows `noMatchLabel`. A date after `maxDate` is no match.
+
+The field reads `today`, `yesterday`, `tomorrow`, `Friday`, `last Friday`,
+`next Fri`, `Sep 10`, `10 Sep 2026`, `Sep 10 '26`, `2026-09-10`, `10/9` (in
+the locale's day and month order), `3 days ago`, and `in 2 weeks`. Month and
+weekday names come from `locale`, and English names always work. Words such as
+`ago` and `last` are English only.
+
+```svelte
+<DatePicker value={start} onchange={(date) => (start = date)} textEntry />
+```
+
 ## Props
 
-| Prop          | Type                     | Default           | Purpose                                               |
-| ------------- | ------------------------ | ----------------- | ----------------------------------------------------- |
-| `value`       | `string \| null`         | —                 | The chosen date (`YYYY-MM-DD`).                       |
-| `onchange`    | `(date: string) => void` | —                 | Called with the picked date.                          |
-| `placeholder` | `string`                 | `"Choose a date"` | Trigger text while no date is chosen.                 |
-| `ariaLabel`   | `string`                 | `"Date"`          | Trigger accessible name; the chosen date is appended. |
-| `maxDate`     | `string \| null`         | `null`            | Disables later days (`YYYY-MM-DD`).                   |
-| `disabled`    | `boolean`                | `false`           | Disables the trigger.                                 |
-| `align`       | `"left" \| "right"`      | `"left"`          | Popover edge alignment.                               |
-| `block`       | `boolean`                | `false`           | Stretches the trigger to its container.               |
-| `dialogLabel` | `string`                 | `"Select date"`   | Popover accessible name.                              |
-| `locale`      | `string`                 | browser           | BCP 47 tag for the trigger label and calendar.        |
+| Prop                                      | Type                     | Default                  | Purpose                                                 |
+| ----------------------------------------- | ------------------------ | ------------------------ | ------------------------------------------------------- |
+| `value`                                   | `string \| null`         | —                        | The chosen date (`YYYY-MM-DD`).                         |
+| `onchange`                                | `(date: string) => void` | —                        | Called with the picked date.                            |
+| `placeholder`                             | `string`                 | `"Choose a date"`        | Trigger text while no date is chosen.                   |
+| `ariaLabel`                               | `string`                 | `"Date"`                 | Trigger accessible name; the chosen date is appended.   |
+| `maxDate`                                 | `string \| null`         | `null`                   | Disables later days (`YYYY-MM-DD`).                     |
+| `disabled`                                | `boolean`                | `false`                  | Disables the trigger.                                   |
+| `align`                                   | `"left" \| "right"`      | `"left"`                 | Popover edge alignment.                                 |
+| `block`                                   | `boolean`                | `false`                  | Stretches the trigger to its container.                 |
+| `dialogLabel`                             | `string`                 | `"Select date"`          | Popover accessible name.                                |
+| `locale`                                  | `string`                 | browser                  | BCP 47 tag for the trigger label and calendar.          |
+| `textEntry`                               | `boolean`                | `false`                  | Adds the typed-date field.                              |
+| `textEntryPlaceholder` / `textEntryLabel` | `string`                 | `"Type a date"`          | Field placeholder and accessible name.                  |
+| `noMatchLabel`                            | `string`                 | `"No date matches that"` | Shown when Enter is pressed on text that is not a date. |
+| `applyLabel`                              | `string`                 | `"Press Enter to pick"`  | Follows the typed date while Enter would pick it.       |
 
 It also forwards Calendar's navigation labels (`previousMonthLabel`,
 `nextMonthLabel`, and the rest of `CalendarNavLabels`).

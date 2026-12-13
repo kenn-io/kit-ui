@@ -1,9 +1,14 @@
+import type { StorageArea } from "../utils/storage";
 export type ThemeMode = "light" | "dark" | "system";
 export interface ThemeOptions {
     /** localStorage key for the persisted mode. The high-contrast flag
      * persists under `${storageKey}-high-contrast` and the theme name under
      * `${storageKey}-name`. */
     storageKey?: string;
+    /** Where the settings persist. `"local"` (the default) shares them with
+     * every tab, and a change in another tab updates this one. `"session"`
+     * keeps them per tab, so other tabs never change this tab's theme. */
+    storage?: StorageArea;
 }
 /** The four colors a picker paints to preview a theme in one mode. */
 export interface KitThemeSwatch {
