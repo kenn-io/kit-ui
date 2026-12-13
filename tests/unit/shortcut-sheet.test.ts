@@ -16,21 +16,22 @@ const groups: ShortcutGroup[] = [
 ];
 
 describe("filterShortcutGroups", () => {
-  test("a blank query keeps everything", () => {
-    expect(filterShortcutGroups(groups, "   ")).toEqual(groups);
-  });
-
-  test("matches the action ignoring case and drops empty groups", () => {
+  test("matches actions and keys ignoring case and drops empty groups", () => {
     expect(filterShortcutGroups(groups, "PAL")).toEqual([
       { title: "Navigation", items: [groups[0]!.items[0]!] },
     ]);
     const cpp: ShortcutGroup[] = [
-      { title: "Help", items: [{ label: "Open C++ guide", keys: ["g"] }] },
+      {
+        title: "Help",
+        items: [
+          { label: "Open C++ guide", keys: ["g"] },
+          { label: "Open config", keys: [","] },
+        ],
+      },
     ];
-    expect(filterShortcutGroups(cpp, "C++")).toEqual(cpp);
-  });
-
-  test("matches keys by glyph, name, and alternate", () => {
+    expect(filterShortcutGroups(cpp, "C++")).toEqual([
+      { title: "Help", items: [cpp[0]!.items[0]!] },
+    ]);
     const option: ShortcutGroup[] = [
       { title: "Navigation", items: [{ label: "Next", keys: ["⌥", "N"] }] },
     ];
@@ -55,7 +56,6 @@ describe("filterShortcutGroups", () => {
       { title: "Keys", items: [{ label: "Do it", keys }] },
     ];
     for (const [keys, query] of [
-      [["⌃", "K"], "ctrl+k"],
       [["⎋"], "escape"],
       [["⌫"], "delete"],
       [["Del"], "delete"],

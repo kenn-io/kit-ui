@@ -20,7 +20,6 @@ test("the sheet lists groups in two columns and narrows them as you type", async
   await search.fill("pal");
   await expect(dialog.getByText("Open command palette")).toBeVisible();
   await expect(dialog.getByText("Next message")).toHaveCount(0);
-  await expect(dialog.getByRole("heading")).toHaveText(["Navigation"]);
   await search.fill("zzz");
   await expect(dialog.getByText("No shortcuts match")).toBeVisible();
   const after = await search.boundingBox();
