@@ -593,6 +593,31 @@ describe("hand-rolled components", () => {
     expect(checkSource(src, "A.svelte", ["hand-rolled-empty-state"])).toHaveLength(0);
   });
 
+  test("load error: matches whole class names and selectors", () => {
+    const src = svelte(
+      `.load-error { color: var(--text-muted); }`,
+      `<div class="load-error">Can't load activity <button>Retry</button></div>`,
+    );
+    const findings = checkSource(src, "A.svelte", ["hand-rolled-load-error"]);
+    expect(findings).toHaveLength(2);
+    expect(findings[0]!.message).toContain("LoadError");
+    const exempt = `<script>// the load-error pattern</script>\n<div class="kit-load-error"></div>`;
+    expect(checkSource(exempt, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
+    const compound = svelte(
+      `.load-error-message { color: red; } .error-state:hover { color: red; }`,
+      `<div class="load-error-message"></div><div class='other load-failed'></div>`,
+    );
+    expect(checkSource(compound, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(1);
+  });
+
+  test("load error: ignores form validation error states", () => {
+    const src = svelte(
+      `.error-state { color: red; }`,
+      `<input class="error-state" aria-invalid="true" />`,
+    );
+    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
+  });
+
   test("page header: page-header and page-heading classes and selectors", () => {
     const src = svelte(
       `.page-header { border-bottom: 1px solid var(--border-default); }`,
