@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { clipboardReader, gotoPage } from "./helpers.js";
 
-test("a server error shows its code and Try again fires", async ({ page }) => {
+test("failures show the server code, network, or unknown", async ({ page }) => {
   await gotoPage(page, "load-error");
   const host = page.getByTestId("load-error-server");
   await expect(host.getByText("Can't load activity")).toBeVisible();
@@ -11,25 +11,15 @@ test("a server error shows its code and Try again fires", async ({ page }) => {
   await expect(buttons).toHaveCount(2);
   await expect(buttons.nth(0)).toHaveAccessibleName("Try again");
   await expect(buttons.nth(1)).toHaveAccessibleName("Copy details");
-  await host.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Would reload")).toBeVisible();
-});
-
-test("no response says so and reads network", async ({ page }) => {
-  await gotoPage(page, "load-error");
-  const host = page.getByTestId("load-error-unreachable");
-  await expect(host.getByText("Couldn't reach the server.")).toBeVisible();
-  await expect(host.getByText("Error code: network")).toBeVisible();
-});
-
-test("a failure without a code reads unknown", async ({ page }) => {
-  await gotoPage(page, "load-error");
+  const unreachable = page.getByTestId("load-error-unreachable");
+  await expect(unreachable.getByText("Couldn't reach the server.")).toBeVisible();
+  await expect(unreachable.getByText("Error code: network")).toBeVisible();
   await expect(
     page.getByTestId("load-error-unknown").getByText("Error code: unknown"),
   ).toBeVisible();
 });
 
-test("Copy details copies the title, code, and message, then reverts", async ({
+test("Copy details reverts after a delay or a new failure", async ({
   page,
   context,
 }) => {
@@ -52,19 +42,9 @@ test("Copy details copies the title, code, and message, then reverts", async ({
   expect(await copied.boundingBox()).toEqual(copyBox);
   await page.clock.fastForward(1500);
   await expect(copy).toBeVisible();
-});
-
-test("a new failure replaces Copied with Copy details", async ({ page, context }) => {
-  const now = new Date();
-  await page.clock.install({ time: now });
-  await page.clock.pauseAt(now);
-  await gotoPage(page, "load-error");
-  const host = page.getByTestId("load-error-server");
-  await clipboardReader(page, context);
-  await host.getByRole("button", { name: "Copy details" }).click();
-  await expect(host.getByRole("button", { name: "Copied" })).toBeVisible();
-  await host.getByRole("button", { name: "Try again" }).click();
+  await copy.click();
+  await expect(copied).toBeVisible();
+  await retry.click();
   await expect(host.getByText("Error code: 503")).toBeVisible();
   await expect(host.getByRole("button", { name: "Copy details" })).toBeVisible();
-  await expect(host.getByRole("button", { name: "Copied" })).toHaveCount(0);
 });

@@ -593,7 +593,7 @@ describe("hand-rolled components", () => {
     expect(checkSource(src, "A.svelte", ["hand-rolled-empty-state"])).toHaveLength(0);
   });
 
-  test("load error: class and CSS selector", () => {
+  test("load error: matches whole class names and selectors", () => {
     const src = svelte(
       `.load-error { color: var(--text-muted); }`,
       `<div class="load-error">Can't load activity <button>Retry</button></div>`,
@@ -601,19 +601,13 @@ describe("hand-rolled components", () => {
     const findings = checkSource(src, "A.svelte", ["hand-rolled-load-error"]);
     expect(findings).toHaveLength(2);
     expect(findings[0]!.message).toContain("LoadError");
-  });
-
-  test("load error: does not match kit-load-error or prose", () => {
-    const src = `<script>// the load-error pattern</script>\n<div class="kit-load-error"></div>`;
-    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
-  });
-
-  test("load error: matches whole class names, not compound names", () => {
-    const src = svelte(
-      `.field-error-state, .load-error-message { color: red; } .error-state:hover { color: red; }`,
-      `<div class="field-error-state load-error-message"></div><div class='other load-failed'></div>`,
+    const exempt = `<script>// the load-error pattern</script>\n<div class="kit-load-error"></div>`;
+    expect(checkSource(exempt, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(0);
+    const compound = svelte(
+      `.load-error-message { color: red; } .error-state:hover { color: red; }`,
+      `<div class="load-error-message"></div><div class='other load-failed'></div>`,
     );
-    expect(checkSource(src, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(1);
+    expect(checkSource(compound, "A.svelte", ["hand-rolled-load-error"])).toHaveLength(1);
   });
 
   test("load error: ignores form validation error states", () => {
