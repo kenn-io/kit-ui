@@ -859,9 +859,6 @@ describe("hand-rolled components", () => {
     expect(checkSource(bad, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(1);
     const ok = svelte(``, `<div class="kit-shortcut-sheet"></div><ul class="shortcut-list"></ul>`);
     expect(checkSource(ok, "A.svelte", ["hand-rolled-shortcut-sheet"])).toHaveLength(0);
-  });
-
-  test("shortcut help buttons and their styles are not dialogs", () => {
     const source = svelte(
       `.shortcut-help { color: red; }`,
       `<button class="shortcut-help">Help</button>`,

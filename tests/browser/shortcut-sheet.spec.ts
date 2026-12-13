@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
-test("the sheet lists groups in two columns", async ({ page }) => {
+test("the sheet lists groups in two columns and narrows them as you type", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 800 });
   await gotoPage(page, "shortcut-sheet");
   await page.getByRole("button", { name: "Show shortcuts" }).click();
@@ -17,12 +17,6 @@ test("the sheet lists groups in two columns", async ({ page }) => {
   await expect(alternate).toMatchAriaSnapshot("- text: Next message j or Arrow down");
   const single = dialog.locator(".kit-shortcut-sheet__row").filter({ hasText: "Next user prompt" });
   await expect(single).toMatchAriaSnapshot("- text: Next user prompt Shift J");
-});
-
-test("typing narrows the list to matching actions and keys", async ({ page }) => {
-  await gotoPage(page, "shortcut-sheet");
-  await page.getByRole("button", { name: "Show shortcuts" }).click();
-  const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
   const before = await search.boundingBox();
   await search.fill("pal");

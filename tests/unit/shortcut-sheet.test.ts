@@ -25,67 +25,42 @@ describe("filterShortcutGroups", () => {
     expect(filterShortcutGroups(groups, "PAL")).toEqual([
       { title: "Navigation", items: [groups[0]!.items[0]!] },
     ]);
-  });
-
-  test("matches keys, including the alternate", () => {
-    expect(filterShortcutGroups(groups, "ctrl k")).toEqual([
-      { title: "Navigation", items: [groups[0]!.items[0]!] },
-    ]);
-    expect(filterShortcutGroups(groups, "/")).toEqual([
-      { title: "Navigation", items: [groups[0]!.items[1]!] },
-    ]);
-  });
-
-  test("matches a key's name as well as its glyph", () => {
-    const shifted: ShortcutGroup[] = [
-      { title: "Messages", items: [{ label: "Previous user prompt", keys: ["⇧", "K"] }] },
-    ];
-    expect(filterShortcutGroups(shifted, "shift")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "⇧")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "arrow")).toEqual([]);
-  });
-
-  test("finds a multi-key shortcut by glyphs or by names across keys", () => {
-    const shifted: ShortcutGroup[] = [
-      { title: "Messages", items: [{ label: "Previous user prompt", keys: ["⇧", "K"] }] },
-    ];
-    expect(filterShortcutGroups(shifted, "⇧+K")).toEqual(shifted);
-    expect(filterShortcutGroups(shifted, "shift+k")).toEqual(shifted);
-  });
-
-  test("finds shortcuts using mixed glyphs and key names", () => {
-    const shortcuts: ShortcutGroup[] = [
-      { title: "Messages", items: [{ label: "Previous prompt", keys: ["⌘", "⇧", "K"] }] },
-    ];
-    for (const query of ["⌘+shift+k", "cmd+⇧+k", "command+shift+k"]) {
-      expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
-    }
-  });
-
-  test("finds a chord with mixed modifier spellings", () => {
-    const shortcuts: ShortcutGroup[] = [
-      { title: "Navigation", items: [{ label: "Find", keys: ["⌃", "⌘", "F"] }] },
-    ];
-    for (const query of ["ctrl+command+f", "ctrl+⌘+f"]) {
-      expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
-    }
-  });
-
-  test("reads + between keys as a space", () => {
-    const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
-    expect(filterShortcutGroups(groups, "Ctrl+K")).toEqual(expected);
-    expect(filterShortcutGroups(groups, "ctrl + k")).toEqual(expected);
-    expect(filterShortcutGroups(groups, "ctrl k")).toEqual(expected);
-  });
-
-  test("matches a + in an action's name as typed", () => {
     const cpp: ShortcutGroup[] = [
       { title: "Help", items: [{ label: "Open C++ guide", keys: ["g"] }] },
     ];
     expect(filterShortcutGroups(cpp, "C++")).toEqual(cpp);
   });
 
-  test("finds displayed keys by their common names", () => {
+  test("matches keys by glyph, name, and alternate", () => {
+    expect(filterShortcutGroups(groups, "ctrl k")).toEqual([
+      { title: "Navigation", items: [groups[0]!.items[0]!] },
+    ]);
+    expect(filterShortcutGroups(groups, "/")).toEqual([
+      { title: "Navigation", items: [groups[0]!.items[1]!] },
+    ]);
+    const shifted: ShortcutGroup[] = [
+      { title: "Messages", items: [{ label: "Previous user prompt", keys: ["⇧", "K"] }] },
+    ];
+    expect(filterShortcutGroups(shifted, "shift")).toEqual(shifted);
+    expect(filterShortcutGroups(shifted, "⇧")).toEqual(shifted);
+    expect(filterShortcutGroups(shifted, "arrow")).toEqual([]);
+    expect(filterShortcutGroups(shifted, "⇧+K")).toEqual(shifted);
+    expect(filterShortcutGroups(shifted, "shift+k")).toEqual(shifted);
+    const shortcuts: ShortcutGroup[] = [
+      { title: "Messages", items: [{ label: "Previous prompt", keys: ["⌘", "⇧", "K"] }] },
+    ];
+    for (const query of ["⌘+shift+k", "cmd+⇧+k", "command+shift+k"]) {
+      expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
+    }
+    const chord: ShortcutGroup[] = [
+      { title: "Navigation", items: [{ label: "Find", keys: ["⌃", "⌘", "F"] }] },
+    ];
+    for (const query of ["ctrl+command+f", "ctrl+⌘+f"]) {
+      expect(filterShortcutGroups(chord, query)).toEqual(chord);
+    }
+    const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
+    expect(filterShortcutGroups(groups, "Ctrl+K")).toEqual(expected);
+    expect(filterShortcutGroups(groups, "ctrl + k")).toEqual(expected);
     const item = (keys: string[]): ShortcutGroup[] => [
       { title: "Keys", items: [{ label: "Do it", keys }] },
     ];
