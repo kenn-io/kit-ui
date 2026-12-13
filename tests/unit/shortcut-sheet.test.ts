@@ -16,6 +16,17 @@ const groups: ShortcutGroup[] = [
 ];
 
 describe("filterShortcutGroups", () => {
+  test("matches Alt for the Option glyph", () => {
+    const shortcuts: ShortcutGroup[] = [
+      { title: "Navigation", items: [{ label: "Next", keys: ["⌥", "N"] }] },
+    ];
+    expect(filterShortcutGroups(shortcuts, "alt+n")).toEqual(shortcuts);
+  });
+
+  test("keeps matching shortcuts while a modifier chord is being typed", () => {
+    expect(filterShortcutGroups(groups, "ctrl+")).toEqual([groups[0]!]);
+  });
+
   test("a blank query keeps everything", () => {
     expect(filterShortcutGroups(groups, "   ")).toEqual(groups);
   });

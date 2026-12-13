@@ -1,4 +1,4 @@
-/** Spoken names for the key glyphs KbdBadge draws as icons. */
+/** Spoken names for the key glyphs KbdBadge displays. */
 export const glyphNames: Record<string, string> = {
   "⌘": "Command",
   "⌥": "Option",

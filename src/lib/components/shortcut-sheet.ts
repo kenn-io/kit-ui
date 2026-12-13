@@ -2,6 +2,7 @@ import { glyphNames } from "./kbd-badge.js";
 
 const shortNames: Record<string, string> = {
   "⌘": "Cmd",
+  "⌥": "Alt",
   "⌃": "Ctrl",
   Ctrl: "Control",
   Del: "Delete",
@@ -32,7 +33,7 @@ export interface ShortcutGroup {
 export function filterShortcutGroups(groups: ShortcutGroup[], query: string): ShortcutGroup[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return groups;
-  const keyNeedle = needle.replace(/(?<=\S)\s*\+\s*(?=\S)/g, " ");
+  const keyNeedle = needle.replace(/(?<=\S)\s*\+\s*(?=\S|$)/g, " ").trimEnd();
   // Every way to type these keys: each as shown, by name, or by short name.
   const keyTexts = (keys: string[]) =>
     keys.reduce(
