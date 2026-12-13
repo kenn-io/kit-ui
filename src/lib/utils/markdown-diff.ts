@@ -551,9 +551,47 @@ function projectDiffForSide(
       const projected = projectDiffForSide(child, side, generatedChanges);
       if (projected) clone.append(projected);
     }
+    if (clone.tagName === "OL") {
+      preserveOrderedListNumbering(clone);
+    }
     return clone;
   }
   return node.cloneNode(true);
+}
+
+function preserveOrderedListNumbering(list: Element): void {
+  const reversed = list.hasAttribute("reversed");
+  const startAttr = list.getAttribute("start");
+  const parsedStart = startAttr !== null ? Number.parseInt(startAttr, 10) : Number.NaN;
+  const items = Array.from(list.children).filter((child) => child.tagName === "LI");
+  const hasPlaceholder = items.some((child) =>
+    child.classList.contains("kit-markdown-diff__placeholder"),
+  );
+  if (!hasPlaceholder) return;
+
+  const visibleCount = items.filter(
+    (child) => !child.classList.contains("kit-markdown-diff__placeholder"),
+  ).length;
+  let nextValue = Number.isFinite(parsedStart) ? parsedStart : reversed ? visibleCount : 1;
+  const step = reversed ? -1 : 1;
+  let sawPlaceholder = false;
+
+  for (const child of items) {
+    if (child.classList.contains("kit-markdown-diff__placeholder")) {
+      sawPlaceholder = true;
+      continue;
+    }
+    const explicitAttr = child.getAttribute("value");
+    const explicitValue = explicitAttr !== null ? Number.parseInt(explicitAttr, 10) : Number.NaN;
+    if (Number.isFinite(explicitValue)) {
+      nextValue = explicitValue + step;
+    } else {
+      if (sawPlaceholder || reversed) {
+        child.setAttribute("value", String(nextValue));
+      }
+      nextValue += step;
+    }
+  }
 }
 
 function projectDiffHTML(

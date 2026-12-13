@@ -169,6 +169,7 @@
               aria-label={beforeAriaLabel}
               data-markdown-rich-side="before"
             >
+              <div class="kit-markdown-diff__pane-label" aria-hidden="true">{beforeLabel}</div>
               <div class="kit-markdown-diff__anchored-block">
                 {@html entry.block.beforeHtml}
               </div>
@@ -182,6 +183,7 @@
               aria-label={afterAriaLabel}
               data-markdown-rich-side="after"
             >
+              <div class="kit-markdown-diff__pane-label" aria-hidden="true">{afterLabel}</div>
               <div class="kit-markdown-diff__anchored-block">
                 {@html entry.block.afterHtml}
               </div>
@@ -296,6 +298,15 @@
     padding: var(--space-4) var(--space-5);
     border: var(--border-width) solid var(--_diff-border);
     border-radius: var(--radius-md);
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold, 600);
+    text-transform: var(--label-transform, uppercase);
+  }
+
+  .kit-markdown-diff__pane-label {
+    display: none;
+    margin: 0 0 var(--space-3);
     color: var(--text-muted);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold, 600);
@@ -634,7 +645,14 @@
       padding: var(--space-5);
     }
 
-    .kit-markdown-diff__split-header,
+    .kit-markdown-diff__split-header {
+      display: none;
+    }
+
+    .kit-markdown-diff__pane-label {
+      display: block;
+    }
+
     .kit-markdown-diff__split-row {
       grid-template-columns: minmax(0, 1fr);
     }

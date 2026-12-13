@@ -298,6 +298,18 @@ test.describe("markdown-diff utilities", () => {
       const addedBodySplit = renderMarkdownSplitDiff(headerOnly, withBody);
       const addedBodySplitBefore = parse(addedBodySplit.beforeHtml);
 
+      // 4. Split ordered lists preserve visible item numbers around hidden placeholders.
+      const insertedOrdered = renderMarkdownSplitDiff(
+        "<ol><li>First</li><li>Second</li></ol>",
+        "<ol><li>First</li><li>Inserted</li><li>Second</li></ol>",
+      );
+      const insertedOrderedBefore = parse(insertedOrdered.beforeHtml);
+      const deletedOrdered = renderMarkdownSplitDiff(
+        "<ol><li>First</li><li>Removed</li><li>Third</li></ol>",
+        "<ol><li>First</li><li>Third</li></ol>",
+      );
+      const deletedOrderedAfter = parse(deletedOrdered.afterHtml);
+
       return {
         wsBeforeText,
         wsAfterText,
@@ -317,6 +329,16 @@ test.describe("markdown-diff utilities", () => {
         addedBodySplitPlaceholder: addedBodySplitBefore.querySelector(
           'table > tbody.kit-markdown-diff__placeholder[data-diff-kind="insert"] > tr > td > ins',
         )?.textContent,
+        insertedBeforeSecondValue: insertedOrderedBefore
+          .querySelector("ol > li:last-child")
+          ?.getAttribute("value"),
+        insertedBeforeHasPlaceholder:
+          insertedOrderedBefore.querySelector("ol > li.kit-markdown-diff__placeholder") !== null,
+        deletedAfterSecondValue: deletedOrderedAfter
+          .querySelector("ol > li:last-child")
+          ?.getAttribute("value"),
+        deletedAfterHasPlaceholder:
+          deletedOrderedAfter.querySelector("ol > li.kit-markdown-diff__placeholder") !== null,
       };
     });
 
@@ -334,6 +356,11 @@ test.describe("markdown-diff utilities", () => {
     expect(result.addedBodyHasOrphanIns).toBe(false);
     expect(result.removedBodyHasTableCellDel).toBe("Alice");
     expect(result.addedBodySplitPlaceholder).toBe("Alice");
+
+    expect(result.insertedBeforeHasPlaceholder).toBe(true);
+    expect(result.insertedBeforeSecondValue).toBe("2");
+    expect(result.deletedAfterHasPlaceholder).toBe(true);
+    expect(result.deletedAfterSecondValue).toBe("2");
   });
 
   test("buildMarkdownRichPreview aligns blocks, splits targeted lists, and hides synthetic separators", async ({
@@ -486,6 +513,22 @@ test.describe("MarkdownDiff component", () => {
     // Switching to split view shows aligned before/after panes with accessible group roles.
     await page.getByRole("radio", { name: "Split" }).click();
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
+    await expect(demo.locator(".kit-markdown-diff__split-header")).toBeVisible();
+    await expect(demo.locator(".kit-markdown-diff__pane-label").first()).toBeHidden();
+    await expect(
+      demo.getByRole("group", { name: "Before markdown preview" }).first(),
+    ).toBeVisible();
+    await expect(demo.getByRole("group", { name: "After markdown preview" }).first()).toBeVisible();
+
+    // At narrow viewports (<= 760px), hide the shared top headers and show per-pane labels.
+    await page.setViewportSize({ width: 720, height: 900 });
+    await expect(demo.locator(".kit-markdown-diff__split-header")).toBeHidden();
+    await expect(
+      demo.locator('[data-markdown-rich-side="before"] .kit-markdown-diff__pane-label').first(),
+    ).toBeVisible();
+    await expect(
+      demo.locator('[data-markdown-rich-side="after"] .kit-markdown-diff__pane-label').first(),
+    ).toBeVisible();
     await expect(
       demo.getByRole("group", { name: "Before markdown preview" }).first(),
     ).toBeVisible();
