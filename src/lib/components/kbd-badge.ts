@@ -9,4 +9,6 @@ export const glyphNames: Record<string, string> = {
   "↓": "Arrow down",
   "←": "Arrow left",
   "→": "Arrow right",
+  "⎋": "Escape",
+  "⌫": "Delete",
 };

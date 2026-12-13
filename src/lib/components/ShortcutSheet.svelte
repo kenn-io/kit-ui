@@ -49,44 +49,63 @@
 <!-- Extends Modal with a search box and a two-column list. KbdBadge hides on
      touch pointers, but a sheet opened with ? has a physical keyboard, so its
      keys stay visible. -->
-<Modal {title} {onclose} {closeLabel} width="720px" maxWidth="min(720px, calc(100vw - 32px))">
-  <div class="kit-shortcut-sheet">
-    <SearchInput
-      bind:value={query}
-      block
-      autofocus
-      placeholder={searchPlaceholder}
-      ariaLabel={searchLabel}
-      {clearLabel}
-    />
-    {#if shown.length === 0}
-      <EmptyState title={emptyTitle} role="status" />
-    {:else}
-      <div class="kit-shortcut-sheet__columns">
-        {#each shown as group}
-          <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-            <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-            {#each group.items as item}
-              <div class="kit-shortcut-sheet__row">
-                <span class="kit-shortcut-sheet__label">{item.label}</span>
-                <span class="kit-shortcut-sheet__keys">
-                  <KbdBadge keys={item.keys} />
-                  {#if item.alternate}
-                    <span aria-hidden="true">/</span>
-                    <span class="kit-sr-only">{alternateLabel}</span>
-                    <KbdBadge keys={item.alternate} />
-                  {/if}
-                </span>
-              </div>
-            {/each}
-          </section>
-        {/each}
-      </div>
-    {/if}
-  </div>
-</Modal>
+<div class="kit-shortcut-sheet-layer">
+  <Modal
+    {title}
+    {onclose}
+    {closeLabel}
+    width="720px"
+    maxWidth="min(720px, calc(100vw - 32px))"
+    maxHeight="calc(88svh - 32px)"
+  >
+    <div class="kit-shortcut-sheet">
+      <SearchInput
+        bind:value={query}
+        block
+        autofocus
+        placeholder={searchPlaceholder}
+        ariaLabel={searchLabel}
+        {clearLabel}
+      />
+      {#if shown.length === 0}
+        <EmptyState title={emptyTitle} role="status" />
+      {:else}
+        <div class="kit-shortcut-sheet__columns">
+          {#each shown as group}
+            <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+              <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+              {#each group.items as item}
+                <div class="kit-shortcut-sheet__row">
+                  <span class="kit-shortcut-sheet__label">{item.label}</span>
+                  <span class="kit-shortcut-sheet__keys">
+                    <KbdBadge keys={item.keys} />
+                    {#if item.alternate}
+                      <span aria-hidden="true">/</span>
+                      <span class="kit-sr-only">{alternateLabel}</span>
+                      <KbdBadge keys={item.alternate} />
+                    {/if}
+                  </span>
+                </div>
+              {/each}
+            </section>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </Modal>
+</div>
 
 <style>
+  .kit-shortcut-sheet-layer {
+    display: contents;
+  }
+
+  /* Anchored to the top, so the search box stays put as the list narrows. */
+  .kit-shortcut-sheet-layer :global(.kit-modal-overlay) {
+    align-items: flex-start;
+    padding-top: 12svh;
+  }
+
   .kit-shortcut-sheet {
     display: flex;
     flex-direction: column;

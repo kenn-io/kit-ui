@@ -60,6 +60,30 @@ describe("filterShortcutGroups", () => {
     expect(filterShortcutGroups(groups, "ctrl k")).toEqual(expected);
   });
 
+  test("matches a + in an action's name as typed", () => {
+    const cpp: ShortcutGroup[] = [
+      { title: "Help", items: [{ label: "Open C++ guide", keys: ["g"] }] },
+    ];
+    expect(filterShortcutGroups(cpp, "C++")).toEqual(cpp);
+  });
+
+  test("finds displayed keys by their common names", () => {
+    const item = (keys: string[]): ShortcutGroup[] => [
+      { title: "Keys", items: [{ label: "Do it", keys }] },
+    ];
+    for (const [keys, query] of [
+      [["⌘", "K"], "cmd+k"],
+      [["⌘", "K"], "command k"],
+      [["⌃", "K"], "ctrl+k"],
+      [["⎋"], "escape"],
+      [["⎋"], "esc"],
+      [["Esc"], "escape"],
+      [["⌫"], "delete"],
+    ] as const) {
+      expect(filterShortcutGroups(item([...keys]), query)).toEqual(item([...keys]));
+    }
+  });
+
   test("returns nothing when no action or key matches", () => {
     expect(filterShortcutGroups(groups, "zzz")).toEqual([]);
   });

@@ -11,7 +11,7 @@ export interface ShortcutGroup {
     items: ShortcutItem[];
 }
 /** The groups whose items' action or keys contain the query, ignoring case.
- * Keys match by glyph and by name ("⇧" also answers to "shift"), and "ctrl+k"
- * reads as "ctrl k". A group with no matching item drops out; an empty query
- * keeps everything. */
+ * Keys match by glyph and by name ("⇧" also answers to "shift", "⌘" to "cmd"),
+ * and in keys "ctrl+k" reads as "ctrl k". A group with no matching item drops
+ * out; an empty query keeps everything. */
 export declare function filterShortcutGroups(groups: ShortcutGroup[], query: string): ShortcutGroup[];

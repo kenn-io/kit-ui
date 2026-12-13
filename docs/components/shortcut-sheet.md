@@ -4,8 +4,10 @@ A help dialog listing an app's keyboard shortcuts. It extends [Modal](modal.md)
 with a search box and a two-column list: each group has a plain heading, each
 action sits on the left, and its keys ([KbdBadge](kbd-badge.md)) on the right.
 Typing in the search box keeps the shortcuts whose action or keys contain the
-text, ignoring case, and hides groups left empty; `shift` finds a `⇧` key, and
-`ctrl+k` reads as `ctrl k`. On a narrow screen the columns stack.
+text, ignoring case, and hides groups left empty. Keys also answer to their
+names (`shift`, `cmd`, `ctrl`, `escape`, `delete`), and `ctrl+k` finds `ctrl k`.
+The dialog is anchored near the top, so the search box stays put while the list
+narrows. On a narrow screen the columns stack.
 
 Render it conditionally, as with `Modal`; the parent owns the open state:
 

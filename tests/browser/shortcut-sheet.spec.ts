@@ -24,6 +24,7 @@ test("typing narrows the list to matching actions and keys", async ({ page }) =>
   await page.getByRole("button", { name: "Show shortcuts" }).click();
   const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
+  const before = await search.boundingBox();
   await search.fill("pal");
   await expect(dialog.getByText("Open command palette")).toBeVisible();
   await expect(dialog.getByText("Next message")).toHaveCount(0);
@@ -33,4 +34,11 @@ test("typing narrows the list to matching actions and keys", async ({ page }) =>
   await expect(dialog.getByText("Open command palette")).toHaveCount(0);
   await search.fill("zzz");
   await expect(dialog.getByText("No shortcuts match")).toBeVisible();
+  const after = await search.boundingBox();
+  expect([after!.x, after!.y]).toEqual([before!.x, before!.y]);
+  // "?" opens the sheet but is also a listed key, so the search box takes it.
+  await search.fill("");
+  await search.press("?");
+  await expect(search).toHaveValue("?");
+  await expect(dialog.getByText("Show shortcuts")).toBeVisible();
 });
