@@ -33,6 +33,9 @@ test("Copy details copies the title, code, and message, then reverts", async ({
   page,
   context,
 }) => {
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
   await gotoPage(page, "load-error");
   const read = await clipboardReader(page, context);
   const copy = page.getByTestId("load-error-server").getByRole("button", { name: "Copy details" });
@@ -40,10 +43,14 @@ test("Copy details copies the title, code, and message, then reverts", async ({
   expect(await read()).toBe("Can't load activity\nError code: 500\ninternal error");
   const copied = page.getByTestId("load-error-server").getByRole("button", { name: "Copied" });
   await expect(copied).toBeVisible();
-  await expect(copy).toBeVisible({ timeout: 3000 });
+  await page.clock.fastForward(1500);
+  await expect(copy).toBeVisible();
 });
 
 test("a new failure replaces Copied with Copy details", async ({ page, context }) => {
+  const now = new Date();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
   await gotoPage(page, "load-error");
   const host = page.getByTestId("load-error-server");
   await clipboardReader(page, context);
