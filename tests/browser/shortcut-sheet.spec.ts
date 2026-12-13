@@ -43,7 +43,7 @@ test("typing narrows the list to matching actions and keys", async ({ page }) =>
   await expect(dialog.getByText("Show shortcuts")).toBeVisible();
 });
 
-test("a long list scrolls under the search box and fades where it continues", async ({ page }) => {
+test("a long list scrolls under the search box", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await gotoPage(page, "shortcut-sheet");
   await page.getByRole("button", { name: "Show shortcuts" }).click();
@@ -51,22 +51,14 @@ test("a long list scrolls under the search box and fades where it continues", as
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
   const list = dialog.getByRole("region", { name: "Keyboard shortcuts" });
   const last = dialog.getByText("Show shortcuts");
-  await expect(list).toHaveAttribute("data-kit-scroll-fade-bottom", "");
-  await expect(list).not.toHaveAttribute("data-kit-scroll-fade-top");
   await expect(last).not.toBeInViewport();
   const before = await search.boundingBox();
 
   await list.hover();
   await page.mouse.wheel(0, 2000);
   await expect(last).toBeInViewport();
-  await expect(list).toHaveAttribute("data-kit-scroll-fade-top", "");
-  await expect(list).not.toHaveAttribute("data-kit-scroll-fade-bottom");
   await expect(search).toBeInViewport();
   expect(await search.boundingBox()).toEqual(before);
-
-  await search.fill("pal");
-  await expect(list).not.toHaveAttribute("data-kit-scroll-fade-top");
-  await expect(list).not.toHaveAttribute("data-kit-scroll-fade-bottom");
 });
 
 test("app shortcuts pause while the sheet is open", async ({ page }) => {

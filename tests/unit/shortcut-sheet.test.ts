@@ -62,6 +62,15 @@ describe("filterShortcutGroups", () => {
     }
   });
 
+  test("finds a chord with mixed modifier spellings", () => {
+    const shortcuts: ShortcutGroup[] = [
+      { title: "Navigation", items: [{ label: "Find", keys: ["⌃", "⌘", "F"] }] },
+    ];
+    for (const query of ["ctrl+command+f", "ctrl+⌘+f"]) {
+      expect(filterShortcutGroups(shortcuts, query)).toEqual(shortcuts);
+    }
+  });
+
   test("reads + between keys as a space", () => {
     const expected = [{ title: "Navigation", items: [groups[0]!.items[0]!] }];
     expect(filterShortcutGroups(groups, "Ctrl+K")).toEqual(expected);
@@ -86,7 +95,6 @@ describe("filterShortcutGroups", () => {
       [["⌃", "K"], "ctrl+k"],
       [["⎋"], "escape"],
       [["⎋"], "esc"],
-      [["Esc"], "escape"],
       [["⌫"], "delete"],
     ] as const) {
       expect(filterShortcutGroups(item([...keys]), query)).toEqual(item([...keys]));

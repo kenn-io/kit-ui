@@ -6,7 +6,6 @@
 
 <script lang="ts">
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
-  import { scrollFade } from "../utils/scroll-fade.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { filterShortcutGroups } from "./shortcut-sheet.js";
   import EmptyState from "./EmptyState.svelte";
@@ -83,7 +82,6 @@
         role="region"
         aria-label={title}
         tabindex="0"
-        {@attach scrollFade}
         {@attach overlayScrollbars({ axis: "y", host: sheetEl })}
       >
         {#if shown.length === 0}
@@ -126,13 +124,11 @@
     padding-top: 12svh;
   }
 
-  /* The list scrolls instead of the dialog body, and runs to the dialog's
-   * bottom edge so the fade sits there. */
+  /* The list scrolls instead of the dialog body. */
   .kit-shortcut-sheet-layer :global(.kit-modal-body) {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding-bottom: 0;
   }
 
   .kit-shortcut-sheet {
@@ -147,14 +143,12 @@
     flex-shrink: 0;
   }
 
-  /* Full dialog width, so the scrollbar clears the keys. The bottom space
-   * sits on the columns: padding here would lift the fade off the edge. */
+  /* Full dialog width, so the scrollbar clears the keys. */
   .kit-shortcut-sheet__list {
     min-height: 0;
     overflow-y: auto;
     margin-inline: calc(-1 * var(--card-pad-inline));
     padding-inline: var(--card-pad-inline);
-    --kit-scroll-fade-color: var(--bg-modal);
   }
 
   .kit-shortcut-sheet__list:focus-visible {
@@ -168,7 +162,6 @@
   .kit-shortcut-sheet__columns {
     columns: 2;
     column-gap: var(--space-8);
-    padding-bottom: var(--card-pad-inline);
   }
 
   .kit-shortcut-sheet__group {
