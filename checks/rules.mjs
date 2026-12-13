@@ -1017,7 +1017,7 @@ export function checkHandRolledFindBar(source) {
 export function checkHandRolledShortcutSheet(source) {
   const findings = [];
   const re =
-    /class=["'][^"']*(?<!kit-)\b(?:keyboard-)?shortcuts?-(?:sheet|modal|dialog|overlay|help|cheat-?sheet)\b|\.(?<!kit-)(?:keyboard-)?shortcuts?-(?:sheet|modal|dialog|overlay|help|cheat-?sheet)\b/g;
+    /<(?:div|section|dialog|aside)\b[^>]*\bclass=["'][^"']*(?<!kit-)\b(?:keyboard-)?shortcuts?-(?:sheet|modal|dialog|overlay|help|cheat-?sheet)\b/g;
   let match;
   while ((match = re.exec(source)) !== null) {
     findings.push({
