@@ -117,16 +117,18 @@ for (const [maxHeight, share] of [
   });
 }
 
-test("a percentage cap keeps a one-line fade", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight: "50%" });
-  await page.addStyleTag({ content: ".kit-code-block { height: 400px; }" });
-  await expectFades(body, false, true);
+test("a short percentage cap leaves the middle of the line clear", async ({ page }) => {
+  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "10%" });
+  await page.addStyleTag({ content: ".kit-code-block { height: 200px; }" });
+  await body.evaluate((el) => (el.scrollTop = parseFloat(getComputedStyle(el).lineHeight) * 3));
+  await expectFades(body, true, true);
 
-  const [fade, line] = await body.evaluate((el) => [
-    parseFloat(getComputedStyle(el, "::after").height),
-    parseFloat(getComputedStyle(el).lineHeight),
+  const [covered, view] = await body.evaluate((el) => [
+    parseFloat(getComputedStyle(el, "::before").height) +
+      parseFloat(getComputedStyle(el, "::after").height),
+    el.clientHeight,
   ]);
-  expect(fade).toBeCloseTo(line, 0);
+  expect(covered).toBeLessThanOrEqual(view / 2 + 0.5);
 });
 
 for (const count of [3, 6]) {

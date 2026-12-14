@@ -126,7 +126,7 @@
     class="kit-code-block__body"
     class:kit-code-block__body--capped={!!maxHeight}
     style:--kit-code-block-max-height={cap}
-    style:--kit-scroll-fade-size={cap?.includes("%") ? "1lh" : undefined}
+    style:--kit-scroll-fade-size={cap?.includes("%") ? "0.25lh" : undefined}
     {@attach overlayScrollbars({ axis: "both", host: rootEl })}
     {@attach maxHeight ? scrollFade : undefined}
   >
@@ -192,7 +192,7 @@
     margin-block: var(--space-5);
     --kit-scroll-fade-color: var(--bg-inset);
     /* Under four lines the fades shrink, so they never cover the middle. A
-     * percentage can't be measured here, so those caps set 1lh inline. */
+     * percentage can't be measured here, so those caps set 0.25lh inline. */
     --kit-scroll-fade-size: min(1lh, var(--kit-code-block-lines) / 4);
   }
 
