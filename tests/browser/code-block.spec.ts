@@ -80,6 +80,16 @@ test("a line-counted cap shows that many lines", async ({ page }) => {
   await expectFades(body, false, true);
 });
 
+test("a cap shorter than one line still shows a whole line", async ({ page }) => {
+  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "10px" });
+
+  const [height, line] = await body.evaluate((el) => [
+    el.clientHeight,
+    parseFloat(getComputedStyle(el).lineHeight),
+  ]);
+  expect(Math.abs(height - line)).toBeLessThanOrEqual(1);
+});
+
 for (const count of [3, 6]) {
   test(`${count} lines under a six-line cap have no fade`, async ({ page }) => {
     const body = await mountCodeBlock(page, { code: codeLines(count), maxHeight: "6lh" });

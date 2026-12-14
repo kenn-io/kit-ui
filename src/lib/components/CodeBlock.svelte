@@ -184,7 +184,7 @@
   /* The vertical padding sits outside a capped scroller, so it shows whole
    * lines and everything it scrolls is code. */
   .kit-code-block__body--capped {
-    max-height: round(down, var(--kit-code-block-max-height), 1lh);
+    max-height: max(1lh, round(down, var(--kit-code-block-max-height), 1lh));
     margin-block: var(--space-5);
     --kit-scroll-fade-color: var(--bg-inset);
     --kit-scroll-fade-size: 1lh;
