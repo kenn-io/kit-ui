@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The gallery has no icon. An empty one stops Chromium requesting
+         /favicon.ico, whose 404 would fail tests that assert no console errors. -->
+    <link rel="icon" href="data:," />
     <title>kit-ui — component gallery</title>
   </head>
   <body>
