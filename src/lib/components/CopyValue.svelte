@@ -164,15 +164,18 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  /* Dimmed at rest so the box has no empty space on the right, and
+   * brightened on hover, focus, or feedback; only paint changes, so the
+   * layout never moves. */
   .kit-copy-value__icon {
     display: inline-flex;
     color: var(--text-muted);
-    visibility: hidden;
+    opacity: 0.55;
   }
   .kit-copy-value__icon.visible,
   .kit-copy-value:hover .kit-copy-value__icon,
   .kit-copy-value:focus-visible .kit-copy-value__icon {
-    visibility: visible;
+    opacity: 1;
   }
   .kit-copy-value__icon.ok {
     color: var(--accent-green);
@@ -182,7 +185,7 @@
   }
   @media (hover: none), (pointer: coarse) {
     .kit-copy-value__icon {
-      visibility: visible;
+      opacity: 1;
     }
   }
 </style>

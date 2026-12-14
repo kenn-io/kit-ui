@@ -202,7 +202,12 @@ test("outlines inline values without a gap before punctuation", async ({ page })
     return { actual: getComputedStyle(el).backgroundColor, expected };
   });
   expect(colors.actual).toBe(colors.expected);
-  await expect(icon).toBeHidden();
+  // Dimmed at rest so the reserved slot never reads as empty space.
+  await expect(icon).toBeVisible();
+  const opacity = () => icon.evaluate((el) => Number(getComputedStyle(el).opacity));
+  const restOpacity = await opacity();
+  expect(restOpacity).toBeGreaterThan(0);
+  expect(restOpacity).toBeLessThan(1);
   const spacing = await value.evaluate((el) => {
     const wrapper = el.parentElement!;
     let punctuation = wrapper.nextSibling;
@@ -217,13 +222,26 @@ test("outlines inline values without a gap before punctuation", async ({ page })
   });
   expect(Math.abs(spacing)).toBeLessThan(1);
   await value.hover();
-  await expect(icon).toBeVisible();
+  await expect.poll(opacity).toBe(1);
   const iconBox = (await icon.boundingBox())!;
   const valueBox = (await value.boundingBox())!;
   expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(valueBox.x + valueBox.width);
   await page.mouse.move(0, 0);
+  await expect.poll(opacity).toBe(restOpacity);
   await value.focus();
-  await expect(icon).toBeVisible();
+  await expect.poll(opacity).toBe(1);
+});
+
+test.describe("on a touch device", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("shows the icon at full strength at rest", async ({ page }) => {
+    await gotoPage(page, "copy-value");
+    const icon = page
+      .getByRole("button", { name: "Copy path: /tmp/example" })
+      .locator(".kit-copy-value__icon");
+    await expect(icon).toHaveCSS("opacity", "1");
+  });
 });
 
 test("accepts an accessible name override", async ({ page }) => {
