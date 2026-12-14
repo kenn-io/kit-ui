@@ -125,11 +125,10 @@
   .kit-copy-value:hover {
     background: var(--bg-surface-hover);
   }
+  /* On the box, so a wrapped value trims to the mono font's cap height. */
   .kit-copy-value--mono {
-    font-size: var(--font-size-xs);
-  }
-  .kit-copy-value--mono .kit-copy-value__value {
     font-family: var(--font-mono);
+    font-size: var(--font-size-xs);
   }
   /* Later lines of a wrapped value use the full width; the icon floats
    * beside the first line, its width reserved in every state. */
@@ -163,6 +162,38 @@
     overflow: visible;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* A line box keeps room below the baseline for descenders, so IDs and
+   * hashes, which rarely have any, sat above the box's center. Trimming the
+   * text to its cap height centers the letters, and the icon with them. */
+  @supports (text-box: trim-both cap alphabetic) {
+    /* The padding gives descenders room inside the overflow clip; the
+     * negative margin keeps it out of the layout. */
+    .kit-copy-value__value:not(.kit-copy-value__value--wrap) {
+      text-box: trim-both cap alphabetic;
+      padding-block: 0.4em;
+      margin-block: -0.4em;
+    }
+    /* 22px is the 24px minimum height less the border, so the first line's
+     * letters center 12px from the top, the middle of a one-line box. */
+    .kit-copy-value--wrap {
+      position: relative;
+      text-box: trim-both cap alphabetic;
+      padding-block: calc((22px - 1cap) / 2);
+    }
+    /* The float only keeps the icon's width free on the first line. Chrome
+     * moves a float up with a trimmed line only when the value fits on one
+     * line, so the icon is placed on its own at that 12px middle. 13px is
+     * the icon size. */
+    .kit-copy-value--wrap .kit-copy-value__status {
+      width: calc(var(--space-3) + 13px);
+      height: 1cap;
+    }
+    .kit-copy-value--wrap .kit-copy-value__icon {
+      position: absolute;
+      top: calc(11px - 6.5px);
+      right: var(--space-2);
+    }
   }
   /* Dimmed at rest so the box has no empty space on the right, and
    * brightened on hover, focus, or feedback; only paint changes, so the
