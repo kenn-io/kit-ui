@@ -6,7 +6,8 @@
   "sideEffects": [
     "**/*.css",
     "src/lib/index.ts",
-    "src/lib/utils/focus-trap.ts"
+    "src/lib/utils/focus-trap.ts",
+    "src/lib/utils/pierre-diff-worker-entry.js"
   ],
   "main": "src/lib/index.ts",
   "types": "./types/index.d.ts",
@@ -29,6 +30,11 @@
     "./breakpoints": {
       "types": "./types/breakpoints.d.ts",
       "default": "./src/lib/breakpoints.ts"
+    },
+    "./pierre-diff": {
+      "types": "./types/pierre-diff.d.ts",
+      "svelte": "./src/lib/pierre-diff.ts",
+      "default": "./src/lib/pierre-diff.ts"
     },
     "./check/rules": {
       "types": "./types/check/rules.d.mts",
@@ -102,6 +108,18 @@
       "types": "./types/utils/pan-zoom.d.ts",
       "default": "./src/lib/utils/pan-zoom.ts"
     },
+    "./utils/pierre-diff": {
+      "types": "./types/utils/pierre-diff.d.ts",
+      "default": "./src/lib/utils/pierre-diff.ts"
+    },
+    "./utils/pierre-dom": {
+      "types": "./types/utils/pierre-dom.d.ts",
+      "default": "./src/lib/utils/pierre-dom.ts"
+    },
+    "./utils/pierre-worker-pool": {
+      "types": "./types/utils/pierre-worker-pool.d.ts",
+      "default": "./src/lib/utils/pierre-worker-pool.ts"
+    },
     "./utils/overlay": {
       "types": "./types/utils/overlay.d.ts",
       "default": "./src/lib/utils/overlay.ts"
@@ -160,6 +178,7 @@
   },
   "devDependencies": {
     "@lucide/svelte": "1.62.0",
+    "@pierre/diffs": "1.6.2",
     "@playwright/test": "^1.64.1",
     "@sveltejs/mcp": "0.1.28",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
@@ -178,6 +197,7 @@
   },
   "peerDependencies": {
     "@lucide/svelte": ">=1.0.0",
+    "@pierre/diffs": "^1.6.0",
     "@videojs/html": "^10.1.0",
     "dompurify": "^3.2.0",
     "marked": "^18.0.0",
@@ -186,6 +206,9 @@
     "svelte": "^5.29.0"
   },
   "peerDependenciesMeta": {
+    "@pierre/diffs": {
+      "optional": true
+    },
     "mermaid": {
       "optional": true
     }

@@ -1,0 +1,72 @@
+# PierreFileDiff (`@kenn-io/kit-ui/pierre-diff`)
+
+Source/code diff viewer backed by `@pierre/diffs`. Extracted from Forge's
+`PierreFileDiff.svelte` and decoupled from Forge's runtime, store, and
+review-thread services so multiple frontends can share one implementation.
+
+**Deliberately not in the root library barrel.** `@pierre/diffs` is an optional
+peer dependency (like `mermaid`); importing from `@kenn-io/kit-ui/pierre-diff`
+opts in explicitly without adding `@pierre/diffs` to apps that do not use it.
+
+```svelte
+<script lang="ts">
+  import { PierreFileDiff } from "@kenn-io/kit-ui/pierre-diff";
+</script>
+
+<PierreFileDiff
+  file={{ path: "src/app.ts", patch }}
+  viewMode="unified"
+  enableLineSelection
+  onLineSelected={(range) => console.log(range)}
+/>
+```
+
+Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
+
+## Props
+
+| Prop                          | Type                                                                    | Default                           | Notes                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| `file`                        | `DiffFileInput \| null`                                                 | `null`                            | Structured hunks and/or unified diff `patch`                             |
+| `active`                      | `boolean`                                                               | `true`                            | Defers rendering when `false` and no `virtualizer` is set                |
+| `contextPrefetchIdentity`     | `string`                                                                | `""`                              | Generation key passed to `contextScheduler`                              |
+| `viewMode`                    | `"unified" \| "split"`                                                  | `"unified"`                       | Inline or side-by-side diff                                              |
+| `wordWrap`                    | `boolean`                                                               | `false`                           | Soft-wrap long lines instead of scrolling horizontally                   |
+| `tabWidth`                    | `number`                                                                | `4`                               | CSS tab width inside the diff                                            |
+| `diffIndicators`              | `"bars" \| "classic" \| "none"`                                         | `"bars"`                          | Change marker style (`"classic"` renders `+/-` signs)                    |
+| `themeType`                   | `"light" \| "dark" \| "system"`                                         | follows `html.dark`               | Explicit theme override                                                  |
+| `unsafeCSS`                   | `string`                                                                | `""`                              | Extra shadow-DOM CSS appended after kit-ui's token defaults              |
+| `workerPool`                  | `WorkerPoolManager \| null \| undefined`                                | shared kit-ui pool                | `null` disables workers; pass an instance to manage lifecycle externally |
+| `workerPoolReady`             | `boolean`                                                               | `true`                            | Defer initial rendering until an externally managed worker pool resolves |
+| `disableSyntaxHighlighting`   | `boolean \| undefined`                                                  | automation check                  | Force plain-text rendering without Shiki tokenization                    |
+| `loadFileContext`             | `(signal: AbortSignal) => Promise<{ oldText, newText }>`                | `undefined`                       | Enables demand context expansion and syntax-state gap prefetching        |
+| `contextScheduler`            | `DiffContextScheduler`                                                  | built-in idle/foreground fallback | External prefetch queue/prioritizer (e.g. Forge's `DiffContextPrefetch`) |
+| `lineAnnotations`             | `DiffLineAnnotation<unknown>[]`                                         | `[]`                              | Persistent inline line annotations                                       |
+| `transientLineAnnotation`     | `DiffLineAnnotation<unknown> \| null`                                   | `null`                            | Ephemeral line annotation (e.g. inline comment composer)                 |
+| `renderAnnotation`            | `(annotation: DiffLineAnnotation<unknown>) => HTMLElement \| undefined` | `undefined`                       | DOM builder for slotted annotations                                      |
+| `selectedRange`               | `SelectedLineRange \| null`                                             | `null`                            | Active selected line range                                               |
+| `selectedRanges`              | `SelectedLineRange[]`                                                   | `[]`                              | Additional highlighted line ranges (e.g. draft comment ranges)           |
+| `enableLineSelection`         | `boolean`                                                               | `false`                           | Enables pointer + keyboard line selection and gutter utility button      |
+| `onLineSelected`              | `(selection: SelectedLineRange \| null) => void`                        | `undefined`                       | Selection callback                                                       |
+| `onGutterUtilityClick`        | `(selection: SelectedLineRange) => void`                                | `undefined`                       | Gutter action callback                                                   |
+| `virtualizer`                 | `Virtualizer`                                                           | `undefined`                       | Switches to `VirtualizedFileDiff` when supplied                          |
+| `scrollViewportSelector`      | `string`                                                                | `".kit-scrollbox__viewport"`      | Scroll container selector for virtualized visibility checks              |
+| `loadingLabel`                | `string`                                                                | `"Loading diff"`                  | Accessible + visible loading label                                       |
+| `emptyLabel`                  | `string`                                                                | `"No textual changes"`            | Shown when the diff has no renderable textual hunks                      |
+| `contextErrorPrefix`          | `string`                                                                | `"Could not load more context:"`  | Prefix for context load failures                                         |
+| `gutterUtilityLabel`          | `string`                                                                | `"Add comment to selected lines"` | Accessible label + title on Pierre's gutter utility button               |
+| `lineSelectLabel`             | `(side: "old" \| "new", lineNumber: number) => string`                  | `"Select {side} line {n}"`        | Accessible label for keyboard-focusable line numbers                     |
+| `header` / `footer` / `empty` | `Snippet`                                                               | `undefined`                       | Extension slots around the diff surface                                  |
+
+## Methods (`bind:this`)
+
+- `scrollToHunk(hunkIndex: number, behavior?: ScrollBehavior): boolean`
+- `scrollToLine(lineNumber: number, side?: "deletions" | "additions", behavior?: ScrollBehavior): boolean`
+- `getHunkCount(): number`
+
+## Subpath exports
+
+- `@kenn-io/kit-ui/pierre-diff` — `PierreFileDiff`, types, parsing, DOM helpers, and worker pool.
+- `@kenn-io/kit-ui/utils/pierre-diff` — `parsePierreFileDiff`, `parsePierreFileDiffWithContents`, `diffFileWithPatch`, `fileLanguage`, `hasCollapsedContext`, `sparseContextMayDistortSyntax`, `patchPath`, `pierreFileContents`, `appThemeType`.
+- `@kenn-io/kit-ui/utils/pierre-dom` — `renderedCodeColumns`, `renderedCodeSide`.
+- `@kenn-io/kit-ui/utils/pierre-worker-pool` — `createPierreDiffWorkerPool`, `getSharedPierreDiffWorkerPool`, `disposeSharedPierreDiffWorkerPool`, `ensurePierreDefaultExtensions`, `syntaxHighlightingDisabledForAutomation`, `diffTokenizeMaxLineLength`.
