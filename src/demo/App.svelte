@@ -52,6 +52,7 @@
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
   import MarkdownDemo from "./pages/MarkdownDemo.svelte";
+  import MarkdownDiffDemo from "./pages/MarkdownDiffDemo.svelte";
   import MediaViewerDemo from "./pages/MediaViewerDemo.svelte";
   import MenuDemo from "./pages/MenuDemo.svelte";
   import MentionTextareaDemo from "./pages/MentionTextareaDemo.svelte";
@@ -159,6 +160,7 @@
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },
     { id: "markdown", label: "Markdown", component: MarkdownDemo },
+    { id: "markdown-diff", label: "MarkdownDiff", component: MarkdownDiffDemo },
     { id: "media-viewer", label: "MediaViewer", component: MediaViewerDemo },
     { id: "menu", label: "Menu", component: MenuDemo },
     { id: "mention-textarea", label: "MentionTextarea", component: MentionTextareaDemo },

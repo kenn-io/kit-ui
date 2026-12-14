@@ -394,6 +394,13 @@ export interface MarkdownRendererOptions {
   alertLabels?: Partial<Record<MarkdownAlertKind, string>>;
 }
 
+export interface RenderedMarkdownBlock {
+  key: string;
+  startLine: number;
+  endLine: number;
+  html: string;
+}
+
 export interface MarkdownRenderer {
   /** Render with shiki-highlighted fences (loads grammars on demand). */
   render(raw: string): Promise<string>;
@@ -401,6 +408,16 @@ export interface MarkdownRenderer {
    * grammar is already loaded from an earlier `render`; otherwise they
    * fall back to escaped plain text. */
   renderSync(raw: string): string;
+}
+
+export interface MarkdownBlockRenderer {
+  /** Render synchronously into top-level blocks tagged with 1-based source
+   * line ranges (used by `buildMarkdownRichPreview`). Fences stay plain so
+   * output never depends on prior async grammar loads. */
+  renderBlocks(raw: string): RenderedMarkdownBlock[];
+  /** Extract reference link definition lines (`[id]: url`) from `raw` so
+   * sliced subsets of a document can resolve references accurately. */
+  extractDefinitionLines(raw: string): string[];
 }
 
 // Per-render state for the code renderer. Marked parses synchronously on
@@ -453,18 +470,18 @@ const shikiStyleSanitizer: UponSanitizeAttributeHook = (node, data) => {
 
 // Any element that keeps a target (e.g. target="_blank" emitted by an
 // extension) must not leak an opener reference to the linked page.
-const linkRelHardener = (node: Element): void => {
+export function hardenMarkdownLinkRel(node: Element): void {
   if (node.tagName === "A" && node.hasAttribute("target")) {
     node.setAttribute("rel", "noopener noreferrer");
   }
-};
+}
 
 // The nonce value differs per render but the attribute shape doesn't, so
 // the stripper is built once. Sharing a `g`-flagged regex is safe with
 // replaceAll: Symbol.replace resets lastIndex before matching.
 const SHIKI_GENERATED_ATTR_STRIPPER = new RegExp(`\\s${SHIKI_GENERATED_ATTR}="[^"]*"`, "g");
 
-const kennLinkSanitizer: UponSanitizeAttributeHook = (node, data) => {
+export const allowKennLinkAttribute: UponSanitizeAttributeHook = (node, data) => {
   if (
     node.tagName === "A" &&
     data.attrName === "href" &&
@@ -474,10 +491,26 @@ const kennLinkSanitizer: UponSanitizeAttributeHook = (node, data) => {
   }
 };
 
+/** Filter an app-supplied `allowedAttributes` list to inert `data-*` names.
+ * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
+ * never diverge. */
+export function filterAllowedDataAttributes(
+  names: readonly string[] | undefined,
+  logPrefix = "[kit-ui markdown]",
+): string[] {
+  return (names ?? []).filter((name) => {
+    if (/^data-[\w-]+$/.test(name)) return true;
+    console.warn(
+      `${logPrefix} ignoring allowedAttributes entry "${name}" — only data-* attributes may be allowlisted`,
+    );
+    return false;
+  });
+}
+
 function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
-  DOMPurify.addHook("uponSanitizeAttribute", kennLinkSanitizer);
-  DOMPurify.addHook("afterSanitizeAttributes", linkRelHardener);
+  DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
+  DOMPurify.addHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   try {
     const sanitized = DOMPurify.sanitize(html, {
       // <style> elements pass DOMPurify defaults but would let untrusted
@@ -489,9 +522,41 @@ function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string
     return sanitized.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
-    DOMPurify.removeHook("uponSanitizeAttribute", kennLinkSanitizer);
-    DOMPurify.removeHook("afterSanitizeAttributes", linkRelHardener);
+    DOMPurify.removeHook("uponSanitizeAttribute", allowKennLinkAttribute);
+    DOMPurify.removeHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   }
+}
+
+function visibleTokenLineCount(raw: string): number {
+  if (!raw) return 0;
+  const visibleRaw = raw.endsWith("\n") ? raw.slice(0, -1) : raw;
+  if (!visibleRaw) return 0;
+  return visibleRaw.split("\n").length;
+}
+
+function tokenLineBreakCount(raw: string): number {
+  return raw.match(/\n/g)?.length ?? 0;
+}
+
+function tokenRendersVisibleBlock(token: Tokens.Generic): boolean {
+  return token.type !== "space" && token.type !== "def";
+}
+
+function detailsDepthDelta(token: Tokens.Generic): number {
+  if (token.type !== "html") return 0;
+  let depth = 0;
+  for (const match of token.raw.matchAll(/<\/?details\b[^>]*>/gi)) {
+    depth += match[0].startsWith("</") ? -1 : 1;
+  }
+  return depth;
+}
+
+function opensDetailsBlock(token: Tokens.Generic): boolean {
+  return detailsDepthDelta(token) > 0;
+}
+
+function tokenRaw(tokens: Tokens.Generic[]): string {
+  return tokens.map((token) => token.raw).join("");
 }
 
 const KENN_TRAILING_PUNCTUATION = "].,!?;:'\"*~";
@@ -535,7 +600,9 @@ const kennAddressLink: TokenizerAndRendererExtension = {
  * per distinct option set) and reuse it — each instance owns a Marked
  * instance and an LRU render cache bounded by 8 * 1024 * 1024 source
  * characters, measured by string.length in UTF-16 code units. */
-export function createMarkdownRenderer(options: MarkdownRendererOptions = {}): MarkdownRenderer {
+export function createMarkdownRenderer(
+  options: MarkdownRendererOptions = {},
+): MarkdownRenderer & MarkdownBlockRenderer {
   const marked = new Marked({ gfm: true, breaks: options.breaks ?? true });
   marked.use({ extensions: [kennAddressLink] });
   if (options.extensions?.length) {
@@ -555,13 +622,7 @@ export function createMarkdownRenderer(options: MarkdownRendererOptions = {}): M
   // Enforce the documented constraint: only inert data-* attributes may
   // widen the sanitizer. URL-bearing or style attributes here would
   // reopen exactly the holes sanitization exists to close.
-  const allowedAttributes = (options.allowedAttributes ?? []).filter((name) => {
-    if (/^data-[\w-]+$/.test(name)) return true;
-    console.warn(
-      `[kit-ui markdown] ignoring allowedAttributes entry "${name}" — only data-* attributes may be allowlisted`,
-    );
-    return false;
-  });
+  const allowedAttributes = filterAllowedDataAttributes(options.allowedAttributes);
   const cache = new Map<string, Promise<string>>();
   let cacheSourceCharacters = 0;
 
@@ -635,10 +696,66 @@ export function createMarkdownRenderer(options: MarkdownRendererOptions = {}): M
       const plan = shikiHighlighter ? codeHighlightPlan(marked, tokens, skip) : undefined;
       return renderTokens(tokens, plan?.tokens);
     },
+
+    renderBlocks(raw: string): RenderedMarkdownBlock[] {
+      if (!raw) return [];
+      const tokens = marked.lexer(raw) as Tokens.Generic[];
+      if (alerts) applyMarkdownAlerts(tokens);
+      const blocks: RenderedMarkdownBlock[] = [];
+      let line = 1;
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i]!;
+        const startLine = line;
+        if (opensDetailsBlock(token)) {
+          const groupedTokens = [token];
+          let depth = detailsDepthDelta(token);
+          while (depth > 0 && i + 1 < tokens.length) {
+            const next = tokens[++i]!;
+            groupedTokens.push(next);
+            depth += detailsDepthDelta(next);
+          }
+          const combinedRaw = tokenRaw(groupedTokens);
+          const lineCount = visibleTokenLineCount(combinedRaw);
+          if (lineCount > 0) {
+            blocks.push({
+              key: `${blocks.length}:details:${startLine}`,
+              startLine,
+              endLine: startLine + lineCount - 1,
+              html: renderTokens(groupedTokens),
+            });
+          }
+          line += tokenLineBreakCount(combinedRaw);
+          continue;
+        }
+        const lineCount = visibleTokenLineCount(token.raw);
+        if (tokenRendersVisibleBlock(token) && lineCount > 0) {
+          blocks.push({
+            key: `${blocks.length}:${token.type}:${startLine}`,
+            startLine,
+            endLine: startLine + lineCount - 1,
+            html: renderTokens([token]),
+          });
+        }
+        line += tokenLineBreakCount(token.raw);
+      }
+      return blocks;
+    },
+
+    extractDefinitionLines(raw: string): string[] {
+      if (!raw) return [];
+      const tokens = marked.lexer(raw) as Tokens.Generic[];
+      const lines: string[] = [];
+      for (const token of tokens) {
+        if (token.type !== "def" || !token.raw) continue;
+        const trimmed = token.raw.endsWith("\n") ? token.raw.slice(0, -1) : token.raw;
+        if (trimmed) lines.push(...trimmed.split("\n"));
+      }
+      return lines;
+    },
   };
 }
 
-let defaultRenderer: MarkdownRenderer | undefined;
+let defaultRenderer: (MarkdownRenderer & MarkdownBlockRenderer) | undefined;
 
 /** Render markdown with the default (no app extensions) renderer. */
 export function renderMarkdown(raw: string): Promise<string> {
@@ -651,4 +768,17 @@ export function renderMarkdown(raw: string): Promise<string> {
 export function renderMarkdownSync(raw: string): string {
   defaultRenderer ??= createMarkdownRenderer();
   return defaultRenderer.renderSync(raw);
+}
+
+/** Render markdown synchronously into line-mapped blocks using the default
+ * renderer. */
+export function renderMarkdownBlocks(raw: string): RenderedMarkdownBlock[] {
+  defaultRenderer ??= createMarkdownRenderer();
+  return defaultRenderer.renderBlocks(raw);
+}
+
+/** Extract reference link definition lines using the default renderer. */
+export function extractMarkdownDefinitionLines(raw: string): string[] {
+  defaultRenderer ??= createMarkdownRenderer();
+  return defaultRenderer.extractDefinitionLines(raw);
 }

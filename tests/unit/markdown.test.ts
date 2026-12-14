@@ -4,10 +4,13 @@ import {
   applyMarkdownAlerts,
   codeFenceLanguage,
   codeHighlightPlan,
+  createMarkdownRenderer,
   allowedShikiStyle,
   escapeHtml,
   SHIKI_MAX_DISTINCT_LANGUAGES,
   SHIKI_MAX_HIGHLIGHTED_FENCES,
+  type MarkdownBlockRenderer,
+  type MarkdownRenderer,
 } from "../../src/lib/utils/markdown.js";
 
 // The DOM-dependent halves of the pipeline (DOMPurify sanitization, shiki
@@ -176,5 +179,25 @@ describe("applyMarkdownAlerts", () => {
       if ((t as { kitAlert?: string }).kitAlert) tagged = true;
     });
     expect(tagged).toBe(false);
+  });
+});
+
+describe("MarkdownRenderer interface compatibility", () => {
+  test("accepts minimal render/renderSync implementations while createMarkdownRenderer also implements block rendering", () => {
+    const custom: MarkdownRenderer = {
+      render: async (raw) => raw,
+      renderSync: (raw) => raw,
+    };
+    const full = createMarkdownRenderer();
+    const asRenderer: MarkdownRenderer = full;
+    const asBlockRenderer: MarkdownBlockRenderer = full;
+
+    expect(custom.renderSync("ok")).toBe("ok");
+    expect(typeof asRenderer.render).toBe("function");
+    expect(typeof asRenderer.renderSync).toBe("function");
+    expect(typeof asBlockRenderer.renderBlocks).toBe("function");
+    expect(asBlockRenderer.extractDefinitionLines("[a]: https://example.com\n")).toEqual([
+      "[a]: https://example.com",
+    ]);
   });
 });
