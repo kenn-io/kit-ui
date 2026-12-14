@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { contrastBetween, gotoPage, luminanceOf, reloadPage, setTheme } from "./helpers.js";
+import { contrastBetween, gotoPage, luminanceOf, setTheme } from "./helpers.js";
 
 test.beforeEach(async ({ page }) => {
   await gotoPage(page, "table");
@@ -299,17 +299,16 @@ const rowCases: RowCase[] = [
   },
 ];
 
-test("a row's text centers on its buttons", async ({ page }) => {
-  for (const [index, rowCase] of rowCases.entries()) {
-    await test.step(rowCase.name, async () => {
-      if (index > 0) await reloadPage(page);
-      await rowCase.prepare?.(page);
-      const offsets = await labelOffsets(page, rowCase.table, rowCase.target, rowCase.row);
-      expect(offsets.length, rowCase.name).toBeGreaterThan(0);
-      for (const offset of offsets) expect(Math.abs(offset), rowCase.name).toBeLessThan(1);
-    });
-  }
-});
+// One test per case: each case changes the page, and reloading it between
+// every case ran past the test timeout under a loaded full suite.
+for (const rowCase of rowCases) {
+  test(`a row's text centers on its buttons: ${rowCase.name}`, async ({ page }) => {
+    await rowCase.prepare?.(page);
+    const offsets = await labelOffsets(page, rowCase.table, rowCase.target, rowCase.row);
+    expect(offsets.length).toBeGreaterThan(0);
+    for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(1);
+  });
+}
 
 // One button anywhere in the body once padded every text-only row for it, and
 // once read every row's cells from the top.

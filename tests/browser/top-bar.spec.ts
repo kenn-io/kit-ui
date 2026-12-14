@@ -129,6 +129,10 @@ test("the hidden measurement probe adds no sideways scroll to a narrow container
   // Phone styles keep it clear too.
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 640, height: 800 });
+  // The gallery drops its sidebar on a media query change event, after the
+  // resize. Until then the content column leaves the bar about 340px, where
+  // the demo's side regions alone overflow it.
+  await expect(page.locator(".compact-nav")).toBeVisible();
   await expectClearOfSearch();
   await page.setViewportSize(desktop);
 
