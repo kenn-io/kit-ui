@@ -5,7 +5,17 @@
   const ROOT = "/home/demo";
   const SLOW_MS = 600;
   const tree: Record<string, string[]> = {
-    [ROOT]: ["code", "Documents", "slow", "flaky", "locked", "space ", ".cache", ".config"],
+    [ROOT]: [
+      "code",
+      "Documents",
+      "slow",
+      "flaky",
+      "locked",
+      "offline",
+      "space ",
+      ".cache",
+      ".config",
+    ],
     [`${ROOT}/code`]: ["kata", "forge"],
     [`${ROOT}/code/kata`]: [],
     [`${ROOT}/code/forge`]: [],
@@ -46,13 +56,12 @@
   let showHidden = $state(false);
   let error = $state("");
   let locked = $state(false);
+  let offline = $state(false);
   let lastRequest = $state("none");
   let submitCount = $state(0);
   // Only the latest request may apply, and typing during a load survives it.
   let request = 0;
   let edits = 0;
-  // The last target to fail, so Retry re-requests it rather than the shown path.
-  let failedTarget = "";
   let flakyFailed = false;
 
   function browse(requested: string): void {
@@ -63,13 +72,15 @@
     const names = tree[target];
     // `flaky` fails its first read, then loads on Retry.
     const failFlaky = target === `${ROOT}/flaky` && !flakyFailed;
-    if (!names || failFlaky || target === `${ROOT}/locked`) {
+    const isOffline = target === `${ROOT}/offline`;
+    if (!names || failFlaky || isOffline || target === `${ROOT}/locked`) {
       if (failFlaky) flakyFailed = true;
-      failedTarget = target;
       locked = target === `${ROOT}/locked`;
-      error =
-        target === `${ROOT}/locked`
-          ? `Permission denied: ${target}`
+      offline = isOffline;
+      error = locked
+        ? `Permission denied: ${target}`
+        : isOffline
+          ? `Folder is offline: ${target}`
           : failFlaky
             ? `Could not read ${target}. Try again.`
             : `No such folder: ${target}`;
@@ -79,6 +90,7 @@
       if (current !== request) return;
       error = "";
       locked = false;
+      offline = false;
       path = target;
       parent = parentOf(target);
       folders = names.map((name) => ({ name, path: `${target}/${name}` }));
@@ -107,7 +119,7 @@
   bind:text={() => text, (value) => ((text = value), edits++)}
   bind:showHidden
   {error}
-  onretry={() => browse(failedTarget)}
+  onretry={() => browse(lastRequest)}
   onnavigate={(next) => browse(next)}
 />`}
 >
@@ -132,7 +144,7 @@
       }
       bind:showHidden
       {error}
-      onretry={locked ? undefined : () => browse(failedTarget)}
+      onretry={locked || offline ? undefined : () => browse(lastRequest)}
       errorContent={locked ? lockedContent : undefined}
       onnavigate={browse}
     />

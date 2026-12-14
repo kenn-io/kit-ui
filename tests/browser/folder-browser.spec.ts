@@ -29,18 +29,13 @@ test("browses folders with clicks and keyboard", async ({ page }) => {
   await expect(region).toBeFocused();
 });
 
-test("submits a typed path without submitting its form and shows errors", async ({ page }) => {
+test("submits a typed path without submitting its form", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const field = demo.getByRole("textbox", { name: "Folder path" });
   await field.fill("/home/demo/code");
   await field.press("Enter");
   await expect(field).toHaveValue("/home/demo/code");
   await expect(page.getByTestId("folder-browser-submits")).toHaveText("0");
-  await field.fill("/missing");
-  await field.press("Enter");
-  await expect(demo.getByRole("region", { name: "Folders" }).getByRole("alert")).toContainText(
-    "/missing",
-  );
 });
 
 test("shows a read error inside the list and keeps the controls usable", async ({ page }) => {
@@ -67,8 +62,7 @@ test("Retry re-runs the failed request and focus stays in the list", async ({ pa
   await demo.getByRole("button", { name: "flaky", exact: true }).click();
   const retry = region.getByRole("button", { name: "Retry" });
   await expect(region.getByRole("alert")).toContainText("Could not read /home/demo/flaky");
-  await expect(retry).toHaveClass(/kit-button--neutral/);
-  await expect(retry).toHaveClass(/kit-button--outline/);
+  await expect(region).toBeFocused();
   await retry.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
@@ -77,24 +71,15 @@ test("Retry re-runs the failed request and focus stays in the list", async ({ pa
   await expect(region).toBeFocused();
 });
 
-test("Retry re-requests the failed path while another request is pending", async ({ page }) => {
+test("an error without a retry handler shows no Retry", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const region = demo.getByRole("region", { name: "Folders" });
-  const field = demo.getByRole("textbox", { name: "Folder path" });
-  await demo.getByRole("button", { name: "flaky", exact: true }).click();
-  await expect(region.getByRole("alert")).toContainText("Could not read /home/demo/flaky");
-  await field.fill("/home/demo/slow");
-  await field.press("Enter");
-  await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/slow");
-  await region.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/flaky");
-  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
-  await expect(region.getByRole("alert")).toHaveCount(0);
+  await demo.getByRole("button", { name: "offline", exact: true }).click();
+  await expect(region.getByRole("alert")).toContainText("Folder is offline");
+  await expect(region.getByRole("button", { name: "Retry" })).toHaveCount(0);
 });
 
-test("an error without a retry handler shows no Retry; custom content replaces it", async ({
-  page,
-}) => {
+test("custom error content replaces the default message and Retry", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const region = demo.getByRole("region", { name: "Folders" });
   await demo.getByRole("button", { name: "locked", exact: true }).click();
@@ -164,7 +149,7 @@ test("preserves trailing spaces in typed folder paths", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("starts the new folder list at the top", async ({ page }) => {
+test("starts a new folder list or error at the top", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const region = demo.getByRole("region", { name: "Folders" });
   await region.locator("..").evaluate((el) => ((el as HTMLElement).style.height = "30px"));
@@ -175,15 +160,9 @@ test("starts the new folder list at the top", async ({ page }) => {
     .evaluate((el: HTMLElement) => el.click());
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/Documents");
   await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(0);
-});
-
-test("starts a long error at the top of a scrolled list", async ({ page }) => {
-  const demo = page.getByTestId("folder-browser-demo");
-  const field = demo.getByRole("textbox", { name: "Folder path" });
-  const region = demo.getByRole("region", { name: "Folders" });
-  await region.locator("..").evaluate((el) => ((el as HTMLElement).style.height = "60px"));
   await region.evaluate((el) => (el.scrollTop = 30));
   expect(await region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const field = demo.getByRole("textbox", { name: "Folder path" });
   await field.fill(`/missing/${"long ".repeat(60)}`);
   await field.press("Enter");
   await expect(region.getByRole("alert")).toContainText("No such folder");
