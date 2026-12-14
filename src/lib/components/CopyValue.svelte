@@ -183,15 +183,16 @@
     }
     /* The float only keeps the icon's width free on the first line. Chrome
      * moves a float up with a trimmed line only when the value fits on one
-     * line, so the icon is placed on its own at that 12px middle. 13px is
-     * the icon size. */
+     * line, so the icon is placed on its own, centered on the first line:
+     * 11px inside the border, or half the cap height once that passes 22px.
+     * 13px is the icon size. */
     .kit-copy-value--wrap .kit-copy-value__status {
       width: calc(var(--space-3) + 13px);
       height: 1cap;
     }
     .kit-copy-value--wrap .kit-copy-value__icon {
       position: absolute;
-      top: calc(11px - 6.5px);
+      top: calc(max(22px, 1cap) / 2 - 6.5px);
       right: var(--space-2);
     }
   }
