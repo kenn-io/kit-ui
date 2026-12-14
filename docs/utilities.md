@@ -308,6 +308,8 @@ outside it, so it rests on a whole line and only hidden code fades:
     padding: 0 var(--space-6);
     font-size: inherit;
     line-height: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>
 ```

@@ -19,7 +19,13 @@ test("the copy button announces the localized copied label", async ({ page, cont
 // Mounts one CodeBlock and returns its scrolling body.
 async function mountCodeBlock(
   page: Page,
-  props: { code: string; maxHeight?: string; wrap?: boolean },
+  props: {
+    code: string;
+    maxHeight?: string;
+    wrap?: boolean;
+    copyable?: boolean;
+    wrapToggle?: boolean;
+  },
   dir: "ltr" | "rtl" = "ltr",
 ): Promise<Locator> {
   await gotoPage(page, "code-block");
@@ -74,10 +80,26 @@ for (const [maxHeight, shown] of [["360px"], ["6lh", 6]] as const) {
   });
 }
 
-test("a unitless zero cap still shows one line", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "0" });
+for (const maxHeight of ["0", "0.0"]) {
+  test(`a unitless ${maxHeight} cap still shows one line`, async ({ page }) => {
+    const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight });
 
-  expect(await visibleLines(body)).toBeCloseTo(1, 1);
+    expect(await visibleLines(body)).toBeCloseTo(1, 1);
+  });
+}
+
+test("a 100% cap ends inside a fixed-height block without a header", async ({ page }) => {
+  const body = await mountCodeBlock(page, {
+    code: codeLines(40),
+    maxHeight: "100%",
+    copyable: false,
+    wrapToggle: false,
+  });
+  await page.addStyleTag({ content: ".kit-code-block { height: 190px; }" });
+
+  const block = (await page.locator(".kit-code-block").boundingBox())!;
+  const box = (await body.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(block.y + block.height);
 });
 
 for (const [maxHeight, share] of [

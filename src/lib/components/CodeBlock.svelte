@@ -86,7 +86,7 @@
   const label = $derived(title ?? language);
   const showHeader = $derived(label !== undefined || copyable || wrapToggle);
   // round() rejects a unitless 0, which would drop the cap.
-  const cap = $derived(maxHeight?.trim() === "0" ? "0px" : maxHeight);
+  const cap = $derived(Number(maxHeight) === 0 ? "0px" : maxHeight);
 </script>
 
 <div
@@ -135,7 +135,11 @@
 </div>
 
 <style>
+  /* A column, so a percentage-capped body shrinks to fit a fixed-height block
+   * instead of losing its last line to the body's margins. */
   .kit-code-block {
+    display: flex;
+    flex-direction: column;
     background: var(--bg-inset);
     border: var(--border-width) solid var(--border-muted);
     border-radius: var(--radius-md);
