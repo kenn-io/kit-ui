@@ -85,6 +85,8 @@
 
   const label = $derived(title ?? language);
   const showHeader = $derived(label !== undefined || copyable || wrapToggle);
+  // round() rejects a unitless 0, which would drop the cap.
+  const cap = $derived(maxHeight?.trim() === "0" ? "0px" : maxHeight);
 </script>
 
 <div
@@ -123,7 +125,8 @@
     bind:this={body}
     class="kit-code-block__body"
     class:kit-code-block__body--capped={!!maxHeight}
-    style:--kit-code-block-max-height={maxHeight}
+    style:--kit-code-block-max-height={cap}
+    style:--kit-scroll-fade-size={cap?.includes("%") ? "1lh" : undefined}
     {@attach overlayScrollbars({ axis: "both", host: rootEl })}
     {@attach maxHeight ? scrollFade : undefined}
   >
@@ -184,10 +187,13 @@
   /* The vertical padding sits outside a capped scroller, so it shows whole
    * lines and everything it scrolls is code. */
   .kit-code-block__body--capped {
-    max-height: max(1lh, round(down, var(--kit-code-block-max-height), 1lh));
+    --kit-code-block-lines: max(1lh, round(down, var(--kit-code-block-max-height), 1lh));
+    max-height: var(--kit-code-block-lines);
     margin-block: var(--space-5);
     --kit-scroll-fade-color: var(--bg-inset);
-    --kit-scroll-fade-size: 1lh;
+    /* Under four lines the fades shrink, so they never cover the middle. A
+     * percentage can't be measured here, so those caps set 1lh inline. */
+    --kit-scroll-fade-size: min(1lh, var(--kit-code-block-lines) / 4);
   }
 
   .kit-code-block__body--capped :global(pre) {

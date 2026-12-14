@@ -90,6 +90,45 @@ test("a cap shorter than one line still shows a whole line", async ({ page }) =>
   expect(Math.abs(height - line)).toBeLessThanOrEqual(1);
 });
 
+test("a unitless zero cap still shows one line", async ({ page }) => {
+  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "0" });
+
+  expect(await visibleLines(body)).toBeCloseTo(1, 1);
+});
+
+for (const [maxHeight, share] of [
+  ["1lh", 0.25],
+  ["2lh", 0.5],
+  ["4lh", 1],
+] as const) {
+  test(`each fade is ${share} of a line under a ${maxHeight} cap`, async ({ page }) => {
+    const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight });
+    await body.evaluate((el) => (el.scrollTop = parseFloat(getComputedStyle(el).lineHeight) * 3));
+    await expectFades(body, true, true);
+
+    const shares = await body.evaluate((el) =>
+      ["::before", "::after"].map(
+        (edge) =>
+          parseFloat(getComputedStyle(el, edge).height) /
+          parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    );
+    for (const got of shares) expect(got).toBeCloseTo(share, 1);
+  });
+}
+
+test("a percentage cap keeps a one-line fade", async ({ page }) => {
+  const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight: "50%" });
+  await page.addStyleTag({ content: ".kit-code-block { height: 400px; }" });
+  await expectFades(body, false, true);
+
+  const [fade, line] = await body.evaluate((el) => [
+    parseFloat(getComputedStyle(el, "::after").height),
+    parseFloat(getComputedStyle(el).lineHeight),
+  ]);
+  expect(fade).toBeCloseTo(line, 0);
+});
+
 for (const count of [3, 6]) {
   test(`${count} lines under a six-line cap have no fade`, async ({ page }) => {
     const body = await mountCodeBlock(page, { code: codeLines(count), maxHeight: "6lh" });
