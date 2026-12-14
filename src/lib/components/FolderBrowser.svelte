@@ -304,7 +304,8 @@
       height: 1.25em;
     }
 
-    /* Sizes the default Retry; custom content owns its touch sizing. */
+    /* Sizes the default Retry and any size="sm" Button in errorContent;
+     * other controls there own their touch sizing. */
     .kit-folder-browser__error {
       --control-height-sm: 44px;
     }

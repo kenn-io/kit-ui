@@ -77,6 +77,23 @@ test("Retry re-runs the failed request and focus stays in the list", async ({ pa
   await expect(region).toBeFocused();
 });
 
+test("Retry re-requests the failed path while another request is pending", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await demo.getByRole("button", { name: "flaky", exact: true }).click();
+  await expect(region.getByRole("alert")).toContainText("Could not read /home/demo/flaky");
+  await field.fill("/home/demo/slow");
+  await field.press("Enter");
+  await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/slow");
+  await region.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/flaky");
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
+  await expect(region.getByRole("alert")).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
+});
+
 test("an error without a retry handler shows no Retry; custom content replaces it", async ({
   page,
 }) => {

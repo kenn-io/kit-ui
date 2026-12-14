@@ -11,12 +11,11 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
   let parent = $state<string | undefined>();
   let folders = $state<FolderBrowserEntry[]>([]);
   let error = $state("");
-  let lastTarget = path;
+  let failedTarget = path;
   let request = 0;
   let edits = 0;
 
   async function browse(next: string) {
-    lastTarget = next;
     const currentRequest = ++request;
     const editsAtRequest = edits;
     try {
@@ -28,7 +27,9 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
       if (edits === editsAtRequest) text = result.path;
       error = "";
     } catch {
-      if (currentRequest === request) error = "Could not load folders.";
+      if (currentRequest !== request) return;
+      failedTarget = next;
+      error = "Could not load folders.";
     }
   }
 </script>
@@ -45,7 +46,7 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
     }
   }
   {error}
-  onretry={() => browse(lastTarget)}
+  onretry={() => browse(failedTarget)}
   onnavigate={browse}
 />
 ```
@@ -77,4 +78,4 @@ Set `path` to the folder whose contents are shown after a load. Refresh requests
 
 Folders whose names begin with a dot are hidden until the checkbox is selected. The checkbox appears only when the current list contains hidden folders. Folder rows are buttons, so Tab and Enter work with a keyboard.
 
-While `error` is set, it replaces the folder list, the empty text, and the Show hidden checkbox inside the list frame. The path field, Up, and Refresh stay usable. Set `error` when a read fails and clear it when a read succeeds. Retry re-runs whatever request `onretry` makes, which need not be `path`. Pass `errorContent` for your own recovery controls; it owns their touch sizing.
+While `error` is set, it replaces the folder list, the empty text, and the Show hidden checkbox inside the list frame. The path field, Up, and Refresh stay usable. Set `error` when a read fails and clear it when a read succeeds. Retry re-runs whatever request `onretry` makes, which need not be `path`; record the target when a load fails, so Retry repeats it even if another request starts while the error is shown. On touch screens the error area sets `--control-height-sm` to 44px, so the default Retry and any `size="sm"` `Button` in `errorContent` reach it; other controls in `errorContent` own their touch sizing.

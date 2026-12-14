@@ -45,6 +45,7 @@
   let text = $state(ROOT);
   let showHidden = $state(false);
   let error = $state("");
+  let locked = $state(false);
   let lastRequest = $state("none");
   let submitCount = $state(0);
   // Only the latest request may apply, and typing during a load survives it.
@@ -65,6 +66,7 @@
     if (!names || failFlaky || target === `${ROOT}/locked`) {
       if (failFlaky) flakyFailed = true;
       failedTarget = target;
+      locked = target === `${ROOT}/locked`;
       error =
         target === `${ROOT}/locked`
           ? `Permission denied: ${target}`
@@ -76,6 +78,7 @@
     const apply = () => {
       if (current !== request) return;
       error = "";
+      locked = false;
       path = target;
       parent = parentOf(target);
       folders = names.map((name) => ({ name, path: `${target}/${name}` }));
@@ -87,7 +90,7 @@
   }
 </script>
 
-{#snippet locked(message: string)}
+{#snippet lockedContent(message: string)}
   <div class="demo__locked" data-testid="folder-browser-locked">
     <p>{message}</p>
     <Button size="sm" label="Go to home" onclick={() => browse(ROOT)} />
@@ -129,8 +132,8 @@
       }
       bind:showHidden
       {error}
-      onretry={error.startsWith("Permission") ? undefined : () => browse(failedTarget)}
-      errorContent={error.startsWith("Permission") ? locked : undefined}
+      onretry={locked ? undefined : () => browse(failedTarget)}
+      errorContent={locked ? lockedContent : undefined}
       onnavigate={browse}
     />
     <div class="demo__readouts">
