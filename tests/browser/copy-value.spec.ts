@@ -202,7 +202,12 @@ test("outlines inline values without a gap before punctuation", async ({ page })
     return { actual: getComputedStyle(el).backgroundColor, expected };
   });
   expect(colors.actual).toBe(colors.expected);
-  await expect(icon).toBeHidden();
+  // Dimmed at rest so the reserved slot never reads as empty space.
+  await expect(icon).toBeVisible();
+  const opacity = () => icon.evaluate((el) => Number(getComputedStyle(el).opacity));
+  const restOpacity = await opacity();
+  expect(restOpacity).toBeGreaterThan(0);
+  expect(restOpacity).toBeLessThan(1);
   const spacing = await value.evaluate((el) => {
     const wrapper = el.parentElement!;
     let punctuation = wrapper.nextSibling;
@@ -217,13 +222,81 @@ test("outlines inline values without a gap before punctuation", async ({ page })
   });
   expect(Math.abs(spacing)).toBeLessThan(1);
   await value.hover();
-  await expect(icon).toBeVisible();
+  await expect.poll(opacity).toBe(1);
   const iconBox = (await icon.boundingBox())!;
   const valueBox = (await value.boundingBox())!;
   expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(valueBox.x + valueBox.width);
   await page.mouse.move(0, 0);
+  await expect.poll(opacity).toBe(restOpacity);
   await value.focus();
-  await expect(icon).toBeVisible();
+  await expect.poll(opacity).toBe(1);
+});
+
+// 64px makes the cap height taller than the box's 24px minimum.
+for (const rootSize of ["", "64px"]) {
+  test(`centers the letters and the icon in the box${rootSize ? ` at a ${rootSize} root font` : ""}`, async ({
+    page,
+  }) => {
+    await gotoPage(page, "copy-value");
+    await page.evaluate(async (rootSize) => {
+      document.documentElement.style.fontSize = rootSize;
+      const [{ mountReactive }, { default: CopyValue }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/CopyValue.svelte"),
+      ]);
+      const host = document.createElement("div");
+      host.style.width = "260px";
+      document.body.replaceChildren(host);
+      mountReactive(CopyValue, host, { value: "a3f9c21", label: "plain" });
+      mountReactive(CopyValue, host, { value: "a3f9c21", label: "wrapped", wrap: true });
+      mountReactive(CopyValue, host, {
+        value: "0123456789abcdef".repeat(4),
+        label: "long",
+        wrap: true,
+      });
+    }, rootSize);
+    for (const name of [/Copy plain:/, /Copy wrapped:/, /Copy long:/]) {
+      const gaps = await page.getByRole("button", { name }).evaluate((el) => {
+        const value = el.querySelector(".kit-copy-value__value")!;
+        const style = getComputedStyle(value);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = `${style.fontSize} ${style.fontFamily}`;
+        const metrics = context.measureText("H");
+        const text = value.firstChild!;
+        const glyph = (index: number) => {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          return range.getBoundingClientRect().top + metrics.fontBoundingBoxAscent;
+        };
+        const firstBaseline = glyph(0);
+        const lastBaseline = glyph(text.textContent!.length - 1);
+        const capTop = firstBaseline - metrics.actualBoundingBoxAscent;
+        const box = el.getBoundingClientRect();
+        const border = parseFloat(getComputedStyle(el).borderTopWidth);
+        const icon = el.querySelector(".kit-copy-value__icon")!.getBoundingClientRect();
+        return {
+          above: capTop - box.top - border,
+          below: box.bottom - border - lastBaseline,
+          icon: (icon.top + icon.bottom) / 2 - (capTop + firstBaseline) / 2,
+        };
+      });
+      expect(Math.abs(gaps.above - gaps.below)).toBeLessThan(1);
+      expect(Math.abs(gaps.icon)).toBeLessThan(1);
+    }
+  });
+}
+
+test.describe("on a touch device", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("shows the icon at full strength at rest", async ({ page }) => {
+    await gotoPage(page, "copy-value");
+    const icon = page
+      .getByRole("button", { name: "Copy path: /tmp/example" })
+      .locator(".kit-copy-value__icon");
+    await expect(icon).toHaveCSS("opacity", "1");
+  });
 });
 
 test("accepts an accessible name override", async ({ page }) => {
