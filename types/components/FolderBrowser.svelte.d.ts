@@ -1,5 +1,6 @@
 import type { FolderBrowserEntry } from "./folder-browser.js";
 export type { FolderBrowserEntry };
+import type { Snippet } from "svelte";
 interface Props {
     /** The folder the list shows. The app sets it after each load. */
     path: string;
@@ -25,6 +26,13 @@ interface Props {
     /** Shown under the path field when Enter is pressed on blank text. */
     blankLabel?: string;
     hiddenLabel?: (count: number) => string;
+    /** Why the last read failed; replaces the list while set. */
+    error?: string;
+    /** Shows Retry beside the error. */
+    onretry?: () => void;
+    retryLabel?: string;
+    /** Replaces the default error message and Retry. Receives `error`. */
+    errorContent?: Snippet<[string]>;
     class?: string;
 }
 declare const FolderBrowser: import("svelte").Component<Props, {}, "text" | "showHidden">;
