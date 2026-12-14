@@ -78,6 +78,8 @@ declare function $$render<T>(): {
          * read and restore a scroll position of your own. */
         scroller?: HTMLElement;
         class?: string;
+        /** Use `class` so the visible table and its measuring copy share styles. */
+        style?: never;
     };
     exports: {
         refresh: () => void;

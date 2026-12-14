@@ -64,8 +64,10 @@ whose rows are options, not cells.
 | `scroller`          | `HTMLElement` (bindable, read only)       | —                          | The element that scrolls the rows: the table's own wrapper, or with `scroll="page"` the page's scroller. Bind it to read and restore a scroll position of your own                                                                                                            |
 | `class`             | `string`                                  | `""`                       | Applied to the scroll wrapper                                                                                                                                                                                                                                                 |
 
-Other attributes, such as `aria-label` (the table's name), `id`, `aria-busy`, and
-event handlers, go to the `<table>`.
+Use `class` for styling so the visible table and its measuring copy share
+the same styles. `VirtualTable` rejects the `style` prop and ignores it at
+runtime. Other attributes, such as `aria-label` (the table's name), `id`,
+`aria-busy`, and event handlers, go to the `<table>`.
 
 ## Keyboard grid
 

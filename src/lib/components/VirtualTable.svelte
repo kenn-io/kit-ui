@@ -94,6 +94,8 @@
      * read and restore a scroll position of your own. */
     scroller?: HTMLElement;
     class?: string;
+    /** Use `class` so the visible table and its measuring copy share styles. */
+    style?: never;
   }
 
   let {
@@ -120,6 +122,7 @@
     rowCount = undefined,
     scroller = $bindable(),
     class: className = "",
+    style: _style,
     ...rest
   }: Props = $props();
 
