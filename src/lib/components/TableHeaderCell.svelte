@@ -110,7 +110,10 @@
     sort !== undefined && column !== undefined ? sort.directionOf(column) : sortDirection,
   );
 
-  function onclick() {
+  function onclick(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    // Some browsers leave focus on the grid after a click. The next Space
+    // or arrow key belongs to the header.
+    if (tableGrid?.grid) event.currentTarget.focus({ preventScroll: true });
     if (sort !== undefined && column !== undefined) sort.toggle(column);
     else onsort?.();
   }

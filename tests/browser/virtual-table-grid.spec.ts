@@ -145,6 +145,10 @@ test("clicking a sortable header keeps header keys and returns to row navigation
   await page.keyboard.press("ArrowDown");
   await expect(readout(page)).toHaveAttribute("data-active", "0");
   const projectBtn = table.getByRole("button", { name: "Project" });
+  // Exercise browsers that don't focus a button on press, even in Chromium.
+  await projectBtn.evaluate((button) => {
+    button.addEventListener("mousedown", (event) => event.preventDefault(), { once: true });
+  });
   await projectBtn.click();
   await expect(projectBtn).toBeFocused();
   await expect(table.getByRole("columnheader", { name: "Project" })).toHaveAttribute(
@@ -590,6 +594,50 @@ test("header navigation supports unsortable columns and non-button controls", as
   await expect(checkbox).toBeFocused();
   await page.keyboard.press("Space");
   await expect(checkbox).toBeChecked();
+  await page.keyboard.press("ArrowDown");
+  await expect(table).toBeFocused();
+});
+
+test("header editors keep their native keys until Escape returns to the column", async ({
+  page,
+}) => {
+  const table = await focusGrid(page);
+  await table.locator("thead tr").evaluate((row) => {
+    row.insertAdjacentHTML(
+      "afterbegin",
+      `<th><input tabindex="-1" value="abc"></th>
+       <th><textarea tabindex="-1">abc</textarea></th>
+       <th><select tabindex="-1" size="2"><option selected>A</option><option>B</option></select></th>`,
+    );
+  });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  for (const field of [table.locator("thead input"), table.locator("thead textarea")]) {
+    const cell = field.locator("..");
+    await expect(cell).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.type("d");
+    await expect(field).toHaveValue("abd");
+    await page.keyboard.press("Home");
+    await page.keyboard.type("x");
+    await expect(field).toHaveValue("xabd");
+    await page.keyboard.press("ArrowDown");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cell).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+  }
+  const select = table.getByRole("listbox");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(select).toHaveValue("B");
+  await page.keyboard.press("Escape");
+  await expect(select).toHaveValue("B");
+  await page.keyboard.press("ArrowRight");
+  await expect(table.getByRole("button", { name: "ID" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(table).toBeFocused();
 });

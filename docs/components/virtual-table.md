@@ -88,6 +88,12 @@ the row stays under the pointer for the click; controls in the row keep their
 own pointer. Header sort buttons and resize handles leave the Tab order,
 since the arrow keys reach them.
 
+For a custom header with a text field, textarea, or select, arrow to the
+header cell and press Enter to focus the control, or click it directly.
+The control keeps its editing and selection keys. Escape returns focus to
+the header for navigation and resizing without changing the value. Set
+`tabindex="-1"` on the control to keep the grid a single Tab stop.
+
 ```svelte
 <VirtualTable
   bind:this={table}

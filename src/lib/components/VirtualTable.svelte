@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import { setContext, untrack } from "svelte";
   import type { HTMLTableAttributes, KeyboardEventHandler } from "svelte/elements";
+  import { isComposingKey } from "../utils/ime.js";
   import Table from "./Table.svelte";
   import {
     columnSizingContext,
@@ -667,10 +668,12 @@
   const INTERACTIVE =
     "a[href], button, input, select, textarea, label, summary, [contenteditable]:not([contenteditable='false']), [role='button'], [role='link'], [role='checkbox'], [role='menuitem'], [tabindex]:not([tabindex='-1'])";
 
-  // The focusable control inside a header cell (excluding its resize handle),
-  // or the cell itself when it has none.
+  // Focus buttons and checkboxes directly. Editors need the arrow keys, so
+  // navigate to their cell first and let Enter move focus inside.
   const HEADER_CONTROL =
     "a[href], button:not(.kit-split-resize-handle), input, select, textarea, [role='button'], [role='checkbox']";
+  const HEADER_EDITOR =
+    "input:not([type='checkbox'], [type='button'], [type='submit'], [type='reset']), textarea, select";
 
   // A row the app rendered without an id gets one while active, so
   // aria-activedescendant can name it. The mark tells those ids apart from the
@@ -875,7 +878,7 @@
 
   function headerTarget(cell: HTMLTableCellElement): HTMLElement {
     const control = cell.querySelector<HTMLElement>(HEADER_CONTROL);
-    if (control) return control;
+    if (control && !control.matches(HEADER_EDITOR)) return control;
     setAttribute(cell, "tabindex", "-1");
     return cell;
   }
@@ -889,9 +892,17 @@
   function headerKey(event: KeyboardEvent, table: HTMLTableElement, target: HTMLElement): void {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     const cell = target.closest("th");
+    if (!cell) return;
     const cells = headerCells();
-    const col = cell ? cells.indexOf(cell) : -1;
+    const col = cells.indexOf(cell);
     if (col < 0) return;
+    if (target.matches(HEADER_EDITOR)) {
+      if (event.key === "Escape" && !isComposingKey(event)) {
+        event.preventDefault();
+        focusHeader(cell);
+      }
+      return;
+    }
     const last = cells.length - 1;
     switch (event.key) {
       case "ArrowLeft":
@@ -899,11 +910,11 @@
         const step = event.key === "ArrowLeft" ? -1 : 1;
         if (event.shiftKey) {
           // Resize as the column's handle does from the keyboard.
-          if (cell!.querySelector(".kit-split-resize-handle")) {
-            sizingApi.resizeStart(cell!);
-            sizingApi.resize(cell!, step * 24);
-            sizingApi.resizeEnd(cell!);
-            cell!.scrollIntoView({ block: "nearest", inline: "nearest" });
+          if (cell.querySelector(".kit-split-resize-handle")) {
+            sizingApi.resizeStart(cell);
+            sizingApi.resize(cell, step * 24);
+            sizingApi.resizeEnd(cell);
+            cell.scrollIntoView({ block: "nearest", inline: "nearest" });
           }
         } else {
           focusHeader(cells[Math.min(last, Math.max(0, col + step))]);
@@ -928,8 +939,15 @@
         // The header is the first row.
         break;
       case "Enter":
-        if (!event.shiftKey || !cell!.querySelector(".kit-split-resize-handle")) return;
-        sizingApi.fit(cell!);
+        if (event.shiftKey) {
+          if (!cell.querySelector(".kit-split-resize-handle")) return;
+          sizingApi.fit(cell);
+        } else {
+          if (target !== cell) return;
+          const editor = cell.querySelector<HTMLElement>(HEADER_EDITOR);
+          if (!editor) return;
+          editor.focus({ preventScroll: true });
+        }
         break;
       default:
         return;
