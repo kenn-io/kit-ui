@@ -67,15 +67,20 @@ export function formatCount(value: number, locale?: string): string {
   return parts.map((part) => part.value).join("");
 }
 
-/** Formats a token count as a compact string (e.g. "850", "1.2k", "3.5M"). */
+/* Memoized at module scope like numberFormat; lazy so importing this module
+ * stays side-effect free. */
+let tokenCountFormat: Intl.NumberFormat | undefined;
+
+/** Formats a token count as a compact English string
+ * (e.g. "850", "1.2K", "3.5M", "4.2B", "1.5T"). */
 export function formatTokenCount(n: number): string {
-  if (n < 1000) return String(n);
-  if (n < 1_000_000) {
-    const k = Math.floor(n / 100) / 10;
-    return k % 1 === 0 ? `${Math.floor(k)}k` : `${k}k`;
-  }
-  const m = Math.floor(n / 100_000) / 10;
-  return m % 1 === 0 ? `${Math.floor(m)}M` : `${m}M`;
+  if (!Number.isFinite(n)) return DASH;
+  tokenCountFormat ??= new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+    useGrouping: true,
+  });
+  return tokenCountFormat.format(n === 0 ? 0 : n);
 }
 
 /** Formats a USD cost as a compact string

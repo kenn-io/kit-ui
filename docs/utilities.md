@@ -402,8 +402,10 @@ formatCount(18_000, "fr"); // "18,0 k" (locale-aware)
 formatCount(1_184, "zh-CN"); // "1,184" (no compact unit below 万)
 
 formatTokenCount(850); // "850"
-formatTokenCount(1_234); // "1.2k"
+formatTokenCount(1_234); // "1.2K"
 formatTokenCount(3_500_000); // "3.5M"
+formatTokenCount(4_200_000_000); // "4.2B"
+formatTokenCount(1_500_000_000_000); // "1.5T"
 
 formatCost(0.004); // "<$0.01"
 formatCost(12.339); // "$12.34"

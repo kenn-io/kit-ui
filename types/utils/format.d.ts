@@ -10,7 +10,8 @@ export declare function formatNumber(n: number): string;
  * show "1,184", while 12,000 becomes "1.2万".
  * `locale` defaults to the browser's; pass the app language to follow it. */
 export declare function formatCount(value: number, locale?: string): string;
-/** Formats a token count as a compact string (e.g. "850", "1.2k", "3.5M"). */
+/** Formats a token count as a compact English string
+ * (e.g. "850", "1.2K", "3.5M", "4.2B", "1.5T"). */
 export declare function formatTokenCount(n: number): string;
 /** Formats a USD cost as a compact string
  * (e.g. "<$0.01", "$0.42", "$12.34", "$123"). */
