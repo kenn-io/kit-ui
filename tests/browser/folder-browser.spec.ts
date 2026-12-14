@@ -71,6 +71,22 @@ test("Retry re-runs the failed request and focus stays in the list", async ({ pa
   await expect(region).toBeFocused();
 });
 
+test("clears the previous error when a new folder load starts", async ({ page }) => {
+  await page.clock.install();
+  const demo = page.getByTestId("folder-browser-demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  await demo.getByRole("button", { name: "flaky", exact: true }).click();
+  await expect(region.getByRole("alert")).toContainText("Could not read /home/demo/flaky");
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  await field.fill("/home/demo/slow");
+  await field.press("Enter");
+  expect(await region.getByRole("alert").count()).toBe(0);
+  expect(await region.getByRole("button", { name: "Retry" }).count()).toBe(0);
+  await page.clock.fastForward(1000);
+  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
+  await expect(demo.getByRole("button", { name: "delayed-child" })).toBeVisible();
+});
+
 test("an error without a retry handler shows no Retry", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const region = demo.getByRole("region", { name: "Folders" });

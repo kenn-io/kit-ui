@@ -66,6 +66,7 @@
 
   function browse(requested: string): void {
     lastRequest = requested;
+    error = "";
     const current = ++request;
     const editsAtRequest = edits;
     const target = normalize(requested);
@@ -88,7 +89,6 @@
     }
     const apply = () => {
       if (current !== request) return;
-      error = "";
       locked = false;
       offline = false;
       path = target;
