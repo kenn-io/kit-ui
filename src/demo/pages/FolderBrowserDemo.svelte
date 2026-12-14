@@ -144,7 +144,7 @@
       }
       bind:showHidden
       {error}
-      onretry={locked || offline ? undefined : () => browse(lastRequest)}
+      onretry={offline ? undefined : () => browse(lastRequest)}
       errorContent={locked ? lockedContent : undefined}
       onnavigate={browse}
     />

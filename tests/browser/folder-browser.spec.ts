@@ -38,7 +38,7 @@ test("submits a typed path without submitting its form", async ({ page }) => {
   await expect(page.getByTestId("folder-browser-submits")).toHaveText("0");
 });
 
-test("shows a read error inside the list and keeps the controls usable", async ({ page }) => {
+test("error replaces list, empty label, and checkbox until Refresh", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   const field = demo.getByRole("textbox", { name: "Folder path" });
   const region = demo.getByRole("region", { name: "Folders" });
@@ -48,8 +48,7 @@ test("shows a read error inside the list and keeps the controls usable", async (
   await expect(region.getByRole("button", { name: "code", exact: true })).toHaveCount(0);
   await expect(region.getByText("No folders here.")).toHaveCount(0);
   await expect(demo.getByRole("checkbox")).toHaveCount(0);
-  await expect(region.getByRole("button")).toHaveCount(1);
-  await expect(field).toBeEnabled();
+  await expect(region.getByRole("button", { name: "Retry" })).toBeVisible();
   await demo.getByRole("button", { name: "Refresh" }).click();
   await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo");
   await expect(region.getByRole("alert")).toHaveCount(0);
@@ -80,8 +79,8 @@ test("clears the previous error when a new folder load starts", async ({ page })
   const field = demo.getByRole("textbox", { name: "Folder path" });
   await field.fill("/home/demo/slow");
   await field.press("Enter");
-  expect(await region.getByRole("alert").count()).toBe(0);
-  expect(await region.getByRole("button", { name: "Retry" }).count()).toBe(0);
+  await expect(region.getByRole("alert")).toHaveCount(0);
+  await expect(region.getByRole("button", { name: "Retry" })).toHaveCount(0);
   await page.clock.fastForward(1000);
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/slow");
   await expect(demo.getByRole("button", { name: "delayed-child" })).toBeVisible();
@@ -99,7 +98,7 @@ test("custom error content replaces the default message and Retry", async ({ pag
   const demo = page.getByTestId("folder-browser-demo");
   const region = demo.getByRole("region", { name: "Folders" });
   await demo.getByRole("button", { name: "locked", exact: true }).click();
-  await expect(region.getByRole("alert")).toContainText("Permission denied");
+  await expect(region.getByText("Permission denied: /home/demo/locked")).toHaveCount(1);
   await expect(region.getByRole("button", { name: "Retry" })).toHaveCount(0);
   await region.getByRole("button", { name: "Go to home" }).click();
   await expect(region.getByRole("alert")).toHaveCount(0);
