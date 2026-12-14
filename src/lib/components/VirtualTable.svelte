@@ -881,7 +881,7 @@
 
   function headerTarget(cell: HTMLTableCellElement): HTMLElement {
     const control = cell.querySelector<HTMLElement>(HEADER_CONTROL);
-    if (control && !control.matches(HEADER_EDITOR)) return control;
+    if (control && !control.matches(":disabled") && !control.matches(HEADER_EDITOR)) return control;
     setAttribute(cell, "tabindex", "-1");
     return cell;
   }

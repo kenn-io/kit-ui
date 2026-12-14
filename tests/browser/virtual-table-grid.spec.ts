@@ -598,6 +598,25 @@ test("header navigation supports unsortable columns and non-button controls", as
   await expect(table).toBeFocused();
 });
 
+test("disabled header controls leave their columns reachable by arrow keys", async ({ page }) => {
+  const table = await focusGrid(page);
+  await table.locator("thead tr").evaluate((row) => {
+    row.insertAdjacentHTML(
+      "afterbegin",
+      `<th><button disabled>Action</button></th>
+       <th><input type="checkbox" disabled aria-label="Select all"></th>`,
+    );
+  });
+  const headers = table.getByRole("columnheader");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect(headers.nth(0)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(headers.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(table.getByRole("button", { name: "ID" })).toBeFocused();
+});
+
 test("header editors keep their native keys until Escape returns to the column", async ({
   page,
 }) => {
