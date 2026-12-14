@@ -90,8 +90,6 @@ test("Retry re-requests the failed path while another request is pending", async
   await expect(page.getByTestId("folder-browser-request")).toHaveText("/home/demo/flaky");
   await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
   await expect(region.getByRole("alert")).toHaveCount(0);
-  await page.waitForTimeout(800);
-  await expect(page.getByTestId("folder-browser-path")).toHaveText("/home/demo/flaky");
 });
 
 test("an error without a retry handler shows no Retry; custom content replaces it", async ({

@@ -26,16 +26,12 @@ interface Props {
     /** Shown under the path field when Enter is pressed on blank text. */
     blankLabel?: string;
     hiddenLabel?: (count: number) => string;
-    /** Why the last read failed. The app sets it when a read fails and clears
-     * it on success. While set, it replaces the folder list and `emptyLabel`
-     * inside the list frame; the path field, Up, and Refresh stay usable. */
+    /** Why the last read failed; replaces the list while set. */
     error?: string;
-    /** Shows Retry beside the error. The app re-runs whichever request it
-     * chooses, not necessarily `path`. */
+    /** Shows Retry beside the error. */
     onretry?: () => void;
     retryLabel?: string;
-    /** Replaces the default error message and Retry, for apps with their own
-     * recovery controls. Receives `error`. */
+    /** Replaces the default error message and Retry. Receives `error`. */
     errorContent?: Snippet<[string]>;
     class?: string;
 }
