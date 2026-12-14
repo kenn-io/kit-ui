@@ -284,6 +284,34 @@ fades are drawn by `theme.css` and paint in `--kit-scroll-fade-color`, which
 defaults to `--bg-popover`; set it when the list sits on another surface.
 `--kit-scroll-fade-size` (default `32px`) sets how tall each fade is.
 
+For an app's own code output, scroll a wrapper and keep the vertical space
+outside it, so it rests on a whole line and only hidden code fades:
+
+```svelte
+<div class="output" {@attach scrollFade}>
+  <pre>{text}</pre>
+</div>
+
+<style>
+  .output {
+    overflow: auto;
+    font-size: var(--font-size-sm);
+    line-height: 1.55;
+    max-height: round(down, 16rem, 1lh);
+    margin-block: var(--space-5);
+    --kit-scroll-fade-color: var(--bg-inset);
+    --kit-scroll-fade-size: 1lh;
+  }
+
+  .output pre {
+    margin: 0;
+    padding: 0 var(--space-6);
+    font-size: inherit;
+    line-height: inherit;
+  }
+</style>
+```
+
 ## Overlay wiring
 
 ```svelte

@@ -12,7 +12,11 @@ interface Props {
     wrapToggle?: boolean;
     /** Hide the copy button. */
     copyable?: boolean;
-    /** Cap the body height (scrolls beyond), e.g. "320px". */
+    /**
+     * Cap the height of the code (scrolls beyond), e.g. "320px" or "6lh". The
+     * cap excludes the block's top and bottom padding and rounds down to whole
+     * lines; the bottom edge fades while more lies below.
+     */
     maxHeight?: string;
     copyLabel?: string;
     /** Copy button label and tooltip once the code is copied. */

@@ -35,8 +35,18 @@ export const scrollFade: Attachment<HTMLElement> = (node) => {
   // layout, so they measure right away.
   node.addEventListener("scroll", update, { passive: true });
   const resizes = new ResizeObserver(update);
-  resizes.observe(node);
-  const mutations = new MutationObserver(schedule);
+  // Content can rewrap (a font loads, line wrap toggles) while the scroller
+  // keeps its size, so watch the children too.
+  function observeSizes(): void {
+    resizes.disconnect();
+    resizes.observe(node);
+    for (const child of node.children) resizes.observe(child);
+  }
+  observeSizes();
+  const mutations = new MutationObserver(() => {
+    observeSizes();
+    schedule();
+  });
   mutations.observe(node, { childList: true, subtree: true, characterData: true });
 
   return () => {

@@ -2,6 +2,7 @@
   import WrapTextIcon from "@lucide/svelte/icons/wrap-text";
   import { applyShikiStyles, escapeHtml, highlightCode } from "../utils/markdown.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { scrollFade } from "../utils/scroll-fade.js";
   import CopyButton from "./CopyButton.svelte";
   import IconButton from "./IconButton.svelte";
 
@@ -19,7 +20,11 @@
     wrapToggle?: boolean;
     /** Hide the copy button. */
     copyable?: boolean;
-    /** Cap the body height (scrolls beyond), e.g. "320px". */
+    /**
+     * Cap the height of the code (scrolls beyond), e.g. "320px" or "6lh". The
+     * cap excludes the block's top and bottom padding and rounds down to whole
+     * lines; the bottom edge fades while more lies below.
+     */
     maxHeight?: string;
     copyLabel?: string;
     /** Copy button label and tooltip once the code is copied. */
@@ -117,8 +122,10 @@
   <div
     bind:this={body}
     class="kit-code-block__body"
-    style:max-height={maxHeight}
+    class:kit-code-block__body--capped={!!maxHeight}
+    style:--kit-code-block-max-height={maxHeight}
     {@attach overlayScrollbars({ axis: "both", host: rootEl })}
+    {@attach maxHeight ? scrollFade : undefined}
   >
     {@html highlighted ?? plainHtml}
   </div>
@@ -157,8 +164,11 @@
     flex-shrink: 0;
   }
 
+  /* The type sits on the scroller so that 1lh is one line of code. */
   .kit-code-block__body {
     overflow: auto;
+    font-size: var(--font-size-sm);
+    line-height: 1.55;
   }
 
   .kit-code-block__body :global(pre) {
@@ -166,9 +176,27 @@
     padding: var(--space-5) var(--space-6);
     background: transparent;
     font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    line-height: 1.55;
+    font-size: inherit;
+    line-height: inherit;
     color: var(--text-primary);
+  }
+
+  /* The vertical padding sits outside a capped scroller, so it shows whole
+   * lines and everything it scrolls is code. */
+  .kit-code-block__body--capped {
+    max-height: round(down, var(--kit-code-block-max-height), 1lh);
+    margin-block: var(--space-5);
+    --kit-scroll-fade-color: var(--bg-inset);
+    --kit-scroll-fade-size: 1lh;
+  }
+
+  .kit-code-block__body--capped :global(pre) {
+    padding-block: 0;
+  }
+
+  /* Keep the sideways scrollbar in the bottom padding, off the last line. */
+  .kit-code-block__body--capped ~ :global(.kit-scrollbar--x) {
+    margin-top: var(--space-5);
   }
 
   .kit-code-block__body :global(code) {

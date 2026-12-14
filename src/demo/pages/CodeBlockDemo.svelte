@@ -23,7 +23,14 @@ bun run check    # svelte-check — must stay at 0 errors / 0 warnings`;
 
   const plainSample = `2026-07-01T19:28:42Z INFO  server listening on :8080
 2026-07-01T19:28:43Z DEBUG connected to database
-2026-07-01T19:28:44Z WARN  cache miss rate above 20%`;
+2026-07-01T19:28:44Z WARN  cache miss rate above 20%
+2026-07-01T19:28:45Z INFO  cache warmed in 840ms
+2026-07-01T19:28:46Z DEBUG worker pool resized to 8
+2026-07-01T19:28:47Z WARN  retrying upload (attempt 2)
+2026-07-01T19:28:48Z ERROR upload failed: "bug"
+2026-07-01T19:28:49Z INFO  upload queued for retry
+2026-07-01T19:28:50Z DEBUG flushed 128 events
+2026-07-01T19:28:51Z INFO  health check passed`;
 </script>
 
 <DemoSection
@@ -52,10 +59,10 @@ bun run check    # svelte-check — must stay at 0 errors / 0 warnings`;
 
 <DemoSection
   title="Plain / unknown language"
-  description="No language (or an unknown one) renders escaped plain text — same chrome, no highlight pass. maxHeight caps the body with a scroll."
-  code={`<CodeBlock code={log} maxHeight="120px" wrapToggle={false} />`}
+  description="No language (or an unknown one) renders escaped plain text — same chrome, no highlight pass. maxHeight caps the code with a scroll, ending on a whole line with a fade while more lies below."
+  code={`<CodeBlock code={log} maxHeight="6lh" wrapToggle={false} />`}
 >
-  <CodeBlock code={plainSample} maxHeight="120px" wrapToggle={false} />
+  <CodeBlock code={plainSample} maxHeight="6lh" wrapToggle={false} />
 </DemoSection>
 
 <DemoSection
