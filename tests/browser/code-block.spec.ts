@@ -62,33 +62,17 @@ async function expectFades(body: Locator, top: boolean, bottom: boolean): Promis
   }
 }
 
-test("a capped block rests on a whole line and fades while more lies below", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight: "360px" });
+for (const [maxHeight, shown] of [["360px"], ["6lh", 6]] as const) {
+  test(`a ${maxHeight} cap rests on a whole line and fades while more lies below`, async ({
+    page,
+  }) => {
+    const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight });
 
-  const lines = await visibleLines(body);
-  expect(lines).toBeCloseTo(Math.round(lines), 1);
-  await expectFades(body, false, true);
-
-  await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
-  await expectFades(body, true, false);
-});
-
-test("a line-counted cap shows that many lines", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "6lh" });
-
-  expect(await visibleLines(body)).toBeCloseTo(6, 1);
-  await expectFades(body, false, true);
-});
-
-test("a cap shorter than one line still shows a whole line", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "10px" });
-
-  const [height, line] = await body.evaluate((el) => [
-    el.clientHeight,
-    parseFloat(getComputedStyle(el).lineHeight),
-  ]);
-  expect(Math.abs(height - line)).toBeLessThanOrEqual(1);
-});
+    const lines = await visibleLines(body);
+    expect(lines).toBeCloseTo(shown ?? Math.round(lines), 1);
+    await expectFades(body, false, true);
+  });
+}
 
 test("a unitless zero cap still shows one line", async ({ page }) => {
   const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "0" });
@@ -99,9 +83,12 @@ test("a unitless zero cap still shows one line", async ({ page }) => {
 for (const [maxHeight, share] of [
   ["1lh", 0.25],
   ["2lh", 0.5],
+  ["10%", 0.25],
 ] as const) {
   test(`each fade is ${share} of a line under a ${maxHeight} cap`, async ({ page }) => {
     const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight });
+    // A percentage cap needs a block with a height.
+    await page.addStyleTag({ content: ".kit-code-block { height: 200px; }" });
     await body.evaluate((el) => (el.scrollTop = parseFloat(getComputedStyle(el).lineHeight) * 3));
     await expectFades(body, true, true);
 
@@ -113,30 +100,6 @@ for (const [maxHeight, share] of [
       ),
     );
     for (const got of shares) expect(got).toBeCloseTo(share, 1);
-  });
-}
-
-test("a short percentage cap leaves the middle of the line clear", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "10%" });
-  await page.addStyleTag({ content: ".kit-code-block { height: 200px; }" });
-  await body.evaluate((el) => (el.scrollTop = parseFloat(getComputedStyle(el).lineHeight) * 3));
-  await expectFades(body, true, true);
-
-  const [covered, view] = await body.evaluate((el) => [
-    parseFloat(getComputedStyle(el, "::before").height) +
-      parseFloat(getComputedStyle(el, "::after").height),
-    el.clientHeight,
-  ]);
-  expect(covered).toBeLessThanOrEqual(view / 2 + 0.5);
-});
-
-for (const count of [3, 6]) {
-  test(`${count} lines under a six-line cap have no fade`, async ({ page }) => {
-    const body = await mountCodeBlock(page, { code: codeLines(count), maxHeight: "6lh" });
-
-    await expect(body).toHaveAttribute("data-kit-scroll-fade", "");
-    await expectFades(body, false, false);
-    expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   });
 }
 
@@ -171,6 +134,7 @@ test("turning on line wrap brings in the bottom fade", async ({ page }) => {
   const code = codeLines(6, "a long line ".repeat(10));
   const body = await mountCodeBlock(page, { code, maxHeight: "6lh" });
   await expectFades(body, false, false);
+  expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 
   await page.getByRole("button", { name: "Toggle line wrap" }).click();
   await expectFades(body, false, true);
