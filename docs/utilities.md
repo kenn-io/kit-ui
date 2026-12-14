@@ -297,7 +297,7 @@ outside it, so it rests on a whole line and only hidden code fades:
     overflow: auto;
     font-size: var(--font-size-sm);
     line-height: 1.55;
-    max-height: max(1lh, round(down, 16rem, 1lh));
+    max-height: round(down, 16rem, 1lh);
     margin-block: var(--space-5);
     --kit-scroll-fade-color: var(--bg-inset);
     --kit-scroll-fade-size: 1lh;

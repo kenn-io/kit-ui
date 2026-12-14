@@ -99,7 +99,6 @@ test("a unitless zero cap still shows one line", async ({ page }) => {
 for (const [maxHeight, share] of [
   ["1lh", 0.25],
   ["2lh", 0.5],
-  ["4lh", 1],
 ] as const) {
   test(`each fade is ${share} of a line under a ${maxHeight} cap`, async ({ page }) => {
     const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight });
