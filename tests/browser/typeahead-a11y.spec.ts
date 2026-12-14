@@ -102,3 +102,36 @@ for (const dark of [false, true]) {
     });
   });
 }
+
+test("the trigger and the search input both read the picker's description", async ({ page }) => {
+  await gotoPage(page, "typeahead");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Typeahead }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/Typeahead.svelte"),
+    ]);
+    document.body.replaceChildren();
+    const target = document.createElement("div");
+    const error = document.createElement("span");
+    error.id = "picker-error";
+    error.textContent = "Could not save the team.";
+    document.body.append(target, error);
+    mount(Typeahead, {
+      target,
+      props: {
+        options: [{ name: "a", label: "Alpha" }],
+        value: "",
+        fallbackLabel: "Anyone",
+        placeholder: "Find a person…",
+        ariaDescribedby: "picker-error",
+        onselect: () => {},
+      },
+    });
+  });
+  const trigger = page.getByRole("button", { name: "Find a person…" });
+  await expect(trigger).toHaveAccessibleDescription("Could not save the team.");
+  await trigger.click();
+  await expect(page.getByRole("combobox", { name: "Find a person…" })).toHaveAccessibleDescription(
+    "Could not save the team.",
+  );
+});
