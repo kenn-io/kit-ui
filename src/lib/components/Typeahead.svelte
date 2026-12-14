@@ -70,6 +70,11 @@
     /** Native attributes for the open search input. Typeahead-owned behavior
      * and ARIA attributes take precedence. */
     inputAttributes?: TypeaheadInputAttributes;
+    /** Id of the element that describes the picker, such as its error. The
+     * closed trigger and the open search input both name it, so the
+     * description is read whichever one has focus. A custom `trigger` sets
+     * its own. */
+    ariaDescribedby?: string;
     title?: string;
     emptyLabel?: string;
     disabled?: boolean;
@@ -128,6 +133,7 @@
     fallbackLabel,
     placeholder,
     inputAttributes = {},
+    ariaDescribedby = undefined,
     title,
     emptyLabel = "No matches",
     disabled = false,
@@ -884,6 +890,7 @@
     aria-haspopup={grouped ? "tree" : "listbox"}
     aria-autocomplete="list"
     aria-activedescendant={listShown ? `${listId}-row-${activeIndex}` : undefined}
+    aria-describedby={ariaDescribedby ?? inputAttributes["aria-describedby"]}
     autocomplete="off"
     data-1p-ignore="true"
     data-bwignore="true"
@@ -914,6 +921,7 @@
       {title}
       {disabled}
       aria-label={triggerName}
+      aria-describedby={ariaDescribedby}
     >
       <span class="kit-typeahead__value">
         <span

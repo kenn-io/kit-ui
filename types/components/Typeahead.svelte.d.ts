@@ -20,6 +20,11 @@ interface Props {
     /** Native attributes for the open search input. Typeahead-owned behavior
      * and ARIA attributes take precedence. */
     inputAttributes?: TypeaheadInputAttributes;
+    /** Id of the element that describes the picker, such as its error. The
+     * closed trigger and the open search input both name it, so the
+     * description is read whichever one has focus. A custom `trigger` sets
+     * its own. */
+    ariaDescribedby?: string;
     title?: string;
     emptyLabel?: string;
     disabled?: boolean;
