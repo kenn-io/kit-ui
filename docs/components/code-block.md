@@ -33,7 +33,7 @@ the client. The pure planner/validator exports are environment-agnostic.
 | `wrap`                                    | `boolean` (bindable) | `false`          | Soft-wrap long lines                                                     |
 | `wrapToggle`                              | `boolean`            | `true`           | Show the header wrap button                                              |
 | `copyable`                                | `boolean`            | `true`           | Show the CopyButton                                                      |
-| `maxHeight`                               | `string`             | —                | Cap the code height (scrolls beyond); whole lines only                   |
+| `maxHeight`                               | `string`             | —                | Cap the body height (scrolls beyond)                                     |
 | `copyLabel` / `copiedLabel` / `wrapLabel` | `string`             | English defaults | i18n; `copiedLabel` is the copy button's label and tooltip after copying |
 | `class`                                   | `string`             | `""`             |                                                                          |
 
@@ -43,10 +43,8 @@ over-budget content, >100 KB). The surface uses kit-ui tokens
 (`--bg-inset`, `--border-muted`, `--font-mono`); shiki contributes token
 colors only.
 
-`maxHeight` takes any CSS length, such as `360px`, `70vh`, or `6lh` (six
-lines). It counts the code only, not the block's top and bottom padding,
-and rounds down to whole lines. The bottom edge fades while more lies
-below, and the top edge once scrolled.
+With `maxHeight`, the bottom edge fades while more lies below, and the top
+edge once scrolled.
 
 ### Dual-theme highlighting
 

@@ -19,13 +19,7 @@ test("the copy button announces the localized copied label", async ({ page, cont
 // Mounts one CodeBlock and returns its scrolling body.
 async function mountCodeBlock(
   page: Page,
-  props: {
-    code: string;
-    maxHeight?: string;
-    wrap?: boolean;
-    copyable?: boolean;
-    wrapToggle?: boolean;
-  },
+  props: { code: string; maxHeight?: string; wrap?: boolean },
   dir: "ltr" | "rtl" = "ltr",
 ): Promise<Locator> {
   await gotoPage(page, "code-block");
@@ -49,82 +43,53 @@ function codeLines(count: number, text = "line"): string {
   return Array.from({ length: count }, (_, i) => `${text} ${i + 1}`).join("\n");
 }
 
-function visibleLines(body: Locator): Promise<number> {
-  return body.evaluate(
-    (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
-  );
-}
-
 async function expectFades(body: Locator, top: boolean, bottom: boolean): Promise<void> {
-  for (const [edge, on] of [
-    ["top", top],
-    ["bottom", bottom],
+  for (const [edge, pseudo, on] of [
+    ["top", "::before", top],
+    ["bottom", "::after", bottom],
   ] as const) {
     await expect
       .poll(() =>
-        body.evaluate((el, name) => el.hasAttribute(name), `data-kit-scroll-fade-${edge}`),
+        body.evaluate(
+          (el, [name, pseudo]) => [el.hasAttribute(name), getComputedStyle(el, pseudo).opacity],
+          [`data-kit-scroll-fade-${edge}`, pseudo] as const,
+        ),
       )
-      .toBe(on);
+      .toEqual([on, on ? "1" : "0"]);
   }
 }
 
-for (const [maxHeight, shown] of [["360px"], ["6lh", 6]] as const) {
-  test(`a ${maxHeight} cap rests on a whole line`, async ({ page }) => {
-    const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight });
-
-    const lines = await visibleLines(body);
-    expect(lines).toBeCloseTo(shown ?? Math.round(lines), 1);
-  });
-}
-
-test("a unitless 0 cap still shows one line", async ({ page }) => {
-  const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight: "0" });
-
-  expect(await visibleLines(body)).toBeCloseTo(1, 1);
-});
-
-test("a 100% cap ends inside a fixed-height block without a header", async ({ page }) => {
-  const body = await mountCodeBlock(page, {
-    code: codeLines(40),
-    maxHeight: "100%",
-    copyable: false,
-    wrapToggle: false,
-  });
-  await page.addStyleTag({ content: ".kit-code-block { height: 190px; }" });
+test("a capped block runs code to its bottom border and fades it until the end", async ({
+  page,
+}) => {
+  const body = await mountCodeBlock(page, { code: codeLines(40), maxHeight: "120px" });
+  await expectFades(body, false, true);
 
   const block = (await page.locator(".kit-code-block").boundingBox())!;
   const box = (await body.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(block.y + block.height);
+  // Only the block's 1px border sits below the scrolling code.
+  expect(block.y + block.height - (box.y + box.height)).toBeCloseTo(1, 0);
+  const fade = await body.evaluate((el) => {
+    const style = getComputedStyle(el, "::after");
+    return { height: style.height, bottom: style.bottom };
+  });
+  expect(fade).toEqual({ height: "32px", bottom: "0px" });
+
+  await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expectFades(body, true, false);
 });
 
-for (const [maxHeight, share] of [
-  ["2lh", 0.5],
-  ["10%", 0.25],
-] as const) {
-  test(`each fade is ${share} of a line under a ${maxHeight} cap`, async ({ page }) => {
-    const body = await mountCodeBlock(page, { code: codeLines(12), maxHeight });
-    // A percentage cap needs a block with a height.
-    await page.addStyleTag({ content: ".kit-code-block { height: 200px; }" });
-    await body.evaluate((el) => (el.scrollTop = parseFloat(getComputedStyle(el).lineHeight) * 3));
-    await expectFades(body, true, true);
+test("a capped block whose code fits has no fade", async ({ page }) => {
+  const body = await mountCodeBlock(page, { code: codeLines(2), maxHeight: "120px" });
 
-    const shares = await body.evaluate((el) =>
-      ["::before", "::after"].map(
-        (edge) =>
-          parseFloat(getComputedStyle(el, edge).height) /
-          parseFloat(getComputedStyle(el).lineHeight),
-      ),
-    );
-    for (const got of shares) expect(got).toBeCloseTo(share, 1);
-  });
-}
+  await expect(body).toHaveAttribute("data-kit-scroll-fade", "");
+  await expectFades(body, false, false);
+});
 
 for (const dir of ["ltr", "rtl"] as const) {
-  test(`scrolled sideways, the fade spans the block and the scrollbar sits under the code (${dir})`, async ({
-    page,
-  }) => {
+  test(`scrolled sideways, the fade spans the block (${dir})`, async ({ page }) => {
     const code = codeLines(12, "a long line ".repeat(20));
-    const body = await mountCodeBlock(page, { code, maxHeight: "6lh" }, dir);
+    const body = await mountCodeBlock(page, { code, maxHeight: "120px" }, dir);
     await expectFades(body, false, true);
     await body.evaluate((el, dir) => (el.scrollLeft = dir === "rtl" ? -300 : 300), dir);
 
@@ -135,24 +100,17 @@ for (const dir of ["ltr", "rtl"] as const) {
     const hits = await body.evaluate((el) => {
       const box = el.getBoundingClientRect();
       return [box.left + 2, box.right - 2].map(
-        (x) => document.elementFromPoint(x, box.bottom - 9) === el,
+        (x) => document.elementFromPoint(x, box.bottom - 2) === el,
       );
     });
     expect(hits).toEqual([true, true]);
-
-    // The sideways scrollbar sits under the last line, not over it.
-    await body.hover();
-    const track = (await page.locator(".kit-scrollbar--x").boundingBox())!;
-    const box = (await body.boundingBox())!;
-    expect(track.y).toBeGreaterThanOrEqual(box.y + box.height - 0.5);
   });
 }
 
 test("turning on line wrap brings in the bottom fade", async ({ page }) => {
-  const code = codeLines(6, "a long line ".repeat(10));
-  const body = await mountCodeBlock(page, { code, maxHeight: "6lh" });
+  const code = codeLines(5, "a long line ".repeat(10));
+  const body = await mountCodeBlock(page, { code, maxHeight: "120px" });
   await expectFades(body, false, false);
-  expect(await body.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 
   await page.getByRole("button", { name: "Toggle line wrap" }).click();
   await expectFades(body, false, true);
@@ -160,8 +118,8 @@ test("turning on line wrap brings in the bottom fade", async ({ page }) => {
 
 test("a wider code font brings in the bottom fade", async ({ page }) => {
   const body = await mountCodeBlock(page, {
-    code: codeLines(6, "x".repeat(36)),
-    maxHeight: "6lh",
+    code: codeLines(5, "x".repeat(36)),
+    maxHeight: "120px",
     wrap: true,
   });
   await expectFades(body, false, false);
@@ -171,11 +129,8 @@ test("a wider code font brings in the bottom fade", async ({ page }) => {
   await expectFades(body, false, true);
 });
 
-test("an uncapped block has no fade and keeps its padding", async ({ page }) => {
+test("an uncapped block has no fade", async ({ page }) => {
   const body = await mountCodeBlock(page, { code: codeLines(40) });
 
   await expect(body).not.toHaveAttribute("data-kit-scroll-fade", "");
-  const pre = body.locator("pre");
-  await expect(pre).toHaveCSS("padding-top", "12px");
-  await expect(pre).toHaveCSS("padding-bottom", "12px");
 });

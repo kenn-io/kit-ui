@@ -59,10 +59,10 @@ bun run check    # svelte-check — must stay at 0 errors / 0 warnings`;
 
 <DemoSection
   title="Plain / unknown language"
-  description="No language (or an unknown one) renders escaped plain text — same chrome, no highlight pass. maxHeight caps the code with a scroll, ending on a whole line with a fade while more lies below."
-  code={`<CodeBlock code={log} maxHeight="6lh" wrapToggle={false} />`}
+  description="No language (or an unknown one) renders escaped plain text — same chrome, no highlight pass. maxHeight caps the body with a scroll and fades the bottom edge while more lies below."
+  code={`<CodeBlock code={log} maxHeight="120px" wrapToggle={false} />`}
 >
-  <CodeBlock code={plainSample} maxHeight="6lh" wrapToggle={false} />
+  <CodeBlock code={plainSample} maxHeight="120px" wrapToggle={false} />
 </DemoSection>
 
 <DemoSection

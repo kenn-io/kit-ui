@@ -21,9 +21,8 @@
     /** Hide the copy button. */
     copyable?: boolean;
     /**
-     * Cap the height of the code (scrolls beyond), e.g. "320px" or "6lh". The
-     * cap excludes the block's top and bottom padding and rounds down to whole
-     * lines; the bottom edge fades while more lies below.
+     * Cap the body height (scrolls beyond), e.g. "320px". The bottom edge fades
+     * while more lies below, and the top edge once scrolled.
      */
     maxHeight?: string;
     copyLabel?: string;
@@ -85,8 +84,6 @@
 
   const label = $derived(title ?? language);
   const showHeader = $derived(label !== undefined || copyable || wrapToggle);
-  // round() rejects a unitless 0, which would drop the cap.
-  const cap = $derived(Number(maxHeight) === 0 ? "0px" : maxHeight);
 </script>
 
 <div
@@ -124,8 +121,7 @@
   <div
     bind:this={body}
     class="kit-code-block__body"
-    class:kit-code-block__body--capped={!!maxHeight}
-    style:--kit-code-block-max-height={cap}
+    style:max-height={maxHeight}
     {@attach overlayScrollbars({ axis: "both", host: rootEl })}
     {@attach maxHeight ? scrollFade : undefined}
   >
@@ -134,11 +130,7 @@
 </div>
 
 <style>
-  /* A column, so a percentage-capped body shrinks to fit a fixed-height block
-   * instead of losing its last line to the body's margins. */
   .kit-code-block {
-    display: flex;
-    flex-direction: column;
     background: var(--bg-inset);
     border: var(--border-width) solid var(--border-muted);
     border-radius: var(--radius-md);
@@ -170,11 +162,9 @@
     flex-shrink: 0;
   }
 
-  /* The type sits on the scroller so that 1lh is one line of code. */
   .kit-code-block__body {
     overflow: auto;
-    font-size: var(--font-size-sm);
-    line-height: 1.55;
+    --kit-scroll-fade-color: var(--bg-inset);
   }
 
   .kit-code-block__body :global(pre) {
@@ -182,29 +172,9 @@
     padding: var(--space-5) var(--space-6);
     background: transparent;
     font-family: var(--font-mono);
-    font-size: inherit;
-    line-height: inherit;
+    font-size: var(--font-size-sm);
+    line-height: 1.55;
     color: var(--text-primary);
-  }
-
-  /* The vertical padding sits outside a capped scroller, so it shows whole
-   * lines and everything it scrolls is code. */
-  .kit-code-block__body--capped {
-    --kit-code-block-lines: max(1lh, round(down, var(--kit-code-block-max-height), 1lh));
-    max-height: var(--kit-code-block-lines);
-    margin-block: var(--space-5);
-    --kit-scroll-fade-color: var(--bg-inset);
-    /* Under four lines the fades shrink, so they never cover the middle. */
-    --kit-scroll-fade-size: min(1lh, var(--kit-code-block-lines) / 4);
-  }
-
-  .kit-code-block__body--capped :global(pre) {
-    padding-block: 0;
-  }
-
-  /* Keep the sideways scrollbar in the bottom padding, off the last line. */
-  .kit-code-block__body--capped ~ :global(.kit-scrollbar--x) {
-    margin-top: var(--space-5);
   }
 
   .kit-code-block__body :global(code) {
