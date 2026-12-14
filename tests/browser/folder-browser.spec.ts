@@ -179,6 +179,20 @@ test("starts the new folder list at the top", async ({ page }) => {
   await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(0);
 });
 
+test("starts a long error at the top of a scrolled list", async ({ page }) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  const field = demo.getByRole("textbox", { name: "Folder path" });
+  const region = demo.getByRole("region", { name: "Folders" });
+  await region.locator("..").evaluate((el) => ((el as HTMLElement).style.height = "60px"));
+  await region.evaluate((el) => (el.scrollTop = 30));
+  expect(await region.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await field.fill(`/missing/${"long ".repeat(60)}`);
+  await field.press("Enter");
+  await expect(region.getByRole("alert")).toContainText("No such folder");
+  expect(await region.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
 test("Up returns focus to the path at the root", async ({ page }) => {
   const demo = page.getByTestId("folder-browser-demo");
   await demo.getByRole("button", { name: "code", exact: true }).click();

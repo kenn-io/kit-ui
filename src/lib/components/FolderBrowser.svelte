@@ -90,9 +90,10 @@
   const blankId = `kit-folder-browser-blank-${uid}`;
   const showBlank = $derived(blankAttempt && !text.trim());
 
-  // A newly opened folder's list starts at its top.
+  // A newly opened folder's list, or a new error, starts at its top.
   $effect(() => {
     void path;
+    void error;
     if (viewport) viewport.scrollTop = 0;
   });
 
