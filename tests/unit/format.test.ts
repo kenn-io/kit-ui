@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatCount, formatInitials } from "../../src/lib/utils/format.ts";
+import { formatCount, formatInitials, formatTokenCount } from "../../src/lib/utils/format.ts";
 
 describe("formatCount", () => {
   test("plain below 1,000", () => {
@@ -30,6 +30,41 @@ describe("formatCount", () => {
     expect(formatCount(18_000, "de")).toBe("18.000");
     expect(formatCount(12_000, "zh-CN")).toBe("1.2万");
     expect(formatCount(1_500_000, "de")).toBe("1,5\u00a0Mio.");
+  });
+});
+
+describe("formatTokenCount", () => {
+  test("plain below 1,000 and normalizes negative zero", () => {
+    expect(formatTokenCount(0)).toBe("0");
+    expect(formatTokenCount(-0)).toBe("0");
+    expect(formatTokenCount(850)).toBe("850");
+    expect(formatTokenCount(999)).toBe("999");
+  });
+
+  test("scales through K, M, B, and T without trailing .0", () => {
+    expect(formatTokenCount(1_000)).toBe("1K");
+    expect(formatTokenCount(1_234)).toBe("1.2K");
+    expect(formatTokenCount(3_000_000)).toBe("3M");
+    expect(formatTokenCount(3_500_000)).toBe("3.5M");
+    expect(formatTokenCount(4_200_000_000)).toBe("4.2B");
+    expect(formatTokenCount(12_340_000_000)).toBe("12.3B");
+    expect(formatTokenCount(1_500_000_000_000)).toBe("1.5T");
+    expect(formatTokenCount(9_007_199_254_740_991)).toBe("9,007.2T");
+  });
+
+  test("promotes across unit boundaries on rounding", () => {
+    expect(formatTokenCount(999_949)).toBe("999.9K");
+    expect(formatTokenCount(999_950)).toBe("1M");
+    expect(formatTokenCount(999_950_000)).toBe("1B");
+    expect(formatTokenCount(999_950_000_000)).toBe("1T");
+  });
+
+  test("handles negatives and non-finite inputs", () => {
+    expect(formatTokenCount(-2_500)).toBe("-2.5K");
+    expect(formatTokenCount(-12_340_000_000)).toBe("-12.3B");
+    expect(formatTokenCount(Number.NaN)).toBe("—");
+    expect(formatTokenCount(Number.POSITIVE_INFINITY)).toBe("—");
+    expect(formatTokenCount(Number.NEGATIVE_INFINITY)).toBe("—");
   });
 });
 
