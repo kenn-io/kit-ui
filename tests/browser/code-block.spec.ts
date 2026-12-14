@@ -110,6 +110,7 @@ for (const dir of ["ltr", "rtl"] as const) {
 test("turning on line wrap brings in the bottom fade", async ({ page }) => {
   const code = codeLines(5, "a long line ".repeat(10));
   const body = await mountCodeBlock(page, { code, maxHeight: "120px" });
+  await page.addStyleTag({ content: ".kit-code-block__body { height: 120px; }" });
   await expectFades(body, false, false);
 
   await page.getByRole("button", { name: "Toggle line wrap" }).click();
@@ -122,6 +123,7 @@ test("a wider code font brings in the bottom fade", async ({ page }) => {
     maxHeight: "120px",
     wrap: true,
   });
+  await page.addStyleTag({ content: ".kit-code-block__body { height: 120px; }" });
   await expectFades(body, false, false);
 
   // Stands in for a font swap: the code rewraps while the scroller keeps its size.
