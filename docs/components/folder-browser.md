@@ -1,6 +1,6 @@
 # FolderBrowser
 
-Browse folders inside an app's dialog. The app loads folders, owns the current path and editable text, and displays any loading errors beside the browser.
+Browse folders inside an app's dialog. The app loads folders, owns the current path and editable text, and passes load errors back so the browser shows them in its list, with an optional Retry.
 
 ```svelte
 <script lang="ts">
@@ -11,10 +11,12 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
   let parent = $state<string | undefined>();
   let folders = $state<FolderBrowserEntry[]>([]);
   let error = $state("");
+  let lastTarget = path;
   let request = 0;
   let edits = 0;
 
   async function browse(next: string) {
+    lastTarget = next;
     const currentRequest = ++request;
     const editsAtRequest = edits;
     try {
@@ -42,9 +44,10 @@ Browse folders inside an app's dialog. The app loads folders, owns the current p
       edits++;
     }
   }
+  {error}
+  onretry={() => browse(lastTarget)}
   onnavigate={browse}
 />
-{#if error}<p role="alert">{error}</p>{/if}
 ```
 
 Set `path` to the folder whose contents are shown after a load. Refresh requests that path even if the field has been edited. The app sets `text` after a successful load, including a reload of the same path; retain edits made while a request is in flight. Typed paths are forwarded with their spaces intact; a whitespace-only entry shows an error until the field is edited. Apps can normalize paths in `onnavigate`.
@@ -66,6 +69,12 @@ Set `path` to the folder whose contents are shown after a load. Refresh requests
 | `blankLabel`   | `string`                        | `"Enter a folder path."`              | Message shown for a blank path                               |
 | `emptyLabel`   | `string`                        | `"No folders here."`                  | Shown when no folders are visible                            |
 | `hiddenLabel`  | `(count: number) => string`     | `count => \`Show hidden (${count})\`` | Checkbox label                                               |
+| `error`        | `string`                        | —                                     | Why the last read failed; shows in the list frame            |
+| `onretry`      | `() => void`                    | —                                     | Shows a Retry button beside `error` when set                 |
+| `retryLabel`   | `string`                        | `"Retry"`                             | Retry button label                                           |
+| `errorContent` | `Snippet<[string]>`             | —                                     | Replaces the default message and Retry; receives `error`     |
 | `class`        | `string`                        | `""`                                  | Extra root class                                             |
 
 Folders whose names begin with a dot are hidden until the checkbox is selected. The checkbox appears only when the current list contains hidden folders. Folder rows are buttons, so Tab and Enter work with a keyboard.
+
+While `error` is set, it replaces the folder list, the empty text, and the Show hidden checkbox inside the list frame. The path field, Up, and Refresh stay usable. Set `error` when a read fails and clear it when a read succeeds. Retry re-runs whatever request `onretry` makes, which need not be `path`. Pass `errorContent` for your own recovery controls; it owns their touch sizing.

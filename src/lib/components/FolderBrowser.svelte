@@ -5,10 +5,12 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import FolderIcon from "@lucide/svelte/icons/folder";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import { isComposingKey } from "../utils/ime.js";
+  import Button from "./Button.svelte";
   import Checkbox from "./Checkbox.svelte";
   import IconButton from "./IconButton.svelte";
   import ScrollBox from "./ScrollBox.svelte";
@@ -39,6 +41,17 @@
     /** Shown under the path field when Enter is pressed on blank text. */
     blankLabel?: string;
     hiddenLabel?: (count: number) => string;
+    /** Why the last read failed. The app sets it when a read fails and clears
+     * it on success. While set, it replaces the folder list and `emptyLabel`
+     * inside the list frame; the path field, Up, and Refresh stay usable. */
+    error?: string;
+    /** Shows Retry beside the error. The app re-runs whichever request it
+     * chooses, not necessarily `path`. */
+    onretry?: () => void;
+    retryLabel?: string;
+    /** Replaces the default error message and Retry, for apps with their own
+     * recovery controls. Receives `error`. */
+    errorContent?: Snippet<[string]>;
     class?: string;
   }
 
@@ -56,6 +69,10 @@
     emptyLabel = "No folders here.",
     blankLabel = "Enter a folder path.",
     hiddenLabel = (count: number) => `Show hidden (${count})`,
+    error = undefined,
+    onretry = undefined,
+    retryLabel = "Retry",
+    errorContent = undefined,
     class: className = "",
   }: Props = $props();
 
@@ -83,10 +100,12 @@
   // list region when it was inside the browser and fell to the page.
   $effect.pre(() => {
     void visible;
+    void error;
     hadFocus = !!root?.contains(document.activeElement);
   });
   $effect(() => {
     void visible;
+    void error;
     if (hadFocus && document.activeElement === document.body) viewport?.focus();
   });
 
@@ -153,7 +172,16 @@
   <div class="kit-folder-browser__frame">
     <ScrollBox label={listLabel} class="kit-folder-browser__scroll" bind:viewport>
       <div class="kit-folder-browser__list">
-        {#if visible.length > 0}
+        {#if error}
+          <div class="kit-folder-browser__error" role="alert">
+            {#if errorContent}
+              {@render errorContent(error)}
+            {:else}
+              <p>{error}</p>
+              {#if onretry}<Button size="sm" label={retryLabel} onclick={onretry} />{/if}
+            {/if}
+          </div>
+        {:else if visible.length > 0}
           <ul class="kit-folder-browser__items">
             {#each visible as folder (folder.path)}
               <li>
@@ -177,7 +205,7 @@
         {/if}
       </div>
     </ScrollBox>
-    {#if hiddenCount > 0}
+    {#if hiddenCount > 0 && !error}
       <div class="kit-folder-browser__hidden">
         <Checkbox bind:checked={showHidden} label={hiddenLabel(hiddenCount)} />
       </div>
@@ -275,6 +303,11 @@
       width: 1.25em;
       height: 1.25em;
     }
+
+    /* Sizes the default Retry; custom content owns its touch sizing. */
+    .kit-folder-browser__error {
+      --control-height-sm: 44px;
+    }
   }
 
   .kit-folder-browser__name {
@@ -289,6 +322,21 @@
     padding: var(--space-4) var(--space-3);
     color: var(--text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .kit-folder-browser__error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .kit-folder-browser__error p {
+    margin: 0;
+    color: var(--accent-red);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
   }
 
   /* Flex, so the inline checkbox has no line-box gap below it. The left

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { FolderBrowser, type FolderBrowserEntry } from "../../lib/index.js";
+  import { Button, FolderBrowser, type FolderBrowserEntry } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const ROOT = "/home/demo";
   const SLOW_MS = 600;
   const tree: Record<string, string[]> = {
-    [ROOT]: ["code", "Documents", "slow", "space ", ".cache", ".config"],
+    [ROOT]: ["code", "Documents", "slow", "flaky", "locked", "space ", ".cache", ".config"],
     [`${ROOT}/code`]: ["kata", "forge"],
     [`${ROOT}/code/kata`]: [],
     [`${ROOT}/code/forge`]: [],
@@ -13,6 +13,8 @@
     [`${ROOT}/Documents/Invoices`]: [],
     [`${ROOT}/Documents/Notes`]: [],
     [`${ROOT}/slow`]: ["delayed-child"],
+    [`${ROOT}/flaky`]: ["recovered"],
+    [`${ROOT}/flaky/recovered`]: [],
     [`${ROOT}/slow/delayed-child`]: [],
     [`${ROOT}/space `]: [],
     [`${ROOT}/.cache`]: [],
@@ -48,6 +50,9 @@
   // Only the latest request may apply, and typing during a load survives it.
   let request = 0;
   let edits = 0;
+  // The last target to fail, so Retry re-requests it rather than the shown path.
+  let failedTarget = "";
+  let flakyFailed = false;
 
   function browse(requested: string): void {
     lastRequest = requested;
@@ -55,13 +60,22 @@
     const editsAtRequest = edits;
     const target = normalize(requested);
     const names = tree[target];
-    if (!names) {
-      error = `No such folder: ${target}`;
+    // `flaky` fails its first read, then loads on Retry.
+    const failFlaky = target === `${ROOT}/flaky` && !flakyFailed;
+    if (!names || failFlaky || target === `${ROOT}/locked`) {
+      if (failFlaky) flakyFailed = true;
+      failedTarget = target;
+      error =
+        target === `${ROOT}/locked`
+          ? `Permission denied: ${target}`
+          : failFlaky
+            ? `Could not read ${target}. Try again.`
+            : `No such folder: ${target}`;
       return;
     }
-    error = "";
     const apply = () => {
       if (current !== request) return;
+      error = "";
       path = target;
       parent = parentOf(target);
       folders = names.map((name) => ({ name, path: `${target}/${name}` }));
@@ -73,6 +87,13 @@
   }
 </script>
 
+{#snippet locked(message: string)}
+  <div class="demo__locked" data-testid="folder-browser-locked">
+    <p>{message}</p>
+    <Button size="sm" label="Go to home" onclick={() => browse(ROOT)} />
+  </div>
+{/snippet}
+
 <DemoSection
   title="Folder browser"
   description="A path field, Up, Refresh, and a folder list. The app loads folders and sets the shown path; dot-folders stay out of the list until Show hidden is ticked. Type a path and press Enter to browse it."
@@ -82,9 +103,10 @@
   {folders}
   bind:text={() => text, (value) => ((text = value), edits++)}
   bind:showHidden
+  {error}
+  onretry={() => browse(failedTarget)}
   onnavigate={(next) => browse(next)}
-/>
-{#if error}<p role="alert">{error}</p>{/if}`}
+/>`}
 >
   <form
     class="demo"
@@ -106,11 +128,11 @@
         }
       }
       bind:showHidden
+      {error}
+      onretry={error.startsWith("Permission") ? undefined : () => browse(failedTarget)}
+      errorContent={error.startsWith("Permission") ? locked : undefined}
       onnavigate={browse}
     />
-    {#if error}
-      <p class="demo__error" role="alert" data-testid="folder-browser-error">{error}</p>
-    {/if}
     <div class="demo__readouts">
       <span>shown: <code data-testid="folder-browser-path">{path}</code></span>
       <span>text: <code data-testid="folder-browser-text">{text}</code></span>
@@ -129,7 +151,14 @@
     max-width: 520px;
   }
 
-  .demo__error {
+  .demo__locked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .demo__locked p {
     margin: 0;
     color: var(--accent-red);
     font-size: var(--font-size-sm);
