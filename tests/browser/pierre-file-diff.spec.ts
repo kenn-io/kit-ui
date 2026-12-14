@@ -134,6 +134,13 @@ test.describe("PierreFileDiff component", () => {
     await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
     await expect(loadCalls).toHaveText("0");
 
+    // Toggling loadFileContext after initial render adds and removes expansion controls.
+    await expect(container.locator("[data-expand-button]").first()).toBeVisible();
+    await page.getByRole("button", { name: "Toggle loader" }).click();
+    await expect(container.locator("[data-expand-button]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Toggle loader" }).click();
+    await expect(container.locator("[data-expand-button]").first()).toBeVisible();
+
     // Manual expansion still loads full context for commit-a.
     await container.locator("[data-expand-button]").first().click();
     await expect(loadCalls).toHaveText("1");

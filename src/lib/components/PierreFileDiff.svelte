@@ -618,6 +618,7 @@
       unsafeCSS,
       disableSyntaxHighlighting,
       fullContext ? "full" : "patch",
+      Boolean(loadFileContext),
       enableLineSelection,
       annotationKey(lineAnnotations),
     ].join("\0");

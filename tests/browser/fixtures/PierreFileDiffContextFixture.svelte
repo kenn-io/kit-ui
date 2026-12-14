@@ -7,6 +7,7 @@
   interface Props {
     initialActive?: boolean | undefined;
     initialDisableSyntaxHighlighting?: boolean | undefined;
+    initialHasLoader?: boolean | undefined;
     failFirstLoadOnly?: boolean | undefined;
     useVirtualizer?: boolean | undefined;
     withSyntaxGap?: boolean | undefined;
@@ -15,6 +16,7 @@
   const {
     initialActive = true,
     initialDisableSyntaxHighlighting = true,
+    initialHasLoader = true,
     failFirstLoadOnly = false,
     useVirtualizer = false,
     withSyntaxGap = false,
@@ -23,6 +25,7 @@
   let identity = $state("commit-a");
   let active = $state(initialActive);
   let disableSyntaxHighlighting = $state(initialDisableSyntaxHighlighting);
+  let hasLoader = $state(initialHasLoader);
   let shouldFail = $state(false);
   let loadCalls = $state(0);
   let scrollRoot = $state<HTMLDivElement>();
@@ -125,6 +128,13 @@
   >
     Switch to failing commit
   </button>
+  <button
+    onclick={() => {
+      hasLoader = !hasLoader;
+    }}
+  >
+    Toggle loader
+  </button>
   <PierreFileDiff
     {file}
     {active}
@@ -133,6 +143,6 @@
     workerPool={useVirtualizer ? null : undefined}
     {virtualizer}
     scrollViewportSelector={'[data-testid="context-fixture"]'}
-    {loadFileContext}
+    loadFileContext={hasLoader ? loadFileContext : undefined}
   />
 </div>
