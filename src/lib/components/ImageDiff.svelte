@@ -95,6 +95,10 @@
     })),
   );
 
+  function failLightPass(): void {
+    lightPassFailed = true;
+  }
+
   function selectMode(next: string): void {
     const picked = next as ImageDiffMode;
     if (picked === mode) return;
@@ -274,9 +278,7 @@
                 alt=""
                 draggable="false"
                 style={layerBoxStyle(beforeDim)}
-                onerror={() => {
-                  lightPassFailed = true;
-                }}
+                onerror={failLightPass}
               />
             </div>
             <div class="kit-image-diff__light-plane kit-image-diff__light-plane--after">
@@ -286,9 +288,7 @@
                 alt=""
                 draggable="false"
                 style={layerBoxStyle(afterDim)}
-                onerror={() => {
-                  lightPassFailed = true;
-                }}
+                onerror={failLightPass}
               />
             </div>
           </div>
