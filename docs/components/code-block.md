@@ -43,6 +43,9 @@ over-budget content, >100 KB). The surface uses kit-ui tokens
 (`--bg-inset`, `--border-muted`, `--font-mono`); shiki contributes token
 colors only.
 
+With `maxHeight`, the bottom edge fades while more lies below, and the top
+edge once scrolled.
+
 ### Dual-theme highlighting
 
 Shiki emits `--shiki-light`/`--shiki-dark` custom properties per token

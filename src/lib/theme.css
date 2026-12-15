@@ -191,6 +191,7 @@
 [data-kit-scroll-fade]::after {
   content: "";
   position: sticky;
+  inset-inline: 0;
   z-index: 2;
   display: block;
   height: var(--kit-scroll-fade-size, 32px);

@@ -2,6 +2,7 @@
   import WrapTextIcon from "@lucide/svelte/icons/wrap-text";
   import { applyShikiStyles, escapeHtml, highlightCode } from "../utils/markdown.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { scrollFade } from "../utils/scroll-fade.js";
   import CopyButton from "./CopyButton.svelte";
   import IconButton from "./IconButton.svelte";
 
@@ -19,7 +20,10 @@
     wrapToggle?: boolean;
     /** Hide the copy button. */
     copyable?: boolean;
-    /** Cap the body height (scrolls beyond), e.g. "320px". */
+    /**
+     * Cap the body height (scrolls beyond), e.g. "320px". The bottom edge fades
+     * while more lies below, and the top edge once scrolled.
+     */
     maxHeight?: string;
     copyLabel?: string;
     /** Copy button label and tooltip once the code is copied. */
@@ -119,6 +123,7 @@
     class="kit-code-block__body"
     style:max-height={maxHeight}
     {@attach overlayScrollbars({ axis: "both", host: rootEl })}
+    {@attach maxHeight ? scrollFade : undefined}
   >
     {@html highlighted ?? plainHtml}
   </div>
@@ -159,6 +164,7 @@
 
   .kit-code-block__body {
     overflow: auto;
+    --kit-scroll-fade-color: var(--bg-inset);
   }
 
   .kit-code-block__body :global(pre) {
