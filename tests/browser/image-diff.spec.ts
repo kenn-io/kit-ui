@@ -311,3 +311,29 @@ test("retries a previously failed image URL after switching to another URL and b
   await expect(host.getByText("Unable to load image")).toHaveCount(0);
   expect(flakyCalls).toBe(2);
 });
+
+test("Difference mode shows error state when the white-pass image fails to load independently", async ({
+  page,
+}) => {
+  const okSVG =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#10b981"/></svg>`,
+    );
+
+  await page.evaluate(async (src) => {
+    const { mountImageDiff } = await import("/tests/browser/fixtures/image-diff-host.svelte.ts");
+    const host = document.createElement("div");
+    host.dataset["testid"] = "second-pass-fail-host";
+    document.body.append(host);
+    mountImageDiff(host, { src, alt: "Loaded before" }, { src, alt: "Loaded after" }, "difference");
+  }, okSVG);
+
+  const host = page.getByTestId("second-pass-fail-host");
+  await expect(host.locator(".kit-image-diff__stage--sized")).toBeVisible();
+
+  await host
+    .locator(".kit-image-diff__light-pass .kit-image-diff__layer--before")
+    .dispatchEvent("error");
+  await expect(host.getByText("Unable to load image")).toBeVisible();
+});

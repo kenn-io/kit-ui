@@ -259,13 +259,16 @@
         </div>
         {#if mode === "difference"}
           <div class="kit-image-diff__light-pass" aria-hidden="true">
-            <div class="kit-image-diff__light-plane kit-image-diff__light-plane--before">
+            <div class="kit-image-diff__light-plane">
               <img
                 class="kit-image-diff__layer kit-image-diff__layer--before"
                 src={before.src}
                 alt=""
                 draggable="false"
                 style={layerBoxStyle(beforeDim)}
+                onerror={() => {
+                  beforeFailedSrc = before.src;
+                }}
               />
             </div>
             <div class="kit-image-diff__light-plane kit-image-diff__light-plane--after">
@@ -275,6 +278,9 @@
                 alt=""
                 draggable="false"
                 style={layerBoxStyle(afterDim)}
+                onerror={() => {
+                  afterFailedSrc = after.src;
+                }}
               />
             </div>
           </div>
@@ -577,7 +583,6 @@
   .kit-image-diff__light-plane {
     position: absolute;
     inset: 0;
-    pointer-events: none;
     background: color-mix(in srgb, transparent 0%, #fff);
   }
 
