@@ -54,14 +54,24 @@
   let opacity = $state(50);
   let dragging = $state(false);
   let dimensions = $state<Record<string, ImageDimensions>>({});
-  let failed = $state<Record<string, true>>({});
+  let beforeFailedSrc = $state<string | null>(null);
+  let afterFailedSrc = $state<string | null>(null);
+
+  // Clear a remembered failure when a side moves to another URL so returning
+  // to the earlier URL later tries loading it again.
+  $effect(() => {
+    if (beforeFailedSrc !== null && beforeFailedSrc !== before.src) beforeFailedSrc = null;
+  });
+  $effect(() => {
+    if (afterFailedSrc !== null && afterFailedSrc !== after.src) afterFailedSrc = null;
+  });
 
   const leftLabel = $derived(before.label ?? beforeLabel);
   const rightLabel = $derived(after.label ?? afterLabel);
   const beforeDim = $derived(dimensions[before.src] ?? null);
   const afterDim = $derived(dimensions[after.src] ?? null);
-  const beforeFailed = $derived(!!failed[before.src]);
-  const afterFailed = $derived(!!failed[after.src]);
+  const beforeFailed = $derived(beforeFailedSrc === before.src);
+  const afterFailed = $derived(afterFailedSrc === after.src);
   const stageDims = $derived(alignedStageDimensions(beforeDim, afterDim));
   const dimensionsDiffer = $derived(
     !!beforeDim &&
@@ -84,7 +94,7 @@
     onmodechange?.(picked);
   }
 
-  function trackImage(url: string) {
+  function trackImage(url: string, side: "before" | "after") {
     return (img: HTMLImageElement) => {
       const recordSize = () => {
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -95,19 +105,13 @@
               [url]: { width: img.naturalWidth, height: img.naturalHeight },
             };
           }
-          if (failed[url]) {
-            const next = { ...failed };
-            delete next[url];
-            failed = next;
-          }
         }
       };
       const recordError = () => {
-        if (!failed[url]) failed = { ...failed, [url]: true };
+        if (side === "before") beforeFailedSrc = url;
+        else afterFailedSrc = url;
       };
-      if (img.complete) {
-        if (img.naturalWidth > 0) recordSize();
-      }
+      if (img.complete) recordSize();
       img.addEventListener("load", recordSize);
       img.addEventListener("error", recordError);
       return () => {
@@ -137,16 +141,8 @@
       if (!dragging) return;
       swipe = swipePercentFromClientX(event.clientX, node.getBoundingClientRect());
     };
-    const onPointerEnd = (event: PointerEvent) => {
-      if (!dragging) return;
+    const onPointerEnd = () => {
       dragging = false;
-      try {
-        if (node.hasPointerCapture?.(event.pointerId)) {
-          node.releasePointerCapture(event.pointerId);
-        }
-      } catch {
-        // Pointer already released.
-      }
     };
     node.addEventListener("pointerdown", onPointerDown);
     node.addEventListener("pointermove", onPointerMove);
@@ -187,7 +183,7 @@
               class="kit-image-diff__img"
               src={before.src}
               alt={before.alt}
-              {@attach trackImage(before.src)}
+              {@attach trackImage(before.src, "before")}
             />
           {/if}
         </div>
@@ -212,7 +208,7 @@
               class="kit-image-diff__img"
               src={after.src}
               alt={after.alt}
-              {@attach trackImage(after.src)}
+              {@attach trackImage(after.src, "after")}
             />
           {/if}
         </div>
@@ -224,14 +220,19 @@
     </div>
   {:else}
     <div class="kit-image-diff__overlay-wrap">
-      {#if mode === "swipe"}
+      <div
+        class="kit-image-diff__stage"
+        class:kit-image-diff__stage--sized={!!stageDims}
+        class:kit-image-diff__stage--swipe={mode === "swipe"}
+        class:kit-image-diff__stage--dragging={dragging}
+        class:kit-image-diff__stage--difference={mode === "difference"}
+        style:aspect-ratio={stageDims ? `${stageDims.width} / ${stageDims.height}` : undefined}
+        style:width={stageDims ? `min(100%, ${stageDims.width}px)` : undefined}
+        {@attach mode === "swipe" && swipeDrag}
+      >
         <div
-          class="kit-image-diff__stage kit-image-diff__stage--swipe"
-          class:kit-image-diff__stage--sized={!!stageDims}
-          class:kit-image-diff__stage--dragging={dragging}
-          style:aspect-ratio={stageDims ? `${stageDims.width} / ${stageDims.height}` : undefined}
-          style:width={stageDims ? `min(100%, ${stageDims.width}px)` : undefined}
-          {@attach swipeDrag}
+          class="kit-image-diff__plane kit-image-diff__plane--before"
+          style:clip-path={mode === "swipe" ? `inset(0 ${100 - swipe}% 0 0)` : undefined}
         >
           <img
             class="kit-image-diff__layer kit-image-diff__layer--before"
@@ -239,24 +240,33 @@
             alt={before.alt}
             draggable="false"
             style={layerBoxStyle(beforeDim)}
-            style:clip-path={`inset(0 ${100 - swipe}% 0 0)`}
-            {@attach trackImage(before.src)}
+            {@attach trackImage(before.src, "before")}
           />
+        </div>
+        <div
+          class="kit-image-diff__plane kit-image-diff__plane--after"
+          style:clip-path={mode === "swipe" ? `inset(0 0 0 ${swipe}%)` : undefined}
+          style:opacity={mode === "onion-skin" ? opacity / 100 : undefined}
+        >
           <img
             class="kit-image-diff__layer kit-image-diff__layer--after"
             src={after.src}
             alt={after.alt}
             draggable="false"
             style={layerBoxStyle(afterDim)}
-            style:clip-path={`inset(0 0 0 ${swipe}%)`}
-            {@attach trackImage(after.src)}
+            {@attach trackImage(after.src, "after")}
           />
+        </div>
+        {#if mode === "swipe"}
           <div class="kit-image-diff__divider" style:left={`${swipe}%`} aria-hidden="true">
             <span class="kit-image-diff__handle">
               <ChevronsLeftRightIcon size="14" strokeWidth="2" />
             </span>
           </div>
-        </div>
+        {/if}
+      </div>
+
+      {#if mode === "swipe"}
         <div class="kit-image-diff__slider-bar">
           <span class="kit-image-diff__slider-label">{leftLabel}</span>
           <input
@@ -274,30 +284,6 @@
           <span class="kit-image-diff__slider-label">{rightLabel}</span>
         </div>
       {:else if mode === "onion-skin"}
-        <div
-          class="kit-image-diff__stage"
-          class:kit-image-diff__stage--sized={!!stageDims}
-          style:aspect-ratio={stageDims ? `${stageDims.width} / ${stageDims.height}` : undefined}
-          style:width={stageDims ? `min(100%, ${stageDims.width}px)` : undefined}
-        >
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--before"
-            src={before.src}
-            alt={before.alt}
-            draggable="false"
-            style={layerBoxStyle(beforeDim)}
-            {@attach trackImage(before.src)}
-          />
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--after"
-            src={after.src}
-            alt={after.alt}
-            draggable="false"
-            style={layerBoxStyle(afterDim)}
-            style:opacity={opacity / 100}
-            {@attach trackImage(after.src)}
-          />
-        </div>
         <div class="kit-image-diff__slider-bar">
           <span class="kit-image-diff__slider-label">{leftLabel}</span>
           <input
@@ -314,30 +300,6 @@
           />
           <span class="kit-image-diff__slider-label">{rightLabel}</span>
           <span class="kit-image-diff__slider-value">{opacity}%</span>
-        </div>
-      {:else}
-        <div
-          class="kit-image-diff__stage kit-image-diff__stage--difference"
-          class:kit-image-diff__stage--sized={!!stageDims}
-          style:aspect-ratio={stageDims ? `${stageDims.width} / ${stageDims.height}` : undefined}
-          style:width={stageDims ? `min(100%, ${stageDims.width}px)` : undefined}
-        >
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--before"
-            src={before.src}
-            alt={before.alt}
-            draggable="false"
-            style={layerBoxStyle(beforeDim)}
-            {@attach trackImage(before.src)}
-          />
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--after kit-image-diff__layer--difference"
-            src={after.src}
-            alt={after.alt}
-            draggable="false"
-            style={layerBoxStyle(afterDim)}
-            {@attach trackImage(after.src)}
-          />
         </div>
       {/if}
 
@@ -422,11 +384,8 @@
     color: var(--text-primary);
   }
 
-  .kit-image-diff__frame {
-    display: grid;
-    place-items: center;
-    min-height: 160px;
-    padding: var(--space-4);
+  .kit-image-diff__frame,
+  .kit-image-diff__stage {
     border: var(--border-width) solid var(--border-default);
     border-radius: var(--radius-md);
     background:
@@ -441,6 +400,13 @@
       10px -10px,
       -10px 0;
     background-size: 20px 20px;
+  }
+
+  .kit-image-diff__frame {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    padding: var(--space-4);
   }
 
   .kit-image-diff__side--before .kit-image-diff__frame {
@@ -476,21 +442,11 @@
     position: relative;
     width: 100%;
     overflow: hidden;
-    border: var(--border-width) solid var(--border-default);
-    border-radius: var(--radius-md);
-    background:
-      linear-gradient(45deg, var(--bg-inset) 25%, transparent 25%),
-      linear-gradient(-45deg, var(--bg-inset) 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, var(--bg-inset) 75%),
-      linear-gradient(-45deg, transparent 75%, var(--bg-inset) 75%);
-    background-color: var(--bg-surface);
-    background-position:
-      0 0,
-      0 10px,
-      10px -10px,
-      -10px 0;
-    background-size: 20px 20px;
     user-select: none;
+  }
+
+  .kit-image-diff__plane {
+    pointer-events: none;
   }
 
   .kit-image-diff__layer {
@@ -501,19 +457,31 @@
     -webkit-user-drag: none;
   }
 
-  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__layer--before {
+  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__plane--before {
     position: relative;
+    width: 100%;
+  }
+
+  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__layer--before {
     width: 100%;
     height: auto;
   }
 
-  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__layer--after {
+  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__plane--after {
     position: absolute;
     inset: 0;
+  }
+
+  .kit-image-diff__stage:not(.kit-image-diff__stage--sized) .kit-image-diff__layer--after {
     width: 100%;
     height: 100%;
     object-fit: contain;
     object-position: top left;
+  }
+
+  .kit-image-diff__stage--sized .kit-image-diff__plane {
+    position: absolute;
+    inset: 0;
   }
 
   .kit-image-diff__stage--sized .kit-image-diff__layer {
@@ -558,12 +526,19 @@
     background: var(--bg-surface-hover);
   }
 
+  /* Composite each plane independently onto opaque black before applying
+   * difference blending so identical semitransparent pixels cancel to black. */
   .kit-image-diff__stage--difference {
     isolation: isolate;
     background: color-mix(in srgb, transparent 0%, #000);
   }
 
-  .kit-image-diff__layer--difference {
+  .kit-image-diff__stage--difference .kit-image-diff__plane {
+    isolation: isolate;
+    background: color-mix(in srgb, transparent 0%, #000);
+  }
+
+  .kit-image-diff__stage--difference .kit-image-diff__plane--after {
     mix-blend-mode: difference;
   }
 

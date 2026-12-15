@@ -59,7 +59,7 @@
     {
       kind: "image-diff",
       label: "screenshots/settings.png",
-      initialMode: "swipe",
+      initialMode: "difference",
       before: {
         src: swatch("Old settings", "#6366f1", 560, 320),
         alt: "screenshots/settings.png, published",

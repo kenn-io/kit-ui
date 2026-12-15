@@ -73,16 +73,11 @@ export type {
   IconButtonTone,
 } from "./components/icon-button.js";
 export { default as ImageDiff } from "./components/ImageDiff.svelte";
-export {
-  DEFAULT_IMAGE_DIFF_MODE_LABELS,
-  IMAGE_DIFF_MODES,
-  alignedStageDimensions,
-  formatImageDiffMeta,
-  swipePercentFromClientX,
-  type ImageDiffLabels,
-  type ImageDiffMode,
-  type ImageDiffSide,
-  type ImageDimensions,
+export type {
+  ImageDiffLabels,
+  ImageDiffMode,
+  ImageDiffSide,
+  ImageDimensions,
 } from "./components/image-diff.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";

@@ -467,17 +467,25 @@ test("pages image-diff and plain image items in MediaViewer while keeping chosen
   await expect(swipeSlider).toHaveValue("51");
   await expect(counter(page)).toHaveText("1 / 3");
 
-  // Switch to Difference mode and page to the next diff item; the mode persists.
-  await viewer(page).getByRole("radio", { name: "Difference" }).click();
+  // Paging to a diff item with a different initialMode keeps the first displayed mode (Swipe).
   await viewer(page).getByRole("button", { name: "Next item" }).click();
   await expect(viewer(page)).toHaveAccessibleName("screenshots/settings.png (2 of 3)");
+  await expect(viewer(page).getByRole("radio", { name: "Swipe" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  // Explicit mode change (Difference) persists when paging back to the first diff item.
+  await viewer(page).getByRole("radio", { name: "Difference" }).click();
+  await viewer(page).getByRole("button", { name: "Previous item" }).click();
+  await expect(viewer(page)).toHaveAccessibleName("screenshots/dashboard.png (1 of 3)");
   await expect(viewer(page).getByRole("radio", { name: "Difference" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
 
   // Page to the plain image item; pan/zoom reset returns and diff controls hide.
-  await viewer(page).getByRole("button", { name: "Next item" }).click();
+  await viewer(page).getByRole("button", { name: "Previous item" }).click();
   await expect(viewer(page)).toHaveAccessibleName("screenshots/unchanged.png (3 of 3)");
   await expect(viewer(page).getByRole("button", { name: "Reset view" })).toBeVisible();
 

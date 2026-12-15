@@ -49,7 +49,7 @@ export { HARNESS_ICONS, harnessIconInfo, isHarnessIconId, type HarnessIconId, ty
 export { default as IconButton } from "./components/IconButton.svelte";
 export type { IconButtonSize, IconButtonSurface, IconButtonTone, } from "./components/icon-button.js";
 export { default as ImageDiff } from "./components/ImageDiff.svelte";
-export { DEFAULT_IMAGE_DIFF_MODE_LABELS, IMAGE_DIFF_MODES, alignedStageDimensions, formatImageDiffMeta, swipePercentFromClientX, type ImageDiffLabels, type ImageDiffMode, type ImageDiffSide, type ImageDimensions, } from "./components/image-diff.js";
+export type { ImageDiffLabels, ImageDiffMode, ImageDiffSide, ImageDimensions, } from "./components/image-diff.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";

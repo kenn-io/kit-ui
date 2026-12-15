@@ -10,7 +10,7 @@
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { attachPanZoom, type PanZoom } from "../utils/pan-zoom.js";
   import { appShortcuts } from "../utils/shortcuts.js";
-  import type { ImageDiffMode } from "./image-diff.js";
+  import { IMAGE_DIFF_MODES, type ImageDiffMode } from "./image-diff.js";
   import ImageDiff from "./ImageDiff.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import IconButton from "./IconButton.svelte";
@@ -113,12 +113,10 @@
     };
   }
   let session = newSession();
-  // Chosen diff mode persists while paging across image-diff items during one
-  // viewer open, and resets on a fresh open.
+  // Active diff mode persists across paged image-diff items during one open
+  // session (pinning the first displayed item's initialMode) and resets on a
+  // fresh open.
   let diffMode = $state<ImageDiffMode | null>(null);
-  const activeDiffMode = $derived<ImageDiffMode>(
-    diffMode ?? (current?.kind === "image-diff" ? (current.initialMode ?? "two-up") : "two-up"),
-  );
   const open = $derived(items.length > 0);
   // Runs before the new open's content mounts; a video that leaves keeps
   // the session it started in.
@@ -128,6 +126,14 @@
       diffMode = null;
     }
   });
+  $effect.pre(() => {
+    if (open && diffMode === null && current?.kind === "image-diff") {
+      diffMode = current.initialMode ?? "two-up";
+    }
+  });
+  const activeDiffMode = $derived<ImageDiffMode>(
+    diffMode ?? (current?.kind === "image-diff" ? (current.initialMode ?? "two-up") : "two-up"),
+  );
 
   function close(): void {
     session.closing = true;
@@ -142,7 +148,7 @@
     const target = event.target instanceof Element ? event.target : null;
     // Video players, range sliders, and mode radio groups own arrow keys.
     const ownsArrows = !!target?.closest(
-      '.kit-video-player, .kit-image-diff input, .kit-image-diff [role="radiogroup"], .kit-image-diff [role="radio"]',
+      '.kit-video-player, .kit-image-diff input, .kit-image-diff [role="radiogroup"]',
     );
     const pages = paged && !ownsArrows;
     if (event.key === "Escape") {
@@ -161,13 +167,7 @@
       !event.altKey &&
       !target?.closest("input, textarea, select")
     ) {
-      const modeByKey: Record<string, ImageDiffMode> = {
-        "1": "two-up",
-        "2": "swipe",
-        "3": "onion-skin",
-        "4": "difference",
-      };
-      const picked = modeByKey[event.key];
+      const picked = IMAGE_DIFF_MODES[Number(event.key) - 1];
       if (picked) {
         event.preventDefault();
         diffMode = picked;
