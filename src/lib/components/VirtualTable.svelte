@@ -701,12 +701,17 @@
     el.removeAttribute(OWN_ID);
   }
 
+  // The id aria-activedescendant names: the active row's, while it is
+  // rendered. The template sets the attribute, so it survives the table's
+  // other attributes changing; setting it directly would not, since the
+  // template rewrites the attributes it passes whenever any of them changes.
+  let activeId = $state<string | undefined>();
+
   // Mark the active row and point aria-activedescendant at it while rendered.
   // Only the active row gets a synthetic id; an active row scrolled out of the
   // window is named again when it comes back.
   function syncGrid(): void {
     if (!body) return;
-    const table = body.parentElement as HTMLTableElement;
     const rows = dataRows();
     let id: string | undefined;
     const start = slice.start;
@@ -719,14 +724,7 @@
         clearOwnId(tr);
       }
     });
-    if (!grid) {
-      if (rest["aria-activedescendant"] === undefined) {
-        table.removeAttribute("aria-activedescendant");
-      }
-      return;
-    }
-    if (id) setAttribute(table, "aria-activedescendant", id);
-    else table.removeAttribute("aria-activedescendant");
+    activeId = id;
   }
 
   $effect(() => {
@@ -1134,7 +1132,7 @@
   class={className}
   role={grid ? "grid" : rest.role}
   tabindex={grid ? (rest.tabindex ?? 0) : rest.tabindex}
-  aria-activedescendant={grid ? undefined : rest["aria-activedescendant"]}
+  aria-activedescendant={grid ? activeId : rest["aria-activedescendant"]}
   aria-rowcount={rowCount === -1 ? -1 : (rowCount ?? items.length) + 1}
   onkeydown={handleKeydown}
   onpointerdown={handlePointerdown}
