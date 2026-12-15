@@ -108,7 +108,7 @@ test("Difference mode cancels identical semitransparent pixels to black while ke
     async ({ beforeSrc, afterSrc }) => {
       const { mountImageDiff } = await import("/tests/browser/fixtures/image-diff-host.svelte.ts");
       const host = document.createElement("div");
-      host.dataset.testid = "alpha-diff-host";
+      host.dataset["testid"] = "alpha-diff-host";
       host.style.width = "300px";
       document.body.append(host);
       mountImageDiff(
@@ -172,7 +172,7 @@ test("retries a previously failed image URL after switching to another URL and b
   await page.evaluate(async () => {
     const { mountImageDiff } = await import("/tests/browser/fixtures/image-diff-host.svelte.ts");
     const host = document.createElement("div");
-    host.dataset.testid = "retry-diff-host";
+    host.dataset["testid"] = "retry-diff-host";
     document.body.append(host);
     const mounted = mountImageDiff(
       host,
