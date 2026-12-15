@@ -528,11 +528,7 @@
 
   /* Composite each plane independently onto opaque black before applying
    * difference blending so identical semitransparent pixels cancel to black. */
-  .kit-image-diff__stage--difference {
-    isolation: isolate;
-    background: color-mix(in srgb, transparent 0%, #000);
-  }
-
+  .kit-image-diff__stage--difference,
   .kit-image-diff__stage--difference .kit-image-diff__plane {
     isolation: isolate;
     background: color-mix(in srgb, transparent 0%, #000);
