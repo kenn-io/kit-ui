@@ -797,14 +797,17 @@
     return scroller.scrollTop - before;
   }
 
-  // Variable-height rows moved to before they render or measure are placed by
-  // estimated heights first, then corrected once their DOM renders and
-  // ResizeObserver measures them. Fixed-height and already-measured rows skip
-  // this completely. User input or an external scroll cancels it.
+  // A row is placed again each frame until it has stayed put for a few
+  // frames. A row moved to before it rendered was placed by estimated
+  // heights, and content above a table the page scrolls, such as another
+  // virtual list measuring its rows, can change height a frame or two after
+  // the scroll and push the row out of view, whatever its own height. User
+  // input or an external scroll cancels it.
   const SETTLE_INPUTS = ["wheel", "touchstart", "pointerdown"] as const;
   let pendingReveal: number | null = null;
   let pendingScrollTop = 0;
   let pendingPasses = 0;
+  let pendingSteady = 0;
   let pendingFrame = 0;
 
   function clearPendingReveal(): void {
@@ -832,12 +835,10 @@
       pendingScrollTop = scroller.scrollTop;
       pendingPasses += 1;
       const rendered = dataRows()[target - slice.start] !== undefined;
-      const isMeasured = measured.get(target) !== undefined;
-      if ((rendered && isMeasured && Math.abs(moved) < 1) || pendingPasses >= 12) {
-        clearPendingReveal();
-      } else if (!rendered || Math.abs(moved) >= 1) {
-        schedulePendingReveal();
-      }
+      const isMeasured = fixedHeight !== undefined || measured.get(target) !== undefined;
+      pendingSteady = rendered && isMeasured && Math.abs(moved) < 1 ? pendingSteady + 1 : 0;
+      if (pendingSteady >= 3 || pendingPasses >= 12) clearPendingReveal();
+      else schedulePendingReveal();
     });
   }
 
@@ -847,6 +848,7 @@
     pendingReveal = index;
     pendingScrollTop = scroller.scrollTop;
     pendingPasses = 0;
+    pendingSteady = 0;
     for (const input of SETTLE_INPUTS) {
       window.addEventListener(input, clearPendingReveal, { capture: true, passive: true });
     }
@@ -859,11 +861,8 @@
     clearPendingReveal();
     const target = Math.min(Math.max(0, index), items.length - 1);
     activeIndex = target;
-    const tr = dataRows()[target - slice.start];
-    const needsSettle =
-      fixedHeight === undefined && (tr === undefined || measured.get(target) === undefined);
     reveal(target);
-    if (needsSettle) startPendingReveal(target);
+    startPendingReveal(target);
   }
 
   /** Move keyboard focus to the table. */
