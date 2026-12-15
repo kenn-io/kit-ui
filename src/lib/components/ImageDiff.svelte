@@ -56,6 +56,14 @@
   let dimensions = $state<Record<string, ImageDimensions>>({});
   let beforeFailedSrc = $state<string | null>(null);
   let afterFailedSrc = $state<string | null>(null);
+  // Resets whenever mode or either image URL changes so a white-pass error
+  // only affects Difference mode and retries cleanly when returning.
+  let lightPassFailed = $derived.by(() => {
+    void mode;
+    void before.src;
+    void after.src;
+    return false;
+  });
 
   // Clear a remembered failure when a side moves to another URL so returning
   // to the earlier URL later tries loading it again.
@@ -86,6 +94,10 @@
       label: modeLabels[value] ?? DEFAULT_IMAGE_DIFF_MODE_LABELS[value],
     })),
   );
+
+  function failLightPass(): void {
+    lightPassFailed = true;
+  }
 
   function selectMode(next: string): void {
     const picked = next as ImageDiffMode;
@@ -214,7 +226,7 @@
         </div>
       </figure>
     </div>
-  {:else if beforeFailed || afterFailed}
+  {:else if beforeFailed || afterFailed || lightPassFailed}
     <div class="kit-image-diff__frame">
       <p class="kit-image-diff__error">{errorLabel}</p>
     </div>
@@ -257,7 +269,30 @@
             {@attach trackImage(after.src, "after")}
           />
         </div>
-        {#if mode === "swipe"}
+        {#if mode === "difference"}
+          <div class="kit-image-diff__light-pass" aria-hidden="true">
+            <div class="kit-image-diff__light-plane">
+              <img
+                class="kit-image-diff__layer kit-image-diff__layer--before"
+                src={before.src}
+                alt=""
+                draggable="false"
+                style={layerBoxStyle(beforeDim)}
+                onerror={failLightPass}
+              />
+            </div>
+            <div class="kit-image-diff__light-plane kit-image-diff__light-plane--after">
+              <img
+                class="kit-image-diff__layer kit-image-diff__layer--after"
+                src={after.src}
+                alt=""
+                draggable="false"
+                style={layerBoxStyle(afterDim)}
+                onerror={failLightPass}
+              />
+            </div>
+          </div>
+        {:else if mode === "swipe"}
           <div class="kit-image-diff__divider" style:left={`${swipe}%`} aria-hidden="true">
             <span class="kit-image-diff__handle">
               <ChevronsLeftRightIcon size="14" strokeWidth="2" />
@@ -526,16 +561,37 @@
     background: var(--bg-surface-hover);
   }
 
-  /* Composite each plane independently onto opaque black before applying
-   * difference blending so identical semitransparent pixels cancel to black. */
-  .kit-image-diff__stage--difference,
-  .kit-image-diff__stage--difference .kit-image-diff__plane {
+  /* Compare both images on opaque black and on opaque white, then take the
+   * per-channel maximum with `lighten`:
+   * - identical pixels (opaque, semitransparent, or transparent) cancel to 0
+   * - opaque changes keep their exact |C1 - C2| RGB difference
+   * - any color added or removed over transparency stays visible at every
+   *   pixel (max(C, 1 - C) >= 0.5 for opaque additions) without canvas CORS */
+  .kit-image-diff__stage--difference {
     isolation: isolate;
     background: color-mix(in srgb, transparent 0%, #000);
   }
 
-  .kit-image-diff__stage--difference .kit-image-diff__plane--after {
+  .kit-image-diff__stage--difference .kit-image-diff__plane {
+    background: color-mix(in srgb, transparent 0%, #000);
+  }
+
+  .kit-image-diff__stage--difference .kit-image-diff__plane--after,
+  .kit-image-diff__light-plane--after {
     mix-blend-mode: difference;
+  }
+
+  .kit-image-diff__light-pass {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: lighten;
+  }
+
+  .kit-image-diff__light-plane {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, transparent 0%, #fff);
   }
 
   .kit-image-diff__slider-bar {

@@ -493,3 +493,90 @@ test("pages image-diff and plain image items in MediaViewer while keeping chosen
   await expect(viewer(page)).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test("diffLabels localizes ImageDiff without overriding before, after, mode, or mode persistence", async ({
+  page,
+}) => {
+  const beforeSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#3b82f6"/></svg>',
+    );
+  const afterSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#10b981"/></svg>',
+    );
+  const overrideSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#ef4444"/></svg>',
+    );
+
+  await page.evaluate(
+    async ({ beforeSrc, afterSrc, overrideSrc }) => {
+      const { mountMediaViewer } =
+        await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
+      const diffLabels = {
+        beforeLabel: "Published",
+        afterLabel: "Updated",
+        modeLabels: { "two-up": "Side by side" },
+        before: { src: overrideSrc, alt: "Overridden before" },
+        after: { src: overrideSrc, alt: "Overridden after" },
+        mode: "difference",
+        onmodechange: () => {},
+      } as unknown as NonNullable<Extract<MediaViewerItem, { kind: "image-diff" }>["diffLabels"]>;
+
+      mountMediaViewer(
+        [
+          {
+            kind: "image-diff",
+            label: "first.png",
+            initialMode: "two-up",
+            before: { src: beforeSrc, alt: "Item before" },
+            after: { src: afterSrc, alt: "Item after" },
+            diffLabels,
+          },
+          {
+            kind: "image-diff",
+            label: "second.png",
+            initialMode: "two-up",
+            before: { src: beforeSrc, alt: "Second before" },
+            after: { src: afterSrc, alt: "Second after" },
+          },
+        ],
+        0,
+      );
+    },
+    { beforeSrc, afterSrc, overrideSrc },
+  );
+
+  // Explicit label fields from diffLabels still apply.
+  await expect(viewer(page).locator(".kit-image-diff__side--before")).toContainText("Published");
+  await expect(viewer(page).locator(".kit-image-diff__side--after")).toContainText("Updated");
+
+  // Explicit item props win over conflicting keys on diffLabels.
+  await expect(viewer(page).getByRole("radio", { name: "Side by side" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(viewer(page).getByRole("img", { name: "Item before" })).toHaveAttribute(
+    "src",
+    beforeSrc,
+  );
+  await expect(viewer(page).getByRole("img", { name: "Item after" })).toHaveAttribute(
+    "src",
+    afterSrc,
+  );
+  await expect(viewer(page).getByRole("img", { name: "Overridden before" })).toHaveCount(0);
+  await expect(viewer(page).getByRole("img", { name: "Overridden after" })).toHaveCount(0);
+
+  // MediaViewer's onmodechange stays wired so choosing a mode persists across items.
+  await viewer(page).getByRole("radio", { name: "Swipe" }).click();
+  await viewer(page).getByRole("button", { name: "Next item" }).click();
+  await expect(viewer(page)).toHaveAccessibleName("second.png (2 of 2)");
+  await expect(viewer(page).getByRole("radio", { name: "Swipe" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});
