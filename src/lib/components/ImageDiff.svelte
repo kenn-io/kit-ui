@@ -56,6 +56,14 @@
   let dimensions = $state<Record<string, ImageDimensions>>({});
   let beforeFailedSrc = $state<string | null>(null);
   let afterFailedSrc = $state<string | null>(null);
+  // Resets whenever mode or either image URL changes so a white-pass error
+  // only affects Difference mode and retries cleanly when returning.
+  let lightPassFailed = $derived.by(() => {
+    void mode;
+    void before.src;
+    void after.src;
+    return false;
+  });
 
   // Clear a remembered failure when a side moves to another URL so returning
   // to the earlier URL later tries loading it again.
@@ -214,7 +222,7 @@
         </div>
       </figure>
     </div>
-  {:else if beforeFailed || afterFailed}
+  {:else if beforeFailed || afterFailed || lightPassFailed}
     <div class="kit-image-diff__frame">
       <p class="kit-image-diff__error">{errorLabel}</p>
     </div>
@@ -267,7 +275,7 @@
                 draggable="false"
                 style={layerBoxStyle(beforeDim)}
                 onerror={() => {
-                  beforeFailedSrc = before.src;
+                  lightPassFailed = true;
                 }}
               />
             </div>
@@ -279,7 +287,7 @@
                 draggable="false"
                 style={layerBoxStyle(afterDim)}
                 onerror={() => {
-                  afterFailedSrc = after.src;
+                  lightPassFailed = true;
                 }}
               />
             </div>

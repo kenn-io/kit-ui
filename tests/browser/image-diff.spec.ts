@@ -336,4 +336,18 @@ test("Difference mode shows error state when the white-pass image fails to load 
     .locator(".kit-image-diff__light-pass .kit-image-diff__layer--before")
     .dispatchEvent("error");
   await expect(host.getByText("Unable to load image")).toBeVisible();
+
+  // Leaving Difference mode keeps the loaded primary images visible in other modes.
+  await host.getByRole("radio", { name: "Swipe" }).click();
+  await expect(host.getByText("Unable to load image")).toHaveCount(0);
+  await expect(host.locator(".kit-image-diff__stage--swipe")).toBeVisible();
+
+  await host.getByRole("radio", { name: "2-up" }).click();
+  await expect(host.getByText("Unable to load image")).toHaveCount(0);
+  await expect(host.getByRole("img", { name: "Loaded before" })).toBeVisible();
+
+  // Returning to Difference mode retries cleanly instead of staying stuck in error.
+  await host.getByRole("radio", { name: "Difference" }).click();
+  await expect(host.getByText("Unable to load image")).toHaveCount(0);
+  await expect(host.locator(".kit-image-diff__stage--difference")).toBeVisible();
 });
