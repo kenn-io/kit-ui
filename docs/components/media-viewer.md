@@ -43,6 +43,14 @@ the viewer, and focus returns to the control that opened it.
 type MediaViewerItem =
   | { kind: "image"; src: string; alt: string }
   | {
+      kind: "image-diff";
+      before: { src: string; alt: string; label?: string; meta?: string };
+      after: { src: string; alt: string; label?: string; meta?: string };
+      label: string; // visible caption and accessible name
+      initialMode?: "two-up" | "swipe" | "onion-skin" | "difference";
+      diffLabels?: ImageDiffLabels;
+    }
+  | {
       kind: "element";
       element: Element; // deep-cloned into the viewer; the original stays put
       label: string; // accessible name
@@ -67,12 +75,21 @@ type MediaViewerItem =
     };
 ```
 
-An image's alt text is also its visible caption, centered at the top of
-the panel beside the close button. A long caption wraps to two lines and
-then truncates; hovering shows the full text. Images with blank alt text
-and element items get no caption, since element labels such as "Mermaid
-diagram" are usually generic. The caption is hidden from assistive tech
-because the dialog's name and the image's alt already carry the text.
+An image's alt text (and an `image-diff` item's `label`) is also its visible
+caption, centered at the top of the panel beside the close button. A long
+caption wraps to two lines and then truncates; hovering shows the full text.
+Images with blank alt text and element items get no caption, since element
+labels such as "Mermaid diagram" are usually generic. The caption is hidden from
+assistive tech because the dialog's name and the image's alt already carry the
+text.
+
+An `image-diff` item renders [ImageDiff](image-diff.md) inside a scrollable
+panel area with no pan/zoom or reset button, so dragging the Swipe handle and
+scrolling tall screenshots work without pointer conflict. The chosen diff mode
+persists while paging between `image-diff` items during one open session and
+resets when the viewer reopens. Keys `1`–`4` switch between 2-up, Swipe, Onion
+skin, and Difference; arrow keys operate focused sliders and mode controls while
+paging everywhere else.
 
 Images keep their natural size when it fits and shrink to fit otherwise;
 they never upscale. Videos fill the viewer instead (see [Videos](#videos)).

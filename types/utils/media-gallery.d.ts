@@ -1,8 +1,9 @@
+import type { ImageDiffLabels, ImageDiffMode, ImageDiffSide } from "../components/image-diff.js";
 export type MediaViewerItem = {
     kind: "image";
     src: string;
     alt: string;
-} | {
+} | MediaViewerImageDiffItem | {
     kind: "element";
     /** Deep-cloned into the viewer on display; the original stays in
      * place. Suited to static markup such as an SVG diagram: a clone
@@ -17,6 +18,18 @@ export type MediaViewerItem = {
     /** Panel background (any CSS color) behind this item. */
     background?: string;
 } | MediaViewerVideoItem;
+/** A before/after image comparison shown inside MediaViewer using ImageDiff. */
+export interface MediaViewerImageDiffItem {
+    kind: "image-diff";
+    before: ImageDiffSide;
+    after: ImageDiffSide;
+    /** Visible caption and accessible name for the expanded view (e.g. file path). */
+    label: string;
+    /** Initial diff mode for this viewer session (defaults to "two-up"). */
+    initialMode?: ImageDiffMode;
+    /** Optional localized labels forwarded to ImageDiff. */
+    diffLabels?: ImageDiffLabels;
+}
 /** Where a video was when it left the viewer. */
 export interface MediaViewerVideoState {
     /** Playback position in seconds. */
