@@ -117,7 +117,7 @@
       scroll="self"
       unsorted
       rowKey={(item: Row | EndRow) => (isEndRow(item) ? "end" : item.id)}
-      ariaLabel="Rows"
+      aria-label="Rows"
     >
       {#snippet header()}<TableHeaderCell label="Row" fill /><TableHeaderCell
           label="Status"

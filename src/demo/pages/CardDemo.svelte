@@ -142,7 +142,7 @@
   title="Table in a flush card"
   description="With padding none, a table fills the card edge to edge. When the table ends the card's body, its last row drops its rule so the card's border, or the footer's divider, is the only line under it. Content after the table keeps the rule as its divider."
   code={`<Card padding="none">
-  <Table ariaLabel="Builds">…</Table>
+  <Table aria-label="Builds">…</Table>
 </Card>`}
 >
   <div class="grid grid--top" data-testid="flush-table-cards">
@@ -157,7 +157,7 @@
 </DemoSection>
 
 {#snippet buildTable()}
-  <Table ariaLabel="Builds" unsorted>
+  <Table aria-label="Builds" unsorted>
     {#snippet header()}
       <TableHeaderCell label="Version" />
       <TableHeaderCell label="Status" />

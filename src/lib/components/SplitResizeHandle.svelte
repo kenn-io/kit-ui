@@ -30,6 +30,9 @@
     onResizeStart?: (event: KeyboardEvent | PointerEvent) => void;
     onResize?: (event: SplitResizeEvent) => void;
     onResizeEnd?: (event: SplitResizeEvent) => void;
+    /** -1 takes the handle out of the Tab order, for a keyboard grid whose
+     * arrow keys reach the column instead (VirtualTable `grid`). */
+    tabIndex?: number;
   }
 
   let {
@@ -47,6 +50,7 @@
     onResizeStart,
     onResize,
     onResizeEnd,
+    tabIndex = undefined,
   }: Props = $props();
 
   let cleanup: (() => void) | null = null;
@@ -186,6 +190,7 @@
   aria-valuemax={ariaValueMax}
   aria-valuenow={ariaValueNow}
   aria-valuetext={ariaValueText}
+  tabindex={tabIndex}
   {disabled}
   onkeydown={handleKeydown}
   onpointerdown={startResize}

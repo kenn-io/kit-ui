@@ -86,6 +86,7 @@ direction; a vertical handle's line spills into the pane below.
 | `onResizeStart` | `(event) => void`                   | —              | Snapshot the starting dimension here                                                                                               |
 | `onResize`      | `(event: SplitResizeEvent) => void` | —              | Fires on every pointer move or keyboard step                                                                                       |
 | `onResizeEnd`   | `(event: SplitResizeEvent) => void` | —              | Commit and persist the final dimension                                                                                             |
+| `tabIndex`      | `number`                            | —              | -1 takes the handle out of the Tab order, as in a VirtualTable keyboard grid, whose arrow keys resize the column instead           |
 
 `SplitResizeEvent` carries `orientation`, `delta`, `start`, `current`, and the
 raw pointer or keyboard `event`. Horizontal handles use Left/Right; vertical

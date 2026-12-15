@@ -18,7 +18,7 @@
   code={`<PageHeader title="Releases" description="Published builds by channel.">
   {#snippet actions()}<Button label="New release" surface="solid" tone="info" />{/snippet}
 </PageHeader>
-<Table ariaLabel="Releases">…</Table>`}
+<Table aria-label="Releases">…</Table>`}
 >
   <div class="page-host" data-testid="page-with-table">
     <PageHeader title="Releases" description="Published builds by channel.">
@@ -31,7 +31,7 @@
         />
       {/snippet}
     </PageHeader>
-    <Table ariaLabel="Releases" unsorted>
+    <Table aria-label="Releases" unsorted>
       {#snippet header()}
         <TableHeaderCell label="Version" />
         <TableHeaderCell label="Channel" />

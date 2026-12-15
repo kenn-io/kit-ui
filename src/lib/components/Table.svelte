@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { HTMLTableAttributes } from "svelte/elements";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollerOf } from "./virtual.js";
 
-  interface BaseProps {
+  /** Other attributes, such as `aria-label` (the table's name), `id`, `role`,
+   * and event handlers, go to the <table>. */
+  interface BaseProps extends Omit<HTMLTableAttributes, "class" | "children"> {
     /** Body rows — <tr> elements. With `bare`, everything inside the <table>. */
     children: Snippet;
-    ariaLabel?: string;
     /** Opts this table out of sorting. Every other table must sort:
      * kit-ui-check's `unsorted-table-header` rule requires sortable headers
      * unless this is set. */
@@ -29,9 +31,10 @@
           bare?: false;
         }
       | {
-          /** Render only a plain <table> carrying `class` and `ariaLabel`, so
-           * `children` can hold its own <thead>, several <tbody> groups or a
-           * <colgroup>. kit-ui's table styles do not apply. */
+          /** Render only a plain <table> carrying `class` and the other
+           * attributes, so `children` can hold its own <thead>, several
+           * <tbody> groups or a <colgroup>. kit-ui's table styles do not
+           * apply. */
           bare: true;
           header?: undefined;
           scroll?: undefined;
@@ -46,9 +49,10 @@
     scroll = "self",
     stickyHeader = true,
     zebra = true,
-    ariaLabel = undefined,
     bare = false,
     class: className = "",
+    unsorted: _unsorted = false,
+    ...rest
   }: Props = $props();
 
   let wrapperEl = $state<HTMLDivElement>();
@@ -107,7 +111,7 @@
 </script>
 
 {#if bare}
-  <table class={className || undefined} aria-label={ariaLabel}>
+  <table {...rest} class={className || undefined}>
     {@render children()}
   </table>
 {:else}
@@ -135,12 +139,12 @@
           : undefined}
     >
       <table
+        {...rest}
         bind:this={tableEl}
         class="kit-table"
         class:kit-table--zebra={zebra}
         class:kit-table--sticky={stickyHeader}
         class:kit-table--scrolled={scrolled}
-        aria-label={ariaLabel}
       >
         <thead>
           <tr>
@@ -213,6 +217,12 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: auto;
+  }
+
+  /* A table that takes focus, as a keyboard grid does, draws its ring inside
+   * the wrapper, which clips anything past its edge. */
+  .kit-table:focus-visible {
+    outline-offset: -2px;
   }
 
   .kit-table--sticky thead {
@@ -500,11 +510,11 @@
   /* Stripes tint toward the text color, so they read as a faint band in
    * every theme. The inset surface would match a neutral chip's fill and,
    * in dark themes, sink striped rows below the card. */
-  .kit-table--zebra :global(tbody tr:nth-child(even)) {
+  .kit-table--zebra :global(tbody tr:nth-child(even):not(:where([data-kit-active]))) {
     background: color-mix(in srgb, var(--text-primary) 3%, transparent);
   }
 
-  .kit-table :global(tbody tr:hover) {
+  .kit-table :global(tbody tr:hover:not(:where([data-kit-active]))) {
     background: var(--bg-surface-hover);
   }
 </style>

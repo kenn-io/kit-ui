@@ -102,7 +102,7 @@
   { key: "id" },
 );
 
-<Table ariaLabel="Review jobs">
+<Table aria-label="Review jobs">
   {#snippet header()}
     <TableHeaderCell label="ID" sort={sorter} column="id" />
     <TableHeaderCell label="Repo" sort={sorter} column="repo" />
@@ -114,7 +114,7 @@
 </Table>`}
 >
   <div class="table-host">
-    <Table ariaLabel="Review jobs">
+    <Table aria-label="Review jobs">
       {#snippet header()}
         <TableHeaderCell label="ID" sort={sorter} column="id" />
         <TableHeaderCell label="Repo" sort={sorter} column="repo" />
@@ -138,7 +138,7 @@
 <DemoSection
   title="Rows with controls"
   description="When a row holds buttons, each text cell's first line centers on them, a second line runs below, and a status in its own left-aligned column starts on one edge down the table, whatever the width of the buttons after it. A row without controls keeps the plain row padding."
-  code={`<Table ariaLabel="Runners">
+  code={`<Table aria-label="Runners">
   {#snippet header()}
     <TableHeaderCell label="Runner" sort={sorter} column="name" />
     <TableHeaderCell label="Status" sort={sorter} column="status" />
@@ -154,7 +154,7 @@
 </Table>`}
 >
   <div class="table-host">
-    <Table ariaLabel="Runners">
+    <Table aria-label="Runners">
       {#snippet header()}
         <TableHeaderCell label="Runner" sort={runnerSorter} column="name" />
         <TableHeaderCell label="Status" sort={runnerSorter} column="status" />
@@ -187,7 +187,7 @@
 <DemoSection
   title="Fields in rows"
   description="Fields count as controls too: a label centers on the date range picker, copy button, or filter beside it."
-  code={`<Table ariaLabel="Retention" unsorted>
+  code={`<Table aria-label="Retention" unsorted>
   {#snippet header()}
     <TableHeaderCell label="Setting" />
     <TableHeaderCell label="Window" />
@@ -199,7 +199,7 @@
 </Table>`}
 >
   <div class="table-host">
-    <Table ariaLabel="Retention" unsorted>
+    <Table aria-label="Retention" unsorted>
       {#snippet header()}
         <TableHeaderCell label="Setting" />
         <TableHeaderCell label="Window" />
@@ -239,7 +239,7 @@
 <DemoSection
   title="Opting out of sorting"
   description="Every table sorts unless it opts out with unsorted, such as a short fixed list with one row per status. kit-ui-check's unsorted-table-header rule accepts unsorted headers only there."
-  code={`<Table ariaLabel="Jobs by status" unsorted>
+  code={`<Table aria-label="Jobs by status" unsorted>
   {#snippet header()}
     <TableHeaderCell label="Status" />
     <TableHeaderCell label="Jobs" numeric />
@@ -248,7 +248,7 @@
 </Table>`}
 >
   <div class="table-host">
-    <Table ariaLabel="Jobs by status" unsorted>
+    <Table aria-label="Jobs by status" unsorted>
       {#snippet header()}
         <TableHeaderCell label="Status" />
         <TableHeaderCell label="Jobs" numeric />
@@ -266,12 +266,12 @@
 <DemoSection
   title="Scrollable table with overlay scrollbars"
   description="Table keeps border-radius and box-shadow on the outer non-scrolling frame and puts the scrollable viewport inside with zero scrollbar gutter. Headers and row dividers run edge to edge, and the vertical overlay thumb starts below the sticky header."
-  code={`<Table ariaLabel="Long jobs" class="bounded-table" unsorted>
+  code={`<Table aria-label="Long jobs" class="bounded-table" unsorted>
   {#snippet header()}…{/snippet}
   {#each rows as row}<tr>…</tr>{/each}
 </Table>`}
 >
-  <Table ariaLabel="Scrollable jobs" class="table-card" unsorted>
+  <Table aria-label="Scrollable jobs" class="table-card" unsorted>
     {#snippet header()}
       <TableHeaderCell label="ID" />
       <TableHeaderCell label="Repo" />
@@ -293,8 +293,8 @@
 
 <DemoSection
   title="Bare table"
-  description="With bare, Table renders only the table element, carrying class and ariaLabel, so its content can hold row groups, a colgroup or spanning header rows. kit-ui's table styles do not apply: style the table from an element the page owns. unsorted works as on any Table."
-  code={`<Table unsorted bare ariaLabel="Hosts by region">
+  description="With bare, Table renders only the table element, carrying class and the other attributes, such as aria-label, so its content can hold row groups, a colgroup or spanning header rows. kit-ui's table styles do not apply: style the table from an element the page owns. unsorted works as on any Table."
+  code={`<Table unsorted bare aria-label="Hosts by region">
   <thead>
     <tr>
       <th scope="col">Host</th>
@@ -315,7 +315,7 @@
 </Table>`}
 >
   <div class="bare-host">
-    <Table unsorted bare ariaLabel="Hosts by region" class="regions">
+    <Table unsorted bare aria-label="Hosts by region" class="regions">
       <thead>
         <tr>
           <th scope="col">Host</th>

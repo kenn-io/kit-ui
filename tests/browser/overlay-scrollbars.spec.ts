@@ -180,7 +180,7 @@ test("horizontally overflowing scroll='page' table keeps frame chrome and render
       props: {
         scroll: "page",
         unsorted: true,
-        ariaLabel: "Wide page table",
+        "aria-label": "Wide page table",
         class: "table-card",
         header: createRawSnippet(() => ({
           render: () =>
