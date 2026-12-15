@@ -38,6 +38,50 @@
   let directOpen = $state(false);
   let directIndex = $state(0);
 
+  const diffItems: MediaViewerItem[] = [
+    {
+      kind: "image-diff",
+      label: "screenshots/dashboard.png",
+      initialMode: "swipe",
+      before: {
+        src: swatch("Published", "#3b82f6", 640, 360),
+        alt: "screenshots/dashboard.png, published",
+        label: "Published",
+        meta: "42 KB",
+      },
+      after: {
+        src: swatch("New", "#10b981", 640, 360),
+        alt: "screenshots/dashboard.png, generated",
+        label: "New",
+        meta: "44 KB",
+      },
+    },
+    {
+      kind: "image-diff",
+      label: "screenshots/settings.png",
+      initialMode: "swipe",
+      before: {
+        src: swatch("Old settings", "#6366f1", 560, 320),
+        alt: "screenshots/settings.png, published",
+        label: "Published",
+        meta: "31 KB",
+      },
+      after: {
+        src: swatch("New settings", "#f97316", 640, 360),
+        alt: "screenshots/settings.png, generated",
+        label: "New",
+        meta: "35 KB",
+      },
+    },
+    {
+      kind: "image",
+      src: swatch("Unchanged", "#14b8a6", 480, 280),
+      alt: "screenshots/unchanged.png",
+    },
+  ];
+  let diffOpen = $state(false);
+  let diffIndex = $state(0);
+
   const renderer = createMarkdownRenderer({ codeFence: mermaidCodeFence });
   const markdownSource = `Markdown images get an expand button on hover:
 
@@ -76,6 +120,17 @@ graph LR
   <Button onclick={() => (directOpen = true)}>Open viewer</Button>
   {#if directOpen}
     <MediaViewer items={direct} bind:index={directIndex} onclose={() => (directOpen = false)} />
+  {/if}
+</DemoSection>
+
+<DemoSection
+  title="Image diffs"
+  description="Image diff items open in the same modal viewer with 2-up, Swipe, Onion skin, and Difference modes, and page alongside plain images while keeping the chosen diff mode."
+  code={`<MediaViewer items={[{ kind: "image-diff", label: "dashboard.png", initialMode: "swipe", before, after }, …]} bind:index onclose={close} />`}
+>
+  <Button onclick={() => ((diffIndex = 0), (diffOpen = true))}>Open image diff viewer</Button>
+  {#if diffOpen}
+    <MediaViewer items={diffItems} bind:index={diffIndex} onclose={() => (diffOpen = false)} />
   {/if}
 </DemoSection>
 

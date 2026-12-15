@@ -48,6 +48,8 @@ export { default as HarnessIcon } from "./components/HarnessIcon.svelte";
 export { HARNESS_ICONS, harnessIconInfo, isHarnessIconId, type HarnessIconId, type HarnessIconInfo, } from "./components/harness-icon.js";
 export { default as IconButton } from "./components/IconButton.svelte";
 export type { IconButtonSize, IconButtonSurface, IconButtonTone, } from "./components/icon-button.js";
+export { default as ImageDiff } from "./components/ImageDiff.svelte";
+export { DEFAULT_IMAGE_DIFF_MODE_LABELS, IMAGE_DIFF_MODES, alignedStageDimensions, formatImageDiffMeta, swipePercentFromClientX, type ImageDiffLabels, type ImageDiffMode, type ImageDiffSide, type ImageDimensions, } from "./components/image-diff.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";
@@ -156,7 +158,7 @@ export { applyShikiStyles, codeFenceLanguage, createMarkdownRenderer, escapeHtml
 export { finalizeMarkdownDiffHtml, renderMarkdownDiff, renderMarkdownSplitDiff, type MarkdownDiffOptions, type MarkdownDiffSide, type MarkdownSplitDiffResult, } from "./utils/markdown-diff.js";
 export { buildMarkdownRichPreview, resolveMarkdownAnchorSplitLines, type MarkdownAnchorTarget, type MarkdownBlockRenderer, type MarkdownRichPreview, type MarkdownRichPreviewBlock, type MarkdownRichPreviewOptions, type MarkdownRichPreviewSource, } from "./utils/markdown-rich-preview.js";
 export { initMarkdownImageViewer, type MarkdownImageViewerController, type MarkdownImageViewerOptions, } from "./utils/markdown-images.js";
-export { closeMediaViewerGallery, collectMediaViewerGallery, openMediaViewerGallery, registerMediaViewerItem, unregisterMediaViewerItem, type MediaViewerItem, type MediaViewerLabels, type MediaViewerVideoItem, type MediaViewerVideoState, type OpenMediaViewerOptions, } from "./utils/media-gallery.js";
+export { closeMediaViewerGallery, collectMediaViewerGallery, openMediaViewerGallery, registerMediaViewerItem, unregisterMediaViewerItem, type MediaViewerImageDiffItem, type MediaViewerItem, type MediaViewerLabels, type MediaViewerVideoItem, type MediaViewerVideoState, type OpenMediaViewerOptions, } from "./utils/media-gallery.js";
 export { actualPixelSize, attachPanZoom, type PanZoom, type PanZoomLimits, type PanZoomOptions, type PanZoomView, } from "./utils/pan-zoom.js";
 export { formatRelativeTime, formatTimestamp, truncate } from "./utils/time.js";
 export { floatingPopoverStyle, type FloatingPopoverInput } from "./utils/floating-position.js";

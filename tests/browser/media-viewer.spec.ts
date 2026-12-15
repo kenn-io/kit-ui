@@ -444,3 +444,44 @@ test("a theme flip closes a viewer showing diagrams, not one showing only images
   await setTheme(page, { dark: false });
   await expect(viewer(page)).toHaveCount(0);
 });
+
+test("pages image-diff and plain image items in MediaViewer while keeping chosen diff mode", async ({
+  page,
+}) => {
+  const trigger = page.getByRole("button", { name: "Open image diff viewer" });
+  await trigger.click();
+
+  await expect(viewer(page)).toHaveAccessibleName("screenshots/dashboard.png (1 of 3)");
+  await expect(caption(page)).toHaveText("screenshots/dashboard.png");
+  await expect(viewer(page).getByRole("radio", { name: "Swipe" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  // Diff items own their pointer input so the pan/zoom reset button stays hidden.
+  await expect(viewer(page).getByRole("button", { name: "Reset view" })).toHaveCount(0);
+
+  // Arrow keys on the swipe slider adjust the slider instead of paging away.
+  const swipeSlider = viewer(page).getByRole("slider", { name: "Swipe position" });
+  await swipeSlider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(swipeSlider).toHaveValue("51");
+  await expect(counter(page)).toHaveText("1 / 3");
+
+  // Switch to Difference mode and page to the next diff item; the mode persists.
+  await viewer(page).getByRole("radio", { name: "Difference" }).click();
+  await viewer(page).getByRole("button", { name: "Next item" }).click();
+  await expect(viewer(page)).toHaveAccessibleName("screenshots/settings.png (2 of 3)");
+  await expect(viewer(page).getByRole("radio", { name: "Difference" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+
+  // Page to the plain image item; pan/zoom reset returns and diff controls hide.
+  await viewer(page).getByRole("button", { name: "Next item" }).click();
+  await expect(viewer(page)).toHaveAccessibleName("screenshots/unchanged.png (3 of 3)");
+  await expect(viewer(page).getByRole("button", { name: "Reset view" })).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(viewer(page)).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

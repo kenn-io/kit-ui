@@ -47,6 +47,7 @@
   import FormFieldDemo from "./pages/FormFieldDemo.svelte";
   import HarnessIconDemo from "./pages/HarnessIconDemo.svelte";
   import IconButtonDemo from "./pages/IconButtonDemo.svelte";
+  import ImageDiffDemo from "./pages/ImageDiffDemo.svelte";
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
@@ -156,6 +157,7 @@
     { id: "form-field", label: "FormField", component: FormFieldDemo },
     { id: "harness-icon", label: "HarnessIcon", component: HarnessIconDemo },
     { id: "icon-button", label: "IconButton", component: IconButtonDemo },
+    { id: "image-diff", label: "ImageDiff", component: ImageDiffDemo },
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },

@@ -7,8 +7,11 @@
   import type { MediaViewerItem, MediaViewerVideoItem } from "../utils/media-gallery.js";
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses } from "../utils/overlay.js";
+  import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { attachPanZoom, type PanZoom } from "../utils/pan-zoom.js";
   import { appShortcuts } from "../utils/shortcuts.js";
+  import type { ImageDiffMode } from "./image-diff.js";
+  import ImageDiff from "./ImageDiff.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import IconButton from "./IconButton.svelte";
 
@@ -58,9 +61,17 @@
   const itemLabel = $derived(
     (current?.kind === "image" ? current.alt : (current?.label ?? "")).trim() || fallbackLabel,
   );
-  // Visible title: the image's own alt text. Element labels are often
-  // generic ("Mermaid diagram"), so they stay accessible names only.
-  const caption = $derived(current?.kind === "image" ? current.alt.trim() : "");
+  // Visible title: the image's own alt text, or an image diff's label.
+  // Element labels are often generic ("Mermaid diagram"), so they stay
+  // accessible names only.
+  const caption = $derived(
+    current?.kind === "image"
+      ? current.alt.trim()
+      : current?.kind === "image-diff"
+        ? current.label.trim()
+        : "",
+  );
+  const interactive = $derived(current?.kind === "video" || current?.kind === "image-diff");
   // Rendered caption height (one line or two), so the content clears
   // exactly what the caption covers.
   let captionHeight = $state(0);
@@ -102,11 +113,20 @@
     };
   }
   let session = newSession();
+  // Chosen diff mode persists while paging across image-diff items during one
+  // viewer open, and resets on a fresh open.
+  let diffMode = $state<ImageDiffMode | null>(null);
+  const activeDiffMode = $derived<ImageDiffMode>(
+    diffMode ?? (current?.kind === "image-diff" ? (current.initialMode ?? "two-up") : "two-up"),
+  );
   const open = $derived(items.length > 0);
   // Runs before the new open's content mounts; a video that leaves keeps
   // the session it started in.
   $effect.pre(() => {
-    if (open) session = newSession();
+    if (open) {
+      session = newSession();
+      diffMode = null;
+    }
   });
 
   function close(): void {
@@ -119,9 +139,12 @@
     // also act on them.
     event.stopPropagation();
     if (event.defaultPrevented) return;
-    // A focused video player takes the arrow keys itself (to seek).
-    const pages =
-      paged && !(event.target instanceof Element && event.target.closest(".kit-video-player"));
+    const target = event.target instanceof Element ? event.target : null;
+    // Video players, range sliders, and mode radio groups own arrow keys.
+    const ownsArrows = !!target?.closest(
+      '.kit-video-player, .kit-image-diff input, .kit-image-diff [role="radiogroup"], .kit-image-diff [role="radio"]',
+    );
+    const pages = paged && !ownsArrows;
     if (event.key === "Escape") {
       event.preventDefault();
       close();
@@ -131,6 +154,24 @@
     } else if (pages && event.key === "ArrowRight") {
       event.preventDefault();
       step(1);
+    } else if (
+      current?.kind === "image-diff" &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !target?.closest("input, textarea, select")
+    ) {
+      const modeByKey: Record<string, ImageDiffMode> = {
+        "1": "two-up",
+        "2": "swipe",
+        "3": "onion-skin",
+        "4": "difference",
+      };
+      const picked = modeByKey[event.key];
+      if (picked) {
+        event.preventDefault();
+        diffMode = picked;
+      }
     }
   }
 
@@ -237,25 +278,36 @@
         different item takes the current index. -->
       {#key position}
         {#key current}
-          <!-- A video's own controls take its pointer input, so it gets
-            no pan, zoom, double-tap zoom, or swipe paging. -->
+          <!-- Video players and image diffs own their own pointer input, so they
+            get no pan, zoom, double-tap zoom, or swipe paging. -->
           <div
             class={[
               "kit-media-viewer__viewport",
               current?.kind === "video" && "kit-media-viewer__viewport--video",
+              current?.kind === "image-diff" && "kit-media-viewer__viewport--diff",
             ]}
-            {@attach current?.kind !== "video" && panZoomViewport}
+            {@attach !interactive && panZoomViewport}
+            {@attach current?.kind === "image-diff" && overlayScrollbars({ axis: "y" })}
           >
             <div
               class={[
                 "kit-media-viewer__pan",
                 current?.kind === "element" && "kit-media-viewer__pan--element",
                 current?.kind === "video" && "kit-media-viewer__pan--video",
+                current?.kind === "image-diff" && "kit-media-viewer__pan--diff",
                 current?.kind === "element" && current.class,
               ]}
             >
               {#if current?.kind === "image"}
                 <img class="kit-media-viewer__img" src={current.src} alt={current.alt} />
+              {:else if current?.kind === "image-diff"}
+                <ImageDiff
+                  before={current.before}
+                  after={current.after}
+                  mode={activeDiffMode}
+                  onmodechange={(next) => (diffMode = next)}
+                  {...current.diffLabels}
+                />
               {:else if current?.kind === "video"}
                 <VideoPlayer
                   class="kit-media-viewer__video"
@@ -310,7 +362,7 @@
         </p>
       {/if}
 
-      {#if current.kind !== "video"}
+      {#if !interactive}
         <IconButton
           class="kit-media-viewer__reset"
           ariaLabel={resetLabel}
@@ -431,6 +483,23 @@
   .kit-media-viewer__viewport--video {
     cursor: auto;
     touch-action: auto;
+  }
+
+  .kit-media-viewer__viewport--diff {
+    cursor: auto;
+    touch-action: auto;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .kit-media-viewer__pan--diff {
+    box-sizing: border-box;
+    max-width: 1120px;
+    height: auto;
+    min-height: 100%;
+    padding-top: max(var(--space-6), var(--kit-media-viewer-caption-band));
+    padding-bottom: var(--kit-media-viewer-inset-base);
+    align-items: center;
   }
 
   .kit-media-viewer__element {
