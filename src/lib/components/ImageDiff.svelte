@@ -257,7 +257,28 @@
             {@attach trackImage(after.src, "after")}
           />
         </div>
-        {#if mode === "swipe"}
+        {#if mode === "difference"}
+          <div class="kit-image-diff__light-pass" aria-hidden="true">
+            <div class="kit-image-diff__light-plane kit-image-diff__light-plane--before">
+              <img
+                class="kit-image-diff__layer kit-image-diff__layer--before"
+                src={before.src}
+                alt=""
+                draggable="false"
+                style={layerBoxStyle(beforeDim)}
+              />
+            </div>
+            <div class="kit-image-diff__light-plane kit-image-diff__light-plane--after">
+              <img
+                class="kit-image-diff__layer kit-image-diff__layer--after"
+                src={after.src}
+                alt=""
+                draggable="false"
+                style={layerBoxStyle(afterDim)}
+              />
+            </div>
+          </div>
+        {:else if mode === "swipe"}
           <div class="kit-image-diff__divider" style:left={`${swipe}%`} aria-hidden="true">
             <span class="kit-image-diff__handle">
               <ChevronsLeftRightIcon size="14" strokeWidth="2" />
@@ -526,31 +547,38 @@
     background: var(--bg-surface-hover);
   }
 
-  /* Composite each plane independently onto the same opaque two-tone
-   * checkerboard before applying difference blending: identical pixels
-   * (opaque or semitransparent) cancel to black, opaque regions keep their
-   * exact RGB difference, and pixels added over transparency stay visible
-   * regardless of color (including pure black, white, and mid-gray). */
+  /* Compare both images on opaque black and on opaque white, then take the
+   * per-channel maximum with `lighten`:
+   * - identical pixels (opaque, semitransparent, or transparent) cancel to 0
+   * - opaque changes keep their exact |C1 - C2| RGB difference
+   * - any color added or removed over transparency stays visible at every
+   *   pixel (max(C, 1 - C) >= 0.5 for opaque additions) without canvas CORS */
   .kit-image-diff__stage--difference {
     isolation: isolate;
     background: color-mix(in srgb, transparent 0%, #000);
   }
 
   .kit-image-diff__stage--difference .kit-image-diff__plane {
-    --kit-diff-tile-dark: color-mix(in srgb, #fff 25%, #000);
-    --kit-diff-tile-light: color-mix(in srgb, #fff 75%, #000);
-    isolation: isolate;
-    background: conic-gradient(
-        var(--kit-diff-tile-dark) 90deg,
-        var(--kit-diff-tile-light) 90deg 180deg,
-        var(--kit-diff-tile-dark) 180deg 270deg,
-        var(--kit-diff-tile-light) 270deg
-      )
-      0 0 / 16px 16px;
+    background: color-mix(in srgb, transparent 0%, #000);
   }
 
-  .kit-image-diff__stage--difference .kit-image-diff__plane--after {
+  .kit-image-diff__stage--difference .kit-image-diff__plane--after,
+  .kit-image-diff__light-plane--after {
     mix-blend-mode: difference;
+  }
+
+  .kit-image-diff__light-pass {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: lighten;
+  }
+
+  .kit-image-diff__light-plane {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, transparent 0%, #fff);
   }
 
   .kit-image-diff__slider-bar {

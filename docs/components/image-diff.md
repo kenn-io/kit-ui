@@ -23,7 +23,7 @@ image across four modes: **2-up**, **Swipe**, **Onion skin**, and
 - **2-up**: Side-by-side panels with tinted before/after borders, labels, natural pixel dimensions, and optional `meta`. Stacks to one column in narrow containers.
 - **Swipe**: Both images overlaid on a single aligned canvas. Dragging horizontally across the stage or adjusting the range slider clips the before layer on the left and the after layer on the right.
 - **Onion skin**: Both images overlaid with a `0%`–`100%` range slider controlling the after image's opacity.
-- **Difference**: Both images composite independently onto an identical opaque two-tone backdrop with `mix-blend-mode: difference`, so identical pixels (opaque or transparent) cancel to black while color and transparency changes—including dark pixels added over transparent regions—stand out.
+- **Difference**: Both images compare independently on black and white backdrops with `mix-blend-mode: difference` and combine via `mix-blend-mode: lighten`, so identical pixels (opaque or transparent) cancel to black while color and transparency changes—including black, white, and gray pixels over transparent regions—stand out.
 
 When both images report natural dimensions, Swipe, Onion skin, and Difference align both images 1:1 from the top-left corner inside a canvas sized to `max(width) × max(height)`, avoiding stretching when dimensions differ.
 
