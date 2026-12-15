@@ -526,12 +526,27 @@
     background: var(--bg-surface-hover);
   }
 
-  /* Composite each plane independently onto opaque black before applying
-   * difference blending so identical semitransparent pixels cancel to black. */
-  .kit-image-diff__stage--difference,
-  .kit-image-diff__stage--difference .kit-image-diff__plane {
+  /* Composite each plane independently onto the same opaque two-tone
+   * checkerboard before applying difference blending: identical pixels
+   * (opaque or semitransparent) cancel to black, opaque regions keep their
+   * exact RGB difference, and pixels added over transparency stay visible
+   * regardless of color (including pure black, white, and mid-gray). */
+  .kit-image-diff__stage--difference {
     isolation: isolate;
     background: color-mix(in srgb, transparent 0%, #000);
+  }
+
+  .kit-image-diff__stage--difference .kit-image-diff__plane {
+    --kit-diff-tile-dark: color-mix(in srgb, #fff 25%, #000);
+    --kit-diff-tile-light: color-mix(in srgb, #fff 75%, #000);
+    isolation: isolate;
+    background: conic-gradient(
+        var(--kit-diff-tile-dark) 90deg,
+        var(--kit-diff-tile-light) 90deg 180deg,
+        var(--kit-diff-tile-dark) 180deg 270deg,
+        var(--kit-diff-tile-light) 270deg
+      )
+      0 0 / 16px 16px;
   }
 
   .kit-image-diff__stage--difference .kit-image-diff__plane--after {

@@ -306,7 +306,13 @@
                   after={current.after}
                   mode={activeDiffMode}
                   onmodechange={(next) => (diffMode = next)}
-                  {...current.diffLabels}
+                  beforeLabel={current.diffLabels?.beforeLabel}
+                  afterLabel={current.diffLabels?.afterLabel}
+                  modeLabels={current.diffLabels?.modeLabels}
+                  modeAriaLabel={current.diffLabels?.modeAriaLabel}
+                  swipeAriaLabel={current.diffLabels?.swipeAriaLabel}
+                  opacityAriaLabel={current.diffLabels?.opacityAriaLabel}
+                  errorLabel={current.diffLabels?.errorLabel}
                 />
               {:else if current?.kind === "video"}
                 <VideoPlayer

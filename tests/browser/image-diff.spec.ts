@@ -155,6 +155,101 @@ test("Difference mode cancels identical semitransparent pixels to black while ke
   expect(pixels.diff[0]!).toBeGreaterThan(80);
 });
 
+test("Difference mode distinguishes black, white, and gray added over transparency without regressing opaque diffs", async ({
+  page,
+}) => {
+  const beforeSVG =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64">
+        <rect x="0" y="0" width="40" height="64" fill="#000000"/>
+        <rect x="40" y="0" width="40" height="64" fill="#ffffff"/>
+        <rect x="80" y="0" width="40" height="64" fill="#000000"/>
+      </svg>`,
+    );
+  const afterSVG =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64">
+        <rect x="0" y="0" width="40" height="64" fill="#000000"/>
+        <rect x="40" y="0" width="40" height="64" fill="#ffffff"/>
+        <rect x="80" y="0" width="40" height="64" fill="#ffffff"/>
+        <rect x="160" y="0" width="40" height="64" fill="#000000"/>
+        <rect x="200" y="0" width="40" height="64" fill="#ffffff"/>
+        <rect x="240" y="0" width="40" height="64" fill="#808080"/>
+        <rect x="280" y="0" width="40" height="64" fill="rgba(0,0,0,0.5)"/>
+      </svg>`,
+    );
+
+  await page.evaluate(
+    async ({ beforeSrc, afterSrc }) => {
+      const { mountImageDiff } = await import("/tests/browser/fixtures/image-diff-host.svelte.ts");
+      const host = document.createElement("div");
+      host.dataset["testid"] = "transparency-diff-host";
+      host.style.width = "400px";
+      document.body.append(host);
+      mountImageDiff(
+        host,
+        { src: beforeSrc, alt: "Before transparency" },
+        { src: afterSrc, alt: "After transparency" },
+        "difference",
+      );
+    },
+    { beforeSrc: beforeSVG, afterSrc: afterSVG },
+  );
+
+  const stage = page.getByTestId("transparency-diff-host").locator(".kit-image-diff__stage--sized");
+  await expect(stage).toBeVisible();
+  const png = await stage.screenshot();
+
+  const bands = await page.evaluate(async (base64) => {
+    const response = await fetch(`data:image/png;base64,${base64}`);
+    const bitmap = await createImageBitmap(await response.blob());
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bitmap, 0, 0);
+
+    const measureBand = (bandIndex: number) => {
+      const xStart = bandIndex * 40 + 6;
+      const yStart = 6;
+      const data = ctx.getImageData(xStart, yStart, 28, 52).data;
+      let minLuma = 255;
+      let maxLuma = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const luma = Math.max(data[i]!, data[i + 1]!, data[i + 2]!);
+        if (luma < minLuma) minLuma = luma;
+        if (luma > maxLuma) maxLuma = luma;
+      }
+      return { minLuma, maxLuma };
+    };
+
+    return {
+      opaqueDarkSame: measureBand(0),
+      opaqueLightSame: measureBand(1),
+      opaqueDarkToLight: measureBand(2),
+      transparentSame: measureBand(3),
+      blackOverTransparent: measureBand(4),
+      whiteOverTransparent: measureBand(5),
+      grayOverTransparent: measureBand(6),
+      halfBlackOverTransparent: measureBand(7),
+    };
+  }, png.toString("base64"));
+
+  expect(bands.opaqueDarkSame).toEqual({ minLuma: 0, maxLuma: 0 });
+  expect(bands.opaqueLightSame).toEqual({ minLuma: 0, maxLuma: 0 });
+  expect(bands.opaqueDarkToLight).toEqual({ minLuma: 255, maxLuma: 255 });
+  expect(bands.transparentSame).toEqual({ minLuma: 0, maxLuma: 0 });
+
+  expect(bands.blackOverTransparent.minLuma).toBeGreaterThan(40);
+  expect(bands.blackOverTransparent.maxLuma).toBeGreaterThan(150);
+  expect(bands.whiteOverTransparent.minLuma).toBeGreaterThan(40);
+  expect(bands.whiteOverTransparent.maxLuma).toBeGreaterThan(150);
+  expect(bands.grayOverTransparent.minLuma).toBeGreaterThan(40);
+  expect(bands.halfBlackOverTransparent.minLuma).toBeGreaterThan(20);
+});
+
 test("retries a previously failed image URL after switching to another URL and back", async ({
   page,
 }) => {
