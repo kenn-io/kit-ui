@@ -550,7 +550,7 @@
     color: var(--text-primary);
     background: var(--bg-surface);
     border: var(--border-width) solid var(--accent-blue);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-dot, 50%);
     box-shadow: var(--shadow-sm);
   }
 
