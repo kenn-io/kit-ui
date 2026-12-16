@@ -97,6 +97,10 @@ export class Drafts<T = string> {
     const pending = this.#sending.get(from);
     if (pending && this.#sending.has(to)) return false;
     const rawFrom = this.#read(from);
+    if (rawFrom !== undefined || pending) {
+      const storedTo = readStored(this.#key(to), this.#area);
+      if (storedTo !== null && this.#codec.parse(storedTo) === undefined) return false;
+    }
     const rawTo = rawFrom !== undefined || pending ? this.#read(to) : undefined;
     const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
     if (rawTo !== undefined && existing === undefined) return false;

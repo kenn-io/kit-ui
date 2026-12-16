@@ -533,6 +533,30 @@ test("preserves an unreadable destination when a moved send fails", async () => 
   expect(drafts.get("b")).toEqual(sent);
 });
 
+test("refuses to move onto a restored draft masking unreadable storage", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const sent = { text: "sent", images: ["one"] };
+  const source = { text: "source", images: ["two"] };
+  drafts.set("b", sent);
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "b",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  const key = "kit-ui:draft:chat:b";
+  storage.setItem(key, '{"version":2}');
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  drafts.set("a", source);
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(drafts.get("a")).toEqual(source);
+  expect(drafts.get("b")).toEqual(sent);
+  expect(storage.getItem(key)).toBe('{"version":2}');
+});
+
 test("restores a moved failed send before newer source and destination drafts", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "sent");
