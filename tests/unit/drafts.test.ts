@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
+import { jsonCodec } from "../../src/lib/utils/settings.svelte";
+import { Drafts, draftKey, type DraftCodec } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -96,6 +97,29 @@ test("persists separate strings, including whitespace, and discards empty text",
   expect(drafts.get("a")).toBeUndefined();
 });
 
+test("custom string codecs control validation, empty values, and failed send merging", async () => {
+  const codec: DraftCodec<string> = {
+    parse: (text) => (text.startsWith("valid:") ? text.slice(6) : undefined),
+    format: (text) => `valid:${text}`,
+    isEmpty: (text) => text.trim() === "",
+    merge: (failed, newer) => `${failed}|${newer}`,
+  };
+  const drafts = new Drafts("custom-text", { codec });
+  drafts.set("a", " ");
+  expect(drafts.get("a")).toBeUndefined();
+  storage.setItem("kit-ui:draft:custom-text:a", "invalid");
+  expect(drafts.get("a")).toBeUndefined();
+  drafts.set("a", "first");
+  expect(drafts.get("a")).toBe("first");
+  await drafts
+    .send("a", () => {
+      drafts.set("a", "second");
+      throw new Error("failed");
+    })
+    .catch(() => {});
+  expect(drafts.get("a")).toBe("first|second");
+});
+
 test("restores a failed send before newer text and refuses overlapping saves", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "first");
@@ -121,9 +145,11 @@ test("restores a failed send before newer text and refuses overlapping saves", a
   expect(new Drafts("comments").get("a")).toBe("first\nsecond");
   expect(drafts.sending("a")).toBe(false);
   drafts.set("a", "restore alone");
-  await expect(drafts.send("a", () => Promise.reject(new Error("failed alone")))).rejects.toThrow(
-    "failed alone",
-  );
+  expect(
+    await drafts
+      .send("a", () => Promise.reject(new Error("failed alone")))
+      .catch((error: Error) => error.message),
+  ).toBe("failed alone");
   expect(drafts.get("a")).toBe("restore alone");
   drafts.set("a", "first\nsecond");
   let resolve!: () => void;
@@ -162,8 +188,8 @@ test("memory overrides storage after failed writes until a successful write", as
   const drafts = new Drafts("comments");
   const key = "kit-ui:draft:comments:a";
   drafts.set("a", "old");
-  const save = storage.setItem;
-  const remove = storage.removeItem;
+  const save = storage.setItem.bind(storage);
+  const remove = storage.removeItem.bind(storage);
   storage.setItem = () => {
     throw new Error("blocked");
   };
@@ -198,3 +224,77 @@ test("memory overrides storage after failed writes until a successful write", as
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
 });
+
+type Chat = { text: string; images: string[] };
+const isChat = (value: unknown): value is Chat => {
+  if (typeof value !== "object" || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  return (
+    typeof draft["text"] === "string" &&
+    Array.isArray(draft["images"]) &&
+    draft["images"].every((image) => typeof image === "string")
+  );
+};
+const codec = {
+  ...jsonCodec(isChat),
+  isEmpty: (draft: Chat) => !draft.text && draft.images.length === 0,
+  merge: (failed: Chat, newer: Chat): Chat => ({
+    text: [failed.text, newer.text].filter(Boolean).join("\n"),
+    images: [...failed.images, ...newer.images],
+  }),
+};
+
+test("structured drafts persist and validate", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  drafts.set("a", { text: "", images: ["image"] });
+  expect(new Drafts<Chat>("chat", { codec }).get("a")).toEqual({ text: "", images: ["image"] });
+  drafts.set("a", { text: "", images: [] });
+  expect(drafts.get("a")).toBeUndefined();
+  storage.setItem("kit-ui:draft:chat:a", "invalid");
+  expect(drafts.get("a")).toBeUndefined();
+  expect(await drafts.send("a", () => {})).toBe(false);
+});
+
+test("structured sends restore independent values after mutation", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const original = { text: "first", images: ["one", "two"] };
+  drafts.set("a", original);
+  let reject!: (error: Error) => void;
+  const sending = drafts.send("a", (value) => {
+    expect(value).toEqual(original);
+    value.images.shift();
+    return new Promise((_, fail) => {
+      reject = fail;
+    });
+  });
+  expect(drafts.get("a")).toBeUndefined();
+  drafts.set("a", { text: "second", images: ["three"] });
+  reject(new Error("failed"));
+  expect(await sending.catch((error: Error) => error.message)).toBe("failed");
+  expect(drafts.get("a")).toEqual({ text: "first\nsecond", images: ["one", "two", "three"] });
+});
+
+test("blocked storage holds structured snapshots", () => {
+  storage.setItem = () => {
+    throw new Error("blocked");
+  };
+  storage.removeItem = () => {
+    throw new Error("blocked");
+  };
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const original = { text: "first", images: ["one"] };
+  drafts.set("a", original);
+  original.images.push("changed");
+  drafts.get("a")?.images.push("changed");
+  expect(drafts.get("a")).toEqual({ text: "first", images: ["one"] });
+  drafts.discard("a");
+  expect(drafts.get("a")).toBeUndefined();
+});
+
+function checkDraftTypes() {
+  // @ts-expect-error Structured drafts require a codec.
+  new Drafts<Chat>("chat");
+  // @ts-expect-error Narrow string drafts require a codec.
+  new Drafts<"a" | "b">("narrow");
+}
+void checkDraftTypes;
