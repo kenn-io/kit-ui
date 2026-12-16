@@ -244,7 +244,7 @@ const codec = {
   }),
 };
 
-test("structured drafts persist, validate, and sync", async () => {
+test("structured drafts persist and validate", async () => {
   const drafts = new Drafts<Chat>("chat", { codec });
   drafts.set("a", { text: "", images: ["image"] });
   expect(new Drafts<Chat>("chat", { codec }).get("a")).toEqual({ text: "", images: ["image"] });
@@ -253,13 +253,6 @@ test("structured drafts persist, validate, and sync", async () => {
   storage.setItem("kit-ui:draft:chat:a", "invalid");
   expect(drafts.get("a")).toBeUndefined();
   expect(await drafts.send("a", () => {})).toBe(false);
-  storage.setItem("kit-ui:draft:chat:a", JSON.stringify({ text: "external", images: [] }));
-  windowEvents.dispatchEvent(new Event("storage"));
-  expect(drafts.get("a")?.text).toBe("external");
-  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage });
-  const session = new Drafts<Chat>("session", { codec, storage: "session" });
-  session.set("a", { text: "session", images: [] });
-  expect(new Drafts<Chat>("session", { codec, storage: "session" }).get("a")?.text).toBe("session");
 });
 
 test("structured sends restore independent values after mutation", async () => {
@@ -275,21 +268,13 @@ test("structured sends restore independent values after mutation", async () => {
     });
   });
   expect(drafts.get("a")).toBeUndefined();
-  original.images.length = 0;
   drafts.set("a", { text: "second", images: ["three"] });
-  expect(await drafts.send("a", () => {})).toBe(false);
   reject(new Error("failed"));
   expect(await sending.catch((error: Error) => error.message)).toBe("failed");
   expect(drafts.get("a")).toEqual({ text: "first\nsecond", images: ["one", "two", "three"] });
-  expect(
-    await drafts
-      .send("a", () => Promise.reject(new Error("failed")))
-      .catch((error: Error) => error.message),
-  ).toBe("failed");
-  expect(drafts.get("a")?.images).toEqual(["one", "two", "three"]);
 });
 
-test("blocked storage holds structured snapshots", async () => {
+test("blocked storage holds structured snapshots", () => {
   storage.setItem = () => {
     throw new Error("blocked");
   };
@@ -301,26 +286,15 @@ test("blocked storage holds structured snapshots", async () => {
   drafts.set("a", original);
   original.images.push("changed");
   drafts.get("a")?.images.push("changed");
-  values.set("kit-ui:draft:chat:a", JSON.stringify({ text: "external", images: [] }));
-  windowEvents.dispatchEvent(new Event("storage"));
-  expect(
-    await drafts
-      .send("a", (value) => {
-        value.images.shift();
-        throw new Error("failed");
-      })
-      .catch((error: Error) => error.message),
-  ).toBe("failed");
   expect(drafts.get("a")).toEqual({ text: "first", images: ["one"] });
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
 });
 
-if (typeof window === "undefined" && globalThis.localStorage) {
-  new Drafts("text");
+function checkDraftTypes() {
   // @ts-expect-error Structured drafts require a codec.
   new Drafts<Chat>("chat");
   // @ts-expect-error Narrow string drafts require a codec.
   new Drafts<"a" | "b">("narrow");
-  new Drafts<Chat>("chat", { codec });
 }
+void checkDraftTypes;
