@@ -1,5 +1,8 @@
 <script lang="ts">
+  import GitMerge from "@lucide/svelte/icons/git-merge";
+  import GitPullRequest from "@lucide/svelte/icons/git-pull-request";
   import { Button, Checkbox, RadioGroup } from "../../lib/index.js";
+  import type { RadioGroupOption } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const channels = [
@@ -18,6 +21,22 @@
 
   let format = $state<string | undefined>();
   let lineEnding = $state<string | undefined>("lf");
+  let mergeStrategy = $state<string | undefined>("squash");
+  const mergeStrategies: RadioGroupOption[] = [
+    {
+      value: "squash",
+      label: "Squash and merge",
+      meta: "Default",
+      description: "Combines all branch commits into one commit on main.",
+      icon: GitPullRequest,
+    },
+    {
+      value: "merge",
+      label: "Merge commit",
+      description: "Preserves individual branch commits in history.",
+      icon: GitMerge,
+    },
+  ];
 
   let submitted = $state("");
   function submitForm(event: SubmitEvent) {
@@ -123,6 +142,17 @@
     </span>
     <span class="readout" data-testid="radio-group-form-result">{submitted}</span>
   </form>
+</DemoSection>
+
+<DemoSection
+  title="Rich options"
+  description="Options can include an icon, short metadata text, and a muted description line."
+  code={`<RadioGroup legend="Merge strategy" options={mergeStrategies} bind:value={mergeStrategy} />`}
+>
+  <div class="col" data-testid="radio-group-rich">
+    <RadioGroup legend="Merge strategy" options={mergeStrategies} bind:value={mergeStrategy} />
+    <span class="readout" data-testid="radio-group-rich-value">strategy: {mergeStrategy}</span>
+  </div>
 </DemoSection>
 
 <style>
