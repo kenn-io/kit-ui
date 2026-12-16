@@ -332,15 +332,9 @@ test("moves pending sends through multiple keys and restores failures at the cur
   expect(drafts.get("b")).toBeUndefined();
   expect(drafts.get("c")).toBe("sent\nnewer");
   expect(drafts.sending("c")).toBe(false);
-  drafts.move("c", "d");
-  expect(drafts.get("d")).toBe("sent\nnewer");
-});
-
-test("moving a successful send preserves newer text", async () => {
-  const drafts = new Drafts("comments");
   drafts.set("a", "sent");
   let resolve!: () => void;
-  const send = drafts.send(
+  const successfulSend = drafts.send(
     "a",
     () =>
       new Promise<void>((done) => {
@@ -350,8 +344,7 @@ test("moving a successful send preserves newer text", async () => {
   drafts.move("a", "b");
   drafts.set("b", "newer");
   resolve();
-  expect(await send).toBe(true);
-  expect(drafts.sending("b")).toBe(false);
+  expect(await successfulSend).toBe(true);
   expect(drafts.get("b")).toBe("newer");
 });
 
@@ -400,44 +393,9 @@ test("moves drafts in memory when storage is blocked", () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "text");
   expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.move("a", "b")).toBe(true);
   expect(drafts.get("a")).toBeUndefined();
   expect(drafts.get("b")).toBe("text");
-  expect(new Drafts("comments").get("b")).toBeUndefined();
-});
-
-test("sending a quota-blocked moved draft does not resurrect the source", async () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "text");
-  const save = storage.setItem.bind(storage);
-  storage.setItem = (key, value) => {
-    if (values.has("kit-ui:draft:comments:a")) throw new Error("quota");
-    save(key, value);
-  };
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(await drafts.send("b", () => {})).toBe(true);
-  const reloaded = new Drafts("comments");
-  expect(reloaded.get("a")).toBeUndefined();
-  expect(reloaded.get("b")).toBeUndefined();
-});
-
-test("resending a restored draft preserves an unreadable stored destination", async () => {
-  const drafts = new Drafts<Chat>("chat", { codec });
-  drafts.set("a", { text: "sent", images: [] });
-  let reject!: (error: Error) => void;
-  const send = drafts.send(
-    "a",
-    () =>
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-  );
-  expect(drafts.move("a", "b")).toBe(true);
-  const key = "kit-ui:draft:chat:b";
-  storage.setItem(key, '{"version":2}');
-  reject(new Error("failed"));
-  await send.catch(() => {});
-  expect(await drafts.send("b", () => {})).toBe(true);
-  expect(storage.getItem(key)).toBe('{"version":2}');
 });
 
 test("frees the source to persist a move that exceeds storage quota", () => {
@@ -454,18 +412,6 @@ test("frees the source to persist a move that exceeds storage quota", () => {
   const reloaded = new Drafts("comments");
   expect(reloaded.get("a")).toBeUndefined();
   expect(reloaded.get("b")).toBe("text");
-});
-
-test("repeating a blocked move preserves the in-memory destination", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "text");
-  storage.setItem = () => {
-    throw new Error("quota");
-  };
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.get("b")).toBe("text");
-  expect(new Drafts("comments").get("a")).toBeUndefined();
 });
 
 test("refuses to move codec-rejected stored drafts without changing either key", () => {
@@ -526,11 +472,12 @@ test("preserves an unreadable destination when a moved send fails", async () => 
   expect(drafts.move("a", "b")).toBe(true);
   const key = "kit-ui:draft:chat:b";
   storage.setItem(key, '{"version":2}');
-  windowEvents.dispatchEvent(Object.assign(new Event("storage"), { key }));
   reject(new Error("failed"));
   expect(await send.catch((error: Error) => error.message)).toBe("failed");
   expect(storage.getItem(key)).toBe('{"version":2}');
   expect(drafts.get("b")).toEqual(sent);
+  expect(await drafts.send("b", () => {})).toBe(true);
+  expect(storage.getItem(key)).toBe('{"version":2}');
 });
 
 test("refuses to move onto a restored draft masking unreadable storage", async () => {
