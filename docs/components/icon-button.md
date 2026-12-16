@@ -48,6 +48,10 @@ the outlined surface suits row actions. An accessible name is required.
 - `{@attach}` reaches the button, so a `MenuTrigger` `child` or Typeahead
   `trigger` attachment can make an IconButton a popup trigger.
 - Focus is a 2px `--accent-blue` outline on `:focus-visible` only.
+- On coarse-pointer devices (`@media (hover: none), (pointer: coarse)`) and
+  under `.kit-type-touch`, an invisible `::before` hit area expands the tap
+  target to `44px × 44px` (`--kit-icon-button-touch-target`) while keeping the
+  24px / 28px visual square unchanged.
 - For a labelled action that degrades to icon-only under pressure, prefer
   [FitStages](fit-stages.md) with a `Button` stage and an `IconButton`
   stage.
