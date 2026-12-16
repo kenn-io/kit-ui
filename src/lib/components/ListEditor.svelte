@@ -146,6 +146,14 @@
   }
 
   .kit-list-editor__content {
+    display: flex;
+    align-items: center;
+    gap: var(--field-gap, var(--space-2));
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .kit-list-editor__content > :global(*) {
     flex: 1 1 auto;
     min-width: 0;
   }
