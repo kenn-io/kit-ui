@@ -465,7 +465,7 @@ export function checkCssParseError(source: any, filename: any, parsed: any): {
 }[];
 /** @typedef {{ rule: string, line: number, message: string, fingerprint?: string }} Finding */
 /** @typedef {{ lines: string[], source: string, filename: string, ext: string, lineOf: (offset: number) => number, svelteAst: unknown, cssAst: unknown, svelteParseError: { message: string, line: number } | null, cssParseError: { message: string, line: number } | null }} ParsedCheckFile */
-/** @typedef {{ strict?: boolean, parsed?: ParsedCheckFile }} CheckSourceOptions */
+/** @typedef {{ strict?: boolean, lockdown?: boolean, parsed?: ParsedCheckFile, definedTokens?: Set<string>, isThemeFile?: boolean }} CheckSourceOptions */
 /** Run all (or the selected) rules on one file's source.
  * @param {string} source
  * @param {string} filename
@@ -545,6 +545,96 @@ export const ALL_RULES: {
 export const STRICT_ONLY_RULES: {
     "inline-ignore-forbidden": typeof checkInlineIgnore;
 };
+/** Combined map of default, lockdown, and strict governance rules. */
+export const ALL_AVAILABLE_RULES: {
+    "inline-ignore-forbidden": typeof checkInlineIgnore;
+    "native-select": typeof import("./lockdown-rules.mjs").checkNativeSelect;
+    "raw-button": typeof import("./lockdown-rules.mjs").checkRawButton;
+    "heading-look": typeof import("./lockdown-rules.mjs").checkHeadingLook;
+    "table-look": typeof import("./lockdown-rules.mjs").checkTableLook;
+    "side-stripe": typeof import("./lockdown-rules.mjs").checkSideStripe;
+    "undefined-css-token": typeof import("./lockdown-rules.mjs").checkUndefinedCssToken;
+    "no-layout-css": typeof import("./lockdown-rules.mjs").checkNoLayoutCss;
+    "no-component-margin": typeof import("./lockdown-rules.mjs").checkNoComponentMargin;
+    "no-raw-px": typeof import("./lockdown-rules.mjs").checkNoRawPx;
+    "no-inline-layout-style": typeof import("./lockdown-rules.mjs").checkNoInlineLayoutStyle;
+    "no-layout-div": typeof import("./lockdown-rules.mjs").checkNoLayoutDiv;
+    "no-global-kit-override": typeof import("./lockdown-rules.mjs").checkNoGlobalKitOverride;
+    "no-custom-scrollbar": typeof import("./lockdown-rules.mjs").checkNoCustomScrollbar;
+    "no-font-display-swap": typeof import("./lockdown-rules.mjs").checkNoFontDisplaySwap;
+    "no-nested-card": typeof import("./lockdown-rules.mjs").checkNoNestedCard;
+    "locked-slot-children": typeof import("./lockdown-rules.mjs").checkLockedSlotChildren;
+    "no-ascii-bracket-controls": typeof import("./lockdown-rules.mjs").checkNoAsciiBracketControls;
+    "icon-button-requires-label": typeof import("./lockdown-rules.mjs").checkIconButtonRequiresLabel;
+    "no-single-option-dropdown": typeof import("./lockdown-rules.mjs").checkNoSingleOptionDropdown;
+    "no-uppercase-literal": typeof import("./lockdown-rules.mjs").checkNoUppercaseLiteral;
+    "button-label-max-words": typeof import("./lockdown-rules.mjs").checkButtonLabelMaxWords;
+    "no-unexempted-subtitle": typeof import("./lockdown-rules.mjs").checkNoUnexemptedSubtitle;
+    "redundant-button-title": typeof import("./lockdown-rules.mjs").checkRedundantButtonTitle;
+    "banned-narration-boilerplate": typeof import("./lockdown-rules.mjs").checkBannedNarrationBoilerplate;
+    "nonstandard-breakpoint": typeof checkBreakpoints;
+    "raw-color": typeof checkRawColors;
+    "hand-rolled-disabled-state": typeof checkHandRolledDisabledState;
+    "hand-rolled-press-state": typeof checkHandRolledPressState;
+    "hand-rolled-modal": typeof checkHandRolledModal;
+    "hand-rolled-spinner": typeof checkHandRolledSpinner;
+    "hand-rolled-clipboard": typeof checkClipboard;
+    "hand-rolled-dropdown": typeof checkCombobox;
+    "hand-rolled-kbd": typeof checkKbd;
+    "hand-rolled-splitter": typeof checkHandRolledSplitter;
+    "hand-rolled-segmented": typeof checkHandRolledSegmented;
+    "hand-rolled-table-sort": typeof checkHandRolledTableSort;
+    "unsorted-table-header": typeof checkUnsortedTableHeader;
+    "hand-rolled-tooltip": typeof checkHandRolledTooltip;
+    "hand-rolled-disclosure": typeof checkHandRolledDisclosure;
+    "hand-rolled-tabs": typeof checkHandRolledTabs;
+    "hand-rolled-popover-card": typeof checkHandRolledPopoverCard;
+    "hand-rolled-card": typeof checkHandRolledCard;
+    "hand-rolled-status-bar": typeof checkHandRolledStatusBar;
+    "hand-rolled-code-block": typeof checkHandRolledCodeBlock;
+    "hand-rolled-copy-command": typeof checkHandRolledCopyCommand;
+    "hand-rolled-empty-state": typeof checkHandRolledEmptyState;
+    "hand-rolled-icon-button": typeof checkHandRolledIconButton;
+    "hand-rolled-load-error": typeof checkHandRolledLoadError;
+    "hand-rolled-image-preview": typeof checkHandRolledImagePreview;
+    "hand-rolled-lightbox": typeof checkHandRolledLightbox;
+    "hand-rolled-video-player": typeof checkHandRolledVideoPlayer;
+    "hand-rolled-top-bar": typeof checkHandRolledTopBar;
+    "hand-rolled-page-header": typeof checkHandRolledPageHeader;
+    "hand-rolled-search-input": typeof checkHandRolledSearchInput;
+    "hand-rolled-date-input": typeof checkHandRolledDateInput;
+    "hand-rolled-number-input": typeof checkHandRolledNumberInput;
+    "hand-rolled-color-input": typeof checkHandRolledColorInput;
+    "hand-rolled-toast": typeof checkHandRolledToast;
+    "hand-rolled-drawer": typeof checkHandRolledDrawer;
+    "hand-rolled-find-bar": typeof checkHandRolledFindBar;
+    "hand-rolled-shortcut-sheet": typeof checkHandRolledShortcutSheet;
+    "hand-rolled-status-dot": typeof checkHandRolledStatusDot;
+    "hand-rolled-avatar": typeof checkHandRolledAvatar;
+    "hand-rolled-folder-browser": typeof checkHandRolledFolderBrowser;
+    "hand-rolled-checkbox": typeof checkHandRolledCheckbox;
+    "hand-rolled-radio": typeof checkHandRolledRadio;
+    "hand-rolled-toggle": typeof checkHandRolledToggle;
+    "hand-rolled-sidebar-toggle": typeof checkHandRolledSidebarToggle;
+    "hand-rolled-sr-only": typeof checkHandRolledSrOnly;
+    "hand-rolled-virtualization": typeof checkHandRolledVirtualization;
+    "hand-rolled-scroll-box": typeof checkHandRolledScrollBox;
+    "hand-rolled-markdown": typeof checkHandRolledMarkdown;
+    "hand-rolled-mermaid": typeof checkHandRolledMermaid;
+    "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
+    "local-debounce": typeof checkLocalDebounce;
+    "manual-color-scheme": typeof checkManualColorScheme;
+    "raw-z-index": typeof checkRawZIndex;
+    "sticky-popover-trap": typeof checkStickyPopoverTrap;
+    "pinned-root-font-size": typeof checkPinnedRootFontSize;
+    "legacy-mobile-type": typeof checkLegacyMobileType;
+    "nonstandard-spacing": typeof checkNonstandardSpacing;
+    "legacy-svelte": typeof checkLegacySvelte;
+    "chip-label-override": typeof checkChipLabelOverride;
+    "split-handle-override": typeof checkSplitHandleOverride;
+    "rounded-side-stripe": typeof checkRoundedSideStripe;
+    "css-parse-error": typeof checkCssParseError;
+};
 export type Finding = {
     rule: string;
     line: number;
@@ -570,5 +660,11 @@ export type ParsedCheckFile = {
 };
 export type CheckSourceOptions = {
     strict?: boolean;
+    lockdown?: boolean;
     parsed?: ParsedCheckFile;
+    definedTokens?: Set<string>;
+    isThemeFile?: boolean;
 };
+import { collectCssTokenDefinitions } from "./lockdown-rules.mjs";
+import { LOCKDOWN_RULES } from "./lockdown-rules.mjs";
+export { collectCssTokenDefinitions, LOCKDOWN_RULES };

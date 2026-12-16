@@ -10,6 +10,9 @@
  */
 
 import { parseFile } from "./ast.mjs";
+import { collectCssTokenDefinitions, LOCKDOWN_RULES } from "./lockdown-rules.mjs";
+
+export { collectCssTokenDefinitions, LOCKDOWN_RULES };
 
 // Keep in sync with src/lib/breakpoints.ts. ±1px complements (759, 899, …)
 // are allowed so non-overlapping min/max pairs don't get flagged.
@@ -2300,6 +2303,7 @@ export function checkCssParseError(source, filename, parsed) {
 // unsorted-table-header has its own, explicit exception: <Table unsorted>.
 export const UNSUPPRESSIBLE_RULES = new Set([
   "rounded-side-stripe",
+  "side-stripe",
   "split-handle-override",
   "unsorted-table-header",
   "inline-ignore-forbidden",
@@ -2375,9 +2379,16 @@ export const STRICT_ONLY_RULES = {
   "inline-ignore-forbidden": checkInlineIgnore,
 };
 
+/** Combined map of default, lockdown, and strict governance rules. */
+export const ALL_AVAILABLE_RULES = {
+  ...ALL_RULES,
+  ...LOCKDOWN_RULES,
+  ...STRICT_ONLY_RULES,
+};
+
 /** @typedef {{ rule: string, line: number, message: string, fingerprint?: string }} Finding */
 /** @typedef {{ lines: string[], source: string, filename: string, ext: string, lineOf: (offset: number) => number, svelteAst: unknown, cssAst: unknown, svelteParseError: { message: string, line: number } | null, cssParseError: { message: string, line: number } | null }} ParsedCheckFile */
-/** @typedef {{ strict?: boolean, parsed?: ParsedCheckFile }} CheckSourceOptions */
+/** @typedef {{ strict?: boolean, lockdown?: boolean, parsed?: ParsedCheckFile, definedTokens?: Set<string>, isThemeFile?: boolean }} CheckSourceOptions */
 
 /** Run all (or the selected) rules on one file's source.
  * @param {string} source
@@ -2385,17 +2396,27 @@ export const STRICT_ONLY_RULES = {
  * @param {string[]} [ruleNames]
  * @param {CheckSourceOptions} [options]
  * @returns {Finding[]} */
-export function checkSource(source, filename, ruleNames = Object.keys(ALL_RULES), options = {}) {
+export function checkSource(source, filename, ruleNames, options = {}) {
   const strict = Boolean(options?.strict);
+  const lockdown = Boolean(options?.lockdown ?? strict);
+  const effectiveRules =
+    ruleNames ??
+    (lockdown
+      ? [...Object.keys(ALL_RULES), ...Object.keys(LOCKDOWN_RULES)]
+      : Object.keys(ALL_RULES));
   const parsed = options?.parsed ?? parseFile(source, filename);
   const lines = parsed.lines;
+  const context = {
+    definedTokens: options?.definedTokens,
+    isThemeFile: options?.isThemeFile,
+  };
   const findings = [];
-  for (const name of ruleNames) {
-    const rule = ALL_RULES[name] ?? STRICT_ONLY_RULES[name];
+  for (const name of effectiveRules) {
+    const rule = ALL_AVAILABLE_RULES[name];
     if (!rule) throw new Error(`unknown rule: ${name}`);
-    findings.push(...rule(source, filename, parsed));
+    findings.push(...rule(source, filename, parsed, context));
   }
-  if (strict && !ruleNames.includes("inline-ignore-forbidden")) {
+  if (strict && !effectiveRules.includes("inline-ignore-forbidden")) {
     findings.push(...checkInlineIgnore(source));
   }
   return findings
