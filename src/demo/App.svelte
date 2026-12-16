@@ -17,6 +17,7 @@
     ThemeToggle,
     Toggle,
   } from "../lib/index.js";
+  import ActionDemo from "./pages/ActionDemo.svelte";
   import AdaptiveActionGridDemo from "./pages/AdaptiveActionGridDemo.svelte";
   import AppSidebarDemo from "./pages/AppSidebarDemo.svelte";
   import AvatarDemo from "./pages/AvatarDemo.svelte";
@@ -125,6 +126,11 @@
   ];
 
   const componentPages: Page[] = [
+    {
+      id: "action",
+      label: "Action & ActionBar",
+      component: ActionDemo,
+    },
     {
       id: "adaptive-action-grid",
       label: "AdaptiveActionGrid",
