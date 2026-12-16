@@ -20,6 +20,7 @@ export declare class Drafts<T = string> {
     get(key: string): T | undefined;
     set(key: string, value: T): void;
     discard(key: string): void;
+    /** Returns false if pending sends conflict or a required draft cannot be parsed. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
     send(key: string, save: (value: T) => unknown): Promise<boolean>;

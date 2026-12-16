@@ -405,21 +405,58 @@ test("moves drafts in memory when storage is blocked", () => {
   expect(new Drafts("comments").get("b")).toBeUndefined();
 });
 
-test("keeps the durable source when a move exceeds storage quota", () => {
+test("sending a quota-blocked moved draft does not resurrect the source", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "text");
-  storage.setItem = () => {
-    throw new Error("quota");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = (key, value) => {
+    if (values.has("kit-ui:draft:comments:a")) throw new Error("quota");
+    save(key, value);
+  };
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(await drafts.send("b", () => {})).toBe(true);
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBeUndefined();
+});
+
+test("resending a restored draft preserves an unreadable stored destination", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  drafts.set("a", { text: "sent", images: [] });
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  expect(drafts.move("a", "b")).toBe(true);
+  const key = "kit-ui:draft:chat:b";
+  storage.setItem(key, '{"version":2}');
+  reject(new Error("failed"));
+  await send.catch(() => {});
+  expect(await drafts.send("b", () => {})).toBe(true);
+  expect(storage.getItem(key)).toBe('{"version":2}');
+});
+
+test("frees the source to persist a move that exceeds storage quota", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "text");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = (key, value) => {
+    if (values.has("kit-ui:draft:comments:a")) throw new Error("quota");
+    save(key, value);
   };
   expect(drafts.move("a", "b")).toBe(true);
   expect(drafts.get("a")).toBeUndefined();
   expect(drafts.get("b")).toBe("text");
   const reloaded = new Drafts("comments");
-  expect(reloaded.get("a")).toBe("text");
-  expect(reloaded.get("b")).toBeUndefined();
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBe("text");
 });
 
-test("repeating a quota-blocked move preserves the durable source", () => {
+test("repeating a blocked move preserves the in-memory destination", () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "text");
   storage.setItem = () => {
@@ -428,7 +465,7 @@ test("repeating a quota-blocked move preserves the durable source", () => {
   expect(drafts.move("a", "b")).toBe(true);
   expect(drafts.move("a", "b")).toBe(true);
   expect(drafts.get("b")).toBe("text");
-  expect(new Drafts("comments").get("a")).toBe("text");
+  expect(new Drafts("comments").get("a")).toBeUndefined();
 });
 
 test("refuses to move codec-rejected stored drafts without changing either key", () => {

@@ -65,6 +65,14 @@ export class Drafts<T = string> {
 
   #write(key: string, text: string | null): boolean {
     const storageKey = this.#key(key);
+    if (text === null) {
+      const stored = readStored(storageKey, this.#area);
+      if (stored !== null && this.#codec.parse(stored) === undefined) {
+        this.#memory.delete(storageKey);
+        this.#tick++;
+        return true;
+      }
+    }
     const saved =
       text === null
         ? removeStored(storageKey, this.#area)
@@ -83,6 +91,7 @@ export class Drafts<T = string> {
     this.#write(key, null);
   }
 
+  /** Returns false if pending sends conflict or a required draft cannot be parsed. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     const pending = this.#sending.get(from);
@@ -91,17 +100,14 @@ export class Drafts<T = string> {
     const rawTo = rawFrom !== undefined || pending ? this.#read(to) : undefined;
     const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
     if (rawTo !== undefined && existing === undefined) return false;
-    let saved = true;
     if (rawFrom !== undefined) {
       const moved = this.#codec.parse(rawFrom);
       if (moved === undefined) return false;
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
-      saved = this.#write(to, this.#codec.isEmpty(value) ? null : this.#codec.format(value));
-      if (saved) this.discard(from);
-      else {
-        this.#memory.set(this.#key(from), null);
-        this.#tick++;
-      }
+      const text = this.#codec.isEmpty(value) ? null : this.#codec.format(value);
+      const saved = this.#write(to, text);
+      this.discard(from);
+      if (!saved) this.#write(to, text);
     }
     if (pending) {
       this.#sending.delete(from);
