@@ -440,6 +440,28 @@ test("refuses to move codec-rejected stored drafts without changing either key",
   expect(storage.getItem(b)).toBe("invalid destination");
 });
 
+test("refuses to move a pending send onto a codec-rejected destination", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const sent = { text: "sent", images: ["one"] };
+  drafts.set("a", sent);
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  storage.setItem("kit-ui:draft:chat:b", "invalid destination");
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(drafts.sending("a")).toBe(true);
+  expect(drafts.sending("b")).toBe(false);
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  expect(drafts.get("a")).toEqual(sent);
+  expect(storage.getItem("kit-ui:draft:chat:b")).toBe("invalid destination");
+});
+
 test("restores a moved failed send before newer source and destination drafts", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "sent");

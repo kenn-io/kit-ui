@@ -88,13 +88,13 @@ export class Drafts<T = string> {
     const pending = this.#sending.get(from);
     if (pending && this.#sending.has(to)) return false;
     const rawFrom = this.#read(from);
+    const rawTo = rawFrom !== undefined || pending ? this.#read(to) : undefined;
+    const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
+    if (rawTo !== undefined && existing === undefined) return false;
     let saved = true;
     if (rawFrom !== undefined) {
       const moved = this.#codec.parse(rawFrom);
       if (moved === undefined) return false;
-      const rawTo = this.#read(to);
-      const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
-      if (rawTo !== undefined && existing === undefined) return false;
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
       saved = this.#write(to, this.#codec.isEmpty(value) ? null : this.#codec.format(value));
     }
