@@ -419,6 +419,18 @@ test("keeps the durable source when a move exceeds storage quota", () => {
   expect(reloaded.get("b")).toBeUndefined();
 });
 
+test("repeating a quota-blocked move preserves the durable source", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "text");
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("b")).toBe("text");
+  expect(new Drafts("comments").get("a")).toBe("text");
+});
+
 test("refuses to move codec-rejected stored drafts without changing either key", () => {
   const drafts = new Drafts<Chat>("chat", { codec });
   const a = "kit-ui:draft:chat:a";
@@ -460,6 +472,28 @@ test("refuses to move a pending send onto a codec-rejected destination", async (
   expect(await send.catch((error: Error) => error.message)).toBe("failed");
   expect(drafts.get("a")).toEqual(sent);
   expect(storage.getItem("kit-ui:draft:chat:b")).toBe("invalid destination");
+});
+
+test("preserves an unreadable destination when a moved send fails", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const sent = { text: "sent", images: ["one"] };
+  drafts.set("a", sent);
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  expect(drafts.move("a", "b")).toBe(true);
+  const key = "kit-ui:draft:chat:b";
+  storage.setItem(key, '{"version":2}');
+  windowEvents.dispatchEvent(Object.assign(new Event("storage"), { key }));
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  expect(storage.getItem(key)).toBe('{"version":2}');
+  expect(drafts.get("b")).toEqual(sent);
 });
 
 test("restores a moved failed send before newer source and destination drafts", async () => {

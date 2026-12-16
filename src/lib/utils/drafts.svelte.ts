@@ -97,11 +97,11 @@ export class Drafts<T = string> {
       if (moved === undefined) return false;
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
       saved = this.#write(to, this.#codec.isEmpty(value) ? null : this.#codec.format(value));
-    }
-    if (saved) this.discard(from);
-    else {
-      this.#memory.set(this.#key(from), null);
-      this.#tick++;
+      if (saved) this.discard(from);
+      else {
+        this.#memory.set(this.#key(from), null);
+        this.#tick++;
+      }
     }
     if (pending) {
       this.#sending.delete(from);
@@ -128,8 +128,15 @@ export class Drafts<T = string> {
       await save(value);
       return true;
     } catch (error) {
-      const typed = this.get(pending.key);
-      this.set(pending.key, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      const targetKey = pending.key;
+      const raw = this.#read(targetKey);
+      const typed = raw === undefined ? undefined : this.#codec.parse(raw);
+      if (raw !== undefined && typed === undefined) {
+        this.#memory.set(this.#key(targetKey), this.#codec.format(kept));
+        this.#tick++;
+      } else {
+        this.set(targetKey, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      }
       throw error;
     } finally {
       this.#sending.delete(pending.key);
