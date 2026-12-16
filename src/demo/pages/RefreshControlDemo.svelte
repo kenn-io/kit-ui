@@ -80,7 +80,7 @@
 
 <DemoSection
   title="Manual refresh only"
-  description="Pass intervalMs={null} on pages where an automatic reload would discard active search or pagination state. Clicks still call onRefresh with &quot;manual&quot; and the relative age label still ticks every minute."
+  description={'Pass intervalMs={null} on pages where an automatic reload would discard active search or pagination state. Clicks still call onRefresh with "manual" and the relative age label still ticks every minute.'}
   code={`<RefreshControl
   lastUpdatedAt={manualUpdatedAt}
   intervalMs={null}
