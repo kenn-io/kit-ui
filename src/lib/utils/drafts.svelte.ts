@@ -6,7 +6,7 @@ export function draftKey(...parts: string[]): string {
   return parts.map(encodeURIComponent).join(":");
 }
 
-/** Parses must return an independent value on each call. */
+/** Parses must return an independent value on each call. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
   format: (value: T) => string;
   isEmpty: (value: T) => boolean;
@@ -63,7 +63,7 @@ export class Drafts<T = string> {
     return text === undefined ? undefined : this.#codec.parse(text);
   }
 
-  #write(key: string, text: string | null): void {
+  #write(key: string, text: string | null): boolean {
     const storageKey = this.#key(key);
     const saved =
       text === null
@@ -72,6 +72,7 @@ export class Drafts<T = string> {
     if (saved) this.#memory.delete(storageKey);
     else this.#memory.set(storageKey, text);
     this.#tick++;
+    return saved;
   }
 
   set(key: string, value: T): void {
@@ -86,12 +87,22 @@ export class Drafts<T = string> {
     if (from === to) return true;
     const pending = this.#sending.get(from);
     if (pending && this.#sending.has(to)) return false;
-    const moved = this.get(from);
-    const existing = this.get(to);
-    if (moved !== undefined) {
-      this.set(to, existing === undefined ? moved : this.#codec.merge(moved, existing));
+    const rawFrom = this.#read(from);
+    let saved = true;
+    if (rawFrom !== undefined) {
+      const moved = this.#codec.parse(rawFrom);
+      if (moved === undefined) return false;
+      const rawTo = this.#read(to);
+      const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
+      if (rawTo !== undefined && existing === undefined) return false;
+      const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
+      saved = this.#write(to, this.#codec.isEmpty(value) ? null : this.#codec.format(value));
     }
-    this.discard(from);
+    if (saved) this.discard(from);
+    else {
+      this.#memory.set(this.#key(from), null);
+      this.#tick++;
+    }
     if (pending) {
       this.#sending.delete(from);
       pending.key = to;

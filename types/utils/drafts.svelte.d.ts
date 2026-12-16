@@ -1,7 +1,7 @@
 import type { SettingCodec } from "./settings.svelte";
 import { type StorageArea } from "./storage";
 export declare function draftKey(...parts: string[]): string;
-/** Parses must return an independent value on each call. */
+/** Parses must return an independent value on each call. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
     format: (value: T) => string;
     isEmpty: (value: T) => boolean;

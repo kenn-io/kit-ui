@@ -405,6 +405,87 @@ test("moves drafts in memory when storage is blocked", () => {
   expect(new Drafts("comments").get("b")).toBeUndefined();
 });
 
+test("keeps the durable source when a move exceeds storage quota", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "text");
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBe("text");
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBe("text");
+  expect(reloaded.get("b")).toBeUndefined();
+});
+
+test("refuses to move codec-rejected stored drafts without changing either key", () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const a = "kit-ui:draft:chat:a";
+  const b = "kit-ui:draft:chat:b";
+  drafts.set("b", { text: "destination", images: [] });
+  storage.setItem(a, "invalid source");
+  const destination = storage.getItem(b);
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(storage.getItem(a)).toBe("invalid source");
+  expect(storage.getItem(b)).toBe(destination);
+  drafts.set("a", { text: "source", images: [] });
+  storage.setItem(b, "invalid destination");
+  const source = storage.getItem(a);
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(storage.getItem(a)).toBe(source);
+  expect(storage.getItem(b)).toBe("invalid destination");
+  drafts.discard("a");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(storage.getItem(b)).toBe("invalid destination");
+});
+
+test("restores a moved failed send before newer source and destination drafts", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  drafts.set("a", "typed-a");
+  drafts.set("b", "existing-b");
+  expect(drafts.move("a", "b")).toBe(true);
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  expect(drafts.get("b")).toBe("sent\ntyped-a\nexisting-b");
+});
+
+test("restores a moved pending send when storage is blocked", async () => {
+  storage.setItem = () => {
+    throw new Error("blocked");
+  };
+  storage.removeItem = () => {
+    throw new Error("blocked");
+  };
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  drafts.set("a", "newer");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.sending("b")).toBe(true);
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBe("sent\nnewer");
+  expect(drafts.sending("b")).toBe(false);
+});
+
 function checkDraftTypes() {
   // @ts-expect-error Structured drafts require a codec.
   new Drafts<Chat>("chat");
