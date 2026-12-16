@@ -1,5 +1,5 @@
 import type { SettingCodec } from "./settings.svelte";
-import { SvelteSet } from "svelte/reactivity";
+import { SvelteMap } from "svelte/reactivity";
 import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
 export function draftKey(...parts: string[]): string {
@@ -26,7 +26,7 @@ export class Drafts<T = string> {
   #area: StorageArea;
   #codec: DraftCodec<T>;
   #memory = new Map<string, string | null>();
-  #sending = new SvelteSet<string>();
+  #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
 
   constructor(
@@ -82,6 +82,24 @@ export class Drafts<T = string> {
     this.#write(key, null);
   }
 
+  move(from: string, to: string): boolean {
+    if (from === to) return true;
+    const pending = this.#sending.get(from);
+    if (pending && this.#sending.has(to)) return false;
+    const moved = this.get(from);
+    const existing = this.get(to);
+    if (moved !== undefined) {
+      this.set(to, existing === undefined ? moved : this.#codec.merge(moved, existing));
+    }
+    this.discard(from);
+    if (pending) {
+      this.#sending.delete(from);
+      pending.key = to;
+      this.#sending.set(to, pending);
+    }
+    return true;
+  }
+
   sending(key: string): boolean {
     return this.#sending.has(key);
   }
@@ -92,17 +110,18 @@ export class Drafts<T = string> {
     const value = this.#codec.parse(sent);
     const kept = this.#codec.parse(sent);
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
-    this.#sending.add(key);
+    const pending = { key };
+    this.#sending.set(key, pending);
     this.discard(key);
     try {
       await save(value);
       return true;
     } catch (error) {
-      const typed = this.get(key);
-      this.set(key, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      const typed = this.get(pending.key);
+      this.set(pending.key, typed === undefined ? kept : this.#codec.merge(kept, typed));
       throw error;
     } finally {
-      this.#sending.delete(key);
+      this.#sending.delete(pending.key);
     }
   }
 }

@@ -805,6 +805,8 @@ them against your own surfaces where contrast matters.
 
 For structured drafts, provide a codec. Its `parse` must return an independent value on every call; rejected stored values read as no draft. Each `get` returns a fresh value. If storage is full or blocked, a draft stays in memory for the visit; reloading restores the last draft that fit. A codec that must refuse newer formats can do so in its validator.
 
+Use `move(from, to)` when an item's key changes. The draft and any pending send follow the new key, including a failed send's restore. If the destination has a draft, the codec merges the moved draft first. If storage is blocked, the moved draft stays in memory for the visit. The method returns `false` and changes nothing if both keys have pending sends; otherwise it returns `true`. Pending sends are local to the `Drafts` instance.
+
 ```ts
 import { Drafts, jsonCodec } from "@kenn-io/kit-ui";
 

@@ -291,6 +291,120 @@ test("blocked storage holds structured snapshots", () => {
   expect(drafts.get("a")).toBeUndefined();
 });
 
+test("moves and merges drafts, including structured values", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "moved");
+  expect(drafts.move("a", "a")).toBe(true);
+  expect(drafts.get("a")).toBe("moved");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(new Drafts("comments").get("b")).toBe("moved");
+  drafts.set("a", "first");
+  drafts.move("a", "b");
+  expect(drafts.get("b")).toBe("first\nmoved");
+
+  const chat = new Drafts<Chat>("chat", { codec });
+  chat.set("a", { text: "first", images: ["one"] });
+  chat.set("b", { text: "second", images: ["two"] });
+  chat.move("a", "b");
+  expect(chat.get("b")).toEqual({ text: "first\nsecond", images: ["one", "two"] });
+});
+
+test("moves pending sends through multiple keys and restores failures at the current key", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  let reject!: (error: Error) => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+  );
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.sending("a")).toBe(false);
+  expect(drafts.sending("b")).toBe(true);
+  drafts.move("b", "c");
+  drafts.set("c", "newer");
+  reject(new Error("failed"));
+  expect(await send.catch((error: Error) => error.message)).toBe("failed");
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBeUndefined();
+  expect(drafts.get("c")).toBe("sent\nnewer");
+  expect(drafts.sending("c")).toBe(false);
+  drafts.move("c", "d");
+  expect(drafts.get("d")).toBe("sent\nnewer");
+});
+
+test("moving a successful send preserves newer text", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  let resolve!: () => void;
+  const send = drafts.send(
+    "a",
+    () =>
+      new Promise<void>((done) => {
+        resolve = done;
+      }),
+  );
+  drafts.move("a", "b");
+  drafts.set("b", "newer");
+  resolve();
+  expect(await send).toBe(true);
+  expect(drafts.sending("b")).toBe(false);
+  expect(drafts.get("b")).toBe("newer");
+});
+
+test("moves onto a pending send but refuses to combine two pending sends", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("b", "sent b");
+  let resolveB!: () => void;
+  const sendB = drafts.send(
+    "b",
+    () =>
+      new Promise<void>((done) => {
+        resolveB = done;
+      }),
+  );
+  drafts.set("a", "moved");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.sending("b")).toBe(true);
+  expect(drafts.get("b")).toBe("moved");
+  drafts.set("a", "sent a");
+  let resolveA!: () => void;
+  const sendA = drafts.send(
+    "a",
+    () =>
+      new Promise<void>((done) => {
+        resolveA = done;
+      }),
+  );
+  drafts.set("a", "new a");
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(drafts.get("a")).toBe("new a");
+  expect(drafts.get("b")).toBe("moved");
+  expect(drafts.sending("a")).toBe(true);
+  expect(drafts.sending("b")).toBe(true);
+  resolveA();
+  resolveB();
+  await Promise.all([sendA, sendB]);
+});
+
+test("moves drafts in memory when storage is blocked", () => {
+  storage.setItem = () => {
+    throw new Error("blocked");
+  };
+  storage.removeItem = () => {
+    throw new Error("blocked");
+  };
+  const drafts = new Drafts("comments");
+  drafts.set("a", "text");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBe("text");
+  expect(new Drafts("comments").get("b")).toBeUndefined();
+});
+
 function checkDraftTypes() {
   // @ts-expect-error Structured drafts require a codec.
   new Drafts<Chat>("chat");
