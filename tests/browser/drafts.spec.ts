@@ -91,3 +91,17 @@ test("an opener-created page copies session drafts and keeps later edits separat
   expect(await draft(page)).toBe("original edit");
   expect(await draft(other)).toBe("other edit");
 });
+
+test("sending reacts when a pending send moves", async ({ page }) => {
+  await gotoPage(page, "drafts");
+  const states = await page.evaluate(async () => {
+    const { observeMove } = await import("/tests/browser/fixtures/drafts-reactivity.svelte.ts");
+    return observeMove();
+  });
+  expect(states).toEqual([
+    [false, false],
+    [true, false],
+    [false, true],
+    [false, false],
+  ]);
+});
