@@ -32,7 +32,7 @@ export class Drafts<T = string> {
   constructor(
     name: string,
     ...rest: [string, T] extends [T, string]
-      ? [options?: { storage?: StorageArea }]
+      ? [options?: { storage?: StorageArea; codec?: DraftCodec<T> }]
       : [options: { storage?: StorageArea; codec: DraftCodec<T> }]
   ) {
     const { storage, codec } = (rest[0] ?? {}) as { storage?: StorageArea; codec?: DraftCodec<T> };

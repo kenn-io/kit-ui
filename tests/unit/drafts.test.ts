@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { jsonCodec } from "../../src/lib/utils/settings.svelte";
-import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
+import { Drafts, draftKey, type DraftCodec } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
 const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -97,6 +97,29 @@ test("persists separate strings, including whitespace, and discards empty text",
   expect(drafts.get("a")).toBeUndefined();
 });
 
+test("custom string codecs control validation, empty values, and failed send merging", async () => {
+  const codec: DraftCodec<string> = {
+    parse: (text) => (text.startsWith("valid:") ? text.slice(6) : undefined),
+    format: (text) => `valid:${text}`,
+    isEmpty: (text) => text.trim() === "",
+    merge: (failed, newer) => `${failed}|${newer}`,
+  };
+  const drafts = new Drafts("custom-text", { codec });
+  drafts.set("a", " ");
+  expect(drafts.get("a")).toBeUndefined();
+  storage.setItem("kit-ui:draft:custom-text:a", "invalid");
+  expect(drafts.get("a")).toBeUndefined();
+  drafts.set("a", "first");
+  expect(drafts.get("a")).toBe("first");
+  await drafts
+    .send("a", () => {
+      drafts.set("a", "second");
+      throw new Error("failed");
+    })
+    .catch(() => {});
+  expect(drafts.get("a")).toBe("first|second");
+});
+
 test("restores a failed send before newer text and refuses overlapping saves", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "first");
@@ -122,9 +145,11 @@ test("restores a failed send before newer text and refuses overlapping saves", a
   expect(new Drafts("comments").get("a")).toBe("first\nsecond");
   expect(drafts.sending("a")).toBe(false);
   drafts.set("a", "restore alone");
-  await expect(drafts.send("a", () => Promise.reject(new Error("failed alone")))).rejects.toThrow(
-    "failed alone",
-  );
+  expect(
+    await drafts
+      .send("a", () => Promise.reject(new Error("failed alone")))
+      .catch((error: Error) => error.message),
+  ).toBe("failed alone");
   expect(drafts.get("a")).toBe("restore alone");
   drafts.set("a", "first\nsecond");
   let resolve!: () => void;
@@ -163,8 +188,8 @@ test("memory overrides storage after failed writes until a successful write", as
   const drafts = new Drafts("comments");
   const key = "kit-ui:draft:comments:a";
   drafts.set("a", "old");
-  const save = storage.setItem;
-  const remove = storage.removeItem;
+  const save = storage.setItem.bind(storage);
+  const remove = storage.removeItem.bind(storage);
   storage.setItem = () => {
     throw new Error("blocked");
   };
@@ -254,11 +279,13 @@ test("structured sends restore independent values after mutation", async () => {
   drafts.set("a", { text: "second", images: ["three"] });
   expect(await drafts.send("a", () => {})).toBe(false);
   reject(new Error("failed"));
-  await expect(sending).rejects.toThrow("failed");
+  expect(await sending.catch((error: Error) => error.message)).toBe("failed");
   expect(drafts.get("a")).toEqual({ text: "first\nsecond", images: ["one", "two", "three"] });
-  await expect(drafts.send("a", () => Promise.reject(new Error("failed")))).rejects.toThrow(
-    "failed",
-  );
+  expect(
+    await drafts
+      .send("a", () => Promise.reject(new Error("failed")))
+      .catch((error: Error) => error.message),
+  ).toBe("failed");
   expect(drafts.get("a")?.images).toEqual(["one", "two", "three"]);
 });
 
@@ -276,12 +303,14 @@ test("blocked storage holds structured snapshots", async () => {
   drafts.get("a")?.images.push("changed");
   values.set("kit-ui:draft:chat:a", JSON.stringify({ text: "external", images: [] }));
   windowEvents.dispatchEvent(new Event("storage"));
-  await expect(
-    drafts.send("a", (value) => {
-      value.images.shift();
-      throw new Error("failed");
-    }),
-  ).rejects.toThrow("failed");
+  expect(
+    await drafts
+      .send("a", (value) => {
+        value.images.shift();
+        throw new Error("failed");
+      })
+      .catch((error: Error) => error.message),
+  ).toBe("failed");
   expect(drafts.get("a")).toEqual({ text: "first", images: ["one"] });
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();

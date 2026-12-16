@@ -12,6 +12,7 @@ export declare class Drafts<T = string> {
     #private;
     constructor(name: string, ...rest: [string, T] extends [T, string] ? [options?: {
         storage?: StorageArea;
+        codec?: DraftCodec<T>;
     }] : [options: {
         storage?: StorageArea;
         codec: DraftCodec<T>;
