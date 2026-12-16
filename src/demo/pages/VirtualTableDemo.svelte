@@ -647,6 +647,7 @@ table.refresh();`}
       rowHeight={36}
       rowCount={reviews.length}
       aria-label="Reviews grid"
+      data-marked={gridMarked.size}
       onactivate={(review) => (gridOpened = review.id)}
       onkeydown={gridKey}
       onrangechange={gridRangeChanged}

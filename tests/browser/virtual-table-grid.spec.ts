@@ -328,6 +328,18 @@ test("rows of a fixed height window exactly and report the rendered range", asyn
   await expect(firstRendered).toHaveAttribute("aria-rowindex", String(start! + 2));
 });
 
+test("the active row stays named when the app changes another of the table's attributes", async ({
+  page,
+}) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  expect(await activeText(table)).toMatch(/^#0(?!\d)/);
+  // Space marks the row, and the demo passes the count on as data-marked.
+  await page.keyboard.press("Space");
+  await expect(table).toHaveAttribute("data-marked", "1");
+  expect(await activeText(table)).toMatch(/^#0(?!\d)/);
+});
+
 test("rowCount names the whole list while only part of it is loaded", async ({ page }) => {
   await gotoPage(page, "virtual-table");
   const table = grid(page);
