@@ -11,8 +11,9 @@ interface Props {
     label?: string;
     /** Tooltip text; defaults to `label` when omitted. */
     title?: string;
-    /** Auto-refresh cadence in ms; defaults to 5 minutes. */
-    intervalMs?: number;
+    /** Auto-refresh cadence in ms; defaults to 5 minutes. Pass `null` to
+     * disable automatic refreshes and keep manual clicks + relative age updates. */
+    intervalMs?: number | null | undefined;
     /** Renders the age label; override to localize the default English
      * `formatRefreshAge` strings ("Updated 3m ago", …). `now` is the
      * component's minute clock tick, clamped so it is never earlier than
