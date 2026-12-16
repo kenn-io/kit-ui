@@ -66,6 +66,8 @@
     flex-direction: column;
     align-items: var(--kit-stack-align, stretch);
     gap: var(--kit-stack-gap, var(--row-gap));
+    box-sizing: border-box;
+    width: 100%;
     min-width: 0;
   }
 

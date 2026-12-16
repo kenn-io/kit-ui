@@ -51,6 +51,7 @@
     display: grid;
     gap: var(--kit-grid-gap, var(--section-gap));
     grid-template-columns: repeat(auto-fit, minmax(min(var(--kit-grid-min, 16rem), 100%), 1fr));
+    width: 100%;
     min-width: 0;
   }
 

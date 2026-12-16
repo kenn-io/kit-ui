@@ -62,6 +62,7 @@
     align-items: var(--kit-spread-align, center);
     justify-content: space-between;
     gap: var(--kit-spread-gap, var(--row-gap));
+    width: 100%;
     min-width: 0;
   }
 
