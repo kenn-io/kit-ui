@@ -13,7 +13,7 @@ export interface SettingCodec<T> {
  * library's check (`(value): value is T => schema.safeParse(value).success`)
  * or a JSON Schema validator plugs in without kit-ui depending on either.
  */
-export function jsonCodec<T>(valid: (value: unknown) => value is T): SettingCodec<T> {
+export function jsonCodec<T>(valid: (value: unknown) => value is T): Required<SettingCodec<T>> {
   return {
     parse(text) {
       try {

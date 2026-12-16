@@ -1,13 +1,24 @@
+import type { SettingCodec } from "./settings.svelte";
 import { type StorageArea } from "./storage";
 export declare function draftKey(...parts: string[]): string;
-export declare class Drafts {
+/** Parses must return an independent value on each call. */
+export interface DraftCodec<T> extends SettingCodec<T> {
+    format: (value: T) => string;
+    isEmpty: (value: T) => boolean;
+    merge: (failed: T, newer: T) => T;
+}
+/** Stores values as text; each get parses a fresh value. */
+export declare class Drafts<T = string> {
     #private;
-    constructor(name: string, options?: {
+    constructor(name: string, ...rest: [string, T] extends [T, string] ? [options?: {
         storage?: StorageArea;
-    });
-    get(key: string): string | undefined;
-    set(key: string, text: string): void;
+    }] : [options: {
+        storage?: StorageArea;
+        codec: DraftCodec<T>;
+    }]);
+    get(key: string): T | undefined;
+    set(key: string, value: T): void;
     discard(key: string): void;
     sending(key: string): boolean;
-    send(key: string, save: (text: string) => unknown): Promise<boolean>;
+    send(key: string, save: (value: T) => unknown): Promise<boolean>;
 }

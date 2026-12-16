@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { jsonCodec } from "../../src/lib/utils/settings.svelte";
 import { Drafts, draftKey } from "../../src/lib/utils/drafts.svelte";
 
 Reflect.set(globalThis, "$state", (value: unknown) => value);
@@ -198,3 +199,99 @@ test("memory overrides storage after failed writes until a successful write", as
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
 });
+
+type Chat = { text: string; images: string[] };
+const isChat = (value: unknown): value is Chat => {
+  if (typeof value !== "object" || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  return (
+    typeof draft["text"] === "string" &&
+    Array.isArray(draft["images"]) &&
+    draft["images"].every((image) => typeof image === "string")
+  );
+};
+const codec = {
+  ...jsonCodec(isChat),
+  isEmpty: (draft: Chat) => !draft.text && draft.images.length === 0,
+  merge: (failed: Chat, newer: Chat): Chat => ({
+    text: [failed.text, newer.text].filter(Boolean).join("\n"),
+    images: [...failed.images, ...newer.images],
+  }),
+};
+
+test("structured drafts persist, validate, and sync", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  drafts.set("a", { text: "", images: ["image"] });
+  expect(new Drafts<Chat>("chat", { codec }).get("a")).toEqual({ text: "", images: ["image"] });
+  drafts.set("a", { text: "", images: [] });
+  expect(drafts.get("a")).toBeUndefined();
+  storage.setItem("kit-ui:draft:chat:a", "invalid");
+  expect(drafts.get("a")).toBeUndefined();
+  expect(await drafts.send("a", () => {})).toBe(false);
+  storage.setItem("kit-ui:draft:chat:a", JSON.stringify({ text: "external", images: [] }));
+  windowEvents.dispatchEvent(new Event("storage"));
+  expect(drafts.get("a")?.text).toBe("external");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: storage });
+  const session = new Drafts<Chat>("session", { codec, storage: "session" });
+  session.set("a", { text: "session", images: [] });
+  expect(new Drafts<Chat>("session", { codec, storage: "session" }).get("a")?.text).toBe("session");
+});
+
+test("structured sends restore independent values after mutation", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const original = { text: "first", images: ["one", "two"] };
+  drafts.set("a", original);
+  let reject!: (error: Error) => void;
+  const sending = drafts.send("a", (value) => {
+    expect(value).toEqual(original);
+    value.images.shift();
+    return new Promise((_, fail) => {
+      reject = fail;
+    });
+  });
+  expect(drafts.get("a")).toBeUndefined();
+  original.images.length = 0;
+  drafts.set("a", { text: "second", images: ["three"] });
+  expect(await drafts.send("a", () => {})).toBe(false);
+  reject(new Error("failed"));
+  await expect(sending).rejects.toThrow("failed");
+  expect(drafts.get("a")).toEqual({ text: "first\nsecond", images: ["one", "two", "three"] });
+  await expect(drafts.send("a", () => Promise.reject(new Error("failed")))).rejects.toThrow(
+    "failed",
+  );
+  expect(drafts.get("a")?.images).toEqual(["one", "two", "three"]);
+});
+
+test("blocked storage holds structured snapshots", async () => {
+  storage.setItem = () => {
+    throw new Error("blocked");
+  };
+  storage.removeItem = () => {
+    throw new Error("blocked");
+  };
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const original = { text: "first", images: ["one"] };
+  drafts.set("a", original);
+  original.images.push("changed");
+  drafts.get("a")?.images.push("changed");
+  values.set("kit-ui:draft:chat:a", JSON.stringify({ text: "external", images: [] }));
+  windowEvents.dispatchEvent(new Event("storage"));
+  await expect(
+    drafts.send("a", (value) => {
+      value.images.shift();
+      throw new Error("failed");
+    }),
+  ).rejects.toThrow("failed");
+  expect(drafts.get("a")).toEqual({ text: "first", images: ["one"] });
+  drafts.discard("a");
+  expect(drafts.get("a")).toBeUndefined();
+});
+
+if (typeof window === "undefined" && globalThis.localStorage) {
+  new Drafts("text");
+  // @ts-expect-error Structured drafts require a codec.
+  new Drafts<Chat>("chat");
+  // @ts-expect-error Narrow string drafts require a codec.
+  new Drafts<"a" | "b">("narrow");
+  new Drafts<Chat>("chat", { codec });
+}
