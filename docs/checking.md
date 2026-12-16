@@ -84,11 +84,31 @@ markdown pipeline or debounce util lives in `.ts`, not markup.
 | `split-handle-override`      | app CSS on `.kit-split-resize-handle` beyond placement (size, color, border, padding, pseudo-elements), or any assignment to `--split-handle-size`. Cannot be suppressed or disabled                                                                                                                                                                                                                                                                                                                | nothing — every handle is `--split-handle-size` thick ([SplitResizeHandle](components/split-resize-handle.md#one-thickness-everywhere)) |
 | `rounded-side-stripe`        | a thick (2px or more) left, right, or inline-start/end border, or a sideways `inset` box-shadow, unless rules for the same selector in the file square both corners on that side. A stripe on rounded corners bends around them. A radius set by another selector or component counts as rounded; media queries are not modeled, so a square corner inside one counts everywhere. A uniform border is a frame, not a stripe. Quotations (`blockquote`) are exempt. Cannot be suppressed or disabled | `border-start-start-radius: 0; border-end-start-radius: 0` (or the `end` pair) in the stripe's rule, or no stripe                       |
 
-## Suppressing a finding
+## Two-tier governance (`kit-ui-check.json` and `kit-ui-baseline.json`)
 
-Put `kit-ui-check-ignore` in a comment on the offending line or the line
-above. Give a reason — the marker is a promise that a human decided the
-exception is legitimate:
+For strict enforcement in consuming apps, replace ad-hoc inline suppressions
+with two checked-in JSON files in the app root:
+
+1. **`kit-ui-check.json`** (permanent human-reviewed exceptions, `strict: true`
+   by default):
+   - `themeFiles`: palette stylesheets exempted from `raw-color`.
+   - `exemptions`: `{ file, rules, linePattern?, reason }` entries where every
+     entry must carry a non-empty `reason`.
+2. **`kit-ui-baseline.json`** (counted, fingerprinted legacy debt):
+   - Generated with `kit-ui-check --update-baseline`.
+   - Tracks `(file, rule, fingerprint, count)` so fixing an old finding cannot
+     silently offset a new one. Stale entries fail CI until the baseline shrinks.
+   - Pass `--check-ratchet origin/main` in PR CI to fail if a PR adds any new
+     baseline key or increases any count.
+
+When `strict` mode is active (`--strict` or `kit-ui-check.json` present), inline
+`kit-ui-check-ignore` comments do not suppress findings and emit
+`inline-ignore-forbidden`.
+
+## Suppressing a finding (legacy mode)
+
+Without `kit-ui-check.json` or `--strict`, `kit-ui-check-ignore` in a comment
+on the offending line or the line above suppresses suppressible rules:
 
 ```css
 /* kit-ui-check-ignore: brand color mandated by marketing */
