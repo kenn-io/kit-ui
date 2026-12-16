@@ -99,3 +99,14 @@ Unit-testable logic stays in `tests/unit/*.test.ts` (alongside
 `bun test`): checker rules, windowing math, shortcut parsing/matching,
 markdown highlight planning. The split is deliberate — bun tests gate every
 commit cheaply; the browser suite verifies integrated behavior.
+
+## Shared Playwright invariants (`@kenn-io/kit-ui/testing`)
+
+Consuming apps can import five Playwright assertions from
+`@kenn-io/kit-ui/testing` without adding extra runtime dependencies:
+
+- `assertNoHorizontalOverflow(page, { viewports: [375, 760, 1440], touchAt: 375 })` — single-page viewport sweep verifying `scrollWidth <= clientWidth` while toggling `.kit-type-touch` on narrow screens.
+- `assertThemeContrastAndNames(page, { themes: ["light", "dark"] })` — runs `axe-core` (`color-contrast`, `button-name`, `label`) in light and dark mode within the same session.
+- `assertStableGeometryAcrossAction(page, target, action)` — compares pre/post bounding boxes immediately across an interactive click, catching `< 500ms` shifts that browser CLS ignores.
+- `assertHitTargetsReachable(page, locators)` — checks `document.elementFromPoint` unoccluded hitability and touch-target minimums (including `IconButton`'s `::before` hit area under `.kit-type-touch`).
+- `assertScrollContainerReachesEnd(page, container, lastItem)` — scrolls a container to its end and verifies the last item is visible inside both container and viewport.
