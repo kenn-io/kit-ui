@@ -596,6 +596,7 @@
   }
 
   function updateQuery(nextQuery: string): void {
+    if (open && nextQuery !== query) selectSeq += 1;
     rememberSelectedLabel();
     query = nextQuery;
     onquery?.(nextQuery);
@@ -878,7 +879,6 @@
     role="combobox"
     value={query}
     oninput={(event) => {
-      if (event.currentTarget.value !== query) selectSeq += 1;
       updateQuery(event.currentTarget.value);
       highlightIndex = !remote && customValue !== "" ? customOffset : -1;
     }}

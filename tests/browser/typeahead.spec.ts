@@ -345,6 +345,53 @@ test("a pending selection does not close a new search", async ({ page }) => {
   await expect(trigger).toContainText("New result");
 });
 
+test("typing on a custom trigger keeps a new search open while a selection finishes", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "typeahead");
+  await page.evaluate(async () => {
+    const [{ mount, createRawSnippet }, { default: Typeahead }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/Typeahead.svelte"),
+    ]);
+    const target = document.createElement("div");
+    document.body.append(target);
+    mount(Typeahead, {
+      target,
+      props: {
+        options: [
+          { name: "old", label: "Old choice" },
+          { name: "new", label: "New choice" },
+        ],
+        fallbackLabel: "Choose",
+        placeholder: "Search choices",
+        // Hold the selection until the test advances the browser clock.
+        onselect: () => new Promise<void>((resolve) => setTimeout(resolve, 300)),
+        trigger: createRawSnippet(
+          (props: () => import("../../src/lib/components/typeahead.js").TypeaheadTriggerProps) => ({
+            render: () => '<button type="button">Open choices</button>',
+            setup: (element) => props().attachment(element as HTMLButtonElement),
+          }),
+        ),
+      },
+    });
+  });
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  const trigger = page.getByRole("button", { name: "Open choices" });
+  await trigger.click();
+  const input = page.getByRole("combobox", { name: "Search choices" });
+  await input.fill("old");
+  await page.getByRole("option", { name: "Old choice" }).click();
+  await page.keyboard.press("Shift+Tab");
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("n");
+  await page.clock.runFor(300);
+
+  await expect(input).toHaveValue("n");
+  await expect(page.getByRole("option", { name: "New choice" })).toBeVisible();
+});
+
 test("remote grouped results retain keyboard expansion while a query is present", async ({
   page,
 }) => {
