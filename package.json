@@ -40,6 +40,10 @@
       "types": "./types/check/rules.d.mts",
       "default": "./checks/rules.mjs"
     },
+    "./testing": {
+      "types": "./types/testing/layout-invariants.d.ts",
+      "default": "./src/lib/testing/layout-invariants.ts"
+    },
     "./utils/browser-telemetry": {
       "types": "./types/utils/browser-telemetry.d.ts",
       "default": "./src/lib/utils/browser-telemetry.ts"
