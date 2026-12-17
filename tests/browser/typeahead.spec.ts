@@ -327,6 +327,24 @@ test("an older async selection cannot replace a newer label for the same option"
   await expect(trigger).toContainText("New result");
 });
 
+test("a pending selection does not close a new search", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "typeahead");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
+  const trigger = page.getByRole("button", { name: "Search remote options…" });
+  await trigger.click();
+  const input = page.getByRole("combobox", { name: "Search remote options…" });
+
+  await input.fill("old");
+  await page.getByRole("option", { name: "Old result" }).click();
+  await input.fill("new");
+  await page.clock.runFor(300);
+
+  await expect(input).toHaveValue("new");
+  await page.getByRole("option", { name: "New result" }).click();
+  await expect(trigger).toContainText("New result");
+});
+
 test("remote grouped results retain keyboard expansion while a query is present", async ({
   page,
 }) => {

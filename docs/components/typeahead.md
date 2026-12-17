@@ -225,7 +225,9 @@ name, including alongside partial matches, instead of being hidden Enter
 behavior. Screen-reader users are therefore never told one row is active while
 Enter selects another. Concurrent async `onselect` calls are
 ordered: only the latest attempt may close the list, so a slow earlier
-selection can't dismiss a newer veto/error.
+selection can't dismiss a newer veto/error. Changing the query also keeps the
+list open when a pending selection finishes; the caller's callback still runs
+to completion and may update its value.
 
 ## Open from a button the app renders
 
