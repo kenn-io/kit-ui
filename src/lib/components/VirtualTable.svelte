@@ -158,6 +158,50 @@
   // around it.
   const measured = new RowHeights<T>();
   let measureVersion = $state(0);
+
+  // Whether the last scroll left the view at the very end. Rows reached by a
+  // jump to the end render taller than estimated, as wrapped rows do, and
+  // push the end down out of view, where an end row that loads the next batch
+  // never comes near the view. The bottom spacer is not a scroll anchor, so
+  // the table keeps such a view at the end itself while those rows measure.
+  // Any change to `items` lets go, so rows appended below a view at the end
+  // load one batch, not one after another.
+  let heldAtEnd = false;
+  let holdFrame = 0;
+  // The scroller's height when the rows were last measured. The rows a jump
+  // reaches can render, and grow the scroller, before its scroll event, so a
+  // scroll to the end of this height counts as a scroll to the end too. New
+  // `items` forget it until their rows measure, so the height before a batch
+  // was appended never counts as the end.
+  let measuredHeight = Infinity;
+  // Where the table last moved a held view, so the scroll that causes does
+  // not let go when rows grew again before it.
+  let heldTop = -1;
+  const atEnd = (el: HTMLElement, height = el.scrollHeight): boolean =>
+    height - el.clientHeight - el.scrollTop <= 1;
+  function followEnd(): void {
+    if (!scroller) return;
+    heldAtEnd =
+      scroller.scrollTop === heldTop ||
+      atEnd(scroller) ||
+      atEnd(scroller, Math.min(measuredHeight, scroller.scrollHeight));
+    if (!heldAtEnd) heldTop = -1;
+  }
+  function holdEnd(): void {
+    if (holdFrame !== 0) return;
+    holdFrame = requestAnimationFrame(() => {
+      holdFrame = 0;
+      if (!heldAtEnd || !scroller || atEnd(scroller)) return;
+      scroller.scrollTop = scroller.scrollHeight;
+      heldTop = scroller.scrollTop;
+    });
+  }
+  $effect.pre(() => {
+    void items;
+    heldAtEnd = false;
+    heldTop = -1;
+    measuredHeight = Infinity;
+  });
   // The key each row element was last measured under. A row not yet
   // measured under its key (an index-keyed row after `items` changed) is
   // observed afresh, which makes the observer report it once more after the
@@ -1045,6 +1089,7 @@
     // The window updates in the scroll event itself, before the next paint,
     // so overscan only has to cover what the compositor scrolls ahead.
     target.addEventListener("scroll", updateWindow, { passive: true });
+    target.addEventListener("scroll", followEnd, { passive: true });
     window.addEventListener("resize", resized);
     // Re-laying out inside an observer's callback would resize what it
     // observes in the same frame (a "ResizeObserver loop" error), so the work
@@ -1066,6 +1111,8 @@
     rowObserver = new ResizeObserver(() => {
       const changed = measureRows();
       if (pendingReveal !== null) schedulePendingReveal();
+      if (changed && heldAtEnd) holdEnd();
+      if (scroller) measuredHeight = scroller.scrollHeight;
       if (!changed || applyFrame !== 0) return;
       const next = windowOf();
       if (next.start !== slice.start || next.end !== slice.end)
@@ -1104,8 +1151,14 @@
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(applyFrame);
       applyFrame = 0;
+      cancelAnimationFrame(holdFrame);
+      holdFrame = 0;
+      heldAtEnd = false;
+      heldTop = -1;
+      measuredHeight = Infinity;
       clearPendingReveal();
       target.removeEventListener("scroll", updateWindow);
+      target.removeEventListener("scroll", followEnd);
       window.removeEventListener("resize", resized);
       sizes.disconnect();
       columnsChanged.disconnect();

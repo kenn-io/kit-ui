@@ -20,6 +20,7 @@
     else url.searchParams.set("filter", value);
     writeListPosition("demo-list", null, url.href);
     writeListPosition("demo-table", null, url.href);
+    writeListPosition("demo-page", null, url.href);
     filter = value;
   }
 </script>
@@ -43,6 +44,9 @@
     <DemoSection title="List"><LoadOnScrollList kind="list" {filter} bind:fail /></DemoSection>
     <DemoSection title="Virtual table"
       ><LoadOnScrollList kind="table" {filter} bind:fail /></DemoSection
+    >
+    <DemoSection title="Virtual table on the page"
+      ><LoadOnScrollList kind="page" {filter} bind:fail /></DemoSection
     >
   {/key}
 {/if}

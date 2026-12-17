@@ -306,3 +306,19 @@ test("a failed load-more row keeps the loading row's height", async ({ page }) =
   await expect(box.getByRole("alert")).toBeVisible();
   expect((await end.boundingBox())!.height).toBe(loading);
 });
+
+// Rows taller than the estimate, as rows that wrap in a narrow window are,
+// grow as they first render, so the rows above the end row get taller just as
+// a jump to the end of the page reaches it.
+test("one jump to the end of the page loads the next batch of rows taller than estimated", async ({
+  page,
+}) => {
+  await gotoPage(page, "load-on-scroll");
+  await page.addStyleTag({
+    content: '[data-testid="page-box"] tbody td { padding-block: 24px !important; }',
+  });
+  const box = page.getByTestId("page-box");
+  await expect(box.getByRole("link", { name: "Row 1", exact: true })).toBeVisible();
+  await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(page.getByTestId("page-count")).toHaveText("200 rows loaded");
+});
