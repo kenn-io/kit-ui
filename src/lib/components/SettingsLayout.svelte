@@ -317,7 +317,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    max-width: 760px;
+    max-width: var(--kit-settings-panel-max-width, 760px);
     margin: 0 auto;
     padding: var(--space-7) var(--space-6) var(--space-8);
   }
@@ -341,7 +341,7 @@
       .kit-settings__sidebar {
         flex-direction: column;
         align-items: normal;
-        width: 200px;
+        width: var(--kit-settings-sidebar-width, 200px);
         padding: var(--space-6) var(--space-4);
         border-bottom: 0;
         border-right: 1px solid var(--border-default);
