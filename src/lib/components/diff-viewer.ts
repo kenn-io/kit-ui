@@ -193,43 +193,36 @@ export function fileHasMarkdownPreview(file: DiffViewerFile | null | undefined):
   return Boolean(file && (file.markdownPreview != null || file.markdownSource != null));
 }
 
-/** Count hunks in a `DiffFileInput` from structured hunks or unified diff patch. */
-export function diffFileHunkCount(file: DiffFileInput | null | undefined): number {
-  if (!file) return 0;
-  if (file.hunks && file.hunks.length > 0) return file.hunks.length;
-  if (file.patch) return parseUnifiedDiffHunks(file.patch).length;
-  return 0;
+function resolveDiffHunks(file: DiffFileInput | null | undefined) {
+  if (!file) return [];
+  if (file.hunks && file.hunks.length > 0) {
+    const hasStructuredLines = file.hunks.every((hunk) => hunk.lines != null);
+    if (hasStructuredLines || !file.patch) return file.hunks;
+    const parsed = parseUnifiedDiffHunks(file.patch);
+    return parsed.length > 0 ? parsed : file.hunks;
+  }
+  return file.patch ? parseUnifiedDiffHunks(file.patch) : [];
 }
 
-export interface DiffFallbackHunk {
-  readonly index: number;
-  readonly header: string;
-  readonly text: string;
+/** Count hunks in a `DiffFileInput` from structured hunks or unified diff patch. */
+export function diffFileHunkCount(file: DiffFileInput | null | undefined): number {
+  return resolveDiffHunks(file).length;
 }
 
 /** Build fallback plain-text hunk blocks from structured `file.hunks` or
  * unified `file.patch` so the root `DiffViewer` can render and step through
  * hunks without `@pierre/diffs`. */
-export function diffFileFallbackHunks(file: DiffFileInput | null | undefined): DiffFallbackHunk[] {
-  if (!file) return [];
-  const hunks =
-    file.hunks && file.hunks.length > 0
-      ? file.hunks
-      : file.patch
-        ? parseUnifiedDiffHunks(file.patch)
-        : [];
+export function diffFileFallbackHunks(file: DiffFileInput | null | undefined): string[] {
+  const hunks = resolveDiffHunks(file);
   if (hunks.length === 0) return [];
-  return hunks.map((hunk, index) => {
+  return hunks.map((hunk) => {
     const header = `@@ -${hunk.old_start},${hunk.old_count} +${hunk.new_start},${hunk.new_count} @@${hunk.section ? ` ${hunk.section}` : ""}`;
-    const bodyLines = (hunk.lines ?? []).map((line) => {
+    const bodyLines = (hunk.lines ?? []).flatMap((line) => {
       const prefix = line.type === "add" ? "+" : line.type === "delete" ? "-" : " ";
-      return `${prefix}${line.content}`;
+      const text = `${prefix}${line.content}`;
+      return line.no_newline ? [text, "\\ No newline at end of file"] : [text];
     });
-    return {
-      index,
-      header,
-      text: [header, ...bodyLines].join("\n"),
-    };
+    return [header, ...bodyLines].join("\n");
   });
 }
 

@@ -233,6 +233,7 @@
       <Checkbox
         checked={viewed}
         label={viewedLabel}
+        ariaLabel={`${viewedLabel} ${file.path}`}
         onchange={(checked) => onViewedChange?.(checked)}
       />
     {/if}

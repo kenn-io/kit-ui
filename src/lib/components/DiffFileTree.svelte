@@ -84,6 +84,7 @@
 
   let collapsedGroups = $state<Record<string, boolean>>({});
   let searchCollapsedGroups = $state<Record<string, boolean>>({});
+  let groupsEl = $state<HTMLDivElement>();
   let lastSearchQuery = "";
   let lastScrolledPath: string | null = null;
 
@@ -149,9 +150,25 @@
 
   function revealSelectedRow(path: string, isSelected: boolean) {
     return (node: HTMLButtonElement) => {
-      if (!isSelected || lastScrolledPath === path) return;
+      if (!isSelected) {
+        if (lastScrolledPath === path) lastScrolledPath = null;
+        return;
+      }
+      if (lastScrolledPath === path) return;
       lastScrolledPath = path;
-      node.scrollIntoView?.({ block: "nearest" });
+      const container = groupsEl ?? node.closest<HTMLElement>(".kit-diff-tree__groups");
+      if (container) {
+        const row = node.getBoundingClientRect();
+        const box = container.getBoundingClientRect();
+        if (row.top < box.top) {
+          container.scrollTop -= box.top - row.top;
+        } else if (row.bottom > box.bottom) {
+          container.scrollTop += row.bottom - box.bottom;
+        }
+      }
+      return () => {
+        if (lastScrolledPath === path) lastScrolledPath = null;
+      };
     };
   }
 </script>
@@ -188,16 +205,22 @@
     </div>
   {/if}
 
-  <div class="kit-diff-tree__groups" {@attach overlayScrollbars({ axis: "y" })}>
+  <div
+    class="kit-diff-tree__groups"
+    bind:this={groupsEl}
+    {@attach overlayScrollbars({ axis: "y" })}
+  >
     {#if resolvedGrouped.groups.length === 0}
       <p class="kit-diff-tree__empty">{emptyLabel}</p>
     {:else}
       {#each resolvedGrouped.groups as group (group.key)}
         {@const containsSelected =
           selectedPath !== null && group.files.some((entry) => entry.file.path === selectedPath)}
-        {@const collapsed = isGroupCollapsed(group.key, group.collapsedByDefault, containsSelected)}
         {@const showGroupHeader =
           resolvedGrouped.groups.length > 1 || group.deleted || group.directory !== ""}
+        {@const collapsed =
+          showGroupHeader &&
+          isGroupCollapsed(group.key, group.collapsedByDefault, containsSelected)}
         <div class="kit-diff-tree__group" data-kit-diff-group={group.key}>
           {#if showGroupHeader}
             <button

@@ -28,6 +28,7 @@
     query = $bindable(""),
     filter = $bindable<DiffFileChangeFilter>("all"),
     sidebarCollapsed = $bindable(false),
+    emptyDiffLabel = undefined,
     onStepHunk = undefined,
     sourceDiff: customSourceDiff = undefined,
     tabWidth = undefined,
@@ -106,7 +107,8 @@
   bind:query
   bind:filter
   bind:sidebarCollapsed
-  onStepHunk={handleStepHunk}
+  {emptyDiffLabel}
+  onStepHunk={customSourceDiff ? onStepHunk : handleStepHunk}
   {...rest}
 >
   {#snippet sourceDiff(ctx)}
@@ -145,7 +147,7 @@
             : undefined}
           {virtualizer}
           {scrollViewportSelector}
-          emptyLabel={rest.emptyDiffLabel}
+          emptyLabel={emptyDiffLabel ?? "No textual diff"}
         />
       {/key}
     {/if}

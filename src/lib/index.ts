@@ -66,7 +66,6 @@ export {
   groupDiffFiles,
   normalizeDiffFileStatus,
   splitDiffFilePath,
-  type DiffFallbackHunk,
   type DiffFileChangeFilter,
   type DiffFileCounts,
   type DiffFileEntry,
