@@ -34,7 +34,8 @@ export interface SettleOptions {
 }
 /** Wait until the page stops changing: tracked API requests quiet, kit-ui's
  * async renderers done, fonts and images loaded and decoded (lazy images
- * included), finite animations finished, then two more frames. */
+ * included), finite animations finished, and two more frames, with no API
+ * request starting along the way. */
 export declare function settleForCapture(page: Page, options?: SettleOptions): Promise<void>;
 export type SnapPageOptions = Omit<PageScreenshotOptions, "path" | "animations"> & {
     /** Settle options, or `false` to screenshot immediately. */

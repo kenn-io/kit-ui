@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Locator, Page, Request, Response } from "@playwright/test";
 import {
   CAPTURE_STYLE,
+  type SettleOptions,
   attachCaptureTracker,
   mergeCaptureStyle,
   settleForCapture,
@@ -136,8 +137,11 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "requestAnimationFrame");
 });
 
-async function settleError(fake: FakePage, timeoutMs = 50): Promise<string> {
-  return settleForCapture(fake.page, { quietMs: 0, timeoutMs }).then(
+async function settleError(
+  fake: FakePage,
+  options: SettleOptions = { quietMs: 0, timeoutMs: 50 },
+): Promise<string> {
+  return settleForCapture(fake.page, options).then(
     () => "settled",
     (error: unknown) => String(error),
   );
@@ -188,7 +192,7 @@ describe("settleForCapture API tracking", () => {
     fake.emit("request", fakeRequest("http://localhost/rpc/events", "eventsource"));
     fake.emit("request", fakeRequest("http://localhost/rpc/stream", "fetch", "text/event-stream"));
     fake.emit("request", fakeRequest("http://localhost/api/sessions"));
-    expect(await settleError(fake, 200)).toBe("settled");
+    expect(await settleError(fake, { quietMs: 0, timeoutMs: 200 })).toBe("settled");
   });
 
   test("stops tracking a stream once its response says text/event-stream", async () => {
@@ -197,7 +201,7 @@ describe("settleForCapture API tracking", () => {
     const stream = fakeRequest("http://localhost/api/updates", "fetch", "*/*");
     fake.emit("request", stream);
     fake.respond(fakeResponse(stream, "text/event-stream; charset=utf-8"));
-    expect(await settleError(fake, 200)).toBe("settled");
+    expect(await settleError(fake, { quietMs: 0, timeoutMs: 200 })).toBe("settled");
   });
 
   test("keeps tracking a request whose response is ordinary JSON", async () => {
@@ -217,30 +221,36 @@ describe("settleForCapture API tracking", () => {
     const request = fakeRequest("http://localhost/api/sessions");
     fake.emit("request", request);
     fake.emit("requestfailed", request);
-    expect(await settleError(fake, 200)).toBe("settled");
+    expect(await settleError(fake, { quietMs: 0, timeoutMs: 200 })).toBe("settled");
   });
 
-  test("waits again for a request that starts while the page settles", async () => {
-    const fake = fakePage();
-    await attachCaptureTracker(fake.page);
-    const late = fakeRequest("http://localhost/api/late");
-    let started = false;
-    fake.beforeEvaluate = () => {
-      if (started) return;
-      started = true;
-      fake.emit("request", late);
-    };
+  // Evaluate 1 is the page check, evaluate 2 the final frames.
+  for (const [phase, evaluation] of [
+    ["the page check", 1],
+    ["the final frames", 2],
+  ] as const) {
+    test(`waits again for a request that starts during ${phase}`, async () => {
+      const fake = fakePage();
+      await attachCaptureTracker(fake.page);
+      const late = fakeRequest("http://localhost/api/late");
+      let started = false;
+      fake.beforeEvaluate = () => {
+        if (started || fake.evaluations !== evaluation - 1) return;
+        started = true;
+        fake.emit("request", late);
+      };
 
-    let settled = false;
-    const settling = settleForCapture(fake.page, { quietMs: 0 }).then(() => (settled = true));
-    await tick(60);
-    expect(started).toBe(true);
-    expect(settled).toBe(false);
+      let settled = false;
+      const settling = settleForCapture(fake.page, { quietMs: 0 }).then(() => (settled = true));
+      await tick(60);
+      expect(started).toBe(true);
+      expect(settled).toBe(false);
 
-    fake.emit("requestfinished", late);
-    await settling;
-    expect(settled).toBe(true);
-  });
+      fake.emit("requestfinished", late);
+      await settling;
+      expect(settled).toBe(true);
+    });
+  }
 
   test("names the stuck requests when the API never goes quiet", async () => {
     const fake = fakePage();
@@ -259,10 +269,7 @@ describe("settleForCapture API tracking", () => {
       fake.emit("request", request);
       fake.emit("requestfinished", request);
     }, 5);
-    const message = await settleForCapture(fake.page, { quietMs: 100, timeoutMs: 80 }).then(
-      () => "settled",
-      (error: unknown) => String(error),
-    );
+    const message = await settleError(fake, { quietMs: 100, timeoutMs: 80 });
     clearInterval(poll);
     expect(message).toContain(
       "API requests within the last 100ms, latest http://localhost/api/poll",
@@ -325,7 +332,7 @@ describe("snapPage and snapLocator", () => {
   test("screenshot with animations disabled and the merged capture style", async () => {
     const fake = fakePage();
     await snapPage(fake.page, "out/page.png", { fullPage: true, style: ".x { color: red }" });
-    expect(fake.evaluations).toBe(2);
+    expect(fake.evaluations).toBe(3);
     expect(fake.screenshots).toEqual([
       {
         fullPage: true,
@@ -340,7 +347,7 @@ describe("snapPage and snapLocator", () => {
     const fake = fakePage();
     const shots: unknown[] = [];
     await snapLocator(fakeLocator(fake.page, shots), "out/card.png");
-    expect(fake.evaluations).toBe(2);
+    expect(fake.evaluations).toBe(3);
     expect(shots).toEqual([{ path: "out/card.png", animations: "disabled", style: CAPTURE_STYLE }]);
   });
 
