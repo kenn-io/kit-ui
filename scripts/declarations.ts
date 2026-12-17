@@ -7,8 +7,8 @@
 // Git dependencies get no build step under Bun, so the declarations are
 // committed and this script keeps them honest.
 //
-//   node scripts/declarations.mjs generate   rewrite types/
-//   node scripts/declarations.mjs check      fail on missing, stale, or
+//   bun scripts/declarations.ts generate   rewrite types/
+//   bun scripts/declarations.ts check      fail on missing, stale, or
 //                                            untyped public entries
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -24,10 +24,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIB_DIR = "src/lib";
 const TYPES_DIR = "types";
 // Plain-JS public entries that live outside src/lib: source -> declaration.
-const JS_ENTRIES = { "checks/rules.mjs": "types/check/rules.d.mts" };
+const JS_ENTRIES: Record<string, string> = { "checks/rules.mjs": "types/check/rules.d.mts" };
 const CODE_TARGET = /\.(ts|mts|js|mjs|svelte)$/;
 
-async function emit(outDir) {
+async function emit(outDir: string): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
   await emitDts({
     libRoot: path.join(ROOT, LIB_DIR),
@@ -53,20 +53,20 @@ async function emit(outDir) {
   }
 }
 
-async function listFiles(dir, base = dir) {
+async function listFiles(dir: string, base = dir): Promise<string[]> {
   if (!existsSync(dir)) return [];
-  const out = [];
+  const out: string[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...(await listFiles(full, base)));
     else out.push(path.relative(base, full).split(path.sep).join("/"));
   }
-  return out.sort();
+  return out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
 // src/lib/components/Button.svelte -> types/components/Button.svelte.d.ts
 // src/lib/stores/flash.svelte.ts  -> types/stores/flash.svelte.d.ts
-function declarationFor(source) {
+function declarationFor(source: string): string | null {
   const jsEntry = JS_ENTRIES[source];
   if (jsEntry) return jsEntry;
   if (!source.startsWith(`${LIB_DIR}/`)) return null;
@@ -78,7 +78,7 @@ function declarationFor(source) {
   return null;
 }
 
-async function checkCoverage(problems) {
+async function checkCoverage(problems: string[]): Promise<void> {
   const sources = (await listFiles(path.join(ROOT, LIB_DIR))).map((f) => `${LIB_DIR}/${f}`);
   for (const source of [...sources, ...Object.keys(JS_ENTRIES)]) {
     const declaration = declarationFor(source);
@@ -88,17 +88,26 @@ async function checkCoverage(problems) {
   }
 }
 
-async function checkExports(problems) {
-  const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
-  const rootTypes = pkg.exports?.["."]?.types;
+type ExportConditions = Partial<Record<"types" | "default" | "svelte", string>>;
+
+interface PackageJson {
+  types?: string;
+  files?: string[];
+  exports?: Record<string, string | ExportConditions>;
+}
+
+async function checkExports(problems: string[]): Promise<void> {
+  const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8")) as PackageJson;
+  const root = pkg.exports?.["."];
+  const rootTypes = typeof root === "string" ? undefined : root?.types;
   if (pkg.types !== rootTypes) {
-    problems.push(`package.json "types" must match exports["."].types (${rootTypes})`);
+    problems.push(`package.json "types" must match exports["."].types (${rootTypes ?? "none"})`);
   }
   if (!pkg.files?.includes(TYPES_DIR)) {
     problems.push(`package.json "files" must include "${TYPES_DIR}"`);
   }
   for (const [subpath, value] of Object.entries(pkg.exports ?? {})) {
-    const conditions = typeof value === "string" ? { default: value } : value;
+    const conditions: ExportConditions = typeof value === "string" ? { default: value } : value;
     const target = conditions.default ?? conditions.svelte;
     if (typeof target !== "string" || !CODE_TARGET.test(target)) continue;
     const expected = declarationFor(target.replace(/^\.\//, ""));
@@ -113,7 +122,7 @@ async function checkExports(problems) {
   }
 }
 
-async function checkFresh(problems) {
+async function checkFresh(problems: string[]): Promise<void> {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "kit-ui-types-"));
   try {
     const fresh = path.join(scratch, TYPES_DIR);
@@ -144,7 +153,7 @@ const command = process.argv[2];
 if (command === "generate") {
   await emit(path.join(ROOT, TYPES_DIR));
 } else if (command === "check") {
-  const problems = [];
+  const problems: string[] = [];
   await checkCoverage(problems);
   await checkExports(problems);
   await checkFresh(problems);
@@ -154,6 +163,6 @@ if (command === "generate") {
     process.exit(1);
   }
 } else {
-  console.error("usage: node scripts/declarations.mjs <generate|check>");
+  console.error("usage: bun scripts/declarations.ts <generate|check>");
   process.exit(2);
 }
