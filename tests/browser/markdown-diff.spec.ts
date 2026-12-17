@@ -363,6 +363,62 @@ test.describe("markdown-diff utilities", () => {
     expect(result.deletedAfterSecondValue).toBe("2");
   });
 
+  test("does not emit stray whitespace-only ins/del siblings after block-level changes", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const { renderMarkdownDiff, renderMarkdownSplitDiff } =
+        await import("/src/lib/utils/markdown-diff.ts");
+
+      const findWhitespaceMarks = (html: string) => {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        return Array.from(template.content.querySelectorAll("ins, del"))
+          .filter((el) => el.children.length === 0 && /^\s*$/.test(el.textContent ?? ""))
+          .map((el) => `${el.tagName.toLowerCase()}:${JSON.stringify(el.textContent)}`);
+      };
+
+      const preview = buildMarkdownRichPreview({
+        before: "# Old heading\n\nRemoved paragraph.\n\n- Keep\n- Gone\n",
+        after: "# New heading\n\n- Keep\n- Added\n\n> Added callout\n\nAdded trailing paragraph.\n",
+      });
+
+      const directAdded = renderMarkdownDiff("", "<h2>New section</h2>\n<p>Added body.</p>\n");
+      const directDeleted = renderMarkdownDiff("<h2>Old section</h2>\n<p>Old body.</p>\n", "");
+      const directSplit = renderMarkdownSplitDiff(
+        "<ul>\n<li>Keep</li>\n<li>Gone</li>\n</ul>\n",
+        "<ul>\n<li>Keep</li>\n<li>Added</li>\n</ul>\n",
+      );
+
+      const listParse = document.createElement("template");
+      listParse.innerHTML = renderMarkdownDiff(
+        "<ul>\n<li>Keep</li>\n<li>Gone</li>\n</ul>\n",
+        "<ul>\n<li>Keep</li>\n<li>Added</li>\n</ul>\n",
+      );
+
+      return {
+        previewUnifiedSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.unifiedHtml)),
+        previewBeforeSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.beforeHtml)),
+        previewAfterSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.afterHtml)),
+        directAddedSlivers: findWhitespaceMarks(directAdded),
+        directDeletedSlivers: findWhitespaceMarks(directDeleted),
+        directSplitBeforeSlivers: findWhitespaceMarks(directSplit.beforeHtml),
+        directSplitAfterSlivers: findWhitespaceMarks(directSplit.afterHtml),
+        listHasDirectDelOrIns: listParse.content.querySelector("ul > del, ul > ins") !== null,
+      };
+    });
+
+    expect(result.previewUnifiedSlivers).toEqual([]);
+    expect(result.previewBeforeSlivers).toEqual([]);
+    expect(result.previewAfterSlivers).toEqual([]);
+    expect(result.directAddedSlivers).toEqual([]);
+    expect(result.directDeletedSlivers).toEqual([]);
+    expect(result.directSplitBeforeSlivers).toEqual([]);
+    expect(result.directSplitAfterSlivers).toEqual([]);
+    expect(result.listHasDirectDelOrIns).toBe(false);
+  });
+
   test("buildMarkdownRichPreview aligns blocks, splits targeted lists, and hides synthetic separators", async ({
     page,
   }) => {
@@ -510,7 +566,31 @@ test.describe("MarkdownDiff component", () => {
       demo.locator('[data-kit-diff-change-index="1"][data-kit-diff-active-change="true"]'),
     ).toBeVisible();
 
-    // Switching to split view shows aligned before/after panes with accessible group roles.
+    // Flat Forge-style unified layout: added/deleted blocks use a left accent bar with zero radius
+    // and zero top/bottom margin on first/last children inside `.kit-markdown-diff__block`.
+    const unifiedBlockStyles = await demo
+      .locator(".kit-markdown-diff__surface--unified .kit-markdown-diff__block")
+      .first()
+      .evaluate((el) => {
+        const s = getComputedStyle(el);
+        const firstChild = el.firstElementChild ? getComputedStyle(el.firstElementChild) : null;
+        const lastChild = el.lastElementChild ? getComputedStyle(el.lastElementChild) : null;
+        return {
+          borderRadius: s.borderRadius,
+          borderTopWidth: s.borderTopWidth,
+          borderLeftWidth: s.borderLeftWidth,
+          firstMarginTop: firstChild?.marginTop ?? null,
+          lastMarginBottom: lastChild?.marginBottom ?? null,
+        };
+      });
+    expect(unifiedBlockStyles.borderRadius).toBe("0px");
+    expect(unifiedBlockStyles.borderTopWidth).toBe("0px");
+    expect(unifiedBlockStyles.borderLeftWidth).toBe("3px");
+    expect(unifiedBlockStyles.firstMarginTop).toBe("0px");
+    expect(unifiedBlockStyles.lastMarginBottom).toBe("0px");
+
+    // Switching to split view shows aligned before/after panes with accessible group roles
+    // and flat Forge-style table/grid geometry.
     await page.getByRole("radio", { name: "Split" }).click();
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
     await expect(demo.locator(".kit-markdown-diff__split-header")).toBeVisible();
@@ -519,6 +599,37 @@ test.describe("MarkdownDiff component", () => {
       demo.getByRole("group", { name: "Before markdown preview" }).first(),
     ).toBeVisible();
     await expect(demo.getByRole("group", { name: "After markdown preview" }).first()).toBeVisible();
+
+    const splitStyles = await demo.evaluate((root) => {
+      const label = root.querySelector(".kit-markdown-diff__split-label");
+      const unchangedPane = root.querySelector(
+        ".kit-markdown-diff__split-row:not(.kit-markdown-diff__row--changed) .kit-markdown-diff__pane--delete",
+      );
+      const changedBeforePane = root.querySelector(
+        ".kit-markdown-diff__row--changed .kit-markdown-diff__pane--delete",
+      );
+      const changedAfterPane = root.querySelector(
+        ".kit-markdown-diff__row--changed .kit-markdown-diff__pane--add",
+      );
+      return {
+        labelTransform: label ? getComputedStyle(label).textTransform : null,
+        unchangedBg: unchangedPane ? getComputedStyle(unchangedPane).backgroundColor : null,
+        changedBeforeBg: changedBeforePane
+          ? getComputedStyle(changedBeforePane).backgroundColor
+          : null,
+        changedAfterBg: changedAfterPane
+          ? getComputedStyle(changedAfterPane).backgroundColor
+          : null,
+        paneRadius: changedAfterPane ? getComputedStyle(changedAfterPane).borderRadius : null,
+        centerDivider: changedAfterPane ? getComputedStyle(changedAfterPane).borderLeftWidth : null,
+      };
+    });
+    expect(splitStyles.labelTransform).toBe("none");
+    expect(splitStyles.unchangedBg).toBe("rgba(0, 0, 0, 0)");
+    expect(splitStyles.changedBeforeBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(splitStyles.changedAfterBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(splitStyles.paneRadius).toBe("0px");
+    expect(splitStyles.centerDivider).toBe("1px");
 
     // At narrow viewports (<= 760px), hide the shared top headers and show per-pane labels.
     await page.setViewportSize({ width: 720, height: 900 });

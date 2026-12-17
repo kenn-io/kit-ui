@@ -161,6 +161,60 @@ function diffSequence<T>(
   return ops;
 }
 
+function isWhitespaceTextNode(node: Node): boolean {
+  return node.nodeType === Node.TEXT_NODE && /^\s*$/.test(node.textContent ?? "");
+}
+
+function isWhitespacePreservingParent(parent: ParentNode): boolean {
+  if (!isElement(parent)) return false;
+  if (/^(PRE|CODE|TEXTAREA|SCRIPT|STYLE)$/.test(parent.tagName)) return true;
+  return parent.closest("pre") !== null;
+}
+
+function isStructuralContainer(parent: ParentNode): boolean {
+  return isElement(parent) && /^(UL|OL|DL|TABLE|THEAD|TBODY|TFOOT|TR)$/.test(parent.tagName);
+}
+
+function isBlockOrStructuralElement(node: Node): boolean {
+  return isElement(node) && (isBlockElement(node) || isStructuralChildElement(node));
+}
+
+function isInterBlockWhitespace(
+  parent: ParentNode,
+  children: readonly Node[],
+  node: Node,
+): boolean {
+  if (!isWhitespaceTextNode(node)) return false;
+  if (isWhitespacePreservingParent(parent)) return false;
+  if (isStructuralContainer(parent)) return true;
+  if (!isElement(parent) || isBlockElement(parent)) {
+    const index = children.indexOf(node);
+    if (index < 0) return false;
+    let prevNonWs: Node | undefined;
+    for (let i = index - 1; i >= 0; i--) {
+      if (!isWhitespaceTextNode(children[i]!)) {
+        prevNonWs = children[i];
+        break;
+      }
+    }
+    let nextNonWs: Node | undefined;
+    for (let i = index + 1; i < children.length; i++) {
+      if (!isWhitespaceTextNode(children[i]!)) {
+        nextNonWs = children[i];
+        break;
+      }
+    }
+    if (
+      (prevNonWs && isBlockOrStructuralElement(prevNonWs)) ||
+      (nextNonWs && isBlockOrStructuralElement(nextNonWs)) ||
+      (!prevNonWs && !nextNonWs)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function diffChildNodes(
   doc: Document,
   oldParent: ParentNode,
@@ -177,8 +231,13 @@ function diffChildNodes(
     } else if (op.kind === "replace") {
       output.push(...diffNode(doc, op.oldItem, op.newItem, generatedChanges));
     } else if (op.kind === "delete") {
+      if (isInterBlockWhitespace(oldParent, oldChildren, op.oldItem)) continue;
       output.push(wrapChangedNode(doc, "del", op.oldItem, generatedChanges));
     } else {
+      if (isInterBlockWhitespace(newParent, newChildren, op.newItem)) {
+        output.push(op.newItem.cloneNode(true));
+        continue;
+      }
       output.push(wrapChangedNode(doc, "ins", op.newItem, generatedChanges));
     }
   }
