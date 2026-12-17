@@ -309,7 +309,10 @@ test("remote mode retains the label when async selection succeeds after closing"
 test("an older async selection cannot replace a newer label for the same option", async ({
   page,
 }) => {
+  // Keep the older selection pending until the newer one has completed.
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "typeahead");
+  await page.clock.pauseAt(new Date("2026-01-15T09:00:00Z"));
   const trigger = page.getByRole("button", { name: "Search remote options…" });
   await trigger.click();
   const input = page.getByRole("combobox", { name: "Search remote options…" });
@@ -319,7 +322,7 @@ test("an older async selection cannot replace a newer label for the same option"
   await input.fill("new");
   await page.getByRole("option", { name: "New result" }).click();
   await expect(page.locator('[data-demo="remote-value"]')).toHaveText("shared-result");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(300);
 
   await expect(trigger).toContainText("New result");
 });
