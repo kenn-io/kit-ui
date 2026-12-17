@@ -372,12 +372,13 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       "mount:README.md:split",
     ]);
 
-    // Switching to the plain-text source fallback hides the layout toggle while preserving Split
-    // when returning to rendered Markdown.
+    // Switching to the plain-text source fallback hides the layout toggle and ignores `s`
+    // while preserving Split when returning to rendered Markdown.
     await page.getByRole("radio", { name: "All (2)" }).click();
     await page.locator('[data-kit-diff-file="src/old.ts"]').click();
     await expect(page.locator('[data-kit-diff-active-file="src/old.ts"]')).toBeVisible();
     await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
+    await page.keyboard.press("s");
 
     await rootToggle.click();
     await page.locator('[data-kit-diff-file="README.md"]').click();
@@ -420,6 +421,11 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
               status: "modified",
               patch: "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,1 +10,1 @@\n-c\n+d\n",
             },
+            {
+              path: "assets/logo.png",
+              status: "modified",
+              isBinary: true,
+            },
           ],
         },
       });
@@ -433,5 +439,12 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(page.locator('[data-kit-diff-active-file="src/multi.ts"]')).toBeVisible();
     await expect(page.getByTestId("lazy-custom-diff")).toBeVisible();
     await expect(page.getByRole("group", { name: "Hunks in src/multi.ts" })).toHaveCount(0);
+
+    // Binary files render the binary placeholder and hide the Unified/Split toggle.
+    await expect(page.getByRole("radio", { name: "Split" })).toBeVisible();
+    await page.locator('[data-kit-diff-file="assets/logo.png"]').click();
+    await expect(page.locator('[data-kit-diff-active-file="assets/logo.png"]')).toBeVisible();
+    await expect(page.getByText("Binary file changed")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
   });
 });

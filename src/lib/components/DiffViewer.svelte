@@ -353,7 +353,8 @@
         main ||
         (!showCustomPane &&
           activeFile &&
-          (sourceDiff || (activeFileView === "rendered" && resolvedMarkdownPreview))),
+          ((sourceDiff && !activeFile.isBinary) ||
+            (activeFileView === "rendered" && resolvedMarkdownPreview))),
       ),
   );
   const wordWrapVisible = $derived(
