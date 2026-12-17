@@ -9,6 +9,8 @@
  * offending line or the line above it.
  */
 
+import { parseFile } from "./ast.mjs";
+
 // Keep in sync with src/lib/breakpoints.ts. ±1px complements (759, 899, …)
 // are allowed so non-overlapping min/max pairs don't get flagged.
 export const STANDARD_BREAKPOINTS = [640, 760, 900];
@@ -2259,12 +2261,48 @@ export function checkStickyPopoverTrap(source, filename) {
   return findings;
 }
 
+/** Flag inline `kit-ui-check-ignore` suppressions when strict two-tier
+ * governance is active. Move permanent exceptions to `kit-ui-check.json` with a
+ * reviewed `reason`, or track legacy debt in `kit-ui-baseline.json`. */
+export function checkInlineIgnore(source) {
+  const findings = [];
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].includes(IGNORE_MARKER)) {
+      findings.push({
+        rule: "inline-ignore-forbidden",
+        line: i + 1,
+        message:
+          "inline kit-ui-check-ignore comments are forbidden in strict mode — move reviewed exceptions to kit-ui-check.json with a reason",
+        fingerprint: lines[i].trim(),
+      });
+    }
+  }
+  return findings;
+}
+
+/** Report CSS syntax errors that prevented compiler-backed AST analysis. */
+export function checkCssParseError(source, filename, parsed) {
+  if (!filename.endsWith(".css")) return [];
+  const file = parsed ?? parseFile(source, filename);
+  if (!file.cssParseError) return [];
+  return [
+    {
+      rule: "css-parse-error",
+      line: file.cssParseError.line,
+      message: `CSS could not be parsed by svelte/compiler parseCss (${file.cssParseError.message}) — fix the syntax so AST rules can inspect this stylesheet`,
+      fingerprint: `css-parse-error:${file.cssParseError.line}`,
+    },
+  ];
+}
+
 /** Rules a kit-ui-check-ignore marker or --disable cannot turn off. */
 // unsorted-table-header has its own, explicit exception: <Table unsorted>.
 export const UNSUPPRESSIBLE_RULES = new Set([
   "rounded-side-stripe",
   "split-handle-override",
   "unsorted-table-header",
+  "inline-ignore-forbidden",
 ]);
 
 export const ALL_RULES = {
@@ -2329,24 +2367,38 @@ export const ALL_RULES = {
   "chip-label-override": checkChipLabelOverride,
   "split-handle-override": checkSplitHandleOverride,
   "rounded-side-stripe": checkRoundedSideStripe,
+  "css-parse-error": checkCssParseError,
 };
 
-/** @typedef {{ rule: string, line: number, message: string }} Finding */
+/** Governance rules active automatically when `strict` mode is enabled. */
+export const STRICT_ONLY_RULES = {
+  "inline-ignore-forbidden": checkInlineIgnore,
+};
+
+/** @typedef {{ rule: string, line: number, message: string, fingerprint?: string }} Finding */
+/** @typedef {{ lines: string[], source: string, filename: string, ext: string, lineOf: (offset: number) => number, svelteAst: unknown, cssAst: unknown, svelteParseError: { message: string, line: number } | null, cssParseError: { message: string, line: number } | null }} ParsedCheckFile */
+/** @typedef {{ strict?: boolean, parsed?: ParsedCheckFile }} CheckSourceOptions */
 
 /** Run all (or the selected) rules on one file's source.
  * @param {string} source
  * @param {string} filename
  * @param {string[]} [ruleNames]
+ * @param {CheckSourceOptions} [options]
  * @returns {Finding[]} */
-export function checkSource(source, filename, ruleNames = Object.keys(ALL_RULES)) {
-  const lines = source.split("\n");
+export function checkSource(source, filename, ruleNames = Object.keys(ALL_RULES), options = {}) {
+  const strict = Boolean(options?.strict);
+  const parsed = options?.parsed ?? parseFile(source, filename);
+  const lines = parsed.lines;
   const findings = [];
   for (const name of ruleNames) {
-    const rule = ALL_RULES[name];
+    const rule = ALL_RULES[name] ?? STRICT_ONLY_RULES[name];
     if (!rule) throw new Error(`unknown rule: ${name}`);
-    findings.push(...rule(source, filename));
+    findings.push(...rule(source, filename, parsed));
+  }
+  if (strict && !ruleNames.includes("inline-ignore-forbidden")) {
+    findings.push(...checkInlineIgnore(source));
   }
   return findings
-    .filter((f) => UNSUPPRESSIBLE_RULES.has(f.rule) || !isIgnored(lines, f.line))
+    .filter((f) => strict || UNSUPPRESSIBLE_RULES.has(f.rule) || !isIgnored(lines, f.line))
     .sort((a, b) => a.line - b.line);
 }
