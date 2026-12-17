@@ -596,6 +596,7 @@
   }
 
   function updateQuery(nextQuery: string): void {
+    if (open && nextQuery !== query) selectSeq += 1;
     rememberSelectedLabel();
     query = nextQuery;
     onquery?.(nextQuery);
@@ -719,8 +720,8 @@
 
   // Orders concurrent async onselect calls: only the latest attempt may close
   // the list, so a slow earlier selection resolving after a later veto/error
-  // can't hide the caller's error state, and none may outlive the open
-  // instance it started in (closeDropdown bumps the token).
+  // can't hide the caller's error state or interrupt a new search, and none
+  // may outlive the open instance it started in.
   let selectSeq = 0;
 
   async function select(name: string) {
