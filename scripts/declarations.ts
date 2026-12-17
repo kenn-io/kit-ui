@@ -23,8 +23,11 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIB_DIR = "src/lib";
 const TYPES_DIR = "types";
-// Plain-JS public entries that live outside src/lib: source -> declaration.
-const JS_ENTRIES: Record<string, string> = { "checks/rules.mjs": "types/check/rules.d.mts" };
+// Plain-JS public entries, which Node loads from consumers' node_modules: source -> declaration.
+const JS_ENTRIES: Record<string, string> = {
+  "checks/rules.mjs": "types/check/rules.d.mts",
+  "src/lib/playwright/capture.mjs": "types/playwright/capture.d.mts",
+};
 const CODE_TARGET = /\.(ts|mts|js|mjs|svelte)$/;
 
 async function emit(outDir: string): Promise<void> {
@@ -45,10 +48,25 @@ async function emit(outDir: string): Promise<void> {
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       target: ts.ScriptTarget.ES2022,
       skipLibCheck: true,
+      // Type-checks entries that opt in with `// @ts-check`; svelte-check
+      // covers only TypeScript and Svelte sources.
+      strict: true,
+      noUncheckedIndexedAccess: true,
+      noPropertyAccessFromIndexSignature: true,
     });
     const result = program.emit();
-    if (result.emitSkipped) {
-      throw new Error(`failed to emit declarations for ${source}`);
+    const errors = [...ts.getPreEmitDiagnostics(program), ...result.diagnostics].filter(
+      (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
+    );
+    if (result.emitSkipped || errors.length > 0) {
+      const host: ts.FormatDiagnosticsHost = {
+        getCanonicalFileName: (name) => name,
+        getCurrentDirectory: () => ROOT,
+        getNewLine: () => "\n",
+      };
+      throw new Error(
+        `failed to emit declarations for ${source}\n${ts.formatDiagnostics(errors, host)}`,
+      );
     }
   }
 }
