@@ -275,6 +275,8 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
 
     // Stale selectedPath falls back to the first valid file instead of showing "No changed files".
     await expect(page.locator('[data-kit-diff-active-file="src/hunks-only.ts"]')).toBeVisible();
+    // Single-column plain-text fallback hides the Unified/Split toggle.
+    await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
     // Structured hunks render without needing a patch string or PierreFileDiff.
     await expect(page.locator('[data-kit-diff-fallback-hunk="0"]')).toContainText("+const a = 2;");
     await expect(page.locator('[data-kit-diff-fallback-hunk="1"]')).toContainText("+const b = 2;");
@@ -369,6 +371,21 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       "cleanup:README.md:unified",
       "mount:README.md:split",
     ]);
+
+    // Switching to the plain-text source fallback hides the layout toggle while preserving Split
+    // when returning to rendered Markdown.
+    await page.getByRole("radio", { name: "All (2)" }).click();
+    await page.locator('[data-kit-diff-file="src/old.ts"]').click();
+    await expect(page.locator('[data-kit-diff-active-file="src/old.ts"]')).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
+
+    await rootToggle.click();
+    await page.locator('[data-kit-diff-file="README.md"]').click();
+    await expect(page.getByRole("radio", { name: "Split" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(page.locator(".kit-markdown-diff__surface--split")).toBeVisible();
   });
 
   test("PierreDiffViewer with custom sourceDiff renders without inline patch and omits unused hunk stepper", async ({

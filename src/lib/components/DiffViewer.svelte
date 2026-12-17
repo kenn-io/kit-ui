@@ -347,7 +347,15 @@
   );
   const canStepHunks = $derived(activeHunkCount > 1 && (Boolean(onStepHunk) || !sourceDiff));
 
-  const layoutToggleVisible = $derived(showLayoutToggle && Boolean(activeFile || main));
+  const layoutToggleVisible = $derived(
+    showLayoutToggle &&
+      Boolean(
+        main ||
+        (!showCustomPane &&
+          activeFile &&
+          (sourceDiff || (activeFileView === "rendered" && resolvedMarkdownPreview))),
+      ),
+  );
   const wordWrapVisible = $derived(
     showWordWrap === "diff-only"
       ? Boolean(activeFile && activeFileView === "diff")
@@ -490,6 +498,10 @@
     Boolean(
       activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
     );
+  const stepActive = (delta: -1 | 1): void => {
+    if (activeFileView === "rendered") stepChange(delta);
+    else stepHunk(delta);
+  };
 
   const shortcuts = createShortcutManager();
   shortcuts.register("/", () => focusFilter(), { enabled: () => searchVisible });
@@ -519,22 +531,8 @@
   shortcuts.register("w", () => handleWordWrapChange(!wordWrap), {
     enabled: () => wordWrapVisible,
   });
-  shortcuts.register(
-    "n",
-    () => {
-      if (activeFileView === "rendered") stepChange(1);
-      else stepHunk(1);
-    },
-    { repeat: true, enabled: canStepActive },
-  );
-  shortcuts.register(
-    "p",
-    () => {
-      if (activeFileView === "rendered") stepChange(-1);
-      else stepHunk(-1);
-    },
-    { repeat: true, enabled: canStepActive },
-  );
+  shortcuts.register("n", () => stepActive(1), { repeat: true, enabled: canStepActive });
+  shortcuts.register("p", () => stepActive(-1), { repeat: true, enabled: canStepActive });
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (!enableShortcuts || !shortcutsActive) return;

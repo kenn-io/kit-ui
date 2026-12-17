@@ -84,7 +84,6 @@
 
   let collapsedGroups = $state<Record<string, boolean>>({});
   let searchCollapsedGroups = $state<Record<string, boolean>>({});
-  let groupsEl = $state<HTMLDivElement>();
   let lastSearchQuery = "";
   let lastScrolledPath: string | null = null;
 
@@ -156,7 +155,7 @@
       }
       if (lastScrolledPath === path) return;
       lastScrolledPath = path;
-      const container = groupsEl ?? node.closest<HTMLElement>(".kit-diff-tree__groups");
+      const container = node.closest<HTMLElement>(".kit-diff-tree__groups");
       if (container) {
         const row = node.getBoundingClientRect();
         const box = container.getBoundingClientRect();
@@ -205,11 +204,7 @@
     </div>
   {/if}
 
-  <div
-    class="kit-diff-tree__groups"
-    bind:this={groupsEl}
-    {@attach overlayScrollbars({ axis: "y" })}
-  >
+  <div class="kit-diff-tree__groups" {@attach overlayScrollbars({ axis: "y" })}>
     {#if resolvedGrouped.groups.length === 0}
       <p class="kit-diff-tree__empty">{emptyLabel}</p>
     {:else}

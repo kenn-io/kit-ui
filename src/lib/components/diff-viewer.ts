@@ -213,9 +213,7 @@ export function diffFileHunkCount(file: DiffFileInput | null | undefined): numbe
  * unified `file.patch` so the root `DiffViewer` can render and step through
  * hunks without `@pierre/diffs`. */
 export function diffFileFallbackHunks(file: DiffFileInput | null | undefined): string[] {
-  const hunks = resolveDiffHunks(file);
-  if (hunks.length === 0) return [];
-  return hunks.map((hunk) => {
+  return resolveDiffHunks(file).map((hunk) => {
     const header = `@@ -${hunk.old_start},${hunk.old_count} +${hunk.new_start},${hunk.new_count} @@${hunk.section ? ` ${hunk.section}` : ""}`;
     const bodyLines = (hunk.lines ?? []).flatMap((line) => {
       const prefix = line.type === "add" ? "+" : line.type === "delete" ? "-" : " ";
