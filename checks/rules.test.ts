@@ -1868,3 +1868,35 @@ describe("sticky-popover-trap", () => {
     expect(checkSource(explicitAuto, "CustomToken.svelte", rule).map((f) => f.line)).toEqual([1]);
   });
 });
+
+describe("no-math-random", () => {
+  test("flags Math.random() in a component and points at $props.id()", () => {
+    const src = svelte(
+      ``,
+      `<svg><clipPath {id} /></svg>`,
+      `\nconst id = \`clip-\${Math.random()}\`;`,
+    );
+    const findings = checkSource(src, "Chart.svelte", ["no-math-random"]);
+    expect(findings).toEqual([
+      {
+        rule: "no-math-random",
+        line: 2,
+        message: "Math.random() in a component — use $props.id() for DOM and SVG ids",
+      },
+    ]);
+  });
+
+  test("respects kit-ui-check-ignore on the line above", () => {
+    const src = svelte(
+      ``,
+      ``,
+      `\n// kit-ui-check-ignore: shuffles a demo deck\nconst order = items.sort(() => Math.random() - 0.5);`,
+    );
+    expect(checkSource(src, "Deck.svelte", ["no-math-random"])).toHaveLength(0);
+  });
+
+  test("leaves plain modules alone", () => {
+    const src = `export const jitter = () => Math.random() * 100;`;
+    expect(checkSource(src, "backoff.ts", ["no-math-random"])).toHaveLength(0);
+  });
+});

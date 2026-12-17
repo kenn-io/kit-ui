@@ -1,5 +1,6 @@
 <script lang="ts">
   import WrapTextIcon from "@lucide/svelte/icons/wrap-text";
+  import { beginCapturePending } from "../utils/capture.js";
   import { applyShikiStyles, escapeHtml, highlightCode } from "../utils/markdown.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -64,11 +65,15 @@
     const effectCode = code;
     const effectLang = language;
     let cancelled = false;
-    void highlightCode(effectCode, effectLang).then((html) => {
-      if (!cancelled) highlighted = html;
-    });
+    const release = beginCapturePending();
+    void highlightCode(effectCode, effectLang)
+      .then((html) => {
+        if (!cancelled) highlighted = html;
+      })
+      .finally(release);
     return () => {
       cancelled = true;
+      release();
     };
   });
 

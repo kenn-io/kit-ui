@@ -1,0 +1,189 @@
+// Deterministic screenshots for Playwright suites. Node-side only: import it
+// from tests as `@kenn-io/kit-ui/playwright`, never from app code. Playwright
+// is referenced by type alone, so loading this module needs no Playwright.
+import type {
+  Locator,
+  LocatorScreenshotOptions,
+  Page,
+  PageScreenshotOptions,
+  Request,
+} from "@playwright/test";
+
+/** Chromium flags that make rasterization single-threaded and software-only,
+ * so the same page paints the same pixels on every run and machine. */
+export const CHROMIUM_CAPTURE_ARGS = [
+  "--disable-partial-raster",
+  "--disable-gpu",
+  "--disable-gpu-compositing",
+  "--disable-accelerated-2d-canvas",
+  "--disable-lcd-text",
+  "--disable-checker-imaging",
+  "--num-raster-threads=1",
+];
+
+/** Default Playwright Chromium flags to drop alongside `CHROMIUM_CAPTURE_ARGS`. */
+export const CHROMIUM_IGNORE_DEFAULT_ARGS = ["--enable-unsafe-swiftshader"];
+
+/** Browser context options that pin locale, time zone, pixel ratio, and motion. */
+export const CAPTURE_CONTEXT_OPTIONS = {
+  locale: "en-US",
+  timezoneId: "UTC",
+  deviceScaleFactor: 1,
+  reducedMotion: "reduce" as const,
+};
+
+/** Screenshot stylesheet: hides text carets and anything marked
+ * `data-capture-hide` (relative ages, overlay scrollbars). */
+export const CAPTURE_STYLE = `*, *::before, *::after { caret-color: transparent !important; }
+[data-capture-hide] { visibility: hidden !important; }`;
+
+/** `CAPTURE_STYLE` followed by an app's own screenshot rules. */
+export function mergeCaptureStyle(extra?: string): string {
+  return extra ? `${CAPTURE_STYLE}\n${extra}` : CAPTURE_STYLE;
+}
+
+export interface CaptureTrackerOptions {
+  /** Freeze the page's `Date` at this instant. Timers keep running. */
+  fixedNow?: Date | string | number;
+  /** URL path prefix of the requests `settleForCapture` waits on. Default `"/api/"`. */
+  apiPathPrefix?: string;
+}
+
+interface CaptureTracker {
+  inFlight: Set<Request>;
+  lastActivity: number;
+}
+
+const trackers = new WeakMap<Page, CaptureTracker>();
+
+function isEventStream(request: Request): boolean {
+  if (request.resourceType() === "eventsource") return true;
+  return request.headers()["accept"]?.includes("text/event-stream") ?? false;
+}
+
+/** Track the page's in-flight API requests for `settleForCapture`, and
+ * freeze its clock when `fixedNow` is given. Event streams stay open by
+ * design, so they are never tracked. Call before navigating. */
+export async function attachCaptureTracker(
+  page: Page,
+  options: CaptureTrackerOptions = {},
+): Promise<void> {
+  const prefix = options.apiPathPrefix ?? "/api/";
+  const tracker: CaptureTracker = { inFlight: new Set(), lastActivity: Date.now() };
+  trackers.set(page, tracker);
+  const settle = (request: Request) => {
+    if (tracker.inFlight.delete(request)) tracker.lastActivity = Date.now();
+  };
+  page.on("request", (request) => {
+    if (!new URL(request.url()).pathname.startsWith(prefix) || isEventStream(request)) return;
+    tracker.inFlight.add(request);
+    tracker.lastActivity = Date.now();
+  });
+  page.on("requestfinished", settle);
+  page.on("requestfailed", settle);
+  if (options.fixedNow !== undefined) await page.clock.setFixedTime(options.fixedNow);
+}
+
+export interface SettleOptions {
+  /** How long tracked API requests must stay quiet, in ms. Default `350`. */
+  quietMs?: number;
+  /** Give up after this many ms. Default `15000`. */
+  timeoutMs?: number;
+}
+
+/** Wait until the page stops changing: tracked API requests quiet, kit-ui's
+ * async renderers done, fonts and images loaded and decoded, finite
+ * animations finished, then two more frames. */
+export async function settleForCapture(page: Page, options: SettleOptions = {}): Promise<void> {
+  const quietMs = options.quietMs ?? 350;
+  const timeoutMs = options.timeoutMs ?? 15_000;
+  const deadline = Date.now() + timeoutMs;
+
+  const tracker = trackers.get(page);
+  if (tracker) {
+    while (tracker.inFlight.size > 0 || Date.now() - tracker.lastActivity < quietMs) {
+      if (Date.now() >= deadline) {
+        const urls = [...tracker.inFlight].map((request) => request.url());
+        throw new Error(
+          `settleForCapture: API requests not quiet after ${timeoutMs}ms: ${urls.join(", ")}`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+
+  await page.waitForFunction(
+    () => {
+      const pending = document.documentElement.dataset["kitCapturePending"];
+      if (pending !== undefined && pending !== "0") return false;
+      if (document.fonts.status !== "loaded") return false;
+      if (Array.from(document.images).some((image) => !image.complete)) return false;
+      return document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== "running" ||
+            !Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+        );
+    },
+    undefined,
+    { timeout: Math.max(1, deadline - Date.now()) },
+  );
+
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      Array.from(document.images)
+        .filter((image) => image.naturalWidth > 0)
+        .map((image) => image.decode()),
+    );
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+}
+
+export type SnapPageOptions = Omit<PageScreenshotOptions, "path" | "animations"> & {
+  /** Settle options, or `false` to screenshot immediately. */
+  settle?: SettleOptions | false;
+};
+
+export type SnapLocatorOptions = Omit<LocatorScreenshotOptions, "path" | "animations"> & {
+  /** Settle options, or `false` to screenshot immediately. */
+  settle?: SettleOptions | false;
+};
+
+/** Settle, then screenshot the page to `path` with animations stopped and
+ * `CAPTURE_STYLE` applied. */
+export async function snapPage(
+  page: Page,
+  path: string,
+  options: SnapPageOptions = {},
+): ReturnType<Page["screenshot"]> {
+  const { settle, style, ...screenshot } = options;
+  if (settle !== false) await settleForCapture(page, settle);
+  return page.screenshot({
+    ...screenshot,
+    path,
+    animations: "disabled",
+    style: mergeCaptureStyle(style),
+  });
+}
+
+/** Settle the page, then screenshot `locator` to `path` with animations
+ * stopped and `CAPTURE_STYLE` applied. */
+export async function snapLocator(
+  page: Page,
+  locator: Locator,
+  path: string,
+  options: SnapLocatorOptions = {},
+): ReturnType<Locator["screenshot"]> {
+  const { settle, style, ...screenshot } = options;
+  if (settle !== false) await settleForCapture(page, settle);
+  return locator.screenshot({
+    ...screenshot,
+    path,
+    animations: "disabled",
+    style: mergeCaptureStyle(style),
+  });
+}

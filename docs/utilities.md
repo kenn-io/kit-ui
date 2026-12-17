@@ -843,3 +843,39 @@ Changing the storage area leaves existing drafts in their original area; it does
 Pass `{ storage: "session" }` as a fourth argument for a setting that belongs to one tab, such as `new Setting("tab-size", "medium", jsonCodec(isSize), { storage: "session" })`.
 
 A `Setting` reads storage once, when it is created, and two instances on one key don't stay in sync, so share one instance where several parts of a page use the same setting.
+
+## Deterministic screenshots
+
+Two subpath exports keep Playwright screenshots identical from run to run.
+
+`@kenn-io/kit-ui/utils/capture` counts async rendering work. `beginCapturePending()` marks one unit as started and returns a release function; calling it twice releases once. `trackCapturePending(promise)` holds a mark until the promise settles. The count is mirrored to `<html data-kit-capture-pending>`. CodeBlock, Markdown, Mermaid diagrams, and PierreFileDiff hold a mark while they highlight or render; use the same calls for an app's own async renderers.
+
+Elements whose content depends on the clock or on pointer movement carry `data-capture-hide`: RefreshControl's age label and overlay scrollbar tracks. Mark an app's own such chrome the same way.
+
+`@kenn-io/kit-ui/playwright` is for test code only; it is not in the root barrel, so app bundles never load it.
+
+```ts
+import { test } from "@playwright/test";
+import {
+  CAPTURE_CONTEXT_OPTIONS,
+  CHROMIUM_CAPTURE_ARGS,
+  CHROMIUM_IGNORE_DEFAULT_ARGS,
+  attachCaptureTracker,
+  snapPage,
+} from "@kenn-io/kit-ui/playwright";
+
+test.use({
+  ...CAPTURE_CONTEXT_OPTIONS,
+  launchOptions: { args: CHROMIUM_CAPTURE_ARGS, ignoreDefaultArgs: CHROMIUM_IGNORE_DEFAULT_ARGS },
+});
+
+test("sessions page", async ({ page }) => {
+  await attachCaptureTracker(page, { fixedNow: "2026-01-15T12:00:00Z" });
+  await page.goto("/sessions");
+  await snapPage(page, "screenshots/sessions.png", { fullPage: true });
+});
+```
+
+- `attachCaptureTracker(page, { fixedNow, apiPathPrefix })` freezes the page's `Date` when `fixedNow` is given and tracks requests whose path starts with `apiPathPrefix` (default `"/api/"`). Event streams are never tracked.
+- `settleForCapture(page, { quietMs, timeoutMs })` waits for tracked requests to stay quiet for `quietMs` (default 350), for `data-kit-capture-pending` to clear, for fonts and images to load and decode, for finite animations to finish, and then for two animation frames. It throws after `timeoutMs` (default 15000).
+- `snapPage(page, path, options)` and `snapLocator(page, locator, path, options)` settle, then screenshot with animations disabled and `CAPTURE_STYLE` applied. Pass `style` to add rules after `CAPTURE_STYLE` (`mergeCaptureStyle`), or `settle: false` to skip settling.
