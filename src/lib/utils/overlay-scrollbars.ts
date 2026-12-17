@@ -393,6 +393,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       track.className = `kit-scrollbar kit-scrollbar--${kind}`;
       track.setAttribute("aria-hidden", "true");
       track.setAttribute("role", "presentation");
+      // Thumbs fade in and out with scroll and hover; screenshots omit them.
+      track.setAttribute("data-capture-hide", "");
       track.dataset["kitScrollbar"] = kind;
 
       const thumb = document.createElement("div");

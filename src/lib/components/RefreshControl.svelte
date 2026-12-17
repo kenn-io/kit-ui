@@ -140,7 +140,7 @@
       : "kit-refresh-control__age kit-refresh-control__box"}
     {title}
   >
-    <span class="kit-refresh-control__text">{ageLabel}</span>
+    <span class="kit-refresh-control__text" data-capture-hide>{ageLabel}</span>
     {#if ageReserved}
       {#each ageWidthSamples ?? [] as sample}
         <span class="kit-refresh-control__sample" aria-hidden="true">{sample}</span>

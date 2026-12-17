@@ -26,6 +26,7 @@
       "peerDependencies": {
         "@lucide/svelte": ">=1.0.0",
         "@pierre/diffs": "^1.6.0",
+        "@playwright/test": ">=1.45.0",
         "@videojs/html": "^10.1.0",
         "dompurify": "^3.2.0",
         "marked": "^18.0.0",
@@ -35,6 +36,7 @@
       },
       "optionalPeers": [
         "@pierre/diffs",
+        "@playwright/test",
         "mermaid",
       ],
     },

@@ -1432,6 +1432,23 @@ export function checkLocalDebounce(source) {
   return findings;
 }
 
+/** Math.random() in a component makes ids and markup differ on every render,
+ * which breaks SSR hydration and screenshot comparisons. */
+export function checkMathRandom(source, filename) {
+  if (!filename.endsWith(".svelte")) return [];
+  const findings = [];
+  const re = /\bMath\.random\s*\(/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    findings.push({
+      rule: "no-math-random",
+      line: lineOfIndex(source, match.index),
+      message: "Math.random() in a component — use $props.id() for DOM and SVG ids",
+    });
+  }
+  return findings;
+}
+
 /** Any font-size on html/:root (other than 100%/1rem/initial) breaks the rem
  * type scale: px pins it (defeating the browser font-size preference), and
  * rem/var values make every token compound against the shrunken root. */
@@ -2319,6 +2336,7 @@ export const ALL_RULES = {
   "hand-rolled-mermaid": checkHandRolledMermaid,
   "hand-rolled-focus-trap": checkHandRolledFocusTrap,
   "local-debounce": checkLocalDebounce,
+  "no-math-random": checkMathRandom,
   "manual-color-scheme": checkManualColorScheme,
   "raw-z-index": checkRawZIndex,
   "sticky-popover-trap": checkStickyPopoverTrap,

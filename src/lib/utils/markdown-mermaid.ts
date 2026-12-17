@@ -41,6 +41,7 @@
  * outside resources restricts img-src and the other fetch directives.
  */
 
+import { trackCapturePending } from "./capture.js";
 import { copyToClipboard } from "./clipboard.js";
 import { loadControlIcons, setControlIcon, type ControlIcon } from "./control-icons.js";
 import { escapeHtml } from "./markdown.js";
@@ -241,10 +242,14 @@ function assertSupportedMermaidVersion(mermaid: MarkdownMermaidAPI): void {
   }
 }
 
-export async function renderMarkdownMermaidDiagrams(
+export function renderMarkdownMermaidDiagrams(
   root: ParentNode,
   options: MarkdownMermaidOptions = {},
 ): Promise<number> {
+  return trackCapturePending(renderDiagrams(root, options));
+}
+
+async function renderDiagrams(root: ParentNode, options: MarkdownMermaidOptions): Promise<number> {
   const retryHeldFailures =
     (options as InternalMarkdownMermaidOptions).retryHeldInfrastructureFailures ?? true;
   const nodes = collectRenderableMermaidNodes(root, retryHeldFailures);

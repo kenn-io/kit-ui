@@ -40,9 +40,17 @@
       "types": "./types/check/rules.d.mts",
       "default": "./checks/rules.mjs"
     },
+    "./playwright": {
+      "types": "./types/playwright/capture.d.ts",
+      "default": "./src/lib/playwright/capture.ts"
+    },
     "./utils/browser-telemetry": {
       "types": "./types/utils/browser-telemetry.d.ts",
       "default": "./src/lib/utils/browser-telemetry.ts"
+    },
+    "./utils/capture": {
+      "types": "./types/utils/capture.d.ts",
+      "default": "./src/lib/utils/capture.ts"
     },
     "./utils/clipboard": {
       "types": "./types/utils/clipboard.d.ts",
@@ -168,7 +176,7 @@
     "generate:brand": "node scripts/generate-brand.mjs",
     "generate:visual-guide": "node scripts/generate-visual-styling-guide.mjs",
     "generate:types": "node scripts/declarations.mjs generate",
-    "check:usage": "node bin/kit-ui-check.mjs src/demo && node bin/kit-ui-check.mjs src/lib --rules rounded-side-stripe",
+    "check:usage": "node bin/kit-ui-check.mjs src/demo && node bin/kit-ui-check.mjs src/lib --rules rounded-side-stripe,no-math-random",
     "fmt": "vp fmt -c .oxfmtrc.json . '!dist/**' '!types/**' '!test-results/**' --no-error-on-unmatched-pattern",
     "fmt:check": "vp fmt --check -c .oxfmtrc.json . '!dist/**' '!types/**' '!test-results/**' --no-error-on-unmatched-pattern",
     "lint": "vp lint . --no-error-on-unmatched-pattern",
@@ -198,6 +206,7 @@
   "peerDependencies": {
     "@lucide/svelte": ">=1.0.0",
     "@pierre/diffs": "^1.6.0",
+    "@playwright/test": ">=1.45.0",
     "@videojs/html": "^10.1.0",
     "dompurify": "^3.2.0",
     "marked": "^18.0.0",
@@ -207,6 +216,9 @@
   },
   "peerDependenciesMeta": {
     "@pierre/diffs": {
+      "optional": true
+    },
+    "@playwright/test": {
       "optional": true
     },
     "mermaid": {

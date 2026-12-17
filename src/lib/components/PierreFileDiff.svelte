@@ -37,6 +37,7 @@
   import { onMount, untrack, type Snippet } from "svelte";
   import Button from "./Button.svelte";
   import Spinner from "./Spinner.svelte";
+  import { beginCapturePending } from "../utils/capture.js";
   import type { DiffFileInput, DiffViewMode } from "../utils/diff.js";
   import {
     appThemeType,
@@ -528,6 +529,14 @@
       cleanUpPierreDiff();
       contextRequestVersion += 1;
     };
+  });
+
+  // Hold screenshot capture while an eagerly rendered diff waits for its
+  // worker pool, loads, or highlights. Virtualized diffs render only once scrolled into view, so
+  // they never hold it.
+  $effect(() => {
+    if (!mounted || !active || virtualizer || rendered) return;
+    return beginCapturePending();
   });
 
   $effect(() => {

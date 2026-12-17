@@ -383,6 +383,13 @@ export function checkLocalDebounce(source: any): {
     line: number;
     message: string;
 }[];
+/** Math.random() in a component makes ids and markup differ on every render,
+ * which breaks SSR hydration and screenshot comparisons. */
+export function checkMathRandom(source: any, filename: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Any font-size on html/:root (other than 100%/1rem/initial) breaks the rem
  * type scale: px pins it (defeating the browser font-size preference), and
  * rem/var values make every token compound against the shrunken root. */
@@ -520,6 +527,7 @@ export const ALL_RULES: {
     "hand-rolled-mermaid": typeof checkHandRolledMermaid;
     "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
     "local-debounce": typeof checkLocalDebounce;
+    "no-math-random": typeof checkMathRandom;
     "manual-color-scheme": typeof checkManualColorScheme;
     "raw-z-index": typeof checkRawZIndex;
     "sticky-popover-trap": typeof checkStickyPopoverTrap;
