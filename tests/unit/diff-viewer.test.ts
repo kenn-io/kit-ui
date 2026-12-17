@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   defaultSelectedDiffPath,
-  diffFileFallbackHunks,
   diffFileHunkCount,
   diffFileStatusLetter,
   fileHasMarkdownPreview,
@@ -154,7 +153,7 @@ describe("diff-viewer helpers", () => {
     ).toBe("a.md");
   });
 
-  test("counts hunks, builds fallback hunk blocks, and detects markdown previews", () => {
+  test("counts hunks and detects markdown previews", () => {
     expect(diffFileHunkCount(null)).toBe(0);
     expect(
       diffFileHunkCount({
@@ -168,41 +167,13 @@ describe("diff-viewer helpers", () => {
         hunks: [{ old_start: 1, old_count: 1, new_start: 1, new_count: 1, lines: [] }],
       }),
     ).toBe(1);
-
-    expect(diffFileFallbackHunks(null)).toEqual([]);
     expect(
-      diffFileFallbackHunks({
-        path: "a.ts",
-        hunks: [
-          {
-            old_start: 4,
-            old_count: 2,
-            new_start: 4,
-            new_count: 2,
-            section: "fn alpha()",
-            lines: [
-              { type: "context", content: "keep" },
-              { type: "delete", content: "old", no_newline: true },
-              { type: "add", content: "new" },
-            ],
-          },
-        ],
-      }),
-    ).toEqual(["@@ -4,2 +4,2 @@ fn alpha()\n keep\n-old\n\\ No newline at end of file\n+new"]);
-    expect(
-      diffFileFallbackHunks({
-        path: "b.ts",
-        patch: "@@ -1,1 +1,1 @@\n-x\n\\ No newline at end of file\n+y\n@@ -5,1 +5,1 @@\n-m\n+n\n",
-      }),
-    ).toEqual(["@@ -1,1 +1,1 @@\n-x\n\\ No newline at end of file\n+y", "@@ -5,1 +5,1 @@\n-m\n+n"]);
-    // Structured hunks with missing lines fall back to patch bodies when a patch is present.
-    expect(
-      diffFileFallbackHunks({
+      diffFileHunkCount({
         path: "c.ts",
-        patch: "@@ -1,1 +1,1 @@\n-before\n+after\n",
+        patch: "@@ -1,1 +1,1 @@\n-before\n+after\n@@ -10,1 +10,1 @@\n-x\n+y\n",
         hunks: [{ old_start: 1, old_count: 1, new_start: 1, new_count: 1, lines: null }],
       }),
-    ).toEqual(["@@ -1,1 +1,1 @@\n-before\n+after"]);
+    ).toBe(2);
 
     expect(fileHasMarkdownPreview({ path: "a.ts" })).toBe(false);
     expect(

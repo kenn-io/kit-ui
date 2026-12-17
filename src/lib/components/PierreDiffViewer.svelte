@@ -85,16 +85,6 @@
     pierreRef?.scrollToHunk(hunkIndex, "smooth");
     onStepHunk?.(file, hunkIndex);
   }
-
-  function resolveContextIdentity(file: DiffViewerFile): string {
-    if (typeof contextPrefetchIdentity === "function") return contextPrefetchIdentity(file);
-    return contextPrefetchIdentity ?? file.path;
-  }
-
-  function resolveLineSelectionEnabled(file: DiffViewerFile): boolean {
-    if (typeof enableLineSelection === "function") return enableLineSelection(file);
-    return enableLineSelection;
-  }
 </script>
 
 <DiffViewer
@@ -128,14 +118,18 @@
           {workerPool}
           {workerPoolReady}
           {disableSyntaxHighlighting}
-          contextPrefetchIdentity={resolveContextIdentity(ctx.file)}
+          contextPrefetchIdentity={typeof contextPrefetchIdentity === "function"
+            ? contextPrefetchIdentity(ctx.file)
+            : (contextPrefetchIdentity ?? ctx.file.path)}
           loadFileContext={loadFileContext?.(ctx.file)}
           {contextScheduler}
           lineAnnotations={lineAnnotations?.(ctx.file)}
           transientLineAnnotation={transientLineAnnotation?.(ctx.file)}
           selectedRange={selectedRange?.(ctx.file)}
           selectedRanges={selectedRanges?.(ctx.file)}
-          enableLineSelection={resolveLineSelectionEnabled(ctx.file)}
+          enableLineSelection={typeof enableLineSelection === "function"
+            ? enableLineSelection(ctx.file)
+            : enableLineSelection}
           onLineSelected={onLineSelected
             ? (selection) => onLineSelected(ctx.file, selection)
             : undefined}

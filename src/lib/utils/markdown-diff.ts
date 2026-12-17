@@ -165,20 +165,6 @@ function isFormattingWhitespaceTextNode(node: Node): boolean {
   return node.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(node.textContent ?? "");
 }
 
-function isWhitespacePreservingParent(parent: ParentNode): boolean {
-  if (!isElement(parent)) return false;
-  if (/^(PRE|CODE|TEXTAREA|SCRIPT|STYLE)$/.test(parent.tagName)) return true;
-  return parent.closest("pre") !== null;
-}
-
-function isStructuralContainer(parent: ParentNode): boolean {
-  return isElement(parent) && /^(UL|OL|DL|TABLE|THEAD|TBODY|TFOOT|TR)$/.test(parent.tagName);
-}
-
-function isBlockOrStructuralElement(node: Node): boolean {
-  return isElement(node) && (isBlockElement(node) || isStructuralChildElement(node));
-}
-
 function nearestNonWhitespace(
   children: readonly Node[],
   index: number,
@@ -196,21 +182,25 @@ function isInterBlockWhitespace(
   node: Node,
 ): boolean {
   if (!isFormattingWhitespaceTextNode(node)) return false;
-  if (isWhitespacePreservingParent(parent)) return false;
-  if (isStructuralContainer(parent)) return true;
-  if (!isElement(parent) || isBlockElement(parent)) {
-    const index = children.indexOf(node);
-    if (index < 0) return false;
-    const prevNonWs = nearestNonWhitespace(children, index, -1);
-    const nextNonWs = nearestNonWhitespace(children, index, 1);
-    if (
-      (prevNonWs && isBlockOrStructuralElement(prevNonWs)) ||
-      (nextNonWs && isBlockOrStructuralElement(nextNonWs))
-    ) {
-      return true;
+  if (isElement(parent)) {
+    if (parent.matches("pre, code, textarea, script, style") || parent.closest("pre") !== null) {
+      return false;
     }
+    if (/^(UL|OL|DL|TABLE|THEAD|TBODY|TFOOT|TR)$/.test(parent.tagName)) return true;
+    if (!isBlockElement(parent)) return false;
   }
-  return false;
+  const index = children.indexOf(node);
+  if (index < 0) return false;
+  const prevNonWs = nearestNonWhitespace(children, index, -1);
+  const nextNonWs = nearestNonWhitespace(children, index, 1);
+  return (
+    (prevNonWs !== undefined &&
+      isElement(prevNonWs) &&
+      (isBlockElement(prevNonWs) || isStructuralChildElement(prevNonWs))) ||
+    (nextNonWs !== undefined &&
+      isElement(nextNonWs) &&
+      (isBlockElement(nextNonWs) || isStructuralChildElement(nextNonWs)))
+  );
 }
 
 function diffChildNodes(

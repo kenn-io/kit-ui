@@ -58,7 +58,6 @@ export { default as DiffViewer } from "./components/DiffViewer.svelte";
 export {
   DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
   defaultSelectedDiffPath,
-  diffFileFallbackHunks,
   diffFileHunkCount,
   diffFileStatusLetter,
   fileHasMarkdownPreview,

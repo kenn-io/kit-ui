@@ -46,11 +46,10 @@
   import DiffFileTree from "./DiffFileTree.svelte";
   import DiffToolbar from "./DiffToolbar.svelte";
   import MarkdownDiff from "./MarkdownDiff.svelte";
-  import type { MarkdownDiffBlockContext, MarkdownDiffHandle } from "./markdown-diff.js";
+  import type { MarkdownDiffHandle } from "./markdown-diff.js";
   import {
     DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
     defaultSelectedDiffPath,
-    diffFileFallbackHunks,
     diffFileHunkCount,
     fileHasMarkdownPreview,
     groupDiffFiles,
@@ -130,18 +129,12 @@
     toolbarMeta?: Snippet | undefined;
     /** Toolbar trailing actions snippet. */
     toolbarActions?: Snippet | undefined;
-    /** Optional strip between the toolbar and sidebar layout (e.g. summary or stale banner). */
-    subbar?: Snippet | undefined;
     /** Custom items above search in the sidebar (e.g. Overview & PR button). */
     sidebarTop?: Snippet | undefined;
-    /** Optional trailing slot on each file-tree row. */
-    fileTrailing?: Snippet<[DiffFileEntry<DiffViewerFile>]> | undefined;
     /** Custom main pane shown when `showCustomPane` is true or no file is selected. */
     customPane?: Snippet | undefined;
     /** Complete main-pane override (e.g. Forge's virtualized stacked scroll view). */
     main?: Snippet<[DiffMainSlotContext]> | undefined;
-    /** Extra badges/metadata in the active file header. */
-    fileIdentityExtra?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Extra controls in the active file header (e.g. Changes / Full page toggle). */
     fileHeaderControls?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Content above the active file's diff (e.g. frontmatter diff strip or file-level threads). */
@@ -150,12 +143,6 @@
     afterFileContent?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Source diff surface renderer when the active file is in `"diff"` view. */
     sourceDiff?: Snippet<[DiffFileSlotContext]> | undefined;
-    /** Forwarded `MarkdownDiff` extension slots. */
-    markdownHeader?: Snippet<[DiffFileSlotContext]> | undefined;
-    markdownFooter?: Snippet<[DiffFileSlotContext]> | undefined;
-    markdownAfterBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
-    markdownAfterBeforeBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
-    markdownAfterAfterBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
     class?: string | undefined;
   }
 
@@ -205,21 +192,13 @@
     markdownAfterLabel = "After",
     toolbarMeta = undefined,
     toolbarActions = undefined,
-    subbar = undefined,
     sidebarTop = undefined,
-    fileTrailing = undefined,
     customPane = undefined,
     main = undefined,
-    fileIdentityExtra = undefined,
     fileHeaderControls = undefined,
     beforeFileContent = undefined,
     afterFileContent = undefined,
     sourceDiff = undefined,
-    markdownHeader = undefined,
-    markdownFooter = undefined,
-    markdownAfterBlock = undefined,
-    markdownAfterBeforeBlock = undefined,
-    markdownAfterAfterBlock = undefined,
     class: className = "",
   }: Props = $props();
 
@@ -336,16 +315,8 @@
       : null,
   );
 
-  const fallbackHunks = $derived(diffFileFallbackHunks(activeFile));
-  const hasSourceDiffContent = $derived(
-    Boolean(
-      activeFile && (activeFile.patch?.trim() || (activeFile.hunks && activeFile.hunks.length > 0)),
-    ),
-  );
-  const activeHunkCount = $derived(
-    sourceDiff ? diffFileHunkCount(activeFile) : fallbackHunks.length,
-  );
-  const canStepHunks = $derived(activeHunkCount > 1 && (Boolean(onStepHunk) || !sourceDiff));
+  const activeHunkCount = $derived(diffFileHunkCount(activeFile));
+  const canStepHunks = $derived(activeHunkCount > 1 && Boolean(onStepHunk));
 
   const layoutToggleVisible = $derived(
     showLayoutToggle &&
@@ -416,24 +387,19 @@
     onSelectFile?.(path);
   }
 
+  function cycleIndex(current: number | null, length: number, delta: -1 | 1): number {
+    if (current === null || current < 0) return delta > 0 ? 0 : length - 1;
+    return (current + delta + length) % length;
+  }
+
   export function stepFile(delta: -1 | 1): void {
     if (navFiles.length === 0) return;
-    if (selectedNavIndex < 0) {
-      selectFile(navFiles[delta > 0 ? 0 : navFiles.length - 1]!.file.path);
-      return;
-    }
-    const next = (selectedNavIndex + delta + navFiles.length) % navFiles.length;
-    selectFile(navFiles[next]!.file.path);
+    selectFile(navFiles[cycleIndex(selectedNavIndex, navFiles.length, delta)]!.file.path);
   }
 
   export function stepChange(delta: -1 | 1): void {
     if (!activeFile || totalRenderedChanges <= 0) return;
-    const next =
-      activeChangeIndex === null
-        ? delta > 0
-          ? 0
-          : totalRenderedChanges - 1
-        : (activeChangeIndex + delta + totalRenderedChanges) % totalRenderedChanges;
+    const next = cycleIndex(activeChangeIndex, totalRenderedChanges, delta);
     activeChangeIndex = next;
     if (next < resolvedLeadingChanges) {
       onStepLeadingChange?.(activeFile, next);
@@ -444,17 +410,8 @@
 
   export function stepHunk(delta: -1 | 1): void {
     if (!activeFile || !canStepHunks) return;
-    const next =
-      activeHunkIndex < 0
-        ? delta > 0
-          ? 0
-          : activeHunkCount - 1
-        : (activeHunkIndex + delta + activeHunkCount) % activeHunkCount;
+    const next = cycleIndex(activeHunkIndex, activeHunkCount, delta);
     activeHunkIndex = next;
-    if (!sourceDiff) {
-      const target = rootEl?.querySelector<HTMLElement>(`[data-kit-diff-fallback-hunk="${next}"]`);
-      target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
-    }
     onStepHunk?.(activeFile, next);
   }
 
@@ -544,45 +501,9 @@
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-{#snippet renderFileIdentityExtra()}
-  {#if fileIdentityExtra && activeSlotContext}
-    {@render fileIdentityExtra(activeSlotContext)}
-  {/if}
-{/snippet}
-
 {#snippet renderFileHeaderControls()}
   {#if fileHeaderControls && activeSlotContext}
     {@render fileHeaderControls(activeSlotContext)}
-  {/if}
-{/snippet}
-
-{#snippet renderMarkdownHeader()}
-  {#if markdownHeader && activeSlotContext}
-    {@render markdownHeader(activeSlotContext)}
-  {/if}
-{/snippet}
-
-{#snippet renderMarkdownFooter()}
-  {#if markdownFooter && activeSlotContext}
-    {@render markdownFooter(activeSlotContext)}
-  {/if}
-{/snippet}
-
-{#snippet renderMarkdownAfterBlock(blockCtx: MarkdownDiffBlockContext)}
-  {#if markdownAfterBlock && activeSlotContext}
-    {@render markdownAfterBlock(activeSlotContext, blockCtx)}
-  {/if}
-{/snippet}
-
-{#snippet renderMarkdownAfterBeforeBlock(blockCtx: MarkdownDiffBlockContext)}
-  {#if markdownAfterBeforeBlock && activeSlotContext}
-    {@render markdownAfterBeforeBlock(activeSlotContext, blockCtx)}
-  {/if}
-{/snippet}
-
-{#snippet renderMarkdownAfterAfterBlock(blockCtx: MarkdownDiffBlockContext)}
-  {#if markdownAfterAfterBlock && activeSlotContext}
-    {@render markdownAfterAfterBlock(activeSlotContext, blockCtx)}
   {/if}
 {/snippet}
 
@@ -611,12 +532,6 @@
     actions={toolbarActions}
   />
 
-  {#if subbar}
-    <div class="kit-diff-viewer__subbar">
-      {@render subbar()}
-    </div>
-  {/if}
-
   <CollapsibleSidebar
     isCollapsed={sidebarCollapsed}
     hideSidebar={resolvedHideSidebar}
@@ -644,7 +559,6 @@
         ariaLabel={sidebarAriaLabel}
         bind:searchInputEl
         top={sidebarTop}
-        {fileTrailing}
       />
     {/snippet}
 
@@ -664,16 +578,12 @@
           canToggleView={canToggleActiveView}
           onViewChange={(next) => setFileView(activeFile.path, next)}
           stepCount={activeFileView === "rendered" ? totalRenderedChanges : activeHunkCount}
-          activeStepIndex={activeFileView === "rendered"
-            ? activeChangeIndex
-            : activeHunkIndex >= 0
-              ? activeHunkIndex
-              : null}
+          activeStepIndex={activeFileView === "rendered" ? activeChangeIndex : activeHunkIndex}
           stepSingular={activeFileView === "rendered" ? "change" : "hunk"}
           stepPlural={activeFileView === "rendered" ? "changes" : "hunks"}
           showStepper={activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks}
-          onStepPrev={() => (activeFileView === "rendered" ? stepChange(-1) : stepHunk(-1))}
-          onStepNext={() => (activeFileView === "rendered" ? stepChange(1) : stepHunk(1))}
+          onStepPrev={() => stepActive(-1)}
+          onStepNext={() => stepActive(1)}
           showViewed={showViewedControls}
           viewed={Boolean(viewedPaths[activeFile.path])}
           onViewedChange={(checked) => toggleViewed(activeFile.path, checked)}
@@ -683,7 +593,6 @@
           onNextFile={() => stepFile(1)}
           prevFileTitle="Previous file ([)"
           nextFileTitle="Next file (])"
-          identityExtra={fileIdentityExtra ? renderFileIdentityExtra : undefined}
           controlsExtra={fileHeaderControls ? renderFileHeaderControls : undefined}
         />
 
@@ -710,13 +619,6 @@
               onChangeClick={(entry) => {
                 activeChangeIndex = resolvedLeadingChanges + entry.changeIndex;
               }}
-              header={markdownHeader ? renderMarkdownHeader : undefined}
-              footer={markdownFooter ? renderMarkdownFooter : undefined}
-              afterBlock={markdownAfterBlock ? renderMarkdownAfterBlock : undefined}
-              afterBeforeBlock={markdownAfterBeforeBlock
-                ? renderMarkdownAfterBeforeBlock
-                : undefined}
-              afterAfterBlock={markdownAfterAfterBlock ? renderMarkdownAfterAfterBlock : undefined}
             />
             {#if afterFileContent}
               {@render afterFileContent(activeSlotContext)}
@@ -731,29 +633,8 @@
               <p class="kit-diff-viewer__empty">{binaryLabel}</p>
             {:else if sourceDiff}
               {@render sourceDiff(activeSlotContext)}
-            {:else if !hasSourceDiffContent}
-              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
-            {:else if fallbackHunks.length > 0}
-              <div class="kit-diff-viewer__fallback-hunks">
-                {#each fallbackHunks as hunkText, index (index)}
-                  <pre
-                    class={[
-                      "kit-diff-viewer__fallback-patch",
-                      wordWrap && "kit-diff-viewer__fallback-patch--wrap",
-                      activeHunkIndex === index && "kit-diff-viewer__fallback-patch--active",
-                    ]}
-                    data-kit-diff-fallback-hunk={index}
-                    data-kit-diff-active-hunk={activeHunkIndex === index
-                      ? "true"
-                      : undefined}>{hunkText}</pre>
-                {/each}
-              </div>
             {:else}
-              <pre
-                class={[
-                  "kit-diff-viewer__fallback-patch",
-                  wordWrap && "kit-diff-viewer__fallback-patch--wrap",
-                ]}>{activeFile.patch}</pre>
+              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
             {/if}
             {#if afterFileContent}
               {@render afterFileContent(activeSlotContext)}
@@ -782,12 +663,6 @@
     background: var(--bg-surface);
   }
 
-  .kit-diff-viewer__subbar {
-    flex-shrink: 0;
-    border-bottom: var(--border-width) solid var(--border-muted);
-    background: var(--bg-surface);
-  }
-
   .kit-diff-viewer__file-panel {
     min-width: 0;
   }
@@ -800,35 +675,6 @@
   .kit-diff-viewer__source {
     min-width: 0;
     background: var(--bg-inset);
-  }
-
-  .kit-diff-viewer__fallback-hunks {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .kit-diff-viewer__fallback-patch {
-    margin: 0;
-    padding: var(--space-4) var(--space-5);
-    font-family: var(--font-mono);
-    font-size: var(--font-size-xs);
-    line-height: 1.5;
-    overflow-x: auto;
-    color: var(--text-primary);
-  }
-
-  .kit-diff-viewer__fallback-patch + .kit-diff-viewer__fallback-patch {
-    border-top: var(--border-width) solid var(--border-muted);
-  }
-
-  .kit-diff-viewer__fallback-patch--active {
-    outline: 2px solid color-mix(in srgb, var(--accent-blue) 60%, transparent);
-    outline-offset: -2px;
-  }
-
-  .kit-diff-viewer__fallback-patch--wrap {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
 
   .kit-diff-viewer__empty {
