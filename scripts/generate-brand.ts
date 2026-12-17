@@ -13,7 +13,7 @@ const ROOT_KEYS = [
   "interaction",
   "layout",
   "assets",
-];
+] as const;
 const COLOR_KEYS = [
   "backgroundPrimary",
   "backgroundSurface",
@@ -31,7 +31,7 @@ const COLOR_KEYS = [
   "danger",
   "teal",
   "waiting",
-];
+] as const;
 const CONTRAST_COLOR_KEYS = [
   "textPrimary",
   "textSecondary",
@@ -39,34 +39,41 @@ const CONTRAST_COLOR_KEYS = [
   "borderDefault",
   "borderMuted",
   "action",
-];
-const SIZE_KEYS = ["2xs", "xs", "sm", "md", "lg", "xl", "2xl"];
-const ASSET_KEYS = ["logo", "favicon", "sansFont", "monoFont"];
+] as const;
+const SIZE_KEYS = ["2xs", "xs", "sm", "md", "lg", "xl", "2xl"] as const;
+const ASSET_KEYS = ["logo", "favicon", "sansFont", "monoFont"] as const;
 
-function record(value, field) {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`${field} must be an object`);
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function record(value: unknown, field: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${field} must be an object`);
   return value;
 }
 
-function exactKeys(value, expected, field) {
+function exactKeys<Key extends string>(
+  value: unknown,
+  expected: readonly Key[],
+  field: string,
+): asserts value is Record<Key, unknown> {
   const actual = Object.keys(record(value, field));
+  const allowed: readonly string[] = expected;
   for (const key of actual) {
-    if (!expected.includes(key)) throw new Error(`${field} has unknown field ${key}`);
+    if (!allowed.includes(key)) throw new Error(`${field} has unknown field ${key}`);
   }
   for (const key of expected) {
     if (!actual.includes(key)) throw new Error(`${field}.${key} is required`);
   }
 }
 
-function nonemptyString(value, field) {
+function nonemptyString(value: unknown, field: string): asserts value is string {
   if (typeof value !== "string" || value.trim() === "") {
     throw new Error(`${field} must be a nonempty string`);
   }
 }
 
-function safeCssText(value, field) {
+function safeCssText(value: unknown, field: string): asserts value is string {
   nonemptyString(value, field);
   if (
     /[{};]/.test(value) ||
@@ -101,16 +108,21 @@ const CSS_FONT_FAMILY = String.raw`(?:"[^"\\]+"|'[^'\\]+'|-?[A-Za-z][A-Za-z0-9 -
 const CSS_SHADOW_PART = String.raw`(?:inset\s+)?${CSS_LENGTH}(?:\s+${CSS_LENGTH}){1,3}\s+${CSS_COLOR}`;
 const CSS_TRANSFORM_FUNCTION = String.raw`(?:translate(?:X|Y)?\(\s*${CSS_LENGTH}\s*\)|scale(?:X|Y)?\(\s*${CSS_SIGNED_NUMBER}\s*\)|rotate\(\s*${CSS_SIGNED_NUMBER}(?:deg|rad|turn)\s*\))`;
 
-function cssMatch(value, field, pattern, expected) {
+function cssMatch(
+  value: unknown,
+  field: string,
+  pattern: RegExp,
+  expected: string,
+): asserts value is string {
   safeCssText(value, field);
   if (!pattern.test(value)) throw new Error(`${field} must be ${expected}`);
 }
 
-function fontFamilyName(value, field) {
+function fontFamilyName(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, /^[A-Za-z][A-Za-z0-9 _-]*$/, "a font family name");
 }
 
-function fontFamilyList(value, field) {
+function fontFamilyList(value: unknown, field: string): asserts value is string {
   cssMatch(
     value,
     field,
@@ -119,11 +131,11 @@ function fontFamilyList(value, field) {
   );
 }
 
-function cssLength(value, field) {
+function cssLength(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, new RegExp(String.raw`^${CSS_NONNEGATIVE_LENGTH}$`), "a CSS length");
 }
 
-function cssTypographySize(value, field) {
+function cssTypographySize(value: unknown, field: string): asserts value is string {
   safeCssText(value, field);
   const match = new RegExp(String.raw`^(${CSS_NUMBER})rem$`, "i").exec(value);
   if (!match || Number(match[1]) <= 0) {
@@ -131,11 +143,11 @@ function cssTypographySize(value, field) {
   }
 }
 
-function cssSpacing(value, field) {
+function cssSpacing(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, new RegExp(String.raw`^${CSS_NUMBER}px$`, "i"), "a CSS pixel length");
 }
 
-function cssRadius(value, field) {
+function cssRadius(value: unknown, field: string): asserts value is string {
   cssMatch(
     value,
     field,
@@ -144,7 +156,7 @@ function cssRadius(value, field) {
   );
 }
 
-function cssShadow(value, field) {
+function cssShadow(value: unknown, field: string): asserts value is string {
   cssMatch(
     value,
     field,
@@ -153,11 +165,11 @@ function cssShadow(value, field) {
   );
 }
 
-function cssColor(value, field) {
+function cssColor(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, new RegExp(String.raw`^${CSS_COLOR}$`, "i"), "a CSS color");
 }
 
-function cssOutline(value, field) {
+function cssOutline(value: unknown, field: string): asserts value is string {
   cssMatch(
     value,
     field,
@@ -169,11 +181,11 @@ function cssOutline(value, field) {
   );
 }
 
-function cssDuration(value, field) {
+function cssDuration(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, new RegExp(String.raw`^${CSS_NUMBER}(?:ms|s)$`, "i"), "a CSS duration");
 }
 
-function cssTransform(value, field) {
+function cssTransform(value: unknown, field: string): asserts value is string {
   cssMatch(
     value,
     field,
@@ -185,18 +197,23 @@ function cssTransform(value, field) {
   );
 }
 
-function cssLayoutLength(value, field) {
+function cssLayoutLength(value: unknown, field: string): asserts value is string {
   cssMatch(value, field, new RegExp(String.raw`^${CSS_LAYOUT_LENGTH}$`), "a layout length");
 }
 
-function color(value, field) {
+function color(value: unknown, field: string): asserts value is string {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
     throw new Error(`${field} must be a six-digit hex color`);
   }
 }
 
-function integer(value, field, minimum = 0, maximum = Number.POSITIVE_INFINITY) {
-  if (!Number.isInteger(value) || value < minimum || value > maximum) {
+function integer(
+  value: unknown,
+  field: string,
+  minimum = 0,
+  maximum = Number.POSITIVE_INFINITY,
+): asserts value is number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < minimum || value > maximum) {
     const range = Number.isFinite(maximum)
       ? `between ${minimum} and ${maximum}`
       : `at least ${minimum}`;
@@ -204,27 +221,37 @@ function integer(value, field, minimum = 0, maximum = Number.POSITIVE_INFINITY) 
   }
 }
 
-function numberInRange(value, field, minimum, maximum) {
+function numberInRange(
+  value: unknown,
+  field: string,
+  minimum: number,
+  maximum: number,
+): asserts value is number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < minimum || value > maximum) {
     throw new Error(`${field} must be between ${minimum} and ${maximum}`);
   }
 }
 
-function validateColorSet(value, keys, field) {
+function validateColorSet(value: unknown, keys: readonly string[], field: string): void {
   exactKeys(value, keys, field);
   for (const key of keys) color(value[key], `${field}.${key}`);
 }
 
-function validateSet(value, keys, field, validator) {
+function validateSet(
+  value: unknown,
+  keys: readonly string[],
+  field: string,
+  validator: (value: unknown, field: string) => void,
+): void {
   exactKeys(value, keys, field);
   for (const key of keys) validator(value[key], `${field}.${key}`);
 }
 
-async function validateAsset(value, field, assetRoot) {
+async function validateAsset(value: unknown, field: string, assetRoot: string): Promise<void> {
   exactKeys(value, ["path", "mediaType", "sha256"], field);
   nonemptyString(value.path, `${field}.path`);
   nonemptyString(value.mediaType, `${field}.mediaType`);
-  if (!/^[0-9a-f]{64}$/.test(value.sha256)) {
+  if (typeof value.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(value.sha256)) {
     throw new Error(`${field}.sha256 must be a lowercase SHA-256 digest`);
   }
 
@@ -236,7 +263,8 @@ async function validateAsset(value, field, assetRoot) {
   try {
     bytes = await readFile(path.resolve(assetRoot, value.path));
   } catch (error) {
-    throw new Error(`${field}.sha256 could not be verified: ${error.message}`);
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`${field}.sha256 could not be verified: ${reason}`, { cause: error });
   }
   const actual = createHash("sha256").update(bytes).digest("hex");
   if (actual !== value.sha256) {
@@ -244,72 +272,132 @@ async function validateAsset(value, field, assetRoot) {
   }
 }
 
-export async function validateBrandContract(contract, { assetRoot }) {
+type ColorKey = (typeof COLOR_KEYS)[number];
+type ContrastColorKey = (typeof CONTRAST_COLOR_KEYS)[number];
+type SizeKey = (typeof SIZE_KEYS)[number];
+type ThemeMode = "light" | "dark";
+
+interface Effects {
+  shadowSm: string;
+  shadowMd: string;
+  shadowLg: string;
+  overlay: string;
+}
+
+interface Asset {
+  path: string;
+  mediaType: string;
+  sha256: string;
+}
+
+export interface BrandContract {
+  schemaVersion: 1;
+  colors: {
+    light: Record<ColorKey, string>;
+    dark: Record<ColorKey, string>;
+    highContrastLight: Record<ContrastColorKey, string>;
+    highContrastDark: Record<ContrastColorKey, string>;
+  };
+  typography: {
+    families: { sans: string; mono: string };
+    fallbacks: { sans: string; mono: string };
+    weights: { medium: number; semibold: number; bold: number };
+    desktop: Record<SizeKey, string>;
+    touch: Record<SizeKey, string>;
+    root: SizeKey;
+  };
+  spacing: Record<string, string>;
+  radii: { sm: string; md: string; lg: string };
+  effects: Record<ThemeMode, Effects>;
+  interaction: {
+    focusRing: string;
+    transitionFast: string;
+    opacityDisabled: number;
+    borderWidth: string;
+    pressTransform: string;
+  };
+  layout: {
+    headerHeight: string;
+    navItemHeight: string;
+    navSubitemHeight: string;
+    statusBarHeight: string;
+    splitHandleSize: string;
+    zPopover: number;
+    zOverlay: number;
+    zTooltip: number;
+  };
+  assets: Record<(typeof ASSET_KEYS)[number], Asset>;
+}
+
+function isSizeKey(value: unknown): value is SizeKey {
+  return SIZE_KEYS.some((key) => key === value);
+}
+
+/** Checks every field of a parsed brand.json, then returns it typed. */
+export async function validateBrandContract(
+  contract: unknown,
+  { assetRoot }: { assetRoot: string },
+): Promise<BrandContract> {
   exactKeys(contract, ROOT_KEYS, "brand");
   if (contract.schemaVersion !== 1) throw new Error("schemaVersion must be 1");
 
-  exactKeys(contract.colors, ["light", "dark", "highContrastLight", "highContrastDark"], "colors");
-  validateColorSet(contract.colors.light, COLOR_KEYS, "colors.light");
-  validateColorSet(contract.colors.dark, COLOR_KEYS, "colors.dark");
-  validateColorSet(
-    contract.colors.highContrastLight,
-    CONTRAST_COLOR_KEYS,
-    "colors.highContrastLight",
-  );
-  validateColorSet(
-    contract.colors.highContrastDark,
-    CONTRAST_COLOR_KEYS,
-    "colors.highContrastDark",
-  );
+  const { colors } = contract;
+  exactKeys(colors, ["light", "dark", "highContrastLight", "highContrastDark"], "colors");
+  validateColorSet(colors.light, COLOR_KEYS, "colors.light");
+  validateColorSet(colors.dark, COLOR_KEYS, "colors.dark");
+  validateColorSet(colors.highContrastLight, CONTRAST_COLOR_KEYS, "colors.highContrastLight");
+  validateColorSet(colors.highContrastDark, CONTRAST_COLOR_KEYS, "colors.highContrastDark");
 
+  const { typography } = contract;
   exactKeys(
-    contract.typography,
+    typography,
     ["families", "fallbacks", "weights", "desktop", "touch", "root"],
     "typography",
   );
-  exactKeys(contract.typography.families, ["sans", "mono"], "typography.families");
-  exactKeys(contract.typography.fallbacks, ["sans", "mono"], "typography.fallbacks");
-  exactKeys(contract.typography.weights, ["medium", "semibold", "bold"], "typography.weights");
-  for (const key of ["sans", "mono"]) {
-    fontFamilyName(contract.typography.families[key], `typography.families.${key}`);
-    fontFamilyList(contract.typography.fallbacks[key], `typography.fallbacks.${key}`);
+  const { families, fallbacks, weights } = typography;
+  exactKeys(families, ["sans", "mono"], "typography.families");
+  exactKeys(fallbacks, ["sans", "mono"], "typography.fallbacks");
+  exactKeys(weights, ["medium", "semibold", "bold"], "typography.weights");
+  for (const key of ["sans", "mono"] as const) {
+    fontFamilyName(families[key], `typography.families.${key}`);
+    fontFamilyList(fallbacks[key], `typography.fallbacks.${key}`);
   }
-  for (const key of ["medium", "semibold", "bold"]) {
-    integer(contract.typography.weights[key], `typography.weights.${key}`, 1, 1000);
+  for (const key of ["medium", "semibold", "bold"] as const) {
+    integer(weights[key], `typography.weights.${key}`, 1, 1000);
   }
-  validateSet(contract.typography.desktop, SIZE_KEYS, "typography.desktop", cssTypographySize);
-  validateSet(contract.typography.touch, SIZE_KEYS, "typography.touch", cssTypographySize);
-  if (!SIZE_KEYS.includes(contract.typography.root)) {
+  validateSet(typography.desktop, SIZE_KEYS, "typography.desktop", cssTypographySize);
+  validateSet(typography.touch, SIZE_KEYS, "typography.touch", cssTypographySize);
+  if (!isSizeKey(typography.root)) {
     throw new Error("typography.root must name a typography size");
   }
 
   validateSet(contract.spacing, ["1", "2", "3", "4", "5", "6", "7", "8"], "spacing", cssSpacing);
   validateSet(contract.radii, ["sm", "md", "lg"], "radii", cssRadius);
-  exactKeys(contract.effects, ["light", "dark"], "effects");
-  for (const mode of ["light", "dark"]) {
-    exactKeys(
-      contract.effects[mode],
-      ["shadowSm", "shadowMd", "shadowLg", "overlay"],
-      `effects.${mode}`,
-    );
-    for (const key of ["shadowSm", "shadowMd", "shadowLg"]) {
-      cssShadow(contract.effects[mode][key], `effects.${mode}.${key}`);
+  const { effects } = contract;
+  exactKeys(effects, ["light", "dark"], "effects");
+  for (const mode of ["light", "dark"] as const) {
+    const modeEffects: unknown = effects[mode];
+    exactKeys(modeEffects, ["shadowSm", "shadowMd", "shadowLg", "overlay"], `effects.${mode}`);
+    for (const key of ["shadowSm", "shadowMd", "shadowLg"] as const) {
+      cssShadow(modeEffects[key], `effects.${mode}.${key}`);
     }
-    cssColor(contract.effects[mode].overlay, `effects.${mode}.overlay`);
+    cssColor(modeEffects.overlay, `effects.${mode}.overlay`);
   }
+  const { interaction } = contract;
   exactKeys(
-    contract.interaction,
+    interaction,
     ["focusRing", "transitionFast", "opacityDisabled", "borderWidth", "pressTransform"],
     "interaction",
   );
-  cssOutline(contract.interaction.focusRing, "interaction.focusRing");
-  cssDuration(contract.interaction.transitionFast, "interaction.transitionFast");
-  cssLength(contract.interaction.borderWidth, "interaction.borderWidth");
-  cssTransform(contract.interaction.pressTransform, "interaction.pressTransform");
-  numberInRange(contract.interaction.opacityDisabled, "interaction.opacityDisabled", 0, 1);
+  cssOutline(interaction.focusRing, "interaction.focusRing");
+  cssDuration(interaction.transitionFast, "interaction.transitionFast");
+  cssLength(interaction.borderWidth, "interaction.borderWidth");
+  cssTransform(interaction.pressTransform, "interaction.pressTransform");
+  numberInRange(interaction.opacityDisabled, "interaction.opacityDisabled", 0, 1);
 
+  const { layout } = contract;
   exactKeys(
-    contract.layout,
+    layout,
     [
       "headerHeight",
       "navItemHeight",
@@ -322,28 +410,31 @@ export async function validateBrandContract(contract, { assetRoot }) {
     ],
     "layout",
   );
-  cssLayoutLength(contract.layout.headerHeight, "layout.headerHeight");
-  cssLayoutLength(contract.layout.navItemHeight, "layout.navItemHeight");
-  cssLayoutLength(contract.layout.navSubitemHeight, "layout.navSubitemHeight");
-  cssLayoutLength(contract.layout.statusBarHeight, "layout.statusBarHeight");
-  cssLayoutLength(contract.layout.splitHandleSize, "layout.splitHandleSize");
-  for (const key of ["zPopover", "zOverlay", "zTooltip"]) {
-    integer(contract.layout[key], `layout.${key}`);
+  cssLayoutLength(layout.headerHeight, "layout.headerHeight");
+  cssLayoutLength(layout.navItemHeight, "layout.navItemHeight");
+  cssLayoutLength(layout.navSubitemHeight, "layout.navSubitemHeight");
+  cssLayoutLength(layout.statusBarHeight, "layout.statusBarHeight");
+  cssLayoutLength(layout.splitHandleSize, "layout.splitHandleSize");
+  for (const key of ["zPopover", "zOverlay", "zTooltip"] as const) {
+    integer(layout[key], `layout.${key}`);
   }
 
-  exactKeys(contract.assets, ASSET_KEYS, "assets");
+  const { assets } = contract;
+  exactKeys(assets, ASSET_KEYS, "assets");
   await Promise.all(
-    ASSET_KEYS.map((key) => validateAsset(contract.assets[key], `assets.${key}`, assetRoot)),
+    ASSET_KEYS.map((key) => validateAsset(assets[key], `assets.${key}`, assetRoot)),
   );
-  return contract;
+  // Every field was checked above; TypeScript cannot carry those checks
+  // through the nested objects.
+  return contract as BrandContract;
 }
 
-export async function loadBrandContract(brandPath) {
-  const contract = JSON.parse(await readFile(brandPath, "utf8"));
+export async function loadBrandContract(brandPath: string): Promise<BrandContract> {
+  const contract: unknown = JSON.parse(await readFile(brandPath, "utf8"));
   return validateBrandContract(contract, { assetRoot: path.dirname(brandPath) });
 }
 
-const COLOR_VARIABLES = [
+const COLOR_VARIABLES: ReadonlyArray<readonly [ColorKey, string]> = [
   ["backgroundPrimary", "--bg-primary"],
   ["backgroundSurface", "--bg-surface"],
   ["backgroundSurfaceHover", "--bg-surface-hover"],
@@ -361,13 +452,22 @@ const COLOR_VARIABLES = [
   ["teal", "--accent-teal"],
   ["waiting", "--status-waiting"],
 ];
-const CONTRAST_VARIABLES = COLOR_VARIABLES.filter(([key]) => CONTRAST_COLOR_KEYS.includes(key));
+
+function isContrastColorKey(key: ColorKey): key is ContrastColorKey {
+  return CONTRAST_COLOR_KEYS.some((contrastKey) => contrastKey === key);
+}
+
+const CONTRAST_VARIABLES = COLOR_VARIABLES.flatMap(([key, variable]) =>
+  isContrastColorKey(key) ? [[key, variable] as const] : [],
+);
 
 // The formatter's line width. A longer declaration moves its value to the
 // next line, as the formatter does, so the committed file stays formatted.
 const PRINT_WIDTH = 100;
 
-function declarations(entries, indent = "  ") {
+type Declaration = readonly [name: string, value: string | number];
+
+function declarations(entries: readonly Declaration[], indent = "  "): string {
   return entries
     .map(([name, value]) => {
       const line = `${indent}${name}: ${value};`;
@@ -376,18 +476,22 @@ function declarations(entries, indent = "  ") {
     .join("\n");
 }
 
-function colorDeclarations(colors, indent = "  ") {
+function colorDeclarations(colors: Record<ColorKey, string>, indent = "  "): string {
   return declarations(
     COLOR_VARIABLES.map(([key, variable]) => [variable, colors[key]]),
     indent,
   );
 }
 
-function contrastSourceVariable(mode, variable) {
+function contrastSourceVariable(mode: ThemeMode, variable: string): string {
   return `--kit-brand-hc-${mode}-${variable.slice(2)}`;
 }
 
-function contrastSourceDeclarations(mode, colors, indent = "  ") {
+function contrastSourceDeclarations(
+  mode: ThemeMode,
+  colors: Record<ContrastColorKey, string>,
+  indent = "  ",
+): string {
   return declarations(
     CONTRAST_VARIABLES.map(([key, variable]) => [
       contrastSourceVariable(mode, variable),
@@ -397,7 +501,7 @@ function contrastSourceDeclarations(mode, colors, indent = "  ") {
   );
 }
 
-function contrastDeclarations(mode) {
+function contrastDeclarations(mode: ThemeMode): string {
   return declarations(
     CONTRAST_VARIABLES.map(([, variable]) => [
       variable,
@@ -406,16 +510,16 @@ function contrastDeclarations(mode) {
   );
 }
 
-function sizeDeclarations(sizes, indent = "  ") {
+function sizeDeclarations(sizes: Record<SizeKey, string>, indent = "  "): string {
   return declarations(
     SIZE_KEYS.map((key) => [`--font-size-${key}`, sizes[key]]),
     indent,
   );
 }
 
-export function generateBrandCss(contract) {
+export function generateBrandCss(contract: BrandContract): string {
   const { colors, typography, spacing, radii, effects, interaction, layout } = contract;
-  const lightExtras = [
+  const lightExtras: Declaration[] = [
     ["--shadow-sm", effects.light.shadowSm],
     ["--shadow-md", effects.light.shadowMd],
     ["--shadow-lg", effects.light.shadowLg],
@@ -436,7 +540,7 @@ export function generateBrandCss(contract) {
   ];
   for (const key of SIZE_KEYS) lightExtras.push([`--font-size-${key}`, typography.desktop[key]]);
   lightExtras.push(["--font-size-root", `var(--font-size-${typography.root})`]);
-  for (const key of Object.keys(spacing)) lightExtras.push([`--space-${key}`, spacing[key]]);
+  for (const [key, value] of Object.entries(spacing)) lightExtras.push([`--space-${key}`, value]);
   lightExtras.push(
     ["--header-height", layout.headerHeight],
     ["--nav-item-height", layout.navItemHeight],
@@ -451,7 +555,7 @@ export function generateBrandCss(contract) {
   // The base tokens sit in the kit.tokens cascade layer, under the app's
   // own retuning (kit.app) and a host page's theme (kit.host). High contrast
   // stays unlayered so it still beats every layer and app override.
-  return `/* Generated from brand.json by scripts/generate-brand.mjs. Do not edit. */
+  return `/* Generated from brand.json by scripts/generate-brand.ts. Do not edit. */
 @layer kit.tokens, kit.app, kit.host;
 
 @layer kit.tokens {
@@ -498,7 +602,7 @@ ${contrastDeclarations("dark")}
 `;
 }
 
-async function main() {
+async function main(): Promise<void> {
   const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const brandPath = path.join(repositoryRoot, "src/lib/brand.json");
   const outputPath = path.join(repositoryRoot, "src/lib/brand.css");

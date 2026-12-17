@@ -95,7 +95,7 @@ part of the change. New components with browser-only behavior should add
 a spec alongside their demo page.
 
 Unit-testable logic stays in `tests/unit/*.test.ts` (alongside
-`checks/rules.test.ts` and `scripts/generate-brand.test.js`, all run by
+`checks/rules.test.ts` and `scripts/generate-brand.test.ts`, all run by
 `bun test`): checker rules, windowing math, shortcut parsing/matching,
 markdown highlight planning. The split is deliberate — bun tests gate every
 commit cheaply; the browser suite verifies integrated behavior.

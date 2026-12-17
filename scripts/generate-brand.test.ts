@@ -3,15 +3,29 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { generateBrandCss, loadBrandContract, validateBrandContract } from "./generate-brand.mjs";
+import {
+  type BrandContract,
+  generateBrandCss,
+  loadBrandContract,
+  validateBrandContract,
+} from "./generate-brand.ts";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const brandPath = path.join(repositoryRoot, "src/lib/brand.json");
 const generatedCssPath = path.join(repositoryRoot, "src/lib/brand.css");
 const assetRoot = path.join(repositoryRoot, "src/lib");
 
-async function realContract() {
-  return JSON.parse(await readFile(brandPath, "utf8"));
+// `await expect(...).rejects` trips the await-thenable lint under Bun's types.
+function rejection(promise: Promise<unknown>): Promise<string> {
+  return promise.then(
+    () => "resolved",
+    (error: unknown) => String(error),
+  );
+}
+
+// A fresh, valid copy that each test breaks in one place.
+async function realContract(): Promise<BrandContract> {
+  return structuredClone(await loadBrandContract(brandPath));
 }
 
 describe("portable brand generation", () => {
@@ -23,17 +37,18 @@ describe("portable brand generation", () => {
   });
 
   test("rejects an unknown field before producing CSS", async () => {
-    const contract = await realContract();
-    contract.unreviewed = true;
+    const contract = { ...(await realContract()), unreviewed: true };
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow("unknown field");
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
+      "unknown field",
+    );
   });
 
   test("rejects malformed palette values", async () => {
     const contract = await realContract();
     contract.colors.light.action = "blue";
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
       "colors.light.action",
     );
   });
@@ -42,7 +57,7 @@ describe("portable brand generation", () => {
     const contract = await realContract();
     contract.typography.families.sans = "";
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
       "typography.families.sans",
     );
   });
@@ -51,7 +66,7 @@ describe("portable brand generation", () => {
     const contract = await realContract();
     contract.typography.desktop.md = "16px";
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
       "typography.desktop.md",
     );
   });
@@ -60,7 +75,7 @@ describe("portable brand generation", () => {
     const contract = await realContract();
     contract.spacing["1"] = "0.25rem";
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow("spacing.1");
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain("spacing.1");
   });
 
   test("rejects CSS comment markers and control characters", async () => {
@@ -74,14 +89,14 @@ describe("portable brand generation", () => {
       const contract = await realContract();
       contract.typography.fallbacks.sans = value;
 
-      await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(
+      expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
         "typography.fallbacks.sans",
       );
     }
   });
 
   test("rejects CSS values outside each field's grammar", async () => {
-    const cases = [
+    const cases: Array<[string, (contract: BrandContract) => void]> = [
       ["typography.families.sans", (contract) => (contract.typography.families.sans = "Inter()")],
       [
         "typography.fallbacks.sans",
@@ -118,7 +133,7 @@ describe("portable brand generation", () => {
       const contract = await realContract();
       mutate(contract);
 
-      await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(field);
+      expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(field);
     }
   });
 
@@ -126,7 +141,7 @@ describe("portable brand generation", () => {
     const contract = await realContract();
     contract.assets.logo.sha256 = "0".repeat(64);
 
-    await expect(validateBrandContract(contract, { assetRoot })).rejects.toThrow(
+    expect(await rejection(validateBrandContract(contract, { assetRoot }))).toContain(
       "assets.logo.sha256",
     );
   });
