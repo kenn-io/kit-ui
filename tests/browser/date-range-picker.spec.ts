@@ -10,7 +10,7 @@ import { gotoPage } from "./helpers.js";
 // presets. Pin the date mid-month so a 7-day preset never straddles the
 // month boundary (it did, and failed, in the first week of a real month).
 // Noon keeps the local date identical in every runner timezone.
-const now = new Date(2026, 5, 15, 12, 0, 0);
+const now = new Date(2026, 5, 18, 12, 0, 0);
 const yyyy = now.getFullYear();
 const mm = String(now.getMonth() + 1).padStart(2, "0");
 
@@ -412,10 +412,6 @@ test("maxDate clips week and month highlights and custom seeds without affecting
   page,
 }) => {
   // Thursday 2026-06-18 sits mid-week (Mon 15 – Sun 21) and mid-month.
-  await page.clock.setFixedTime(new Date(2026, 5, 18, 12, 0, 0));
-  await page.reload();
-  await page.locator(".content__heading").waitFor();
-
   // The second demo picker is seeded to the current week with maxDate = today.
   await page.locator(".kit-date-range-picker__trigger").nth(1).click();
   const selectedDates = () =>
