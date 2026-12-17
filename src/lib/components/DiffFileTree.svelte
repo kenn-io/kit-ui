@@ -11,7 +11,6 @@
     DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
     diffFileStatusLetter,
     groupDiffFiles,
-    isDiffPathViewed,
     type DiffFileChangeFilter,
     type DiffFileEntry,
     type DiffViewerFile,
@@ -29,8 +28,8 @@
     query?: string | undefined;
     /** Change-type filter (`"all"`, `"changed"`, `"deleted"`, bindable). */
     filter?: DiffFileChangeFilter | undefined;
-    /** Set or map of file paths marked viewed. */
-    viewedPaths?: Readonly<Record<string, boolean>> | ReadonlySet<string> | undefined;
+    /** Map of file paths marked viewed. */
+    viewedPaths?: Readonly<Record<string, boolean>> | undefined;
     /** Show the search box (`"auto"` shows when `files.length > 1`). */
     showSearch?: boolean | "auto" | undefined;
     /** Show the All / Changed / Deleted segmented control (`"auto"` shows when
@@ -84,6 +83,17 @@
   }: Props = $props();
 
   let collapsedGroups = $state<Record<string, boolean>>({});
+  let searchCollapsedGroups = $state<Record<string, boolean>>({});
+  let lastSearchQuery = "";
+  let lastScrolledPath: string | null = null;
+
+  $effect(() => {
+    const trimmed = query.trim();
+    if (trimmed !== lastSearchQuery) {
+      lastSearchQuery = trimmed;
+      searchCollapsedGroups = {};
+    }
+  });
 
   const resolvedGrouped = $derived.by(() => {
     if (groupedProp) return groupedProp;
@@ -110,19 +120,43 @@
     { value: "deleted", label: `Deleted (${resolvedGrouped.counts.deleted})` },
   ]);
 
-  function isGroupCollapsed(groupKey: string, collapsedByDefault: boolean): boolean {
-    if (query.trim()) return false;
+  function isGroupCollapsed(
+    groupKey: string,
+    collapsedByDefault: boolean,
+    containsSelected: boolean,
+  ): boolean {
+    if (query.trim()) {
+      return searchCollapsedGroups[groupKey] ?? false;
+    }
     const explicit = collapsedGroups[groupKey];
-    return explicit !== undefined ? explicit : collapsedByDefault;
+    if (explicit !== undefined) return explicit;
+    if (collapsedByDefault && containsSelected) return false;
+    return collapsedByDefault;
   }
 
-  function toggleGroup(groupKey: string, collapsedByDefault: boolean): void {
-    const current = isGroupCollapsed(groupKey, collapsedByDefault);
+  function toggleGroup(
+    groupKey: string,
+    collapsedByDefault: boolean,
+    containsSelected: boolean,
+  ): void {
+    const current = isGroupCollapsed(groupKey, collapsedByDefault, containsSelected);
+    if (query.trim()) {
+      searchCollapsedGroups = { ...searchCollapsedGroups, [groupKey]: !current };
+      return;
+    }
     collapsedGroups = { ...collapsedGroups, [groupKey]: !current };
+  }
+
+  function revealSelectedRow(path: string, isSelected: boolean) {
+    return (node: HTMLButtonElement) => {
+      if (!isSelected || lastScrolledPath === path) return;
+      lastScrolledPath = path;
+      node.scrollIntoView?.({ block: "nearest" });
+    };
   }
 </script>
 
-<div class={["kit-diff-tree", className]} aria-label={ariaLabel}>
+<nav class={["kit-diff-tree", className]} aria-label={ariaLabel}>
   {#if headVisible}
     <div class="kit-diff-tree__head">
       {#if top}
@@ -159,16 +193,22 @@
       <p class="kit-diff-tree__empty">{emptyLabel}</p>
     {:else}
       {#each resolvedGrouped.groups as group (group.key)}
-        {@const collapsed = isGroupCollapsed(group.key, group.collapsedByDefault)}
+        {@const containsSelected =
+          selectedPath !== null && group.files.some((entry) => entry.file.path === selectedPath)}
+        {@const collapsed = isGroupCollapsed(group.key, group.collapsedByDefault, containsSelected)}
         {@const showGroupHeader =
           resolvedGrouped.groups.length > 1 || group.deleted || group.directory !== ""}
         <div class="kit-diff-tree__group" data-kit-diff-group={group.key}>
           {#if showGroupHeader}
             <button
               type="button"
-              class="kit-diff-tree__group-toggle kit-control-states"
+              class={[
+                "kit-diff-tree__group-toggle",
+                "kit-control-states",
+                collapsed && containsSelected && "kit-diff-tree__group-toggle--contains-active",
+              ]}
               aria-expanded={!collapsed}
-              onclick={() => toggleGroup(group.key, group.collapsedByDefault)}
+              onclick={() => toggleGroup(group.key, group.collapsedByDefault, containsSelected)}
             >
               {#if collapsed}
                 <ChevronRightIcon size={13} aria-hidden="true" />
@@ -185,7 +225,7 @@
             <ul class="kit-diff-tree__list">
               {#each group.files as entry (entry.file.path)}
                 {@const isSelected = selectedPath === entry.file.path}
-                {@const isViewed = isDiffPathViewed(viewedPaths, entry.file.path)}
+                {@const isViewed = Boolean(viewedPaths?.[entry.file.path])}
                 {@const hasStats =
                   entry.file.additions !== undefined || entry.file.deletions !== undefined}
                 <li>
@@ -198,11 +238,14 @@
                       isViewed && "kit-diff-tree__row--viewed",
                     ]}
                     data-kit-diff-file={entry.file.path}
-                    aria-label={entry.file.path}
                     aria-current={isSelected ? "page" : undefined}
                     title={entry.file.path}
                     onclick={() => onSelect?.(entry.file.path)}
+                    {@attach revealSelectedRow(entry.file.path, isSelected)}
                   >
+                    <span class="kit-sr-only">
+                      {entry.status}, {showGroupHeader ? `${entry.file.path}, ` : ""}
+                    </span>
                     <span
                       class={["kit-diff-tree__status", `kit-diff-tree__status--${entry.status}`]}
                       aria-hidden="true"
@@ -214,6 +257,7 @@
                         "kit-diff-tree__name",
                         entry.status === "deleted" && "kit-diff-tree__name--deleted",
                       ]}
+                      aria-hidden={showGroupHeader ? "true" : undefined}
                     >
                       {showGroupHeader ? entry.name : entry.file.path}
                     </span>
@@ -243,7 +287,7 @@
       {/each}
     {/if}
   </div>
-</div>
+</nav>
 
 <style>
   .kit-diff-tree {
@@ -312,6 +356,11 @@
 
   .kit-diff-tree__group-toggle:hover {
     background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+
+  .kit-diff-tree__group-toggle--contains-active {
+    background: color-mix(in srgb, var(--accent-blue) 10%, var(--bg-inset));
     color: var(--text-primary);
   }
 

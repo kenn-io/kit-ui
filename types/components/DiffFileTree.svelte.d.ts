@@ -11,8 +11,8 @@ interface Props {
     query?: string | undefined;
     /** Change-type filter (`"all"`, `"changed"`, `"deleted"`, bindable). */
     filter?: DiffFileChangeFilter | undefined;
-    /** Set or map of file paths marked viewed. */
-    viewedPaths?: Readonly<Record<string, boolean>> | ReadonlySet<string> | undefined;
+    /** Map of file paths marked viewed. */
+    viewedPaths?: Readonly<Record<string, boolean>> | undefined;
     /** Show the search box (`"auto"` shows when `files.length > 1`). */
     showSearch?: boolean | "auto" | undefined;
     /** Show the All / Changed / Deleted segmented control (`"auto"` shows when

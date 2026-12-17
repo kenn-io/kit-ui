@@ -24,26 +24,26 @@ Reusable multi-file diff viewer shell for reviewing code and documentation chang
 
 ## Props (`DiffViewer`)
 
-| Prop                                                   | Type                                              | Default               | Notes                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------- | --------------------- | ------------------------------------------------------------------------ |
-| `files`                                                | `readonly DiffViewerFile[]`                       | required              | Files to group and display                                               |
-| `selectedPath`                                         | `string \| null \| undefined` (bindable)          | `undefined`           | `undefined` auto-selects first non-deleted file; `null` selects no file  |
-| `viewMode`                                             | `"unified" \| "split"` (bindable)                 | `"unified"`           | Falls back to `"unified"` below `narrowLayoutBreakpoint`                 |
-| `wordWrap`                                             | `boolean` (bindable)                              | `false`               | Word wrap toggle state for source diffs                                  |
-| `viewedPaths`                                          | `Record<string, boolean>` (bindable)              | `{}`                  | Viewed state per `file.path`                                             |
-| `fileViews`                                            | `Record<string, "rendered" \| "diff">` (bindable) | `{}`                  | Per-file Rendered / Diff overrides                                       |
-| `query`                                                | `string` (bindable)                               | `""`                  | Sidebar search filter                                                    |
-| `filter`                                               | `"all" \| "changed" \| "deleted"` (bindable)      | `"all"`               | Sidebar change-type filter                                               |
-| `sidebarCollapsed`                                     | `boolean` (bindable)                              | `false`               | Auto-collapses at `<= 900px`                                             |
-| `sidebarWidth` / `minSidebarWidth` / `maxSidebarWidth` | `number`                                          | `276` / `200` / `460` | Forwarded to `CollapsibleSidebar`                                        |
-| `autoCollapseDeletedThreshold`                         | `number \| false`                                 | `5`                   | Minimum deleted files in a directory to collapse by default              |
-| `narrowLayoutBreakpoint`                               | `"compact" \| "medium"`                           | `"compact"`           | Breakpoint (`640px` or `760px`) for Unified fallback                     |
-| `showCustomPane`                                       | `boolean`                                         | `false`               | Renders `customPane` snippet instead of active file                      |
-| `leadingChangeCount`                                   | `number \| ((file) => number)`                    | `0`                   | Changes above `MarkdownDiff` (e.g. frontmatter) included in stepping     |
-| `onStepLeadingChange`                                  | `(file, index) => void`                           | `undefined`           | Called when stepping lands on a leading change                           |
-| `onStepHunk`                                           | `(file, hunkIndex) => void`                       | `undefined`           | Called when stepping hunks in source diff view                           |
-| `onRenderedRoot`                                       | `(root, file) => void \| (() => void)`            | `undefined`           | Attachment hook on rendered Markdown wrapper (e.g. Mermaid, link clicks) |
-| `enableShortcuts` / `shortcutsActive`                  | `boolean`                                         | `true` / `true`       | Built-in keyboard shortcuts                                              |
+| Prop                                                   | Type                                              | Default               | Notes                                                                                                          |
+| ------------------------------------------------------ | ------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `files`                                                | `readonly DiffViewerFile[]`                       | required              | Files to group and display                                                                                     |
+| `selectedPath`                                         | `string \| null \| undefined` (bindable)          | `undefined`           | `undefined` or stale path auto-selects first non-deleted file; `null` shows `customPane` or `noSelectionLabel` |
+| `viewMode`                                             | `"unified" \| "split"` (bindable)                 | `"unified"`           | Falls back to `"unified"` below `narrowLayoutBreakpoint`                                                       |
+| `wordWrap`                                             | `boolean` (bindable)                              | `false`               | Word wrap toggle state for source diffs                                                                        |
+| `viewedPaths`                                          | `Record<string, boolean>` (bindable)              | `{}`                  | Viewed state per `file.path`                                                                                   |
+| `fileViews`                                            | `Record<string, "rendered" \| "diff">` (bindable) | `{}`                  | Per-file Rendered / Diff overrides                                                                             |
+| `query`                                                | `string` (bindable)                               | `""`                  | Sidebar search filter                                                                                          |
+| `filter`                                               | `"all" \| "changed" \| "deleted"` (bindable)      | `"all"`               | Sidebar change-type filter                                                                                     |
+| `sidebarCollapsed`                                     | `boolean` (bindable)                              | `false`               | Auto-collapses at `<= 900px`                                                                                   |
+| `sidebarWidth` / `minSidebarWidth` / `maxSidebarWidth` | `number`                                          | `276` / `200` / `460` | Forwarded to `CollapsibleSidebar`                                                                              |
+| `autoCollapseDeletedThreshold`                         | `number \| false`                                 | `5`                   | Minimum deleted files in a directory to collapse by default                                                    |
+| `narrowLayoutBreakpoint`                               | `"compact" \| "medium"`                           | `"compact"`           | Breakpoint (`640px` or `760px`) for Unified fallback                                                           |
+| `showCustomPane`                                       | `boolean`                                         | `false`               | Renders `customPane` snippet instead of active file                                                            |
+| `leadingChangeCount`                                   | `number \| ((file) => number)`                    | `0`                   | Changes above `MarkdownDiff` (e.g. frontmatter) included in stepping                                           |
+| `onStepLeadingChange`                                  | `(file, index) => void`                           | `undefined`           | Called when stepping lands on a leading change                                                                 |
+| `onStepHunk`                                           | `(file, hunkIndex) => void`                       | `undefined`           | Called when stepping hunks in source diff view                                                                 |
+| `onRenderedRoot`                                       | `(root, file) => void \| (() => void)`            | `undefined`           | Attachment hook on rendered Markdown wrapper (e.g. Mermaid, link clicks)                                       |
+| `enableShortcuts` / `shortcutsActive`                  | `boolean`                                         | `true` / `true`       | Built-in keyboard shortcuts                                                                                    |
 
 ## Snippets
 
@@ -68,4 +68,4 @@ Exported from `@kenn-io/kit-ui`:
 - `groupDiffFiles(files, options?)` — directory grouping, search/change filtering, counts, and bulk-deleted auto-collapse.
 - `defaultSelectedDiffPath(files)` — picks the first non-deleted file, falling back to the first file.
 - `formatDiffFileDisplayPath(file)` — formats `old_path -> path` for renames/copies.
-- `normalizeDiffFileStatus(status)` / `diffFileStatusLetter(status)` / `splitDiffFilePath(path)` / `diffFileHunkCount(file)`.
+- `normalizeDiffFileStatus(status)` / `diffFileStatusLetter(status)` / `splitDiffFilePath(path)` / `diffFileHunkCount(file)` / `diffFileFallbackHunks(file)`.

@@ -397,6 +397,10 @@ test.describe("markdown-diff utilities", () => {
         "<ul>\n<li>Keep</li>\n<li>Added</li>\n</ul>\n",
       );
 
+      // Non-breaking space and sole inline paragraph content remain diffed rather than dropped.
+      const nbspDeleted = renderMarkdownDiff("<p>&nbsp;</p>", "<p></p>");
+      const nbspAddedSplit = renderMarkdownSplitDiff("<p></p>", "<p>&nbsp;</p>");
+
       return {
         previewUnifiedSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.unifiedHtml)),
         previewBeforeSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.beforeHtml)),
@@ -406,6 +410,9 @@ test.describe("markdown-diff utilities", () => {
         directSplitBeforeSlivers: findWhitespaceMarks(directSplit.beforeHtml),
         directSplitAfterSlivers: findWhitespaceMarks(directSplit.afterHtml),
         listHasDirectDelOrIns: listParse.content.querySelector("ul > del, ul > ins") !== null,
+        nbspDeleted,
+        nbspAddedBefore: nbspAddedSplit.beforeHtml,
+        nbspAddedAfter: nbspAddedSplit.afterHtml,
       };
     });
 
@@ -417,6 +424,9 @@ test.describe("markdown-diff utilities", () => {
     expect(result.directSplitBeforeSlivers).toEqual([]);
     expect(result.directSplitAfterSlivers).toEqual([]);
     expect(result.listHasDirectDelOrIns).toBe(false);
+    expect(result.nbspDeleted).toContain("<del>&nbsp;</del>");
+    expect(result.nbspAddedBefore).not.toContain("&nbsp;");
+    expect(result.nbspAddedAfter).toContain("<ins>&nbsp;</ins>");
   });
 
   test("buildMarkdownRichPreview aligns blocks, splits targeted lists, and hides synthetic separators", async ({

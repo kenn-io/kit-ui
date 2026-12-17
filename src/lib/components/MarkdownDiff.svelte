@@ -29,6 +29,8 @@
     options?: MarkdownRichPreviewOptions | undefined;
     /** Unified inline diff or side-by-side split panes. */
     viewMode?: MarkdownDiffViewMode | undefined;
+    /** Viewport breakpoint at which Split mode stacks vertically (`"medium"` = 760px, `"compact"` = 640px). */
+    stackBreakpoint?: "compact" | "medium" | undefined;
     beforeLabel?: string | undefined;
     afterLabel?: string | undefined;
     beforeAriaLabel?: string | undefined;
@@ -58,6 +60,7 @@
     preview = null,
     options = undefined,
     viewMode = "unified",
+    stackBreakpoint = "medium",
     beforeLabel = "Before",
     afterLabel = "After",
     beforeAriaLabel = "Before markdown preview",
@@ -121,7 +124,16 @@
   }
 </script>
 
-<div bind:this={root} class={["kit-markdown-diff", className]}>
+<div
+  bind:this={root}
+  class={[
+    "kit-markdown-diff",
+    stackBreakpoint === "compact"
+      ? "kit-markdown-diff--stack-compact"
+      : "kit-markdown-diff--stack-medium",
+    className,
+  ]}
+>
   {#if header}
     <div class="kit-markdown-diff__header">
       {@render header()}
@@ -662,27 +674,54 @@
   }
 
   @media (max-width: 760px) {
-    .kit-markdown-diff__surface--unified {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__surface--unified {
       padding: var(--space-4) var(--space-5);
     }
 
-    .kit-markdown-diff__split-header {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__split-header {
       display: none;
     }
 
-    .kit-markdown-diff__pane-label {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane-label {
       display: block;
     }
 
-    .kit-markdown-diff__split-row {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__split-row {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .kit-markdown-diff__pane {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane {
       padding: var(--space-3) var(--space-4);
     }
 
-    .kit-markdown-diff__pane + .kit-markdown-diff__pane {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane + .kit-markdown-diff__pane {
+      border-left: 0;
+      border-top: var(--border-width) solid var(--border-muted);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__surface--unified {
+      padding: var(--space-4) var(--space-5);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__split-header {
+      display: none;
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane-label {
+      display: block;
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__split-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane + .kit-markdown-diff__pane {
       border-left: 0;
       border-top: var(--border-width) solid var(--border-muted);
     }

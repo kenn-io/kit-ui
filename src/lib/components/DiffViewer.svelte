@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type {
+    DiffFallbackHunk,
     DiffFileChangeFilter,
     DiffFileCounts,
     DiffFileEntry,
@@ -15,6 +16,7 @@
   } from "./diff-viewer.js";
 
   export type {
+    DiffFallbackHunk,
     DiffFileChangeFilter,
     DiffFileCounts,
     DiffFileEntry,
@@ -39,7 +41,14 @@
     buildMarkdownRichPreview,
     type MarkdownRichPreview,
   } from "../utils/markdown-rich-preview.js";
-  import { createShortcutManager } from "../utils/shortcuts.js";
+  import { escapeLayer } from "../utils/overlay.js";
+  import {
+    appShortcuts,
+    isMacPlatform,
+    parseShortcut,
+    ROOT_SCOPE,
+    shortcutMatches,
+  } from "../utils/shortcuts.js";
   import CollapsibleSidebar from "./CollapsibleSidebar.svelte";
   import DiffFileHeader from "./DiffFileHeader.svelte";
   import DiffFileTree from "./DiffFileTree.svelte";
@@ -49,6 +58,7 @@
   import {
     DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
     defaultSelectedDiffPath,
+    diffFileFallbackHunks,
     diffFileHunkCount,
     fileHasMarkdownPreview,
     groupDiffFiles,
@@ -58,7 +68,7 @@
   interface Props {
     files: readonly DiffViewerFile[];
     /** Selected file path (bindable). Leave `undefined` to auto-select the first
-     * non-deleted file; pass `null` to show `customPane` or empty state. */
+     * non-deleted file; pass `null` to show `customPane` or `noSelectionLabel`. */
     selectedPath?: string | null | undefined;
     onSelectFile?: ((path: string) => void) | undefined;
     /** Unified / Split preference (bindable). Automatically falls back to
@@ -117,6 +127,9 @@
     /** Temporarily pause keyboard shortcuts without unregistering them. */
     shortcutsActive?: boolean | undefined;
     emptyLabel?: string | undefined;
+    /** Shown when `files` is non-empty, `selectedPath` is explicitly `null`, and
+     * no `customPane` is supplied. */
+    noSelectionLabel?: string | undefined;
     emptyDiffLabel?: string | undefined;
     binaryLabel?: string | undefined;
     markdownBeforeLabel?: string | undefined;
@@ -193,6 +206,7 @@
     enableShortcuts = true,
     shortcutsActive = true,
     emptyLabel = "No changed files",
+    noSelectionLabel = "Select a file",
     emptyDiffLabel = "No textual diff",
     binaryLabel = "Binary file changed",
     markdownBeforeLabel = "Before",
@@ -227,15 +241,6 @@
   const narrowSidebar = $derived(wideQuery.current);
   const effectiveViewMode = $derived<DiffViewMode>(narrowLayout ? "unified" : viewMode);
 
-  let wasNarrowSidebar = false;
-  $effect(() => {
-    const isNarrow = wideQuery.current;
-    if (isNarrow && !wasNarrowSidebar) {
-      sidebarCollapsed = true;
-    }
-    wasNarrowSidebar = isNarrow;
-  });
-
   let rootEl = $state<HTMLDivElement>();
   let searchInputEl = $state<HTMLInputElement>();
   let markdownDiffRef = $state<MarkdownDiffHandle>();
@@ -254,11 +259,44 @@
 
   const navFiles = $derived(grouped.orderedFiles);
   const resolvedHideSidebar = $derived(hideSidebar ?? (files.length === 0 && !sidebarTop));
+  const searchVisible = $derived(
+    !resolvedHideSidebar && (showSearch === "auto" ? files.length > 1 : Boolean(showSearch)),
+  );
   const viewedCount = $derived(files.filter((file) => viewedPaths[file.path]).length);
 
-  const resolvedSelectedPath = $derived<string | null>(
-    selectedPath === undefined ? defaultSelectedDiffPath(files) : selectedPath,
-  );
+  let wasNarrowSidebar = false;
+  $effect(() => {
+    const isNarrow = wideQuery.current;
+    if (isNarrow && !wasNarrowSidebar) {
+      sidebarCollapsed = true;
+    }
+    wasNarrowSidebar = isNarrow;
+  });
+
+  let wasCustomPane = false;
+  $effect(() => {
+    if (showCustomPane && !wasCustomPane && narrowSidebar) {
+      sidebarCollapsed = true;
+    }
+    wasCustomPane = showCustomPane;
+  });
+
+  $effect(() => {
+    if (!narrowSidebar || sidebarCollapsed || resolvedHideSidebar) return;
+    return escapeLayer(() => {
+      sidebarCollapsed = true;
+    }, rootEl);
+  });
+
+  // Display-level fallback: a stale string selectedPath (missing after refresh)
+  // displays the default file, while explicit `null` means no file selected.
+  const resolvedSelectedPath = $derived.by<string | null>(() => {
+    if (selectedPath === null) return null;
+    if (selectedPath !== undefined && files.some((file) => file.path === selectedPath)) {
+      return selectedPath;
+    }
+    return defaultSelectedDiffPath(files);
+  });
 
   const activeEntry = $derived.by(() => {
     if (showCustomPane || !resolvedSelectedPath) return null;
@@ -306,7 +344,16 @@
       : null,
   );
 
+  const fallbackHunks = $derived(diffFileFallbackHunks(activeFile));
+  const hasSourceDiffContent = $derived(
+    Boolean(
+      activeFile && (activeFile.patch?.trim() || (activeFile.hunks && activeFile.hunks.length > 0)),
+    ),
+  );
   const activeHunkCount = $derived(diffFileHunkCount(activeFile));
+  const canStepHunks = $derived(
+    activeHunkCount > 1 && (Boolean(onStepHunk) || (!sourceDiff && fallbackHunks.length > 1)),
+  );
 
   const layoutToggleVisible = $derived(showLayoutToggle && Boolean(activeFile || main));
   const wordWrapVisible = $derived(
@@ -395,7 +442,7 @@
   }
 
   export function stepHunk(delta: -1 | 1): void {
-    if (!activeFile || activeHunkCount <= 0) return;
+    if (!activeFile || !canStepHunks) return;
     const next =
       activeHunkIndex < 0
         ? delta > 0
@@ -403,11 +450,16 @@
           : activeHunkCount - 1
         : (activeHunkIndex + delta + activeHunkCount) % activeHunkCount;
     activeHunkIndex = next;
-    onStepHunk?.(activeFile, next);
+    if (onStepHunk) {
+      onStepHunk(activeFile, next);
+    } else {
+      const target = rootEl?.querySelector<HTMLElement>(`[data-kit-diff-fallback-hunk="${next}"]`);
+      target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    }
   }
 
   export function focusFilter(): void {
-    if (files.length <= 1) return;
+    if (!searchVisible) return;
     sidebarCollapsed = false;
     void tick().then(() => searchInputEl?.focus());
   }
@@ -435,50 +487,110 @@
     onWordWrapChange?.(wrap);
   }
 
-  const shortcuts = createShortcutManager();
-  shortcuts.register("/", () => {
-    focusFilter();
-  });
-  shortcuts.register("]", () => stepFile(1), { repeat: true });
-  shortcuts.register("[", () => stepFile(-1), { repeat: true });
-  shortcuts.register("v", () => {
-    if (showViewedControls && activeFile) toggleViewed(activeFile.path);
-  });
-  shortcuts.register("d", () => {
-    if (activeFile && canToggleActiveView) {
-      setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered");
+  function isEditableTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    return target.isContentEditable || target.closest("[contenteditable='true']") !== null;
+  }
+
+  function hasForeignOpenModal(): boolean {
+    if (typeof document === "undefined") return false;
+    for (const modal of document.querySelectorAll('[aria-modal="true"], dialog[open]')) {
+      if (!rootEl || !modal.contains(rootEl)) return true;
     }
-  });
-  shortcuts.register("s", () => {
-    if (layoutToggleVisible && !narrowLayout) {
-      handleViewModeChange(viewMode === "unified" ? "split" : "unified");
-    }
-  });
-  shortcuts.register("w", () => {
-    if (wordWrapVisible) handleWordWrapChange(!wordWrap);
-  });
-  shortcuts.register(
-    "n",
-    () => {
-      if (!activeFile) return;
-      if (activeFileView === "rendered") stepChange(1);
-      else stepHunk(1);
+    return false;
+  }
+
+  const isMac = isMacPlatform();
+  const shortcutBindings = [
+    {
+      parsed: parseShortcut("/"),
+      repeat: false,
+      canRun: () => searchVisible,
+      run: () => focusFilter(),
     },
-    { repeat: true },
-  );
-  shortcuts.register(
-    "p",
-    () => {
-      if (!activeFile) return;
-      if (activeFileView === "rendered") stepChange(-1);
-      else stepHunk(-1);
+    {
+      parsed: parseShortcut("]"),
+      repeat: true,
+      canRun: () => navFiles.length > 0,
+      run: () => stepFile(1),
     },
-    { repeat: true },
-  );
+    {
+      parsed: parseShortcut("["),
+      repeat: true,
+      canRun: () => navFiles.length > 0,
+      run: () => stepFile(-1),
+    },
+    {
+      parsed: parseShortcut("v"),
+      repeat: false,
+      canRun: () => Boolean(showViewedControls && activeFile),
+      run: () => {
+        if (activeFile) toggleViewed(activeFile.path);
+      },
+    },
+    {
+      parsed: parseShortcut("d"),
+      repeat: false,
+      canRun: () => Boolean(activeFile && canToggleActiveView),
+      run: () => {
+        if (activeFile) {
+          setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered");
+        }
+      },
+    },
+    {
+      parsed: parseShortcut("s"),
+      repeat: false,
+      canRun: () => Boolean(layoutToggleVisible && !narrowLayout),
+      run: () => handleViewModeChange(viewMode === "unified" ? "split" : "unified"),
+    },
+    {
+      parsed: parseShortcut("w"),
+      repeat: false,
+      canRun: () => wordWrapVisible,
+      run: () => handleWordWrapChange(!wordWrap),
+    },
+    {
+      parsed: parseShortcut("n"),
+      repeat: true,
+      canRun: () =>
+        Boolean(
+          activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
+        ),
+      run: () => {
+        if (activeFileView === "rendered") stepChange(1);
+        else stepHunk(1);
+      },
+    },
+    {
+      parsed: parseShortcut("p"),
+      repeat: true,
+      canRun: () =>
+        Boolean(
+          activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
+        ),
+      run: () => {
+        if (activeFileView === "rendered") stepChange(-1);
+        else stepHunk(-1);
+      },
+    },
+  ];
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (!enableShortcuts || !shortcutsActive) return;
-    shortcuts.handleKeydown(event);
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (appShortcuts.activeScope() !== ROOT_SCOPE || hasForeignOpenModal()) return;
+    if (isEditableTarget(event.target)) return;
+    for (const binding of shortcutBindings) {
+      if (!shortcutMatches(binding.parsed, event, isMac)) continue;
+      if (!binding.canRun()) return;
+      event.preventDefault();
+      if (event.repeat && !binding.repeat) return;
+      binding.run();
+      return;
+    }
   }
 </script>
 
@@ -611,9 +723,7 @@
               : null}
           stepSingular={activeFileView === "rendered" ? "change" : "hunk"}
           stepPlural={activeFileView === "rendered" ? "changes" : "hunks"}
-          showStepper={activeFileView === "rendered"
-            ? totalRenderedChanges > 0
-            : activeHunkCount > 1}
+          showStepper={activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks}
           onStepPrev={() => (activeFileView === "rendered" ? stepChange(-1) : stepHunk(-1))}
           onStepNext={() => (activeFileView === "rendered" ? stepChange(1) : stepHunk(1))}
           showViewed={showViewedControls}
@@ -642,6 +752,7 @@
               bind:this={markdownDiffRef}
               preview={resolvedMarkdownPreview}
               viewMode={effectiveViewMode}
+              stackBreakpoint={narrowLayoutBreakpoint}
               beforeLabel={markdownBeforeLabel}
               afterLabel={markdownAfterLabel}
               activeChangeIndex={markdownActiveChange}
@@ -667,16 +778,31 @@
             {/if}
             {#if activeFile.isBinary}
               <p class="kit-diff-viewer__empty">{binaryLabel}</p>
+            {:else if !hasSourceDiffContent}
+              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
             {:else if sourceDiff}
               {@render sourceDiff(activeSlotContext)}
-            {:else if activeFile.patch}
+            {:else if fallbackHunks.length > 0}
+              <div class="kit-diff-viewer__fallback-hunks">
+                {#each fallbackHunks as hunk (hunk.index)}
+                  <pre
+                    class={[
+                      "kit-diff-viewer__fallback-patch",
+                      wordWrap && "kit-diff-viewer__fallback-patch--wrap",
+                      activeHunkIndex === hunk.index && "kit-diff-viewer__fallback-patch--active",
+                    ]}
+                    data-kit-diff-fallback-hunk={hunk.index}
+                    data-kit-diff-active-hunk={activeHunkIndex === hunk.index
+                      ? "true"
+                      : undefined}>{hunk.text}</pre>
+                {/each}
+              </div>
+            {:else}
               <pre
                 class={[
                   "kit-diff-viewer__fallback-patch",
                   wordWrap && "kit-diff-viewer__fallback-patch--wrap",
                 ]}>{activeFile.patch}</pre>
-            {:else}
-              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
             {/if}
             {#if afterFileContent}
               {@render afterFileContent(activeSlotContext)}
@@ -685,7 +811,7 @@
         {/if}
       </div>
     {:else}
-      <p class="kit-diff-viewer__empty">{emptyLabel}</p>
+      <p class="kit-diff-viewer__empty">{files.length > 0 ? noSelectionLabel : emptyLabel}</p>
     {/if}
   </CollapsibleSidebar>
 </div>
@@ -725,6 +851,11 @@
     background: var(--bg-inset);
   }
 
+  .kit-diff-viewer__fallback-hunks {
+    display: flex;
+    flex-direction: column;
+  }
+
   .kit-diff-viewer__fallback-patch {
     margin: 0;
     padding: var(--space-4) var(--space-5);
@@ -733,6 +864,15 @@
     line-height: 1.5;
     overflow-x: auto;
     color: var(--text-primary);
+  }
+
+  .kit-diff-viewer__fallback-patch + .kit-diff-viewer__fallback-patch {
+    border-top: var(--border-width) solid var(--border-muted);
+  }
+
+  .kit-diff-viewer__fallback-patch--active {
+    outline: 2px solid color-mix(in srgb, var(--accent-blue) 60%, transparent);
+    outline-offset: -2px;
   }
 
   .kit-diff-viewer__fallback-patch--wrap {
