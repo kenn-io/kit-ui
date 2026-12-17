@@ -1,12 +1,12 @@
 import type { SettingCodec } from "./settings.svelte";
-import { SvelteSet } from "svelte/reactivity";
+import { SvelteMap } from "svelte/reactivity";
 import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
 export function draftKey(...parts: string[]): string {
   return parts.map(encodeURIComponent).join(":");
 }
 
-/** Parses must return an independent value on each call. */
+/** Parses must return an independent value on each call. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
   format: (value: T) => string;
   isEmpty: (value: T) => boolean;
@@ -26,7 +26,7 @@ export class Drafts<T = string> {
   #area: StorageArea;
   #codec: DraftCodec<T>;
   #memory = new Map<string, string | null>();
-  #sending = new SvelteSet<string>();
+  #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
 
   constructor(
@@ -82,6 +82,28 @@ export class Drafts<T = string> {
     this.#write(key, null);
   }
 
+  /** Returns false only if both keys have pending sends. */
+  move(from: string, to: string): boolean {
+    if (from === to) return true;
+    const pending = this.#sending.get(from);
+    if (pending && this.#sending.has(to)) return false;
+    const rawFrom = this.#read(from);
+    const moved = rawFrom === undefined ? undefined : this.#codec.parse(rawFrom);
+    if (moved !== undefined) {
+      const rawTo = this.#read(to);
+      const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
+      const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
+      this.discard(from);
+      this.set(to, value);
+    }
+    if (pending) {
+      this.#sending.delete(from);
+      pending.key = to;
+      this.#sending.set(to, pending);
+    }
+    return true;
+  }
+
   sending(key: string): boolean {
     return this.#sending.has(key);
   }
@@ -92,17 +114,19 @@ export class Drafts<T = string> {
     const value = this.#codec.parse(sent);
     const kept = this.#codec.parse(sent);
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
-    this.#sending.add(key);
+    const pending = { key };
+    this.#sending.set(key, pending);
     this.discard(key);
     try {
       await save(value);
       return true;
     } catch (error) {
-      const typed = this.get(key);
-      this.set(key, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      const targetKey = pending.key;
+      const typed = this.get(targetKey);
+      this.set(targetKey, typed === undefined ? kept : this.#codec.merge(kept, typed));
       throw error;
     } finally {
-      this.#sending.delete(key);
+      this.#sending.delete(pending.key);
     }
   }
 }
