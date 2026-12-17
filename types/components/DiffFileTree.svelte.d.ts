@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import { type DiffFileChangeFilter, type DiffFileEntry, type DiffViewerFile, type GroupedDiffFiles } from "./diff-viewer.js";
+import { type DiffFileChangeFilter, type DiffViewerFile, type GroupedDiffFiles } from "./diff-viewer.js";
 interface Props {
     files: readonly DiffViewerFile[];
     /** Precomputed grouped result; when omitted, `DiffFileTree` groups `files`
@@ -35,8 +35,6 @@ interface Props {
     /** Custom content above the search input and file list (e.g. Overview & PR
      * entry or commit list). */
     top?: Snippet | undefined;
-    /** Optional trailing content rendered inside each file row before stats. */
-    fileTrailing?: Snippet<[DiffFileEntry<DiffViewerFile>]> | undefined;
     class?: string | undefined;
 }
 declare const DiffFileTree: import("svelte").Component<Props, {}, "query" | "filter" | "searchInputEl">;

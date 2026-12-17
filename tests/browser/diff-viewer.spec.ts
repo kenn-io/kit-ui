@@ -226,7 +226,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     });
   });
 
-  test("root DiffViewer renders structured hunks, steps fallback hunks, and falls back on stale selectedPath", async ({
+  test("root DiffViewer falls back on stale selectedPath and hides unused source controls without sourceDiff", async ({
     page,
   }) => {
     await page.evaluate(async () => {
@@ -245,28 +245,8 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
             {
               path: "src/hunks-only.ts",
               status: "modified",
-              hunks: [
-                {
-                  old_start: 1,
-                  old_count: 1,
-                  new_start: 1,
-                  new_count: 1,
-                  lines: [
-                    { type: "delete", content: "const a = 1;" },
-                    { type: "add", content: "const a = 2;" },
-                  ],
-                },
-                {
-                  old_start: 20,
-                  old_count: 1,
-                  new_start: 20,
-                  new_count: 1,
-                  lines: [
-                    { type: "delete", content: "const b = 1;" },
-                    { type: "add", content: "const b = 2;" },
-                  ],
-                },
-              ],
+              patch:
+                "@@ -1,1 +1,1 @@\n-const a = 1;\n+const a = 2;\n@@ -20,1 +20,1 @@\n-const b = 1;\n+const b = 2;\n",
             },
           ],
         },
@@ -275,23 +255,10 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
 
     // Stale selectedPath falls back to the first valid file instead of showing "No changed files".
     await expect(page.locator('[data-kit-diff-active-file="src/hunks-only.ts"]')).toBeVisible();
-    // Single-column plain-text fallback hides the Unified/Split toggle.
+    // Without sourceDiff or onStepHunk, source view shows emptyDiffLabel and hides Split/hunk stepper.
+    await expect(page.getByText("No textual diff")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
-    // Structured hunks render without needing a patch string or PierreFileDiff.
-    await expect(page.locator('[data-kit-diff-fallback-hunk="0"]')).toContainText("+const a = 2;");
-    await expect(page.locator('[data-kit-diff-fallback-hunk="1"]')).toContainText("+const b = 2;");
-
-    // Stepping hunks highlights the active fallback hunk block.
-    await page.getByRole("button", { name: "Next hunk in src/hunks-only.ts" }).click();
-    await expect(page.locator('[data-kit-diff-fallback-hunk="0"]')).toHaveAttribute(
-      "data-kit-diff-active-hunk",
-      "true",
-    );
-    await page.getByRole("button", { name: "Next hunk in src/hunks-only.ts" }).click();
-    await expect(page.locator('[data-kit-diff-fallback-hunk="1"]')).toHaveAttribute(
-      "data-kit-diff-active-hunk",
-      "true",
-    );
+    await expect(page.getByRole("group", { name: "Hunks in src/hunks-only.ts" })).toHaveCount(0);
   });
 
   test("keeps root files visible when collapsed group loses header, scrolls only tree container, and reruns onRenderedRoot", async ({

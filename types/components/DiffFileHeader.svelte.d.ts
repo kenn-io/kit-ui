@@ -44,8 +44,6 @@ interface Props {
     onNextFile?: (() => void) | undefined;
     prevFileTitle?: string | undefined;
     nextFileTitle?: string | undefined;
-    /** Extra badges or metadata after the file path and stats. */
-    identityExtra?: Snippet | undefined;
     /** Extra controls inside the right-hand controls group (e.g. scope toggle). */
     controlsExtra?: Snippet | undefined;
     class?: string | undefined;

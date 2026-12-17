@@ -12,7 +12,6 @@
     diffFileStatusLetter,
     groupDiffFiles,
     type DiffFileChangeFilter,
-    type DiffFileEntry,
     type DiffViewerFile,
     type GroupedDiffFiles,
   } from "./diff-viewer.js";
@@ -52,8 +51,6 @@
     /** Custom content above the search input and file list (e.g. Overview & PR
      * entry or commit list). */
     top?: Snippet | undefined;
-    /** Optional trailing content rendered inside each file row before stats. */
-    fileTrailing?: Snippet<[DiffFileEntry<DiffViewerFile>]> | undefined;
     class?: string | undefined;
   }
 
@@ -78,7 +75,6 @@
     ariaLabel = "Changed files",
     searchInputEl = $bindable<HTMLInputElement | undefined>(undefined),
     top = undefined,
-    fileTrailing = undefined,
     class: className = "",
   }: Props = $props();
 
@@ -279,9 +275,6 @@
                     >
                       {showGroupHeader ? entry.name : entry.file.path}
                     </span>
-                    {#if fileTrailing}
-                      {@render fileTrailing(entry)}
-                    {/if}
                     {#if isViewed}
                       <span class="kit-diff-tree__viewed" role="img" aria-label={viewedAriaLabel}>
                         <CheckIcon size={13} aria-hidden="true" />

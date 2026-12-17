@@ -2,7 +2,6 @@ import type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup
 export type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions, };
 import { type Snippet } from "svelte";
 import type { DiffViewMode } from "../utils/diff.js";
-import type { MarkdownDiffBlockContext } from "./markdown-diff.js";
 interface Props {
     files: readonly DiffViewerFile[];
     /** Selected file path (bindable). Leave `undefined` to auto-select the first
@@ -76,18 +75,12 @@ interface Props {
     toolbarMeta?: Snippet | undefined;
     /** Toolbar trailing actions snippet. */
     toolbarActions?: Snippet | undefined;
-    /** Optional strip between the toolbar and sidebar layout (e.g. summary or stale banner). */
-    subbar?: Snippet | undefined;
     /** Custom items above search in the sidebar (e.g. Overview & PR button). */
     sidebarTop?: Snippet | undefined;
-    /** Optional trailing slot on each file-tree row. */
-    fileTrailing?: Snippet<[DiffFileEntry<DiffViewerFile>]> | undefined;
     /** Custom main pane shown when `showCustomPane` is true or no file is selected. */
     customPane?: Snippet | undefined;
     /** Complete main-pane override (e.g. Forge's virtualized stacked scroll view). */
     main?: Snippet<[DiffMainSlotContext]> | undefined;
-    /** Extra badges/metadata in the active file header. */
-    fileIdentityExtra?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Extra controls in the active file header (e.g. Changes / Full page toggle). */
     fileHeaderControls?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Content above the active file's diff (e.g. frontmatter diff strip or file-level threads). */
@@ -96,12 +89,6 @@ interface Props {
     afterFileContent?: Snippet<[DiffFileSlotContext]> | undefined;
     /** Source diff surface renderer when the active file is in `"diff"` view. */
     sourceDiff?: Snippet<[DiffFileSlotContext]> | undefined;
-    /** Forwarded `MarkdownDiff` extension slots. */
-    markdownHeader?: Snippet<[DiffFileSlotContext]> | undefined;
-    markdownFooter?: Snippet<[DiffFileSlotContext]> | undefined;
-    markdownAfterBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
-    markdownAfterBeforeBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
-    markdownAfterAfterBlock?: Snippet<[DiffFileSlotContext, MarkdownDiffBlockContext]> | undefined;
     class?: string | undefined;
 }
 declare const DiffViewer: import("svelte").Component<Props, {

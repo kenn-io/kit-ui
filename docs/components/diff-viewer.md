@@ -48,14 +48,12 @@ Reusable multi-file diff viewer shell for reviewing code and documentation chang
 ## Snippets
 
 - `toolbarMeta` / `toolbarActions` — left metadata and trailing actions in `DiffToolbar`.
-- `subbar` — strip between the toolbar and sidebar layout (summary strip or stale banner).
-- `sidebarTop` / `fileTrailing` — custom entries above search in `DiffFileTree` (e.g. Overview & PR) and per-row trailing decorations.
+- `sidebarTop` — custom entries above search in `DiffFileTree` (e.g. Overview & PR).
 - `customPane` — full main-pane view when `showCustomPane` is true or no file is selected.
 - `main` — complete main-pane override receiving `DiffMainSlotContext` (for stacked virtualized diff views).
-- `fileIdentityExtra` / `fileHeaderControls` — extra badges and controls in `DiffFileHeader`.
+- `fileHeaderControls` — extra controls in `DiffFileHeader`.
 - `beforeFileContent` / `afterFileContent` — strips above/below the diff surface (frontmatter diff, file-level or detached review threads).
 - `sourceDiff` — source diff renderer (`PierreDiffViewer` supplies `PierreFileDiff`).
-- `markdownHeader` / `markdownFooter` / `markdownAfterBlock` / `markdownAfterBeforeBlock` / `markdownAfterAfterBlock` — forwarded to `MarkdownDiff`.
 
 ## `PierreDiffViewer` additional props
 
@@ -68,4 +66,4 @@ Exported from `@kenn-io/kit-ui`:
 - `groupDiffFiles(files, options?)` — directory grouping, search/change filtering, counts, and bulk-deleted auto-collapse.
 - `defaultSelectedDiffPath(files)` — picks the first non-deleted file, falling back to the first file.
 - `formatDiffFileDisplayPath(file)` — formats `old_path -> path` for renames/copies.
-- `normalizeDiffFileStatus(status)` / `diffFileStatusLetter(status)` / `splitDiffFilePath(path)` / `diffFileHunkCount(file)` / `diffFileFallbackHunks(file)`.
+- `normalizeDiffFileStatus(status)` / `diffFileStatusLetter(status)` / `splitDiffFilePath(path)` / `diffFileHunkCount(file)`.

@@ -1,6 +1,6 @@
 import type { ChipTone } from "./chip.js";
 import {
-  parseUnifiedDiffHunks,
+  effectiveDiffHunks,
   type DiffFileInput,
   type DiffFileStatus,
   type DiffViewMode,
@@ -127,43 +127,28 @@ export interface DiffViewerHandle {
 
 export const DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD = 5;
 
+const STATUS_ALIASES: Record<string, DiffFileStatus> = {
+  add: "added",
+  added: "added",
+  delete: "deleted",
+  deleted: "deleted",
+  remove: "deleted",
+  removed: "deleted",
+  rename: "renamed",
+  renamed: "renamed",
+  copy: "copied",
+  copied: "copied",
+};
+
 /** Normalize raw status strings (such as `"delete"`, `"add"`, `"renamed"`) into
  * a canonical `DiffFileStatus`. */
 export function normalizeDiffFileStatus(status?: string): DiffFileStatus {
-  switch (status?.trim().toLowerCase()) {
-    case "add":
-    case "added":
-      return "added";
-    case "delete":
-    case "deleted":
-    case "remove":
-    case "removed":
-      return "deleted";
-    case "rename":
-    case "renamed":
-      return "renamed";
-    case "copy":
-    case "copied":
-      return "copied";
-    default:
-      return "modified";
-  }
+  return STATUS_ALIASES[status?.trim().toLowerCase() ?? ""] ?? "modified";
 }
 
 /** Single-letter status badge glyph for file-tree rows. */
 export function diffFileStatusLetter(status: DiffFileStatus): string {
-  switch (status) {
-    case "added":
-      return "A";
-    case "deleted":
-      return "D";
-    case "renamed":
-      return "R";
-    case "copied":
-      return "C";
-    default:
-      return "M";
-  }
+  return status[0]!.toUpperCase();
 }
 
 /** Split a repository-relative path into its directory prefix and basename. */
@@ -193,35 +178,9 @@ export function fileHasMarkdownPreview(file: DiffViewerFile | null | undefined):
   return Boolean(file && (file.markdownPreview != null || file.markdownSource != null));
 }
 
-function resolveDiffHunks(file: DiffFileInput | null | undefined) {
-  if (!file) return [];
-  if (file.hunks && file.hunks.length > 0) {
-    const hasStructuredLines = file.hunks.every((hunk) => hunk.lines != null);
-    if (hasStructuredLines || !file.patch) return file.hunks;
-    const parsed = parseUnifiedDiffHunks(file.patch);
-    return parsed.length > 0 ? parsed : file.hunks;
-  }
-  return file.patch ? parseUnifiedDiffHunks(file.patch) : [];
-}
-
 /** Count hunks in a `DiffFileInput` from structured hunks or unified diff patch. */
 export function diffFileHunkCount(file: DiffFileInput | null | undefined): number {
-  return resolveDiffHunks(file).length;
-}
-
-/** Build fallback plain-text hunk blocks from structured `file.hunks` or
- * unified `file.patch` so the root `DiffViewer` can render and step through
- * hunks without `@pierre/diffs`. */
-export function diffFileFallbackHunks(file: DiffFileInput | null | undefined): string[] {
-  return resolveDiffHunks(file).map((hunk) => {
-    const header = `@@ -${hunk.old_start},${hunk.old_count} +${hunk.new_start},${hunk.new_count} @@${hunk.section ? ` ${hunk.section}` : ""}`;
-    const bodyLines = (hunk.lines ?? []).flatMap((line) => {
-      const prefix = line.type === "add" ? "+" : line.type === "delete" ? "-" : " ";
-      const text = `${prefix}${line.content}`;
-      return line.no_newline ? [text, "\\ No newline at end of file"] : [text];
-    });
-    return [header, ...bodyLines].join("\n");
-  });
+  return effectiveDiffHunks(file).length;
 }
 
 /** Group and filter diff files by directory. By default changed files come first

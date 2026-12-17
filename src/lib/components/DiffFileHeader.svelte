@@ -62,8 +62,6 @@
     onNextFile?: (() => void) | undefined;
     prevFileTitle?: string | undefined;
     nextFileTitle?: string | undefined;
-    /** Extra badges or metadata after the file path and stats. */
-    identityExtra?: Snippet | undefined;
     /** Extra controls inside the right-hand controls group (e.g. scope toggle). */
     controlsExtra?: Snippet | undefined;
     class?: string | undefined;
@@ -105,7 +103,6 @@
     onNextFile = undefined,
     prevFileTitle = "Previous file",
     nextFileTitle = "Next file",
-    identityExtra = undefined,
     controlsExtra = undefined,
     class: className = "",
   }: Props = $props();
@@ -177,9 +174,6 @@
     {/if}
     {#if hasStats}
       <DiffStats additions={file.additions ?? 0} deletions={file.deletions ?? 0} dimZeros />
-    {/if}
-    {#if identityExtra}
-      {@render identityExtra()}
     {/if}
   </div>
 

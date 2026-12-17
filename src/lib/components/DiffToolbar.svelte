@@ -72,17 +72,6 @@
     { value: "unified", label: unifiedLabel },
     { value: "split", label: splitLabel },
   ]);
-
-  function handleLayoutChange(next: string): void {
-    const mode = next as DiffViewMode;
-    viewMode = mode;
-    onViewModeChange?.(mode);
-  }
-
-  function handleWordWrapChange(checked: boolean): void {
-    wordWrap = checked;
-    onWordWrapChange?.(checked);
-  }
 </script>
 
 <div
@@ -118,13 +107,24 @@
         <SegmentedControl
           ariaLabel={layoutAriaLabel}
           value={viewMode}
-          onchange={handleLayoutChange}
+          onchange={(next) => {
+            const mode = next as DiffViewMode;
+            viewMode = mode;
+            onViewModeChange?.(mode);
+          }}
           options={layoutOptions}
         />
       </div>
     {/if}
     {#if showWordWrap}
-      <Toggle checked={wordWrap} label={wordWrapLabel} onchange={handleWordWrapChange} />
+      <Toggle
+        checked={wordWrap}
+        label={wordWrapLabel}
+        onchange={(checked) => {
+          wordWrap = checked;
+          onWordWrapChange?.(checked);
+        }}
+      />
     {/if}
     {#if actions}
       {@render actions()}
