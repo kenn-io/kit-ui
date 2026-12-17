@@ -1,11 +1,11 @@
 <script module lang="ts">
-  import type { RadioGroupOption } from "./radio-group.js";
+  import type { RadioGroupOption, RadioGroupOptionIcon } from "./radio-group.js";
 
-  export type { RadioGroupOption };
+  export type { RadioGroupOption, RadioGroupOptionIcon };
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
 
   interface Props {
     options: RadioGroupOption[];
@@ -27,6 +27,8 @@
     /** Called with the newly chosen value. A form reset also calls it, with
      * undefined when the reset leaves no option chosen. */
     onchange?: (value: string | undefined) => void;
+    /** Optional snippet for custom metadata badges rendered at the end of each option row. */
+    optionMeta?: Snippet<[RadioGroupOption]>;
     class?: string;
   }
 
@@ -40,6 +42,7 @@
     required = false,
     ariaDescribedby = undefined,
     onchange = undefined,
+    optionMeta = undefined,
     class: className = "",
   }: Props = $props();
 
@@ -93,8 +96,10 @@
 >
   <legend class="kit-radio-group__legend">{legend}</legend>
   {#each options as option (option.value)}
+    {@const isRich = Boolean(option.description || option.meta || option.icon || optionMeta)}
     <label
       class="kit-radio-group__option"
+      class:kit-radio-group__option--rich={isRich}
       class:kit-radio-group__option--disabled={!disabled && option.disabled}
     >
       <input
@@ -109,7 +114,30 @@
         onchange={choose}
       />
       <span class="kit-radio-group__mark" aria-hidden="true"></span>
-      <span class="kit-radio-group__label">{option.label}</span>
+      {#if isRich}
+        <span class="kit-radio-group__content">
+          <span class="kit-radio-group__headline">
+            {#if option.icon}
+              {@const OptionIcon = option.icon}
+              <span class="kit-radio-group__icon" aria-hidden="true">
+                <OptionIcon size={14} aria-hidden="true" />
+              </span>
+            {/if}
+            <span class="kit-radio-group__label">{option.label}</span>
+            {#if option.meta}
+              <span class="kit-radio-group__meta">{option.meta}</span>
+            {/if}
+            {#if optionMeta}
+              <span class="kit-radio-group__meta">{@render optionMeta(option)}</span>
+            {/if}
+          </span>
+          {#if option.description}
+            <span class="kit-radio-group__description">{option.description}</span>
+          {/if}
+        </span>
+      {:else}
+        <span class="kit-radio-group__label">{option.label}</span>
+      {/if}
     </label>
   {/each}
 </fieldset>
@@ -245,5 +273,51 @@
     font-size: var(--font-size-sm);
     color: var(--text-secondary);
     min-width: 0;
+  }
+
+  .kit-radio-group__option--rich {
+    align-items: flex-start;
+  }
+
+  .kit-radio-group__option--rich .kit-radio-group__mark {
+    margin-top: 2px;
+  }
+
+  .kit-radio-group__content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .kit-radio-group__headline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  .kit-radio-group__option--rich .kit-radio-group__label {
+    color: var(--text-primary);
+    font-weight: var(--font-weight-medium, 500);
+  }
+
+  .kit-radio-group__icon {
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .kit-radio-group__meta {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .kit-radio-group__description {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.45;
   }
 </style>
