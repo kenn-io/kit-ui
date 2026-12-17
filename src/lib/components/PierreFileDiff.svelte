@@ -531,11 +531,11 @@
     };
   });
 
-  // Hold screenshot capture while an eagerly rendered diff is loading or
-  // highlighting. Virtualized diffs render only once scrolled into view, so
+  // Hold screenshot capture while an eagerly rendered diff waits for its
+  // worker pool, loads, or highlights. Virtualized diffs render only once scrolled into view, so
   // they never hold it.
   $effect(() => {
-    if (!mounted || !workerPoolReady || !active || virtualizer || rendered) return;
+    if (!mounted || !active || virtualizer || rendered) return;
     return beginCapturePending();
   });
 

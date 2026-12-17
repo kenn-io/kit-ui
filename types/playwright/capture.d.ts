@@ -33,8 +33,8 @@ export interface SettleOptions {
     timeoutMs?: number;
 }
 /** Wait until the page stops changing: tracked API requests quiet, kit-ui's
- * async renderers done, fonts and images loaded and decoded, finite
- * animations finished, then two more frames. */
+ * async renderers done, fonts and images loaded and decoded (lazy images
+ * included), finite animations finished, then two more frames. */
 export declare function settleForCapture(page: Page, options?: SettleOptions): Promise<void>;
 export type SnapPageOptions = Omit<PageScreenshotOptions, "path" | "animations"> & {
     /** Settle options, or `false` to screenshot immediately. */
@@ -49,4 +49,4 @@ export type SnapLocatorOptions = Omit<LocatorScreenshotOptions, "path" | "animat
 export declare function snapPage(page: Page, path: string, options?: SnapPageOptions): ReturnType<Page["screenshot"]>;
 /** Settle the page, then screenshot `locator` to `path` with animations
  * stopped and `CAPTURE_STYLE` applied. */
-export declare function snapLocator(page: Page, locator: Locator, path: string, options?: SnapLocatorOptions): ReturnType<Locator["screenshot"]>;
+export declare function snapLocator(locator: Locator, path: string, options?: SnapLocatorOptions): ReturnType<Locator["screenshot"]>;

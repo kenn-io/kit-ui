@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import type { Locator, Page, Request } from "@playwright/test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import type { Locator, Page, Request, Response } from "@playwright/test";
 import {
   CAPTURE_STYLE,
   attachCaptureTracker,
@@ -8,8 +8,6 @@ import {
   snapLocator,
   snapPage,
 } from "../../src/lib/playwright/capture.js";
-
-type Listener = (request: Request) => void;
 
 function fakeRequest(url: string, resourceType = "fetch", accept = "application/json"): Request {
   const request = {
@@ -20,29 +18,78 @@ function fakeRequest(url: string, resourceType = "fetch", accept = "application/
   return request as unknown as Request;
 }
 
+function fakeResponse(request: Request, contentType: string): Response {
+  const response = {
+    request: () => request,
+    headers: () => ({ "content-type": contentType }),
+  };
+  return response as unknown as Response;
+}
+
+interface FakeImage {
+  complete: boolean;
+  loading?: string;
+  src?: string;
+}
+
+// The page state the settle check reads, rebuilt as `document` on every
+// evaluate so the page-side functions run for real.
+interface PageState {
+  pending?: string;
+  fonts?: string;
+  images: FakeImage[];
+  animations: Array<{ playState: string; endTime: number }>;
+}
+
+type RequestEvent = "request" | "requestfinished" | "requestfailed";
+
 interface FakePage {
   page: Page;
-  emit(event: "request" | "requestfinished" | "requestfailed", request: Request): void;
+  state: PageState;
+  emit(event: RequestEvent, request: Request): void;
+  respond(response: Response): void;
+  /** Runs before each page-side evaluate, as page activity would. */
+  beforeEvaluate: () => void;
   fixedTimes: unknown[];
-  predicates: Array<() => boolean>;
   evaluations: number;
   screenshots: unknown[];
 }
 
+function installDocument(state: PageState): void {
+  Reflect.set(globalThis, "document", {
+    documentElement: {
+      dataset: state.pending === undefined ? {} : { kitCapturePending: state.pending },
+    },
+    fonts: { status: state.fonts ?? "loaded", ready: Promise.resolve() },
+    images: state.images.map((image) =>
+      Object.assign(image, { currentSrc: "", naturalWidth: 0, decode: async () => {} }),
+    ),
+    getAnimations: () =>
+      state.animations.map(({ playState, endTime }) => ({
+        playState,
+        effect: { getComputedTiming: () => ({ endTime }) },
+      })),
+  });
+}
+
 function fakePage(): FakePage {
-  const listeners = new Map<string, Listener[]>();
+  const listeners = new Map<string, Array<(value: unknown) => void>>();
   const fake: FakePage = {
     page: undefined as unknown as Page,
+    state: { images: [], animations: [] },
     emit(event, request) {
       for (const listener of listeners.get(event) ?? []) listener(request);
     },
+    respond(response) {
+      for (const listener of listeners.get("response") ?? []) listener(response);
+    },
+    beforeEvaluate: () => {},
     fixedTimes: [],
-    predicates: [],
     evaluations: 0,
     screenshots: [],
   };
   const page = {
-    on(event: string, listener: Listener) {
+    on(event: string, listener: (value: unknown) => void) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
     clock: {
@@ -50,11 +97,11 @@ function fakePage(): FakePage {
         fake.fixedTimes.push(time);
       },
     },
-    async waitForFunction(predicate: () => boolean) {
-      fake.predicates.push(predicate);
-    },
-    async evaluate() {
+    async evaluate(pageFunction: () => unknown) {
+      fake.beforeEvaluate();
       fake.evaluations += 1;
+      installDocument(fake.state);
+      return pageFunction();
     },
     async screenshot(options: unknown) {
       fake.screenshots.push(options);
@@ -65,8 +112,9 @@ function fakePage(): FakePage {
   return fake;
 }
 
-function fakeLocator(screenshots: unknown[]): Locator {
+function fakeLocator(page: Page, screenshots: unknown[]): Locator {
   const locator = {
+    page: () => page,
     async screenshot(options: unknown) {
       screenshots.push(options);
       return Buffer.from("locator");
@@ -76,6 +124,24 @@ function fakeLocator(screenshots: unknown[]): Locator {
 }
 
 const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+beforeEach(() => {
+  Reflect.set(globalThis, "requestAnimationFrame", (callback: () => void) =>
+    setTimeout(callback, 0),
+  );
+});
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "document");
+  Reflect.deleteProperty(globalThis, "requestAnimationFrame");
+});
+
+async function settleError(fake: FakePage, timeoutMs = 50): Promise<string> {
+  return settleForCapture(fake.page, { quietMs: 0, timeoutMs }).then(
+    () => "settled",
+    (error: unknown) => String(error),
+  );
+}
 
 describe("mergeCaptureStyle", () => {
   test("appends app rules after the capture rules", () => {
@@ -98,7 +164,7 @@ describe("attachCaptureTracker", () => {
   });
 });
 
-describe("settleForCapture", () => {
+describe("settleForCapture API tracking", () => {
   test("waits for an in-flight API request to finish and go quiet", async () => {
     const fake = fakePage();
     await attachCaptureTracker(fake.page);
@@ -109,11 +175,11 @@ describe("settleForCapture", () => {
     const settling = settleForCapture(fake.page, { quietMs: 20 }).then(() => (settled = true));
     await tick(60);
     expect(settled).toBe(false);
+    expect(fake.evaluations).toBe(0);
 
     fake.emit("requestfinished", request);
     await settling;
-    expect(fake.predicates).toHaveLength(1);
-    expect(fake.evaluations).toBe(1);
+    expect(settled).toBe(true);
   });
 
   test("ignores event streams and requests outside the API prefix", async () => {
@@ -122,8 +188,27 @@ describe("settleForCapture", () => {
     fake.emit("request", fakeRequest("http://localhost/rpc/events", "eventsource"));
     fake.emit("request", fakeRequest("http://localhost/rpc/stream", "fetch", "text/event-stream"));
     fake.emit("request", fakeRequest("http://localhost/api/sessions"));
-    await settleForCapture(fake.page, { quietMs: 0, timeoutMs: 200 });
-    expect(fake.evaluations).toBe(1);
+    expect(await settleError(fake, 200)).toBe("settled");
+  });
+
+  test("stops tracking a stream once its response says text/event-stream", async () => {
+    const fake = fakePage();
+    await attachCaptureTracker(fake.page);
+    const stream = fakeRequest("http://localhost/api/updates", "fetch", "*/*");
+    fake.emit("request", stream);
+    fake.respond(fakeResponse(stream, "text/event-stream; charset=utf-8"));
+    expect(await settleError(fake, 200)).toBe("settled");
+  });
+
+  test("keeps tracking a request whose response is ordinary JSON", async () => {
+    const fake = fakePage();
+    await attachCaptureTracker(fake.page);
+    const request = fakeRequest("http://localhost/api/sessions");
+    fake.emit("request", request);
+    fake.respond(fakeResponse(request, "application/json"));
+    expect(await settleError(fake)).toContain(
+      "API requests in flight: http://localhost/api/sessions",
+    );
   });
 
   test("a failed request counts as finished", async () => {
@@ -132,79 +217,107 @@ describe("settleForCapture", () => {
     const request = fakeRequest("http://localhost/api/sessions");
     fake.emit("request", request);
     fake.emit("requestfailed", request);
-    await settleForCapture(fake.page, { quietMs: 0, timeoutMs: 200 });
-    expect(fake.evaluations).toBe(1);
+    expect(await settleError(fake, 200)).toBe("settled");
+  });
+
+  test("waits again for a request that starts while the page settles", async () => {
+    const fake = fakePage();
+    await attachCaptureTracker(fake.page);
+    const late = fakeRequest("http://localhost/api/late");
+    let started = false;
+    fake.beforeEvaluate = () => {
+      if (started) return;
+      started = true;
+      fake.emit("request", late);
+    };
+
+    let settled = false;
+    const settling = settleForCapture(fake.page, { quietMs: 0 }).then(() => (settled = true));
+    await tick(60);
+    expect(started).toBe(true);
+    expect(settled).toBe(false);
+
+    fake.emit("requestfinished", late);
+    await settling;
+    expect(settled).toBe(true);
   });
 
   test("names the stuck requests when the API never goes quiet", async () => {
     const fake = fakePage();
     await attachCaptureTracker(fake.page);
     fake.emit("request", fakeRequest("http://localhost/api/slow"));
-    const settled = settleForCapture(fake.page, { quietMs: 0, timeoutMs: 50 });
-    expect(await settled.then(String, String)).toContain(
-      "not quiet after 50ms: http://localhost/api/slow",
+    expect(await settleError(fake)).toContain(
+      "settleForCapture: not settled after 50ms: API requests in flight: http://localhost/api/slow",
+    );
+  });
+
+  test("names the latest request when polling keeps the API busy", async () => {
+    const fake = fakePage();
+    await attachCaptureTracker(fake.page);
+    const poll = setInterval(() => {
+      const request = fakeRequest("http://localhost/api/poll");
+      fake.emit("request", request);
+      fake.emit("requestfinished", request);
+    }, 5);
+    const message = await settleForCapture(fake.page, { quietMs: 100, timeoutMs: 80 }).then(
+      () => "settled",
+      (error: unknown) => String(error),
+    );
+    clearInterval(poll);
+    expect(message).toContain(
+      "API requests within the last 100ms, latest http://localhost/api/poll",
     );
   });
 });
 
-describe("settle predicate", () => {
-  interface PageState {
-    pending?: string;
-    fonts?: string;
-    images?: Array<{ complete: boolean }>;
-    animations?: Array<{ playState: string; endTime: number }>;
-  }
-
-  afterEach(() => {
-    Reflect.deleteProperty(globalThis, "document");
-  });
-
-  async function predicateResult(state: PageState): Promise<boolean> {
+describe("settleForCapture page checks", () => {
+  test("settles once nothing is pending", async () => {
     const fake = fakePage();
-    await settleForCapture(fake.page);
-    const predicate = fake.predicates[0];
-    if (!predicate) throw new Error("settleForCapture did not wait on the page");
-    Reflect.set(globalThis, "document", {
-      documentElement: {
-        dataset: state.pending === undefined ? {} : { kitCapturePending: state.pending },
-      },
-      fonts: { status: state.fonts ?? "loaded" },
-      images: state.images ?? [],
-      getAnimations: () =>
-        (state.animations ?? []).map(({ playState, endTime }) => ({
-          playState,
-          effect: { getComputedTiming: () => ({ endTime }) },
-        })),
-    });
-    return predicate();
-  }
-
-  test("passes once nothing is pending", async () => {
-    expect(await predicateResult({})).toBe(true);
-    expect(await predicateResult({ pending: "0" })).toBe(true);
+    expect(await settleError(fake)).toBe("settled");
+    fake.state.pending = "0";
+    expect(await settleError(fake)).toBe("settled");
   });
 
-  test("waits on kit-ui renderers", async () => {
-    expect(await predicateResult({ pending: "2" })).toBe(false);
+  test("names pending kit-ui renderers", async () => {
+    const fake = fakePage();
+    fake.state.pending = "2";
+    expect(await settleError(fake)).toContain("2 kit-ui renderers pending");
   });
 
-  test("waits on fonts and images", async () => {
-    expect(await predicateResult({ fonts: "loading" })).toBe(false);
-    expect(await predicateResult({ images: [{ complete: true }, { complete: false }] })).toBe(
-      false,
-    );
+  test("names loading fonts and images", async () => {
+    const fake = fakePage();
+    fake.state.fonts = "loading";
+    fake.state.images = [{ complete: true }, { complete: false, src: "/avatar.png" }];
+    const message = await settleError(fake);
+    expect(message).toContain("fonts loading");
+    expect(message).toContain("images loading: /avatar.png");
+  });
+
+  test("switches lazy images to eager and waits for them", async () => {
+    const fake = fakePage();
+    const lazy: FakeImage = { complete: false, loading: "lazy", src: "/below-fold.png" };
+    fake.state.images = [lazy];
+
+    let settled = false;
+    const settling = settleForCapture(fake.page, { quietMs: 0 }).then(() => (settled = true));
+    await tick(60);
+    expect(lazy.loading).toBe("eager");
+    expect(settled).toBe(false);
+
+    lazy.complete = true;
+    await settling;
+    expect(settled).toBe(true);
   });
 
   test("waits on running finite animations only", async () => {
-    expect(await predicateResult({ animations: [{ playState: "running", endTime: 300 }] })).toBe(
-      false,
-    );
-    expect(await predicateResult({ animations: [{ playState: "finished", endTime: 300 }] })).toBe(
-      true,
-    );
-    expect(
-      await predicateResult({ animations: [{ playState: "running", endTime: Infinity }] }),
-    ).toBe(true);
+    const fake = fakePage();
+    fake.state.animations = [{ playState: "running", endTime: 300 }];
+    expect(await settleError(fake)).toContain("1 finite animations running");
+    fake.state.animations = [
+      { playState: "finished", endTime: 300 },
+      { playState: "running", endTime: Infinity },
+    ];
+    expect(await settleError(fake)).toBe("settled");
   });
 });
 
@@ -212,7 +325,7 @@ describe("snapPage and snapLocator", () => {
   test("screenshot with animations disabled and the merged capture style", async () => {
     const fake = fakePage();
     await snapPage(fake.page, "out/page.png", { fullPage: true, style: ".x { color: red }" });
-    expect(fake.evaluations).toBe(1);
+    expect(fake.evaluations).toBe(2);
     expect(fake.screenshots).toEqual([
       {
         fullPage: true,
@@ -223,11 +336,19 @@ describe("snapPage and snapLocator", () => {
     ]);
   });
 
+  test("snapLocator settles the locator's page", async () => {
+    const fake = fakePage();
+    const shots: unknown[] = [];
+    await snapLocator(fakeLocator(fake.page, shots), "out/card.png");
+    expect(fake.evaluations).toBe(2);
+    expect(shots).toEqual([{ path: "out/card.png", animations: "disabled", style: CAPTURE_STYLE }]);
+  });
+
   test("settle: false screenshots without waiting", async () => {
     const fake = fakePage();
     const shots: unknown[] = [];
-    await snapLocator(fake.page, fakeLocator(shots), "out/card.png", { settle: false });
-    expect(fake.predicates).toHaveLength(0);
+    await snapLocator(fakeLocator(fake.page, shots), "out/card.png", { settle: false });
+    expect(fake.evaluations).toBe(0);
     expect(shots).toEqual([{ path: "out/card.png", animations: "disabled", style: CAPTURE_STYLE }]);
   });
 });

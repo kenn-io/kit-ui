@@ -52,6 +52,9 @@ export interface CaptureTrackerOptions {
 interface CaptureTracker {
   inFlight: Set<Request>;
   lastActivity: number;
+  // Counts request starts and ends; timestamps can repeat within a millisecond.
+  events: number;
+  lastUrl: string;
 }
 
 const trackers = new WeakMap<Page, CaptureTracker>();
@@ -69,15 +72,31 @@ export async function attachCaptureTracker(
   options: CaptureTrackerOptions = {},
 ): Promise<void> {
   const prefix = options.apiPathPrefix ?? "/api/";
-  const tracker: CaptureTracker = { inFlight: new Set(), lastActivity: Date.now() };
+  const tracker: CaptureTracker = {
+    inFlight: new Set(),
+    lastActivity: Date.now(),
+    events: 0,
+    lastUrl: "",
+  };
   trackers.set(page, tracker);
   const settle = (request: Request) => {
-    if (tracker.inFlight.delete(request)) tracker.lastActivity = Date.now();
+    if (!tracker.inFlight.delete(request)) return;
+    tracker.lastActivity = Date.now();
+    tracker.events += 1;
   };
   page.on("request", (request) => {
     if (!new URL(request.url()).pathname.startsWith(prefix) || isEventStream(request)) return;
     tracker.inFlight.add(request);
     tracker.lastActivity = Date.now();
+    tracker.events += 1;
+    tracker.lastUrl = request.url();
+  });
+  // A stream requested without `Accept: text/event-stream` shows up only in
+  // its response headers, and its request never finishes.
+  page.on("response", (response) => {
+    if (response.headers()["content-type"]?.includes("text/event-stream")) {
+      settle(response.request());
+    }
   });
   page.on("requestfinished", settle);
   page.on("requestfailed", settle);
@@ -91,44 +110,72 @@ export interface SettleOptions {
   timeoutMs?: number;
 }
 
+function apiBlockers(tracker: CaptureTracker | undefined, quietMs: number): string[] {
+  if (!tracker) return [];
+  if (tracker.inFlight.size > 0) {
+    const urls = [...tracker.inFlight].map((request) => request.url());
+    return [`API requests in flight: ${urls.join(", ")}`];
+  }
+  if (Date.now() - tracker.lastActivity < quietMs) {
+    const latest = tracker.lastUrl ? `, latest ${tracker.lastUrl}` : "";
+    return [`API requests within the last ${quietMs}ms${latest}`];
+  }
+  return [];
+}
+
+// Runs in the page, so it must not reference anything outside its body.
+function pageBlockers(): string[] {
+  const blockers: string[] = [];
+  const pending = document.documentElement.dataset["kitCapturePending"];
+  if (pending !== undefined && pending !== "0")
+    blockers.push(`${pending} kit-ui renderers pending`);
+  if (document.fonts.status !== "loaded") blockers.push("fonts loading");
+  const images = Array.from(document.images);
+  // A lazy image far below the viewport never loads on its own, and a
+  // full-page capture needs it.
+  for (const image of images) if (image.loading === "lazy") image.loading = "eager";
+  const loading = images.filter((image) => !image.complete);
+  if (loading.length > 0) {
+    blockers.push(
+      `images loading: ${loading.map((image) => image.currentSrc || image.src).join(", ")}`,
+    );
+  }
+  const running = document
+    .getAnimations()
+    .filter(
+      (animation) =>
+        animation.playState === "running" &&
+        Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+    ).length;
+  if (running > 0) blockers.push(`${running} finite animations running`);
+  return blockers;
+}
+
 /** Wait until the page stops changing: tracked API requests quiet, kit-ui's
- * async renderers done, fonts and images loaded and decoded, finite
- * animations finished, then two more frames. */
+ * async renderers done, fonts and images loaded and decoded (lazy images
+ * included), finite animations finished, then two more frames. */
 export async function settleForCapture(page: Page, options: SettleOptions = {}): Promise<void> {
   const quietMs = options.quietMs ?? 350;
   const timeoutMs = options.timeoutMs ?? 15_000;
   const deadline = Date.now() + timeoutMs;
-
   const tracker = trackers.get(page);
-  if (tracker) {
-    while (tracker.inFlight.size > 0 || Date.now() - tracker.lastActivity < quietMs) {
-      if (Date.now() >= deadline) {
-        const urls = [...tracker.inFlight].map((request) => request.url());
-        throw new Error(
-          `settleForCapture: API requests not quiet after ${timeoutMs}ms: ${urls.join(", ")}`,
-        );
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  }
 
-  await page.waitForFunction(
-    () => {
-      const pending = document.documentElement.dataset["kitCapturePending"];
-      if (pending !== undefined && pending !== "0") return false;
-      if (document.fonts.status !== "loaded") return false;
-      if (Array.from(document.images).some((image) => !image.complete)) return false;
-      return document
-        .getAnimations()
-        .every(
-          (animation) =>
-            animation.playState !== "running" ||
-            !Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
-        );
-    },
-    undefined,
-    { timeout: Math.max(1, deadline - Date.now()) },
-  );
+  for (;;) {
+    let blockers = apiBlockers(tracker, quietMs);
+    if (blockers.length === 0) {
+      const events = tracker?.events;
+      blockers = await page.evaluate(pageBlockers);
+      // A request that started while the page was checked restarts the wait.
+      if (tracker && tracker.events !== events) {
+        blockers = ["API requests started while the page settled"];
+      }
+      if (blockers.length === 0) break;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(`settleForCapture: not settled after ${timeoutMs}ms: ${blockers.join("; ")}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
 
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -173,13 +220,12 @@ export async function snapPage(
 /** Settle the page, then screenshot `locator` to `path` with animations
  * stopped and `CAPTURE_STYLE` applied. */
 export async function snapLocator(
-  page: Page,
   locator: Locator,
   path: string,
   options: SnapLocatorOptions = {},
 ): ReturnType<Locator["screenshot"]> {
   const { settle, style, ...screenshot } = options;
-  if (settle !== false) await settleForCapture(page, settle);
+  if (settle !== false) await settleForCapture(locator.page(), settle);
   return locator.screenshot({
     ...screenshot,
     path,
