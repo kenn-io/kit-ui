@@ -1,5 +1,5 @@
-import type { DiffFallbackHunk, DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions } from "./diff-viewer.js";
-export type { DiffFallbackHunk, DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions, };
+import type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions } from "./diff-viewer.js";
+export type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions, };
 import { type Snippet } from "svelte";
 import type { DiffViewMode } from "../utils/diff.js";
 import type { MarkdownDiffBlockContext } from "./markdown-diff.js";

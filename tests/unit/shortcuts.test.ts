@@ -451,4 +451,37 @@ describe("createShortcutManager", () => {
     m.handleKeydown(kbd("j", {}, null, { repeat: true }));
     expect(steps).toBe(3);
   });
+
+  test("disabled bindings neither run nor preventDefault, and nested contenteditable counts as input", () => {
+    const m = createShortcutManager(true);
+    let active = false;
+    let fired = 0;
+    m.register(
+      "/",
+      () => {
+        fired += 1;
+      },
+      { enabled: () => active },
+    );
+
+    const disabledEvent = kbd("/");
+    expect(m.handleKeydown(disabledEvent)).toBe(false);
+    expect(disabledEvent.defaultPrevented).toBe(false);
+    expect(fired).toBe(0);
+
+    active = true;
+    const nestedEditable = {
+      tagName: "SPAN",
+      isContentEditable: false,
+      closest: (selector: string) => (selector === "[contenteditable='true']" ? {} : null),
+    };
+    const editableEvent = kbd("/", {}, nestedEditable as unknown as EventTarget);
+    expect(m.handleKeydown(editableEvent)).toBe(false);
+    expect(editableEvent.defaultPrevented).toBe(false);
+
+    const enabledEvent = kbd("/");
+    expect(m.handleKeydown(enabledEvent)).toBe(true);
+    expect(enabledEvent.defaultPrevented).toBe(true);
+    expect(fired).toBe(1);
+  });
 });

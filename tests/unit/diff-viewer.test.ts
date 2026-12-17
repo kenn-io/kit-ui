@@ -182,25 +182,27 @@ describe("diff-viewer helpers", () => {
             section: "fn alpha()",
             lines: [
               { type: "context", content: "keep" },
-              { type: "delete", content: "old" },
+              { type: "delete", content: "old", no_newline: true },
               { type: "add", content: "new" },
             ],
           },
         ],
       }),
-    ).toEqual([
-      {
-        index: 0,
-        header: "@@ -4,2 +4,2 @@ fn alpha()",
-        text: "@@ -4,2 +4,2 @@ fn alpha()\n keep\n-old\n+new",
-      },
-    ]);
+    ).toEqual(["@@ -4,2 +4,2 @@ fn alpha()\n keep\n-old\n\\ No newline at end of file\n+new"]);
     expect(
       diffFileFallbackHunks({
         path: "b.ts",
-        patch: "@@ -1,1 +1,1 @@\n-x\n+y\n@@ -5,1 +5,1 @@\n-m\n+n\n",
-      }).map((h) => h.header),
-    ).toEqual(["@@ -1,1 +1,1 @@", "@@ -5,1 +5,1 @@"]);
+        patch: "@@ -1,1 +1,1 @@\n-x\n\\ No newline at end of file\n+y\n@@ -5,1 +5,1 @@\n-m\n+n\n",
+      }),
+    ).toEqual(["@@ -1,1 +1,1 @@\n-x\n\\ No newline at end of file\n+y", "@@ -5,1 +5,1 @@\n-m\n+n"]);
+    // Structured hunks with missing lines fall back to patch bodies when a patch is present.
+    expect(
+      diffFileFallbackHunks({
+        path: "c.ts",
+        patch: "@@ -1,1 +1,1 @@\n-before\n+after\n",
+        hunks: [{ old_start: 1, old_count: 1, new_start: 1, new_count: 1, lines: null }],
+      }),
+    ).toEqual(["@@ -1,1 +1,1 @@\n-before\n+after"]);
 
     expect(fileHasMarkdownPreview({ path: "a.ts" })).toBe(false);
     expect(

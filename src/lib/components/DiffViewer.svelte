@@ -1,6 +1,5 @@
 <script module lang="ts">
   import type {
-    DiffFallbackHunk,
     DiffFileChangeFilter,
     DiffFileCounts,
     DiffFileEntry,
@@ -16,7 +15,6 @@
   } from "./diff-viewer.js";
 
   export type {
-    DiffFallbackHunk,
     DiffFileChangeFilter,
     DiffFileCounts,
     DiffFileEntry,
@@ -42,13 +40,7 @@
     type MarkdownRichPreview,
   } from "../utils/markdown-rich-preview.js";
   import { escapeLayer } from "../utils/overlay.js";
-  import {
-    appShortcuts,
-    isMacPlatform,
-    parseShortcut,
-    ROOT_SCOPE,
-    shortcutMatches,
-  } from "../utils/shortcuts.js";
+  import { appShortcuts, createShortcutManager, ROOT_SCOPE } from "../utils/shortcuts.js";
   import CollapsibleSidebar from "./CollapsibleSidebar.svelte";
   import DiffFileHeader from "./DiffFileHeader.svelte";
   import DiffFileTree from "./DiffFileTree.svelte";
@@ -350,10 +342,10 @@
       activeFile && (activeFile.patch?.trim() || (activeFile.hunks && activeFile.hunks.length > 0)),
     ),
   );
-  const activeHunkCount = $derived(diffFileHunkCount(activeFile));
-  const canStepHunks = $derived(
-    activeHunkCount > 1 && (Boolean(onStepHunk) || (!sourceDiff && fallbackHunks.length > 1)),
+  const activeHunkCount = $derived(
+    sourceDiff ? diffFileHunkCount(activeFile) : fallbackHunks.length,
   );
+  const canStepHunks = $derived(activeHunkCount > 1 && (Boolean(onStepHunk) || !sourceDiff));
 
   const layoutToggleVisible = $derived(showLayoutToggle && Boolean(activeFile || main));
   const wordWrapVisible = $derived(
@@ -450,12 +442,11 @@
           : activeHunkCount - 1
         : (activeHunkIndex + delta + activeHunkCount) % activeHunkCount;
     activeHunkIndex = next;
-    if (onStepHunk) {
-      onStepHunk(activeFile, next);
-    } else {
+    if (!sourceDiff) {
       const target = rootEl?.querySelector<HTMLElement>(`[data-kit-diff-fallback-hunk="${next}"]`);
       target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
     }
+    onStepHunk?.(activeFile, next);
   }
 
   export function focusFilter(): void {
@@ -487,13 +478,6 @@
     onWordWrapChange?.(wrap);
   }
 
-  function isEditableTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    const tag = target.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-    return target.isContentEditable || target.closest("[contenteditable='true']") !== null;
-  }
-
   function hasForeignOpenModal(): boolean {
     if (typeof document === "undefined") return false;
     for (const modal of document.querySelectorAll('[aria-modal="true"], dialog[open]')) {
@@ -502,95 +486,60 @@
     return false;
   }
 
-  const isMac = isMacPlatform();
-  const shortcutBindings = [
-    {
-      parsed: parseShortcut("/"),
-      repeat: false,
-      canRun: () => searchVisible,
-      run: () => focusFilter(),
+  const canStepActive = () =>
+    Boolean(
+      activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
+    );
+
+  const shortcuts = createShortcutManager();
+  shortcuts.register("/", () => focusFilter(), { enabled: () => searchVisible });
+  shortcuts.register("]", () => stepFile(1), { repeat: true, enabled: () => navFiles.length > 0 });
+  shortcuts.register("[", () => stepFile(-1), { repeat: true, enabled: () => navFiles.length > 0 });
+  shortcuts.register(
+    "v",
+    () => {
+      if (activeFile) toggleViewed(activeFile.path);
     },
-    {
-      parsed: parseShortcut("]"),
-      repeat: true,
-      canRun: () => navFiles.length > 0,
-      run: () => stepFile(1),
+    { enabled: () => Boolean(showViewedControls && activeFile) },
+  );
+  shortcuts.register(
+    "d",
+    () => {
+      if (activeFile) {
+        setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered");
+      }
     },
-    {
-      parsed: parseShortcut("["),
-      repeat: true,
-      canRun: () => navFiles.length > 0,
-      run: () => stepFile(-1),
+    { enabled: () => Boolean(activeFile && canToggleActiveView) },
+  );
+  shortcuts.register(
+    "s",
+    () => handleViewModeChange(viewMode === "unified" ? "split" : "unified"),
+    { enabled: () => Boolean(layoutToggleVisible && !narrowLayout) },
+  );
+  shortcuts.register("w", () => handleWordWrapChange(!wordWrap), {
+    enabled: () => wordWrapVisible,
+  });
+  shortcuts.register(
+    "n",
+    () => {
+      if (activeFileView === "rendered") stepChange(1);
+      else stepHunk(1);
     },
-    {
-      parsed: parseShortcut("v"),
-      repeat: false,
-      canRun: () => Boolean(showViewedControls && activeFile),
-      run: () => {
-        if (activeFile) toggleViewed(activeFile.path);
-      },
+    { repeat: true, enabled: canStepActive },
+  );
+  shortcuts.register(
+    "p",
+    () => {
+      if (activeFileView === "rendered") stepChange(-1);
+      else stepHunk(-1);
     },
-    {
-      parsed: parseShortcut("d"),
-      repeat: false,
-      canRun: () => Boolean(activeFile && canToggleActiveView),
-      run: () => {
-        if (activeFile) {
-          setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered");
-        }
-      },
-    },
-    {
-      parsed: parseShortcut("s"),
-      repeat: false,
-      canRun: () => Boolean(layoutToggleVisible && !narrowLayout),
-      run: () => handleViewModeChange(viewMode === "unified" ? "split" : "unified"),
-    },
-    {
-      parsed: parseShortcut("w"),
-      repeat: false,
-      canRun: () => wordWrapVisible,
-      run: () => handleWordWrapChange(!wordWrap),
-    },
-    {
-      parsed: parseShortcut("n"),
-      repeat: true,
-      canRun: () =>
-        Boolean(
-          activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
-        ),
-      run: () => {
-        if (activeFileView === "rendered") stepChange(1);
-        else stepHunk(1);
-      },
-    },
-    {
-      parsed: parseShortcut("p"),
-      repeat: true,
-      canRun: () =>
-        Boolean(
-          activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
-        ),
-      run: () => {
-        if (activeFileView === "rendered") stepChange(-1);
-        else stepHunk(-1);
-      },
-    },
-  ];
+    { repeat: true, enabled: canStepActive },
+  );
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (!enableShortcuts || !shortcutsActive) return;
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
     if (appShortcuts.activeScope() !== ROOT_SCOPE || hasForeignOpenModal()) return;
-    if (isEditableTarget(event.target)) return;
-    for (const binding of shortcutBindings) {
-      if (!shortcutMatches(binding.parsed, event, isMac)) continue;
-      if (!binding.canRun()) return;
-      event.preventDefault();
-      if (event.repeat && !binding.repeat) return;
-      binding.run();
-      return;
-    }
+    shortcuts.handleKeydown(event);
   }
 </script>
 
@@ -742,8 +691,11 @@
         {#if activeFileView === "rendered" && resolvedMarkdownPreview}
           <div
             class="kit-diff-viewer__rendered"
-            {@attach (node) =>
-              onRenderedRoot && activeFile ? onRenderedRoot(node, activeFile) : undefined}
+            {@attach (node) => {
+              void effectiveViewMode;
+              void resolvedMarkdownPreview;
+              return onRenderedRoot && activeFile ? onRenderedRoot(node, activeFile) : undefined;
+            }}
           >
             {#if beforeFileContent}
               {@render beforeFileContent(activeSlotContext)}
@@ -778,23 +730,23 @@
             {/if}
             {#if activeFile.isBinary}
               <p class="kit-diff-viewer__empty">{binaryLabel}</p>
-            {:else if !hasSourceDiffContent}
-              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
             {:else if sourceDiff}
               {@render sourceDiff(activeSlotContext)}
+            {:else if !hasSourceDiffContent}
+              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
             {:else if fallbackHunks.length > 0}
               <div class="kit-diff-viewer__fallback-hunks">
-                {#each fallbackHunks as hunk (hunk.index)}
+                {#each fallbackHunks as hunkText, index (index)}
                   <pre
                     class={[
                       "kit-diff-viewer__fallback-patch",
                       wordWrap && "kit-diff-viewer__fallback-patch--wrap",
-                      activeHunkIndex === hunk.index && "kit-diff-viewer__fallback-patch--active",
+                      activeHunkIndex === index && "kit-diff-viewer__fallback-patch--active",
                     ]}
-                    data-kit-diff-fallback-hunk={hunk.index}
-                    data-kit-diff-active-hunk={activeHunkIndex === hunk.index
+                    data-kit-diff-fallback-hunk={index}
+                    data-kit-diff-active-hunk={activeHunkIndex === index
                       ? "true"
-                      : undefined}>{hunk.text}</pre>
+                      : undefined}>{hunkText}</pre>
                 {/each}
               </div>
             {:else}

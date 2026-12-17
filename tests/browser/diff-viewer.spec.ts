@@ -69,7 +69,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(container).toContainText("export interface Task");
 
     // Marking a file Viewed updates toolbar progress, sidebar indicator, and accessible button name.
-    await demo.getByRole("checkbox", { name: "Viewed" }).click();
+    await demo.getByRole("checkbox", { name: "Viewed src/scheduler.ts" }).click();
     await expect(demo.locator("[data-kit-diff-progress]")).toHaveText("1 / 8 viewed");
     await expect(schedulerRow.locator(".kit-diff-tree__viewed")).toBeVisible();
     await expect(
@@ -290,5 +290,131 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       "data-kit-diff-active-hunk",
       "true",
     );
+  });
+
+  test("keeps root files visible when collapsed group loses header, scrolls only tree container, and reruns onRenderedRoot", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: DiffViewer } = await import("/src/lib/components/DiffViewer.svelte");
+      document.body.replaceChildren();
+
+      // Put the viewer below a tall spacer to verify row reveal never scrolls the document.
+      const spacer = document.createElement("div");
+      spacer.style.height = "1400px";
+      document.body.append(spacer);
+
+      const host = document.createElement("div");
+      host.style.height = "420px";
+      host.style.display = "flex";
+      document.body.append(host);
+
+      const calls: string[] = [];
+      (window as unknown as { __renderedRootCalls: string[] }).__renderedRootCalls = calls;
+
+      const files = [
+        {
+          path: "README.md",
+          status: "modified",
+          markdownSource: { before: "# Title\n\nOld text.\n", after: "# Title\n\nNew text.\n" },
+        },
+        {
+          path: "src/old.ts",
+          status: "deleted",
+          patch: "@@ -1,1 +0,0 @@\n-old\n",
+        },
+      ];
+
+      mount(DiffViewer, {
+        target: host,
+        props: {
+          files,
+          onRenderedRoot: (root, file) => {
+            const mode = root.querySelector(".kit-markdown-diff__surface--split")
+              ? "split"
+              : "unified";
+            calls.push(`mount:${file.path}:${mode}`);
+            return () => {
+              calls.push(`cleanup:${file.path}:${mode}`);
+            };
+          },
+        },
+      });
+    });
+
+    // Mounting below the fold must not jump the window scroll position.
+    const initialScrollY = await page.evaluate(() => window.scrollY);
+    expect(initialScrollY).toBe(0);
+
+    // Collapse "Repository root" while two groups are visible, then switch filter to Changed
+    // (leaving only README.md at root with no group header). README.md must remain visible.
+    const rootToggle = page.locator('[data-kit-diff-group="chg:"] .kit-diff-tree__group-toggle');
+    await expect(rootToggle).toHaveAttribute("aria-expanded", "true");
+    await rootToggle.click();
+    await expect(rootToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator('[data-kit-diff-file="README.md"]')).toHaveCount(0);
+
+    await page.getByRole("radio", { name: "Changed (1)" }).click();
+    await expect(page.locator('[data-kit-diff-file="README.md"]')).toBeVisible();
+
+    // Toggling Unified -> Split cleans up and re-runs onRenderedRoot with the updated DOM.
+    await page.getByRole("radio", { name: "Split" }).click();
+    await expect(page.locator(".kit-markdown-diff__surface--split")).toBeVisible();
+    const calls = await page.evaluate(
+      () => (window as unknown as { __renderedRootCalls: string[] }).__renderedRootCalls,
+    );
+    expect(calls).toEqual([
+      "mount:README.md:unified",
+      "cleanup:README.md:unified",
+      "mount:README.md:split",
+    ]);
+  });
+
+  test("PierreDiffViewer with custom sourceDiff renders without inline patch and omits unused hunk stepper", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { createRawSnippet, mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreDiffViewer } =
+        await import("/src/lib/components/PierreDiffViewer.svelte");
+      document.body.replaceChildren();
+      const host = document.createElement("div");
+      host.style.height = "420px";
+      host.style.display = "flex";
+      document.body.append(host);
+
+      const customSource = createRawSnippet((ctx: () => { file: { path: string } }) => ({
+        render: () => `<div data-testid="lazy-custom-diff">Loaded ${ctx().file.path}</div>`,
+      }));
+
+      mount(PierreDiffViewer, {
+        target: host,
+        props: {
+          sourceDiff: customSource as never,
+          files: [
+            {
+              path: "src/lazy.ts",
+              status: "modified",
+              // No patch or hunks inline; custom sourceDiff loads by path.
+            },
+            {
+              path: "src/multi.ts",
+              status: "modified",
+              patch: "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,1 +10,1 @@\n-c\n+d\n",
+            },
+          ],
+        },
+      });
+    });
+
+    // Custom sourceDiff runs even without inline patch/hunks.
+    await expect(page.getByTestId("lazy-custom-diff")).toHaveText("Loaded src/lazy.ts");
+
+    // Multi-hunk file with custom sourceDiff and no onStepHunk must not show a broken hunk stepper.
+    await page.locator('[data-kit-diff-file="src/multi.ts"]').click();
+    await expect(page.locator('[data-kit-diff-active-file="src/multi.ts"]')).toBeVisible();
+    await expect(page.getByTestId("lazy-custom-diff")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Hunks in src/multi.ts" })).toHaveCount(0);
   });
 });
