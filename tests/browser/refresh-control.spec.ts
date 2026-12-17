@@ -47,6 +47,36 @@ test("onRefresh receives manual clicks and automatic ticks", async ({ page }) =>
   await expect(reason).toHaveText("auto");
 });
 
+test("intervalMs={null} disables automatic ticks while keeping manual clicks and age updates", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "refresh-control");
+  const row = page.getByTestId("manual-only-row");
+  const status = page.getByTestId("manual-only-status");
+  const ageText = row.locator(".kit-refresh-control__text");
+  const button = row.getByRole("button", { name: "Refresh search results", exact: true });
+
+  await expect(status).toHaveText("0 (idle)");
+  await expect(ageText).toHaveText("Updated just now");
+
+  // Advancing well past the default 5-minute interval ticks the age label
+  // forward without firing an automatic refresh.
+  await page.clock.fastForward(15 * 60_000);
+  await expect(status).toHaveText("0 (idle)");
+  await expect(ageText).toHaveText("Updated 15m ago");
+
+  // Manual clicks still fire onRefresh("manual") and reset the displayed age.
+  await button.click();
+  await expect(status).toHaveText("1 (manual)");
+  await expect(ageText).toHaveText("Updated just now");
+
+  // A manual click must not arm an auto-refresh timer either.
+  await page.clock.fastForward(15 * 60_000);
+  await expect(status).toHaveText("1 (manual)");
+  await expect(ageText).toHaveText("Updated 15m ago");
+});
+
 test("age box keeps one width across the narrowest, widest, and overlong labels", async ({
   page,
 }) => {
