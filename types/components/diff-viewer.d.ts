@@ -120,8 +120,15 @@ export declare function formatDiffFileDisplayPath(file: Pick<DiffFileInput, "pat
 export declare function fileHasMarkdownPreview(file: DiffViewerFile | null | undefined): boolean;
 /** Count hunks in a `DiffFileInput` from structured hunks or unified diff patch. */
 export declare function diffFileHunkCount(file: DiffFileInput | null | undefined): number;
-/** Whether `path` is marked viewed in either a record map or a set. */
-export declare function isDiffPathViewed(viewedPaths: Readonly<Record<string, boolean>> | ReadonlySet<string> | undefined, path: string): boolean;
+export interface DiffFallbackHunk {
+    readonly index: number;
+    readonly header: string;
+    readonly text: string;
+}
+/** Build fallback plain-text hunk blocks from structured `file.hunks` or
+ * unified `file.patch` so the root `DiffViewer` can render and step through
+ * hunks without `@pierre/diffs`. */
+export declare function diffFileFallbackHunks(file: DiffFileInput | null | undefined): DiffFallbackHunk[];
 /** Group and filter diff files by directory. By default changed files come first
  * sorted by directory, followed by deleted files grouped by directory; bulk
  * deleted directories (e.g. folded `changelog.d` fragments) default to collapsed

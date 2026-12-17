@@ -41,7 +41,7 @@ export { default as DiffStats } from "./components/DiffStats.svelte";
 export { formatDiffStat } from "./components/diff-stats.js";
 export { default as DiffToolbar } from "./components/DiffToolbar.svelte";
 export { default as DiffViewer } from "./components/DiffViewer.svelte";
-export { DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD, defaultSelectedDiffPath, diffFileHunkCount, diffFileStatusLetter, fileHasMarkdownPreview, formatDiffFileDisplayPath, groupDiffFiles, isDiffPathViewed, normalizeDiffFileStatus, splitDiffFilePath, type DiffFileChangeFilter, type DiffFileCounts, type DiffFileEntry, type DiffFileGroup, type DiffFileSlotContext, type DiffFileViewerMode, type DiffMainSlotContext, type DiffNarrowBreakpoint, type DiffViewerFile, type DiffViewerHandle, type GroupedDiffFiles, type GroupDiffFilesOptions, } from "./components/diff-viewer.js";
+export { DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD, defaultSelectedDiffPath, diffFileFallbackHunks, diffFileHunkCount, diffFileStatusLetter, fileHasMarkdownPreview, formatDiffFileDisplayPath, groupDiffFiles, normalizeDiffFileStatus, splitDiffFilePath, type DiffFallbackHunk, type DiffFileChangeFilter, type DiffFileCounts, type DiffFileEntry, type DiffFileGroup, type DiffFileSlotContext, type DiffFileViewerMode, type DiffMainSlotContext, type DiffNarrowBreakpoint, type DiffViewerFile, type DiffViewerHandle, type GroupedDiffFiles, type GroupDiffFilesOptions, } from "./components/diff-viewer.js";
 export { default as EmptyState } from "./components/EmptyState.svelte";
 export { default as LoadError } from "./components/LoadError.svelte";
 export { default as FilterDropdown } from "./components/FilterDropdown.svelte";

@@ -201,14 +201,36 @@ export function diffFileHunkCount(file: DiffFileInput | null | undefined): numbe
   return 0;
 }
 
-/** Whether `path` is marked viewed in either a record map or a set. */
-export function isDiffPathViewed(
-  viewedPaths: Readonly<Record<string, boolean>> | ReadonlySet<string> | undefined,
-  path: string,
-): boolean {
-  if (!viewedPaths) return false;
-  if (viewedPaths instanceof Set) return viewedPaths.has(path);
-  return Boolean((viewedPaths as Readonly<Record<string, boolean>>)[path]);
+export interface DiffFallbackHunk {
+  readonly index: number;
+  readonly header: string;
+  readonly text: string;
+}
+
+/** Build fallback plain-text hunk blocks from structured `file.hunks` or
+ * unified `file.patch` so the root `DiffViewer` can render and step through
+ * hunks without `@pierre/diffs`. */
+export function diffFileFallbackHunks(file: DiffFileInput | null | undefined): DiffFallbackHunk[] {
+  if (!file) return [];
+  const hunks =
+    file.hunks && file.hunks.length > 0
+      ? file.hunks
+      : file.patch
+        ? parseUnifiedDiffHunks(file.patch)
+        : [];
+  if (hunks.length === 0) return [];
+  return hunks.map((hunk, index) => {
+    const header = `@@ -${hunk.old_start},${hunk.old_count} +${hunk.new_start},${hunk.new_count} @@${hunk.section ? ` ${hunk.section}` : ""}`;
+    const bodyLines = (hunk.lines ?? []).map((line) => {
+      const prefix = line.type === "add" ? "+" : line.type === "delete" ? "-" : " ";
+      return `${prefix}${line.content}`;
+    });
+    return {
+      index,
+      header,
+      text: [header, ...bodyLines].join("\n"),
+    };
+  });
 }
 
 /** Group and filter diff files by directory. By default changed files come first

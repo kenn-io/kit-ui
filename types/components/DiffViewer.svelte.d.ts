@@ -1,12 +1,12 @@
-import type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions } from "./diff-viewer.js";
-export type { DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions, };
+import type { DiffFallbackHunk, DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions } from "./diff-viewer.js";
+export type { DiffFallbackHunk, DiffFileChangeFilter, DiffFileCounts, DiffFileEntry, DiffFileGroup, DiffFileSlotContext, DiffFileViewerMode, DiffMainSlotContext, DiffNarrowBreakpoint, DiffViewerFile, DiffViewerHandle, GroupedDiffFiles, GroupDiffFilesOptions, };
 import { type Snippet } from "svelte";
 import type { DiffViewMode } from "../utils/diff.js";
 import type { MarkdownDiffBlockContext } from "./markdown-diff.js";
 interface Props {
     files: readonly DiffViewerFile[];
     /** Selected file path (bindable). Leave `undefined` to auto-select the first
-     * non-deleted file; pass `null` to show `customPane` or empty state. */
+     * non-deleted file; pass `null` to show `customPane` or `noSelectionLabel`. */
     selectedPath?: string | null | undefined;
     onSelectFile?: ((path: string) => void) | undefined;
     /** Unified / Split preference (bindable). Automatically falls back to
@@ -65,6 +65,9 @@ interface Props {
     /** Temporarily pause keyboard shortcuts without unregistering them. */
     shortcutsActive?: boolean | undefined;
     emptyLabel?: string | undefined;
+    /** Shown when `files` is non-empty, `selectedPath` is explicitly `null`, and
+     * no `customPane` is supplied. */
+    noSelectionLabel?: string | undefined;
     emptyDiffLabel?: string | undefined;
     binaryLabel?: string | undefined;
     markdownBeforeLabel?: string | undefined;

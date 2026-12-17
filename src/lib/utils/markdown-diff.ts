@@ -161,8 +161,8 @@ function diffSequence<T>(
   return ops;
 }
 
-function isWhitespaceTextNode(node: Node): boolean {
-  return node.nodeType === Node.TEXT_NODE && /^\s*$/.test(node.textContent ?? "");
+function isFormattingWhitespaceTextNode(node: Node): boolean {
+  return node.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(node.textContent ?? "");
 }
 
 function isWhitespacePreservingParent(parent: ParentNode): boolean {
@@ -179,35 +179,33 @@ function isBlockOrStructuralElement(node: Node): boolean {
   return isElement(node) && (isBlockElement(node) || isStructuralChildElement(node));
 }
 
+function nearestNonWhitespace(
+  children: readonly Node[],
+  index: number,
+  step: -1 | 1,
+): Node | undefined {
+  for (let i = index + step; i >= 0 && i < children.length; i += step) {
+    if (!isFormattingWhitespaceTextNode(children[i]!)) return children[i];
+  }
+  return undefined;
+}
+
 function isInterBlockWhitespace(
   parent: ParentNode,
   children: readonly Node[],
   node: Node,
 ): boolean {
-  if (!isWhitespaceTextNode(node)) return false;
+  if (!isFormattingWhitespaceTextNode(node)) return false;
   if (isWhitespacePreservingParent(parent)) return false;
   if (isStructuralContainer(parent)) return true;
   if (!isElement(parent) || isBlockElement(parent)) {
     const index = children.indexOf(node);
     if (index < 0) return false;
-    let prevNonWs: Node | undefined;
-    for (let i = index - 1; i >= 0; i--) {
-      if (!isWhitespaceTextNode(children[i]!)) {
-        prevNonWs = children[i];
-        break;
-      }
-    }
-    let nextNonWs: Node | undefined;
-    for (let i = index + 1; i < children.length; i++) {
-      if (!isWhitespaceTextNode(children[i]!)) {
-        nextNonWs = children[i];
-        break;
-      }
-    }
+    const prevNonWs = nearestNonWhitespace(children, index, -1);
+    const nextNonWs = nearestNonWhitespace(children, index, 1);
     if (
       (prevNonWs && isBlockOrStructuralElement(prevNonWs)) ||
-      (nextNonWs && isBlockOrStructuralElement(nextNonWs)) ||
-      (!prevNonWs && !nextNonWs)
+      (nextNonWs && isBlockOrStructuralElement(nextNonWs))
     ) {
       return true;
     }

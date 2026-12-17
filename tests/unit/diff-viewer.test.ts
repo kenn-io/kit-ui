@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
   defaultSelectedDiffPath,
+  diffFileFallbackHunks,
   diffFileHunkCount,
   diffFileStatusLetter,
   fileHasMarkdownPreview,
   formatDiffFileDisplayPath,
   groupDiffFiles,
-  isDiffPathViewed,
   normalizeDiffFileStatus,
   splitDiffFilePath,
   type DiffViewerFile,
@@ -154,7 +154,7 @@ describe("diff-viewer helpers", () => {
     ).toBe("a.md");
   });
 
-  test("counts hunks, detects markdown previews, and checks viewed sets or maps", () => {
+  test("counts hunks, builds fallback hunk blocks, and detects markdown previews", () => {
     expect(diffFileHunkCount(null)).toBe(0);
     expect(
       diffFileHunkCount({
@@ -169,15 +169,42 @@ describe("diff-viewer helpers", () => {
       }),
     ).toBe(1);
 
+    expect(diffFileFallbackHunks(null)).toEqual([]);
+    expect(
+      diffFileFallbackHunks({
+        path: "a.ts",
+        hunks: [
+          {
+            old_start: 4,
+            old_count: 2,
+            new_start: 4,
+            new_count: 2,
+            section: "fn alpha()",
+            lines: [
+              { type: "context", content: "keep" },
+              { type: "delete", content: "old" },
+              { type: "add", content: "new" },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        index: 0,
+        header: "@@ -4,2 +4,2 @@ fn alpha()",
+        text: "@@ -4,2 +4,2 @@ fn alpha()\n keep\n-old\n+new",
+      },
+    ]);
+    expect(
+      diffFileFallbackHunks({
+        path: "b.ts",
+        patch: "@@ -1,1 +1,1 @@\n-x\n+y\n@@ -5,1 +5,1 @@\n-m\n+n\n",
+      }).map((h) => h.header),
+    ).toEqual(["@@ -1,1 +1,1 @@", "@@ -5,1 +5,1 @@"]);
+
     expect(fileHasMarkdownPreview({ path: "a.ts" })).toBe(false);
     expect(
       fileHasMarkdownPreview({ path: "a.md", markdownSource: { before: "a", after: "b" } }),
     ).toBe(true);
-
-    expect(isDiffPathViewed(undefined, "a.ts")).toBe(false);
-    expect(isDiffPathViewed({ "a.ts": true, "b.ts": false }, "a.ts")).toBe(true);
-    expect(isDiffPathViewed({ "a.ts": true, "b.ts": false }, "b.ts")).toBe(false);
-    expect(isDiffPathViewed(new Set(["a.ts"]), "a.ts")).toBe(true);
-    expect(isDiffPathViewed(new Set(["a.ts"]), "b.ts")).toBe(false);
   });
 });

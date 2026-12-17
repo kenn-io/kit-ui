@@ -29,6 +29,7 @@ consuming apps.
 | `preview`           | `MarkdownRichPreview \| null`                                    | `null`                              | Precomputed result from `buildMarkdownRichPreview()`                  |
 | `options`           | `MarkdownRichPreviewOptions`                                     | `undefined`                         | Renderer, list-split lines, link/image rewriters, `allowedAttributes` |
 | `viewMode`          | `"unified" \| "split"`                                           | `"unified"`                         | Inline diff or aligned before/after panes                             |
+| `stackBreakpoint`   | `"compact" \| "medium"`                                          | `"medium"`                          | Breakpoint (`640px` or `760px`) where Split stacks vertically         |
 | `beforeLabel`       | `string`                                                         | `"Before"`                          | Split left-pane heading                                               |
 | `afterLabel`        | `string`                                                         | `"After"`                           | Split right-pane heading                                              |
 | `beforeAriaLabel`   | `string`                                                         | `"Before markdown preview"`         | Split left-pane accessible label                                      |

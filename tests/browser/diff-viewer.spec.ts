@@ -10,6 +10,10 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     const demo = page.getByTestId("diff-viewer-demo");
     const viewer = demo.locator(".kit-diff-viewer");
 
+    // Sidebar file tree is an accessible navigation landmark.
+    const treeNav = demo.getByRole("navigation", { name: "Changed files" });
+    await expect(treeNav).toBeVisible();
+
     // Toolbar shows custom metadata, viewed progress, and layout toggle; Wrap is hidden on Rendered view.
     await expect(demo.getByText("Ready")).toBeVisible();
     await expect(demo.locator("[data-kit-diff-progress]")).toHaveText("0 / 8 viewed");
@@ -46,7 +50,8 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(demo.getByRole("switch", { name: "Wrap" })).toBeVisible();
 
     // Selecting a multi-hunk code file shows PierreFileDiff, hunk stepper, and demand context expansion.
-    await demo.locator('[data-kit-diff-file="src/scheduler.ts"]').click();
+    const schedulerRow = demo.locator('[data-kit-diff-file="src/scheduler.ts"]');
+    await schedulerRow.click();
     await expect(demo.locator('[data-kit-diff-active-file="src/scheduler.ts"]')).toBeVisible();
     const container = demo.locator("diffs-container");
     await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
@@ -63,11 +68,12 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expandButton.click();
     await expect(container).toContainText("export interface Task");
 
-    // Marking a file Viewed updates both toolbar progress and the sidebar indicator.
+    // Marking a file Viewed updates toolbar progress, sidebar indicator, and accessible button name.
     await demo.getByRole("checkbox", { name: "Viewed" }).click();
     await expect(demo.locator("[data-kit-diff-progress]")).toHaveText("1 / 8 viewed");
+    await expect(schedulerRow.locator(".kit-diff-tree__viewed")).toBeVisible();
     await expect(
-      demo.locator('[data-kit-diff-file="src/scheduler.ts"] .kit-diff-tree__viewed'),
+      treeNav.getByRole("button", { name: /modified.*src\/scheduler\.ts.*Viewed/i }),
     ).toBeVisible();
 
     // Custom top sidebar item switches to the custom overview pane and back.
@@ -84,18 +90,30 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(demo.locator('[data-kit-diff-file="src/scheduler.ts"]')).toHaveCount(0);
 
     await demo.getByRole("radio", { name: "All (8)" }).click();
-    // Searching auto-expands matching collapsed groups.
+    // Searching auto-expands matches, lets headers toggle during search, and restores state on clear.
     const filterInput = demo.getByRole("searchbox", { name: "Filter files" });
+    await filterInput.fill("src/");
+    const srcGroup = demo.locator('[data-kit-diff-group="chg:src"]');
+    const srcToggle = srcGroup.locator(".kit-diff-tree__group-toggle");
+    await expect(srcToggle).toHaveAttribute("aria-expanded", "true");
+    await srcToggle.click();
+    await expect(srcToggle).toHaveAttribute("aria-expanded", "false");
+    await filterInput.fill("");
+    await expect(srcToggle).toHaveAttribute("aria-expanded", "true");
+
     await filterInput.fill("003-note");
     await expect(demo.locator('[data-kit-diff-file="changelog.d/003-note.md"]')).toBeVisible();
     await filterInput.fill("");
 
-    // Dark theme keeps viewer rendered cleanly.
+    // Dark theme changes the viewer surface background token.
+    await setTheme(page, { dark: false });
+    const lightBg = await viewer.evaluate((el) => getComputedStyle(el).backgroundColor);
     await setTheme(page, { dark: true });
-    await expect(viewer).toBeVisible();
+    const darkBg = await viewer.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(lightBg).not.toBe(darkBg);
   });
 
-  test("falls back to Unified layout automatically on narrow viewports and restores Split when widened", async ({
+  test("falls back to Unified layout on narrow viewports, keeps Split side-by-side at 641-760px, and closes overlay on Escape or custom pane", async ({
     page,
   }) => {
     const demo = page.getByTestId("diff-viewer-demo");
@@ -106,6 +124,11 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "split");
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
 
+    // At 720px (between 641px and 760px with default "compact" breakpoint), MarkdownDiff stays side-by-side Split.
+    await page.setViewportSize({ width: 720, height: 900 });
+    await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "split");
+    await expect(demo.locator(".kit-markdown-diff__split-header")).toBeVisible();
+
     // Narrow to <= 640px: Unified/Split toggle hides, layout automatically falls back to Unified,
     // and sidebar collapses into overlay mode.
     await page.setViewportSize({ width: 600, height: 900 });
@@ -114,9 +137,21 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(demo.locator(".kit-markdown-diff__surface--unified")).toBeVisible();
     await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
 
-    // Expanding the sidebar overlay at narrow width shows the file tree, and selecting a file closes it.
+    // Expanding the overlay and clicking Overview & PR closes the overlay on narrow viewports.
     await demo.getByRole("button", { name: "Expand file tree" }).click();
     await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeVisible();
+    await demo.getByRole("button", { name: "Overview & PR" }).click();
+    await expect(demo.getByTestId("diff-viewer-overview")).toBeVisible();
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+
+    // Reopening the overlay and pressing Escape closes it.
+    await demo.getByRole("button", { name: "Expand file tree" }).click();
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+
+    // Selecting a file from the overlay closes it and activates that file.
+    await demo.getByRole("button", { name: "Expand file tree" }).click();
     await demo.locator('[data-kit-diff-file="src/worker.ts"]').click();
     await expect(demo.locator('[data-kit-diff-active-file="src/worker.ts"]')).toBeVisible();
     await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
@@ -127,7 +162,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "split");
   });
 
-  test("supports keyboard shortcuts for file navigation, viewed toggle, and layout toggle", async ({
+  test("supports keyboard shortcuts, auto-expands collapsed groups on step, and pauses behind overlays", async ({
     page,
   }) => {
     const demo = page.getByTestId("diff-viewer-demo");
@@ -141,12 +176,119 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await page.keyboard.press("[");
     await expect(demo.locator('[data-kit-diff-active-file="docs/release-notes.md"]')).toBeVisible();
 
-    // `v` marks active file viewed.
+    // Stepping into the default-collapsed changelog.d group auto-expands and highlights the selected file.
+    await page.keyboard.press("]");
+    await page.keyboard.press("]");
+    await page.keyboard.press("]");
+    await expect(
+      demo.locator('[data-kit-diff-active-file="changelog.d/001-note.md"]'),
+    ).toBeVisible();
+    const deletedGroup = demo.locator('[data-kit-diff-group="del:changelog.d"]');
+    await expect(deletedGroup.locator(".kit-diff-tree__group-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await expect(demo.locator('[data-kit-diff-file="changelog.d/001-note.md"]')).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    // `v` marks active file viewed, `s` toggles split layout.
     await page.keyboard.press("v");
     await expect(demo.locator("[data-kit-diff-progress]")).toHaveText("1 / 8 viewed");
-
-    // `s` toggles split layout.
     await page.keyboard.press("s");
     await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "split");
+
+    // When an external modal overlay is open, DiffViewer shortcuts pause.
+    await page.evaluate(() => {
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      dialog.setAttribute("aria-modal", "true");
+      dialog.id = "test-foreign-modal";
+      const btn = document.createElement("button");
+      btn.textContent = "Modal action";
+      dialog.append(btn);
+      document.body.append(dialog);
+      btn.focus();
+    });
+
+    await page.keyboard.press("v");
+    await page.keyboard.press("s");
+    await page.keyboard.press("]");
+    await expect(demo.locator("[data-kit-diff-progress]")).toHaveText("1 / 8 viewed");
+    await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "split");
+    await expect(
+      demo.locator('[data-kit-diff-active-file="changelog.d/001-note.md"]'),
+    ).toBeVisible();
+
+    await page.evaluate(() => {
+      document.getElementById("test-foreign-modal")?.remove();
+    });
+  });
+
+  test("root DiffViewer renders structured hunks, steps fallback hunks, and falls back on stale selectedPath", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: DiffViewer } = await import("/src/lib/components/DiffViewer.svelte");
+      document.body.replaceChildren();
+      const host = document.createElement("div");
+      host.style.height = "500px";
+      host.style.display = "flex";
+      document.body.append(host);
+      mount(DiffViewer, {
+        target: host,
+        props: {
+          selectedPath: "deleted-missing-file.ts",
+          files: [
+            {
+              path: "src/hunks-only.ts",
+              status: "modified",
+              hunks: [
+                {
+                  old_start: 1,
+                  old_count: 1,
+                  new_start: 1,
+                  new_count: 1,
+                  lines: [
+                    { type: "delete", content: "const a = 1;" },
+                    { type: "add", content: "const a = 2;" },
+                  ],
+                },
+                {
+                  old_start: 20,
+                  old_count: 1,
+                  new_start: 20,
+                  new_count: 1,
+                  lines: [
+                    { type: "delete", content: "const b = 1;" },
+                    { type: "add", content: "const b = 2;" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    // Stale selectedPath falls back to the first valid file instead of showing "No changed files".
+    await expect(page.locator('[data-kit-diff-active-file="src/hunks-only.ts"]')).toBeVisible();
+    // Structured hunks render without needing a patch string or PierreFileDiff.
+    await expect(page.locator('[data-kit-diff-fallback-hunk="0"]')).toContainText("+const a = 2;");
+    await expect(page.locator('[data-kit-diff-fallback-hunk="1"]')).toContainText("+const b = 2;");
+
+    // Stepping hunks highlights the active fallback hunk block.
+    await page.getByRole("button", { name: "Next hunk in src/hunks-only.ts" }).click();
+    await expect(page.locator('[data-kit-diff-fallback-hunk="0"]')).toHaveAttribute(
+      "data-kit-diff-active-hunk",
+      "true",
+    );
+    await page.getByRole("button", { name: "Next hunk in src/hunks-only.ts" }).click();
+    await expect(page.locator('[data-kit-diff-fallback-hunk="1"]')).toHaveAttribute(
+      "data-kit-diff-active-hunk",
+      "true",
+    );
   });
 });
