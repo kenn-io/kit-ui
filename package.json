@@ -41,8 +41,8 @@
       "default": "./checks/rules.mjs"
     },
     "./playwright": {
-      "types": "./types/playwright/capture.d.mts",
-      "default": "./src/lib/playwright/capture.mjs"
+      "types": "./types/playwright/capture.d.ts",
+      "default": "./types/playwright/capture.mjs"
     },
     "./utils/browser-telemetry": {
       "types": "./types/utils/browser-telemetry.d.ts",

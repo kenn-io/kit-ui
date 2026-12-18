@@ -8,7 +8,7 @@ import {
   settleForCapture,
   snapLocator,
   snapPage,
-} from "../../src/lib/playwright/capture.mjs";
+} from "../../src/lib/playwright/capture.js";
 
 function fakeRequest(url: string, resourceType = "fetch", accept = "application/json"): Request {
   const request = {
