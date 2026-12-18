@@ -15,7 +15,8 @@
 
   type Row = { id: number; status: string };
   interface Props {
-    kind: "list" | "table";
+    /** A table scrolls itself, or with "page" the box around it scrolls. */
+    kind: "list" | "table" | "page";
     filter: string;
     fail: boolean;
   }
@@ -66,7 +67,7 @@
     const controller = new AbortController();
     void tick().then(async () => {
       if (controller.signal.aborted) return;
-      const node = kind === "table" ? container.querySelector("table")! : container;
+      const node = kind === "list" ? container : container.querySelector("table")!;
       const position = savedListPosition(`demo-${kind}`);
       detach = keepListPosition(`demo-${kind}`, () => rows.length)(node);
       try {
@@ -74,7 +75,7 @@
           await placeList(node, position, (key, offset) => {
             const index = rows.findIndex((row) => String(row.id) === key);
             if (index < 0) return false;
-            if (kind === "table") table?.scrollToIndex(index, offset);
+            if (kind !== "list") table?.scrollToIndex(index, offset);
             return true;
           });
         }
@@ -110,14 +111,14 @@
     </ul>
   </div>
 {:else}
-  <div class="table-box" data-testid="table-box" {@attach restore}>
+  <div class="{kind}-box" data-testid="{kind}-box" {@attach restore}>
     <VirtualTable
       bind:this={table}
       {items}
-      scroll="self"
+      scroll={kind === "page" ? "page" : "self"}
       unsorted
       rowKey={(item: Row | EndRow) => (isEndRow(item) ? "end" : item.id)}
-      aria-label="Rows"
+      aria-label={kind === "page" ? "Rows on the page" : "Rows"}
     >
       {#snippet header()}<TableHeaderCell label="Row" fill /><TableHeaderCell
           label="Status"
@@ -159,8 +160,14 @@
     padding-inline: 10px;
   }
   .list-box a,
-  .table-box a {
+  .table-box a,
+  .page-box a {
     color: var(--accent-blue);
+  }
+  .page-box {
+    height: 360px;
+    overflow: auto;
+    width: 100%;
   }
   .table-box {
     width: 100%;
