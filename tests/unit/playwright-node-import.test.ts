@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import * as capture from "../../src/lib/playwright/capture.mjs";
+import * as capture from "../../src/lib/playwright/capture.ts";
 
 // Playwright leaves files under node_modules to Node, and Node refuses to
 // strip TypeScript there. Bun strips it anyway, so this runs plain `node`

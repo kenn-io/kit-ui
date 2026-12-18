@@ -85,8 +85,9 @@ bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
 - `tests/browser/` — Playwright specs driving the demo gallery
   (docs/testing.md); specs depend on demo hooks, so a demo change may need
   its spec updated in the same commit
-- `types/` — generated declarations (`bun run generate:types`); never edit
-  by hand
+- `types/` — generated declarations, plus `playwright/capture.mjs` compiled
+  from `src/lib/playwright/capture.ts` because Node won't strip TypeScript
+  under `node_modules` (`bun run generate:types`); never edit by hand
 - `docs/` — per-component reference (`docs/components/*.md`), `theming.md`,
   `utilities.md`
 - `skills/` — Svelte 5 skills replicated from Forge, symlinked into
