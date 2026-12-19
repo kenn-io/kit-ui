@@ -63,6 +63,7 @@
   import fx from "../assets/harness-icons/fx.svg?raw";
   import openInterpreter from "../assets/harness-icons/open-interpreter.svg?raw";
   import musePersonal from "../assets/harness-icons/muse-personal.svg?raw";
+  import t3code from "../assets/harness-icons/t3code.svg?raw";
   import { harnessIconInfo, type HarnessIconId } from "./harness-icon.js";
 
   interface Props {
@@ -151,6 +152,7 @@
     fx,
     "open-interpreter": openInterpreter,
     "muse-personal": musePersonal,
+    t3code,
   };
 
   const info = $derived(harnessIconInfo(harness));
