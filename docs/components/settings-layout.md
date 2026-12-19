@@ -108,6 +108,13 @@ in reading order); a category's summary is part of its button's accessible name.
 
 `SettingsCategory` is exported from the package root.
 
+## Theming
+
+| Custom property                  | Default | Notes                                                  |
+| -------------------------------- | ------- | ------------------------------------------------------ |
+| `--kit-settings-sidebar-width`   | `200px` | Left category sidebar width above the 760px breakpoint |
+| `--kit-settings-panel-max-width` | `760px` | Max width of the centered settings content panel       |
+
 # SettingsSection
 
 One bordered settings card: title header, optional muted description, and a

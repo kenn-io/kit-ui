@@ -33,11 +33,21 @@ without changing its authored case.
 
 ## FormField
 
-`FormField` accepts the shared `FieldState`, a text-like input type, standard
-input metadata, native `required`, and `oninput` and `onblur` callbacks. `error`
-controls the visible message and accessibility links; `disabled` and `required`
-reach the native input. It composes the shared 36px-minimum `TextInput` form
-size rather than implementing a second input primitive.
+`FormField` accepts either a shared `FieldState` object (defaulting to the `lg`
+36px auth form input size) or plain scalar props (`label`, optional `id`,
+bindable `value`, `error`, `disabled`, defaulting to the dense `md` input size
+with an auto-generated `id`). Optional `hint` text (for format, limit, or
+consequence facts) and `error` messages wire into `aria-describedby`
+automatically. Pass `size` (`"sm" | "md" | "lg"`) to override either default.
+
+```svelte
+<FormField
+  label="Branch"
+  bind:value={branch}
+  hint="Lowercase letters, digits, and slashes."
+  error={branchError}
+/>
+```
 
 An `action` snippet puts a control that acts on the whole field, such as "Add
 argument", at the end of the label's line. A `children` snippet replaces the
