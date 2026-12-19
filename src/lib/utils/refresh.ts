@@ -14,15 +14,18 @@ export interface RefreshScheduler {
  * Timer that invokes `refresh` on a fixed cadence. The owner decides when to
  * arm it (`scheduleNext`) so the first auto-refresh doesn't race the page's
  * initial load; a manual `refreshNow` fires immediately and resets the timer.
+ * Pass `null` for `intervalMs` to disable automatic ticks while keeping
+ * `refreshNow` working for manual refreshes.
  */
 export function createRefreshScheduler(
   refresh: (reason: RefreshReason) => void,
-  intervalMs: number = DEFAULT_REFRESH_INTERVAL_MS,
+  intervalMs: number | null = DEFAULT_REFRESH_INTERVAL_MS,
 ): RefreshScheduler {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function scheduleNext(): void {
     stop();
+    if (intervalMs === null) return;
     timer = setTimeout(() => {
       refresh("auto");
       scheduleNext();
