@@ -109,10 +109,11 @@ on the consumer side.
 | `fx`               | fx               | fx                                     |
 | `open-interpreter` | Open Interpreter | Open Interpreter                       |
 | `muse-personal`    | Muse Personal    | Muse Personal                          |
+| `t3code`           | T3 Code          | T3 Code                                |
 
 ## Provenance
 
 Most marks came from the AgentsView landing page sprite. Factory Droid, fx,
-Open Interpreter, and Muse Personal use artwork from the respective official
-product sites or repositories. Each logo remains a trademark of its owner and
-is used to identify the harness a session ran in.
+Open Interpreter, Muse Personal, and [T3 Code](https://github.com/pingdotgg/t3code/blob/main/apps/docs/public/logo.svg)
+use artwork from the respective official product sites or repositories.
+Each logo remains a trademark of its owner and is used to identify the harness a session ran in.

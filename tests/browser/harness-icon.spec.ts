@@ -7,13 +7,13 @@ test("every registered harness renders a glyph", async ({ page }) => {
   await gotoPage(page, "harness-icon");
   const gallery = page.locator(GALLERY);
 
-  await expect(gallery.locator(".kit-harness-icon")).toHaveCount(64);
-  await expect(gallery.locator(".kit-harness-icon > svg")).toHaveCount(64);
+  await expect(gallery.locator(".kit-harness-icon")).toHaveCount(65);
+  await expect(gallery.locator(".kit-harness-icon > svg")).toHaveCount(65);
 
   await expect(gallery.getByRole("img", { name: "Claude" })).toBeVisible();
   await expect(gallery.getByRole("img", { name: "OpenAI" })).toBeVisible();
   await expect(gallery.getByRole("img", { name: "Forge" })).toBeVisible();
-  for (const name of ["Factory", "fx", "Open Interpreter", "Muse Personal"]) {
+  for (const name of ["Factory", "fx", "Open Interpreter", "Muse Personal", "T3 Code"]) {
     const icon = gallery.getByRole("img", { name, exact: true });
     await expect(icon.locator("svg")).toHaveAttribute("viewBox", "0 0 24 24");
   }

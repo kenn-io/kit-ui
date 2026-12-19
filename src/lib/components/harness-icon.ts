@@ -66,7 +66,8 @@ export type HarnessIconId =
   | "factory"
   | "fx"
   | "open-interpreter"
-  | "muse-personal";
+  | "muse-personal"
+  | "t3code";
 
 export interface HarnessIconInfo {
   id: HarnessIconId;
@@ -142,6 +143,7 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "fx", label: "fx", agents: ["fx"] },
   { id: "open-interpreter", label: "Open Interpreter", agents: ["Open Interpreter"] },
   { id: "muse-personal", label: "Muse Personal", agents: ["Muse Personal"] },
+  { id: "t3code", label: "T3 Code", agents: ["T3 Code"] },
 ];
 
 const BY_ID: ReadonlyMap<HarnessIconId, HarnessIconInfo> = new Map(
