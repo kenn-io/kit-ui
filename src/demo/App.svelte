@@ -37,6 +37,7 @@
   import CopyValueDemo from "./pages/CopyValueDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
   import DetailDrawerDemo from "./pages/DetailDrawerDemo.svelte";
+  import DiffViewerDemo from "./pages/DiffViewerDemo.svelte";
   import DraftsDemo from "./pages/DraftsDemo.svelte";
   import DisclosureDemo from "./pages/DisclosureDemo.svelte";
   import EmptyStateDemo from "./pages/EmptyStateDemo.svelte";
@@ -147,6 +148,7 @@
     { id: "copy-value", label: "CopyValue", component: CopyValueDemo },
     { id: "copy-button", label: "CopyButton", component: CopyButtonDemo },
     { id: "detail-drawer", label: "DetailDrawer", component: DetailDrawerDemo },
+    { id: "diff-viewer", label: "DiffViewer", component: DiffViewerDemo },
     { id: "disclosure", label: "Disclosure", component: DisclosureDemo },
     { id: "drafts", label: "Drafts", component: DraftsDemo },
     { id: "empty-state", label: "EmptyState", component: EmptyStateDemo },

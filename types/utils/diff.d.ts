@@ -39,3 +39,6 @@ export interface NormalizedDiffFile {
 /** Parse standard unified-diff `@@ ... @@` hunks from a single-file patch.
  * Returns an empty array for empty, binary, or header-only patches. */
 export declare function parseUnifiedDiffHunks(patch: string): DiffHunk[];
+/** Return structured hunks for a file, falling back to parsing `patch` when
+ * structured hunks are absent or omit line bodies. */
+export declare function effectiveDiffHunks(file: DiffFileInput | null | undefined): readonly DiffHunk[];

@@ -59,6 +59,9 @@ export interface ShortcutOptions {
      * fires once, and its repeats are claimed (default prevented) without
      * running the handler. */
     repeat?: boolean;
+    /** Optional predicate checked before claiming a keydown. When it returns
+     * `false`, the shortcut does not fire or call `preventDefault()`. */
+    enabled?: (() => boolean) | undefined;
 }
 export interface RegisteredShortcut {
     combo: string;

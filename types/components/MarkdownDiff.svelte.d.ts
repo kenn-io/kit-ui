@@ -13,6 +13,8 @@ interface Props {
     options?: MarkdownRichPreviewOptions | undefined;
     /** Unified inline diff or side-by-side split panes. */
     viewMode?: MarkdownDiffViewMode | undefined;
+    /** Viewport breakpoint at which Split mode stacks vertically (`"medium"` = 760px, `"compact"` = 640px). */
+    stackBreakpoint?: "compact" | "medium" | undefined;
     beforeLabel?: string | undefined;
     afterLabel?: string | undefined;
     beforeAriaLabel?: string | undefined;

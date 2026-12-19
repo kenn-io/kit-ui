@@ -6,7 +6,7 @@
  * `components/diff/file-language.ts`.
  */
 import type { FileContents, FileDiffMetadata, SupportedLanguages, ThemeTypes } from "@pierre/diffs";
-import { type DiffFileInput, type DiffHunk, type NormalizedDiffFile } from "./diff.js";
+import { effectiveDiffHunks, type DiffFileInput, type NormalizedDiffFile } from "./diff.js";
 export interface ParsePierreFileDiffOptions {
     enableDemandContextExpansion?: boolean | undefined;
     /** Override automation plain-text mode (defaults to `syntaxHighlightingDisabledForAutomation()`). */
@@ -36,9 +36,7 @@ export declare function pierreDiffDebugEnabled(): boolean;
  * (`diff --git ...` / `--- ...` / `+++ ...`) by synthesizing one from hunks or
  * hunk-only patch text when missing. */
 export declare function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile;
-/** Return the structured hunks for a file, falling back to parsing `patch` when
- * structured hunks were not supplied. */
-export declare function effectiveDiffHunks(file: DiffFileInput): readonly DiffHunk[];
+export { effectiveDiffHunks };
 /** Whether the diff omits unchanged lines before or between hunks. */
 export declare function hasCollapsedContext(file: DiffFileInput): boolean;
 /** Detect whether any collapsed gap between hunks follows an unclosed template

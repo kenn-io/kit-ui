@@ -161,6 +161,48 @@ function diffSequence<T>(
   return ops;
 }
 
+function isFormattingWhitespaceTextNode(node: Node): boolean {
+  return node.nodeType === Node.TEXT_NODE && /^[\t\n\f\r ]*$/.test(node.textContent ?? "");
+}
+
+function nearestNonWhitespace(
+  children: readonly Node[],
+  index: number,
+  step: -1 | 1,
+): Node | undefined {
+  for (let i = index + step; i >= 0 && i < children.length; i += step) {
+    if (!isFormattingWhitespaceTextNode(children[i]!)) return children[i];
+  }
+  return undefined;
+}
+
+function isInterBlockWhitespace(
+  parent: ParentNode,
+  children: readonly Node[],
+  node: Node,
+): boolean {
+  if (!isFormattingWhitespaceTextNode(node)) return false;
+  if (isElement(parent)) {
+    if (parent.matches("pre, code, textarea, script, style") || parent.closest("pre") !== null) {
+      return false;
+    }
+    if (/^(UL|OL|DL|TABLE|THEAD|TBODY|TFOOT|TR)$/.test(parent.tagName)) return true;
+    if (!isBlockElement(parent)) return false;
+  }
+  const index = children.indexOf(node);
+  if (index < 0) return false;
+  const prevNonWs = nearestNonWhitespace(children, index, -1);
+  const nextNonWs = nearestNonWhitespace(children, index, 1);
+  return (
+    (prevNonWs !== undefined &&
+      isElement(prevNonWs) &&
+      (isBlockElement(prevNonWs) || isStructuralChildElement(prevNonWs))) ||
+    (nextNonWs !== undefined &&
+      isElement(nextNonWs) &&
+      (isBlockElement(nextNonWs) || isStructuralChildElement(nextNonWs)))
+  );
+}
+
 function diffChildNodes(
   doc: Document,
   oldParent: ParentNode,
@@ -177,8 +219,13 @@ function diffChildNodes(
     } else if (op.kind === "replace") {
       output.push(...diffNode(doc, op.oldItem, op.newItem, generatedChanges));
     } else if (op.kind === "delete") {
+      if (isInterBlockWhitespace(oldParent, oldChildren, op.oldItem)) continue;
       output.push(wrapChangedNode(doc, "del", op.oldItem, generatedChanges));
     } else {
+      if (isInterBlockWhitespace(newParent, newChildren, op.newItem)) {
+        output.push(op.newItem.cloneNode(true));
+        continue;
+      }
       output.push(wrapChangedNode(doc, "ins", op.newItem, generatedChanges));
     }
   }

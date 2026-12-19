@@ -66,7 +66,7 @@ Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
 
 ## Subpath exports
 
-- `@kenn-io/kit-ui/pierre-diff` — `PierreFileDiff`, types, parsing, DOM helpers, and worker pool.
+- `@kenn-io/kit-ui/pierre-diff` — `PierreDiffViewer`, `PierreFileDiff`, types, parsing, DOM helpers, and worker pool.
 - `@kenn-io/kit-ui/utils/pierre-diff` — `parsePierreFileDiff`, `parsePierreFileDiffWithContents`, `diffFileWithPatch`, `fileLanguage`, `hasCollapsedContext`, `sparseContextMayDistortSyntax`, `patchPath`, `pierreFileContents`, `appThemeType`.
 - `@kenn-io/kit-ui/utils/pierre-dom` — `renderedCodeColumns`, `renderedCodeSide`.
 - `@kenn-io/kit-ui/utils/pierre-worker-pool` — `createPierreDiffWorkerPool`, `getSharedPierreDiffWorkerPool`, `disposeSharedPierreDiffWorkerPool`, `ensurePierreDefaultExtensions`, `syntaxHighlightingDisabledForAutomation`, `diffTokenizeMaxLineLength`.
