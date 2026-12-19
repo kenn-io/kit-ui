@@ -1,36 +1,13 @@
 <script module lang="ts">
-  import type {
-    DiffFileChangeFilter,
-    DiffFileCounts,
-    DiffFileEntry,
-    DiffFileGroup,
-    DiffFileSlotContext,
-    DiffFileViewerMode,
-    DiffMainSlotContext,
-    DiffNarrowBreakpoint,
-    DiffViewerFile,
-    DiffViewerHandle,
-    GroupedDiffFiles,
-    GroupDiffFilesOptions,
-  } from "./diff-viewer.js";
-
-  export type {
-    DiffFileChangeFilter,
-    DiffFileCounts,
-    DiffFileEntry,
-    DiffFileGroup,
-    DiffFileSlotContext,
-    DiffFileViewerMode,
-    DiffMainSlotContext,
-    DiffNarrowBreakpoint,
-    DiffViewerFile,
-    DiffViewerHandle,
-    GroupedDiffFiles,
-    GroupDiffFilesOptions,
-  };
+  export type * from "./diff-viewer.js";
 </script>
 
 <script lang="ts">
+  import ArrowDownIcon from "@lucide/svelte/icons/arrow-down";
+  import ArrowUpIcon from "@lucide/svelte/icons/arrow-up";
+  import CheckIcon from "@lucide/svelte/icons/check";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { tick, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { MEDIA } from "../breakpoints.js";
@@ -40,139 +17,101 @@
     type MarkdownRichPreview,
   } from "../utils/markdown-rich-preview.js";
   import { escapeLayer } from "../utils/overlay.js";
+  import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { appShortcuts, createShortcutManager, ROOT_SCOPE } from "../utils/shortcuts.js";
+  import Button from "./Button.svelte";
+  import Checkbox from "./Checkbox.svelte";
+  import Chip from "./Chip.svelte";
   import CollapsibleSidebar from "./CollapsibleSidebar.svelte";
-  import DiffFileHeader from "./DiffFileHeader.svelte";
-  import DiffFileTree from "./DiffFileTree.svelte";
-  import DiffToolbar from "./DiffToolbar.svelte";
+  import CopyButton from "./CopyButton.svelte";
+  import DiffStats from "./DiffStats.svelte";
+  import IconButton from "./IconButton.svelte";
   import MarkdownDiff from "./MarkdownDiff.svelte";
+  import SearchInput from "./SearchInput.svelte";
+  import SegmentedControl from "./SegmentedControl.svelte";
+  import SidebarToggle from "./SidebarToggle.svelte";
+  import Toggle from "./Toggle.svelte";
   import type { MarkdownDiffHandle } from "./markdown-diff.js";
   import {
-    DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
     defaultSelectedDiffPath,
     diffFileHunkCount,
-    fileHasMarkdownPreview,
+    formatDiffFileDisplayPath,
     groupDiffFiles,
     normalizeDiffFileStatus,
+    type DiffFileChangeFilter,
+    type DiffFileSlotContext,
+    type DiffFileViewerMode,
+    type DiffMainSlotContext,
+    type DiffNarrowBreakpoint,
+    type DiffViewerFile,
   } from "./diff-viewer.js";
 
   interface Props {
     files: readonly DiffViewerFile[];
-    /** Selected file path (bindable). Leave `undefined` to auto-select the first
-     * non-deleted file; pass `null` to show `customPane` or `noSelectionLabel`. */
     selectedPath?: string | null | undefined;
     onSelectFile?: ((path: string) => void) | undefined;
-    /** Unified / Split preference (bindable). Automatically falls back to
-     * `"unified"` at or below `narrowLayoutBreakpoint`. */
     viewMode?: DiffViewMode | undefined;
-    onViewModeChange?: ((mode: DiffViewMode) => void) | undefined;
-    /** Word-wrap preference for source diffs (bindable). */
     wordWrap?: boolean | undefined;
-    onWordWrapChange?: ((wrap: boolean) => void) | undefined;
-    /** Map of `file.path -> viewed` flags (bindable). */
     viewedPaths?: Record<string, boolean> | undefined;
-    onToggleViewed?: ((path: string, viewed: boolean) => void) | undefined;
-    /** Per-file `"rendered" | "diff"` override map (bindable). */
     fileViews?: Record<string, DiffFileViewerMode> | undefined;
-    onFileViewChange?: ((path: string, view: DiffFileViewerMode) => void) | undefined;
-    /** Sidebar file-tree search query (bindable). */
     query?: string | undefined;
-    /** Sidebar change-type filter (bindable). */
     filter?: DiffFileChangeFilter | undefined;
-    /** Sidebar collapsed state (bindable). Auto-collapses below 900px. */
     sidebarCollapsed?: boolean | undefined;
     sidebarWidth?: number | undefined;
-    minSidebarWidth?: number | undefined;
-    maxSidebarWidth?: number | undefined;
     onSidebarResize?: ((width: number) => void) | undefined;
     hideSidebar?: boolean | undefined;
     showSearch?: boolean | "auto" | undefined;
     showChangeFilter?: boolean | "auto" | undefined;
-    separateDeleted?: boolean | undefined;
     autoCollapseDeletedThreshold?: number | false | undefined;
-    rootLabel?: string | undefined;
-    searchPlaceholder?: string | undefined;
-    sidebarAriaLabel?: string | undefined;
-    /** Show viewed progress in the toolbar and Viewed checkbox in file headers. */
     showViewedControls?: boolean | undefined;
-    /** Show Unified / Split segmented control in the toolbar. */
     showLayoutToggle?: boolean | undefined;
-    /** Show Word Wrap toggle (`"diff-only"` shows it only for source diffs). */
     showWordWrap?: boolean | "diff-only" | undefined;
-    /** Viewport breakpoint at which Unified/Split hides and falls back to Unified. */
     narrowLayoutBreakpoint?: DiffNarrowBreakpoint | undefined;
-    /** Render `customPane` instead of the active file view (e.g. Overview & PR). */
     showCustomPane?: boolean | undefined;
-    /** Number of custom changes rendered above `MarkdownDiff` (e.g. frontmatter
-     * edits) that participate in Previous/Next change stepping. */
     leadingChangeCount?: number | ((file: DiffViewerFile) => number) | undefined;
-    /** Called when stepping selects a leading change (`0 <= index < leadingChangeCount`). */
     onStepLeadingChange?: ((file: DiffViewerFile, index: number) => void) | undefined;
-    /** Called when stepping selects a hunk in source diff view. */
     onStepHunk?: ((file: DiffViewerFile, hunkIndex: number) => void) | undefined;
-    /** Called when the rendered Markdown container mounts or updates; return a
-     * cleanup function to run on teardown (e.g. Mermaid or draft-link hooks). */
     onRenderedRoot?: ((root: HTMLElement, file: DiffViewerFile) => void | (() => void)) | undefined;
-    /** Enable built-in diff keyboard shortcuts (`/`, `[`, `]`, `v`, `d`, `s`, `w`, `n`, `p`). */
     enableShortcuts?: boolean | undefined;
-    /** Temporarily pause keyboard shortcuts without unregistering them. */
-    shortcutsActive?: boolean | undefined;
-    emptyLabel?: string | undefined;
-    /** Shown when `files` is non-empty, `selectedPath` is explicitly `null`, and
-     * no `customPane` is supplied. */
-    noSelectionLabel?: string | undefined;
     emptyDiffLabel?: string | undefined;
-    binaryLabel?: string | undefined;
-    markdownBeforeLabel?: string | undefined;
-    markdownAfterLabel?: string | undefined;
-    /** Toolbar left metadata snippet. */
     toolbarMeta?: Snippet | undefined;
-    /** Toolbar trailing actions snippet. */
     toolbarActions?: Snippet | undefined;
-    /** Custom items above search in the sidebar (e.g. Overview & PR button). */
     sidebarTop?: Snippet | undefined;
-    /** Custom main pane shown when `showCustomPane` is true or no file is selected. */
     customPane?: Snippet | undefined;
-    /** Complete main-pane override (e.g. Forge's virtualized stacked scroll view). */
     main?: Snippet<[DiffMainSlotContext]> | undefined;
-    /** Extra controls in the active file header (e.g. Changes / Full page toggle). */
     fileHeaderControls?: Snippet<[DiffFileSlotContext]> | undefined;
-    /** Content above the active file's diff (e.g. frontmatter diff strip or file-level threads). */
     beforeFileContent?: Snippet<[DiffFileSlotContext]> | undefined;
-    /** Content below the active file's diff (e.g. detached review threads). */
     afterFileContent?: Snippet<[DiffFileSlotContext]> | undefined;
-    /** Source diff surface renderer when the active file is in `"diff"` view. */
     sourceDiff?: Snippet<[DiffFileSlotContext]> | undefined;
     class?: string | undefined;
   }
+
+  const LAYOUT_OPTIONS = [
+    { value: "unified", label: "Unified" },
+    { value: "split", label: "Split" },
+  ];
+  const FILE_VIEW_OPTIONS = [
+    { value: "rendered", label: "Rendered" },
+    { value: "diff", label: "Diff" },
+  ];
 
   let {
     files,
     selectedPath = $bindable<string | null | undefined>(undefined),
     onSelectFile = undefined,
     viewMode = $bindable<DiffViewMode>("unified"),
-    onViewModeChange = undefined,
     wordWrap = $bindable(false),
-    onWordWrapChange = undefined,
     viewedPaths = $bindable<Record<string, boolean>>({}),
-    onToggleViewed = undefined,
     fileViews = $bindable<Record<string, DiffFileViewerMode>>({}),
-    onFileViewChange = undefined,
     query = $bindable(""),
     filter = $bindable<DiffFileChangeFilter>("all"),
     sidebarCollapsed = $bindable(false),
     sidebarWidth = 276,
-    minSidebarWidth = 200,
-    maxSidebarWidth = 460,
     onSidebarResize = undefined,
     hideSidebar = undefined,
     showSearch = "auto",
     showChangeFilter = "auto",
-    separateDeleted = true,
-    autoCollapseDeletedThreshold = DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
-    rootLabel = "Repository root",
-    searchPlaceholder = "Filter files",
-    sidebarAriaLabel = "Changed files",
+    autoCollapseDeletedThreshold = 5,
     showViewedControls = true,
     showLayoutToggle = true,
     showWordWrap = "diff-only",
@@ -183,13 +122,7 @@
     onStepHunk = undefined,
     onRenderedRoot = undefined,
     enableShortcuts = true,
-    shortcutsActive = true,
-    emptyLabel = "No changed files",
-    noSelectionLabel = "Select a file",
     emptyDiffLabel = "No textual diff",
-    binaryLabel = "Binary file changed",
-    markdownBeforeLabel = "Before",
-    markdownAfterLabel = "After",
     toolbarMeta = undefined,
     toolbarActions = undefined,
     sidebarTop = undefined,
@@ -205,7 +138,6 @@
   const compactQuery = new MediaQuery(MEDIA.compact);
   const mediumQuery = new MediaQuery(MEDIA.medium);
   const wideQuery = new MediaQuery(MEDIA.wide);
-
   const narrowLayout = $derived(
     narrowLayoutBreakpoint === "medium" ? mediumQuery.current : compactQuery.current,
   );
@@ -215,40 +147,78 @@
   let rootEl = $state<HTMLDivElement>();
   let searchInputEl = $state<HTMLInputElement>();
   let markdownDiffRef = $state<MarkdownDiffHandle>();
-  let activeChangeIndex = $state<number | null>(null);
-  let activeHunkIndex = $state(-1);
+  let activeStepIndex = $state<number | null>(null);
+  let collapsedGroups = $state<Record<string, boolean>>({});
+  let searchCollapsedGroups = $state<Record<string, boolean>>({});
+  let lastSearchQuery = "";
+  let lastScrolledPath: string | null = null;
 
-  const grouped = $derived.by(() =>
-    groupDiffFiles(files, {
-      query,
-      filter,
-      separateDeleted,
-      autoCollapseDeletedThreshold,
-      rootLabel,
-    }),
-  );
+  $effect(() => {
+    const trimmed = query.trim();
+    if (trimmed !== lastSearchQuery) {
+      lastSearchQuery = trimmed;
+      searchCollapsedGroups = {};
+    }
+  });
 
+  const grouped = $derived(groupDiffFiles(files, { query, filter, autoCollapseDeletedThreshold }));
   const navFiles = $derived(grouped.orderedFiles);
   const resolvedHideSidebar = $derived(hideSidebar ?? (files.length === 0 && !sidebarTop));
   const searchVisible = $derived(
     !resolvedHideSidebar && (showSearch === "auto" ? files.length > 1 : Boolean(showSearch)),
   );
+  const changeFilterVisible = $derived(
+    showChangeFilter === "auto"
+      ? grouped.counts.changed > 0 && grouped.counts.deleted > 0
+      : Boolean(showChangeFilter),
+  );
+  const filterOptions = $derived([
+    { value: "all", label: `All (${grouped.counts.total})` },
+    { value: "changed", label: `Changed (${grouped.counts.changed})` },
+    { value: "deleted", label: `Deleted (${grouped.counts.deleted})` },
+  ]);
   const viewedCount = $derived(files.filter((file) => viewedPaths[file.path]).length);
 
+  function isGroupCollapsed(
+    groupKey: string,
+    collapsedByDefault: boolean,
+    containsSelected: boolean,
+  ): boolean {
+    if (query.trim()) return searchCollapsedGroups[groupKey] ?? false;
+    return collapsedGroups[groupKey] ?? (collapsedByDefault && !containsSelected);
+  }
+
+  function toggleGroup(groupKey: string, nextCollapsed: boolean): void {
+    if (query.trim())
+      searchCollapsedGroups = { ...searchCollapsedGroups, [groupKey]: nextCollapsed };
+    else collapsedGroups = { ...collapsedGroups, [groupKey]: nextCollapsed };
+  }
+
+  function revealSelectedRow(path: string, isSelected: boolean) {
+    return (node: HTMLButtonElement) => {
+      if (!isSelected || lastScrolledPath === path) return;
+      lastScrolledPath = path;
+      const container = node.closest<HTMLElement>(".kit-diff-tree__groups");
+      if (container) {
+        const row = node.getBoundingClientRect();
+        const box = container.getBoundingClientRect();
+        if (row.top < box.top) container.scrollTop -= box.top - row.top;
+        else if (row.bottom > box.bottom) container.scrollTop += row.bottom - box.bottom;
+      }
+      return () => {
+        if (lastScrolledPath === path) lastScrolledPath = null;
+      };
+    };
+  }
+
   let wasNarrowSidebar = false;
+  let wasCustomPane = false;
   $effect(() => {
     const isNarrow = wideQuery.current;
-    if (isNarrow && !wasNarrowSidebar) {
+    if ((isNarrow && !wasNarrowSidebar) || (showCustomPane && !wasCustomPane && isNarrow)) {
       sidebarCollapsed = true;
     }
     wasNarrowSidebar = isNarrow;
-  });
-
-  let wasCustomPane = false;
-  $effect(() => {
-    if (showCustomPane && !wasCustomPane && narrowSidebar) {
-      sidebarCollapsed = true;
-    }
     wasCustomPane = showCustomPane;
   });
 
@@ -259,8 +229,6 @@
     }, rootEl);
   });
 
-  // Display-level fallback: a stale string selectedPath (missing after refresh)
-  // displays the default file, while explicit `null` means no file selected.
   const resolvedSelectedPath = $derived.by<string | null>(() => {
     if (selectedPath === null) return null;
     if (selectedPath !== undefined && files.some((file) => file.path === selectedPath)) {
@@ -269,63 +237,62 @@
     return defaultSelectedDiffPath(files);
   });
 
-  const activeEntry = $derived.by(() => {
-    if (showCustomPane || !resolvedSelectedPath) return null;
-    const index = files.findIndex((file) => file.path === resolvedSelectedPath);
-    if (index < 0) return null;
-    const file = files[index]!;
-    return { file, index, status: normalizeDiffFileStatus(file.status) };
-  });
-
-  const activeFile = $derived(activeEntry?.file ?? null);
+  const activeIndex = $derived(
+    showCustomPane || !resolvedSelectedPath
+      ? -1
+      : files.findIndex((file) => file.path === resolvedSelectedPath),
+  );
+  const activeFile = $derived(activeIndex >= 0 ? files[activeIndex]! : null);
+  const activeStatus = $derived(
+    activeFile ? normalizeDiffFileStatus(activeFile.status) : "modified",
+  );
+  const activeDisplayPath = $derived(activeFile ? formatDiffFileDisplayPath(activeFile) : "");
   const selectedNavIndex = $derived(
-    activeEntry ? navFiles.findIndex((entry) => entry.file.path === activeEntry.file.path) : -1,
+    activeFile ? navFiles.findIndex((entry) => entry.file.path === activeFile.path) : -1,
   );
 
-  const canToggleActiveView = $derived(fileHasMarkdownPreview(activeFile));
+  const canToggleActiveView = $derived(
+    Boolean(
+      activeFile && (activeFile.markdownPreview != null || activeFile.markdownSource != null),
+    ),
+  );
   const activeFileView = $derived<DiffFileViewerMode>(
     activeFile && canToggleActiveView
       ? (fileViews[activeFile.path] ?? activeFile.defaultView ?? "rendered")
       : "diff",
   );
-
   const resolvedMarkdownPreview = $derived.by<MarkdownRichPreview | null>(() => {
     if (!activeFile || activeFileView !== "rendered") return null;
     if (activeFile.markdownPreview) return activeFile.markdownPreview;
     if (!activeFile.markdownSource || typeof document === "undefined") return null;
     return buildMarkdownRichPreview(activeFile.markdownSource, activeFile.markdownOptions);
   });
+  const isRendered = $derived(resolvedMarkdownPreview !== null);
 
   const resolvedLeadingChanges = $derived(
-    activeFile
-      ? typeof leadingChangeCount === "function"
+    !activeFile
+      ? 0
+      : typeof leadingChangeCount === "function"
         ? leadingChangeCount(activeFile)
-        : leadingChangeCount
-      : 0,
+        : leadingChangeCount,
   );
-  const bodyChangeCount = $derived(
-    resolvedMarkdownPreview
-      ? resolvedMarkdownPreview.blocks.filter((block) => block.hasChanges).length
-      : 0,
-  );
-  const totalRenderedChanges = $derived(resolvedLeadingChanges + bodyChangeCount);
-  const markdownActiveChange = $derived(
-    activeChangeIndex !== null && activeChangeIndex >= resolvedLeadingChanges
-      ? activeChangeIndex - resolvedLeadingChanges
-      : null,
-  );
-
-  const activeHunkCount = $derived(diffFileHunkCount(activeFile));
-  const canStepHunks = $derived(activeHunkCount > 1 && Boolean(onStepHunk));
+  const activeStepCount = $derived.by(() => {
+    if (activeFileView === "rendered") {
+      return (
+        resolvedLeadingChanges +
+        (resolvedMarkdownPreview?.blocks.filter((block) => block.hasChanges).length ?? 0)
+      );
+    }
+    const hunks = onStepHunk ? diffFileHunkCount(activeFile) : 0;
+    return hunks > 1 ? hunks : 0;
+  });
 
   const layoutToggleVisible = $derived(
     showLayoutToggle &&
+      !narrowLayout &&
       Boolean(
         main ||
-        (!showCustomPane &&
-          activeFile &&
-          ((sourceDiff && !activeFile.isBinary) ||
-            (activeFileView === "rendered" && resolvedMarkdownPreview))),
+        (!showCustomPane && activeFile && ((sourceDiff && !activeFile.isBinary) || isRendered)),
       ),
   );
   const wordWrapVisible = $derived(
@@ -335,16 +302,16 @@
   );
 
   const activeSlotContext = $derived<DiffFileSlotContext | null>(
-    activeEntry
+    activeFile
       ? {
-          file: activeEntry.file,
-          index: activeEntry.index,
-          status: activeEntry.status,
+          file: activeFile,
+          index: activeIndex,
+          status: activeStatus,
           view: activeFileView,
           viewMode: effectiveViewMode,
           wordWrap,
-          activeChangeIndex,
-          activeHunkIndex,
+          activeChangeIndex: activeFileView === "rendered" ? activeStepIndex : null,
+          activeHunkIndex: activeFileView === "diff" ? (activeStepIndex ?? -1) : -1,
         }
       : null,
   );
@@ -363,27 +330,30 @@
     toggleViewed,
   });
 
+  function scrollMainTop(): void {
+    rootEl?.querySelector<HTMLElement>(".kit-sidebar-layout__main")?.scrollTo({ top: 0 });
+  }
+
   let lastResetKey = "";
+  let lastScrolledFile = "";
   $effect(() => {
-    const nextKey = activeFile ? `${activeFile.path}\0${activeFileView}` : "";
+    const filePath = activeFile?.path ?? "";
+    const nextKey = filePath ? `${filePath}\0${activeFileView}` : "";
     if (nextKey !== lastResetKey) {
       lastResetKey = nextKey;
-      activeChangeIndex = null;
-      activeHunkIndex = -1;
+      activeStepIndex = null;
+    }
+    if (filePath && filePath !== lastScrolledFile) {
+      lastScrolledFile = filePath;
+      scrollMainTop();
     }
   });
 
-  export function resetScroll(): void {
-    const mainEl = rootEl?.querySelector<HTMLElement>(".kit-sidebar-layout__main");
-    if (mainEl) mainEl.scrollTop = 0;
-  }
-
-  export function selectFile(path: string): void {
+  function selectFile(path: string): void {
     selectedPath = path;
-    activeChangeIndex = null;
-    activeHunkIndex = -1;
+    activeStepIndex = null;
     if (narrowSidebar) sidebarCollapsed = true;
-    resetScroll();
+    scrollMainTop();
     onSelectFile?.(path);
   }
 
@@ -392,174 +362,268 @@
     return (current + delta + length) % length;
   }
 
-  export function stepFile(delta: -1 | 1): void {
-    if (navFiles.length === 0) return;
-    selectFile(navFiles[cycleIndex(selectedNavIndex, navFiles.length, delta)]!.file.path);
-  }
-
-  export function stepChange(delta: -1 | 1): void {
-    if (!activeFile || totalRenderedChanges <= 0) return;
-    const next = cycleIndex(activeChangeIndex, totalRenderedChanges, delta);
-    activeChangeIndex = next;
-    if (next < resolvedLeadingChanges) {
-      onStepLeadingChange?.(activeFile, next);
-    } else {
-      markdownDiffRef?.scrollToChange(next - resolvedLeadingChanges, "smooth");
+  function stepFile(delta: -1 | 1): void {
+    if (navFiles.length > 0) {
+      selectFile(navFiles[cycleIndex(selectedNavIndex, navFiles.length, delta)]!.file.path);
     }
   }
 
-  export function stepHunk(delta: -1 | 1): void {
-    if (!activeFile || !canStepHunks) return;
-    const next = cycleIndex(activeHunkIndex, activeHunkCount, delta);
-    activeHunkIndex = next;
-    onStepHunk?.(activeFile, next);
-  }
-
-  export function focusFilter(): void {
-    if (!searchVisible) return;
-    sidebarCollapsed = false;
-    void tick().then(() => searchInputEl?.focus());
+  function stepActive(delta: -1 | 1): void {
+    if (!activeFile || activeStepCount <= 0) return;
+    const next = cycleIndex(activeStepIndex, activeStepCount, delta);
+    activeStepIndex = next;
+    if (activeFileView === "rendered") {
+      if (next < resolvedLeadingChanges) onStepLeadingChange?.(activeFile, next);
+      else markdownDiffRef?.scrollToChange(next - resolvedLeadingChanges, "smooth");
+    } else {
+      onStepHunk?.(activeFile, next);
+    }
   }
 
   function toggleViewed(path: string, next?: boolean): void {
-    const value = next ?? !viewedPaths[path];
-    viewedPaths = { ...viewedPaths, [path]: value };
-    onToggleViewed?.(path, value);
+    viewedPaths = { ...viewedPaths, [path]: next ?? !viewedPaths[path] };
   }
 
   function setFileView(path: string, next: DiffFileViewerMode): void {
     fileViews = { ...fileViews, [path]: next };
-    activeChangeIndex = null;
-    activeHunkIndex = -1;
-    onFileViewChange?.(path, next);
-  }
-
-  function handleViewModeChange(mode: DiffViewMode): void {
-    viewMode = mode;
-    onViewModeChange?.(mode);
-  }
-
-  function handleWordWrapChange(wrap: boolean): void {
-    wordWrap = wrap;
-    onWordWrapChange?.(wrap);
   }
 
   function hasForeignOpenModal(): boolean {
-    if (typeof document === "undefined") return false;
-    for (const modal of document.querySelectorAll('[aria-modal="true"], dialog[open]')) {
-      if (!rootEl || !modal.contains(rootEl)) return true;
-    }
-    return false;
+    return (
+      typeof document !== "undefined" &&
+      Array.from(document.querySelectorAll('[aria-modal="true"], dialog[open]')).some(
+        (modal) => !rootEl || !modal.contains(rootEl),
+      )
+    );
   }
 
-  const canStepActive = () =>
-    Boolean(
-      activeFile && (activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks),
-    );
-  const stepActive = (delta: -1 | 1): void => {
-    if (activeFileView === "rendered") stepChange(delta);
-    else stepHunk(delta);
-  };
-
   const shortcuts = createShortcutManager();
-  shortcuts.register("/", () => focusFilter(), { enabled: () => searchVisible });
+  shortcuts.register(
+    "/",
+    () => {
+      sidebarCollapsed = false;
+      void tick().then(() => searchInputEl?.focus());
+    },
+    { enabled: () => searchVisible },
+  );
   shortcuts.register("]", () => stepFile(1), { repeat: true, enabled: () => navFiles.length > 0 });
   shortcuts.register("[", () => stepFile(-1), { repeat: true, enabled: () => navFiles.length > 0 });
-  shortcuts.register(
-    "v",
-    () => {
-      if (activeFile) toggleViewed(activeFile.path);
-    },
-    { enabled: () => Boolean(showViewedControls && activeFile) },
-  );
+  shortcuts.register("v", () => activeFile && toggleViewed(activeFile.path), {
+    enabled: () => Boolean(showViewedControls && activeFile),
+  });
   shortcuts.register(
     "d",
-    () => {
-      if (activeFile) {
-        setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered");
-      }
-    },
+    () =>
+      activeFile &&
+      setFileView(activeFile.path, activeFileView === "rendered" ? "diff" : "rendered"),
     { enabled: () => Boolean(activeFile && canToggleActiveView) },
   );
-  shortcuts.register(
-    "s",
-    () => handleViewModeChange(viewMode === "unified" ? "split" : "unified"),
-    { enabled: () => Boolean(layoutToggleVisible && !narrowLayout) },
-  );
-  shortcuts.register("w", () => handleWordWrapChange(!wordWrap), {
-    enabled: () => wordWrapVisible,
+  shortcuts.register("s", () => (viewMode = viewMode === "unified" ? "split" : "unified"), {
+    enabled: () => layoutToggleVisible,
   });
-  shortcuts.register("n", () => stepActive(1), { repeat: true, enabled: canStepActive });
-  shortcuts.register("p", () => stepActive(-1), { repeat: true, enabled: canStepActive });
+  shortcuts.register("w", () => (wordWrap = !wordWrap), { enabled: () => wordWrapVisible });
+  shortcuts.register("n", () => stepActive(1), {
+    repeat: true,
+    enabled: () => activeStepCount > 0,
+  });
+  shortcuts.register("p", () => stepActive(-1), {
+    repeat: true,
+    enabled: () => activeStepCount > 0,
+  });
 
   function handleWindowKeydown(event: KeyboardEvent): void {
-    if (!enableShortcuts || !shortcutsActive) return;
-    if (appShortcuts.activeScope() !== ROOT_SCOPE || hasForeignOpenModal()) return;
+    if (!enableShortcuts || appShortcuts.activeScope() !== ROOT_SCOPE || hasForeignOpenModal()) {
+      return;
+    }
     shortcuts.handleKeydown(event);
   }
 </script>
 
 <svelte:window onkeydown={handleWindowKeydown} />
 
-{#snippet renderFileHeaderControls()}
-  {#if fileHeaderControls && activeSlotContext}
-    {@render fileHeaderControls(activeSlotContext)}
-  {/if}
-{/snippet}
-
 <div
   bind:this={rootEl}
   class={["kit-diff-viewer", className]}
   data-kit-diff-effective-view={effectiveViewMode}
 >
-  <DiffToolbar
-    showSidebarToggle={!resolvedHideSidebar}
-    {sidebarCollapsed}
-    onToggleSidebar={() => {
-      sidebarCollapsed = !sidebarCollapsed;
-    }}
-    {viewedCount}
-    totalCount={files.length}
-    showViewedProgress={showViewedControls}
-    {viewMode}
-    showLayoutToggle={layoutToggleVisible}
-    onViewModeChange={handleViewModeChange}
-    {narrowLayoutBreakpoint}
-    {wordWrap}
-    showWordWrap={wordWrapVisible}
-    onWordWrapChange={handleWordWrapChange}
-    meta={toolbarMeta}
-    actions={toolbarActions}
-  />
+  <div class="kit-diff-toolbar">
+    <div class="kit-diff-toolbar__meta">
+      {#if !resolvedHideSidebar}
+        <SidebarToggle
+          state={sidebarCollapsed ? "collapsed" : "expanded"}
+          label="file tree"
+          onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
+        />
+      {/if}
+      {#if toolbarMeta}
+        {@render toolbarMeta()}
+      {/if}
+    </div>
+    <div class="kit-diff-toolbar__controls">
+      {#if showViewedControls && files.length > 0}
+        <span class="kit-diff-toolbar__progress" data-kit-diff-progress>
+          {viewedCount} / {files.length} viewed
+        </span>
+      {/if}
+      {#if layoutToggleVisible}
+        <div class="kit-diff-toolbar__layout-toggle">
+          <SegmentedControl
+            ariaLabel="Diff layout"
+            value={viewMode}
+            onchange={(next) => (viewMode = next as DiffViewMode)}
+            options={LAYOUT_OPTIONS}
+          />
+        </div>
+      {/if}
+      {#if wordWrapVisible}
+        <Toggle checked={wordWrap} label="Wrap" onchange={(checked) => (wordWrap = checked)} />
+      {/if}
+      {#if toolbarActions}
+        {@render toolbarActions()}
+      {/if}
+    </div>
+  </div>
 
   <CollapsibleSidebar
     isCollapsed={sidebarCollapsed}
     hideSidebar={resolvedHideSidebar}
     {sidebarWidth}
-    {minSidebarWidth}
-    {maxSidebarWidth}
+    minSidebarWidth={200}
+    maxSidebarWidth={460}
     {onSidebarResize}
     overlayOnNarrow
   >
     {#snippet sidebar()}
-      <DiffFileTree
-        {files}
-        {grouped}
-        selectedPath={showCustomPane ? null : resolvedSelectedPath}
-        onSelect={selectFile}
-        bind:query
-        bind:filter
-        {viewedPaths}
-        {showSearch}
-        {showChangeFilter}
-        {separateDeleted}
-        {autoCollapseDeletedThreshold}
-        {rootLabel}
-        {searchPlaceholder}
-        ariaLabel={sidebarAriaLabel}
-        bind:searchInputEl
-        top={sidebarTop}
-      />
+      {@const treeSelectedPath = showCustomPane ? null : resolvedSelectedPath}
+      <nav class="kit-diff-tree" aria-label="Changed files">
+        {#if sidebarTop || searchVisible || changeFilterVisible}
+          <div class="kit-diff-tree__head">
+            {#if sidebarTop}
+              {@render sidebarTop()}
+            {/if}
+            {#if searchVisible}
+              <SearchInput
+                bind:inputEl={searchInputEl}
+                bind:value={query}
+                size="sm"
+                block
+                placeholder="Filter files"
+                ariaLabel="Filter files"
+              />
+            {/if}
+            {#if changeFilterVisible}
+              <SegmentedControl
+                ariaLabel="Filter files by change"
+                value={filter}
+                onchange={(value) => (filter = value as DiffFileChangeFilter)}
+                options={filterOptions}
+                block
+              />
+            {/if}
+          </div>
+        {/if}
+
+        <div class="kit-diff-tree__groups" {@attach overlayScrollbars({ axis: "y" })}>
+          {#if grouped.groups.length === 0}
+            <p class="kit-diff-tree__empty">No matching files</p>
+          {:else}
+            {#each grouped.groups as group (group.key)}
+              {@const containsSelected =
+                treeSelectedPath !== null &&
+                group.files.some((entry) => entry.file.path === treeSelectedPath)}
+              {@const showGroupHeader =
+                grouped.groups.length > 1 || group.deleted || group.directory !== ""}
+              {@const collapsed =
+                showGroupHeader &&
+                isGroupCollapsed(group.key, group.collapsedByDefault, containsSelected)}
+              <div class="kit-diff-tree__group" data-kit-diff-group={group.key}>
+                {#if showGroupHeader}
+                  <button
+                    type="button"
+                    class={[
+                      "kit-diff-tree__group-toggle",
+                      "kit-control-states",
+                      collapsed &&
+                        containsSelected &&
+                        "kit-diff-tree__group-toggle--contains-active",
+                    ]}
+                    aria-expanded={!collapsed}
+                    onclick={() => toggleGroup(group.key, !collapsed)}
+                  >
+                    {#if collapsed}
+                      <ChevronRightIcon size={13} aria-hidden="true" />
+                    {:else}
+                      <ChevronDownIcon size={13} aria-hidden="true" />
+                    {/if}
+                    <span class="kit-diff-tree__group-name" title={group.label}>{group.label}</span>
+                    <span class="kit-diff-tree__group-meta">
+                      {group.files.length}{#if group.deleted}&nbsp;deleted{/if}
+                    </span>
+                  </button>
+                {/if}
+                {#if !collapsed}
+                  <ul class="kit-diff-tree__list">
+                    {#each group.files as entry (entry.file.path)}
+                      {@const isSelected = treeSelectedPath === entry.file.path}
+                      {@const isViewed = Boolean(viewedPaths[entry.file.path])}
+                      <li>
+                        <button
+                          type="button"
+                          class={[
+                            "kit-diff-tree__row",
+                            "kit-control-states",
+                            isSelected && "kit-diff-tree__row--active",
+                            isViewed && "kit-diff-tree__row--viewed",
+                          ]}
+                          data-kit-diff-file={entry.file.path}
+                          aria-current={isSelected ? "page" : undefined}
+                          title={entry.file.path}
+                          onclick={() => selectFile(entry.file.path)}
+                          {@attach revealSelectedRow(entry.file.path, isSelected)}
+                        >
+                          <span class="kit-sr-only">
+                            {entry.status}, {showGroupHeader ? `${entry.file.path}, ` : ""}
+                          </span>
+                          <span
+                            class={[
+                              "kit-diff-tree__status",
+                              `kit-diff-tree__status--${entry.status}`,
+                            ]}
+                            aria-hidden="true"
+                          >
+                            {entry.status[0]!.toUpperCase()}
+                          </span>
+                          <span
+                            class={[
+                              "kit-diff-tree__name",
+                              entry.status === "deleted" && "kit-diff-tree__name--deleted",
+                            ]}
+                            aria-hidden={showGroupHeader ? "true" : undefined}
+                          >
+                            {showGroupHeader ? entry.name : entry.file.path}
+                          </span>
+                          {#if isViewed}
+                            <span class="kit-diff-tree__viewed" role="img" aria-label="Viewed">
+                              <CheckIcon size={13} aria-hidden="true" />
+                            </span>
+                          {/if}
+                          {#if entry.file.additions !== undefined || entry.file.deletions !== undefined}
+                            <DiffStats
+                              additions={entry.file.additions ?? 0}
+                              deletions={entry.file.deletions ?? 0}
+                              dimZeros
+                            />
+                          {/if}
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                {/if}
+              </div>
+            {/each}
+          {/if}
+        </div>
+      </nav>
     {/snippet}
 
     {#if main}
@@ -567,113 +631,196 @@
     {:else if (showCustomPane || !activeFile) && customPane}
       {@render customPane()}
     {:else if activeFile && activeSlotContext}
+      {@const stepUnit = activeFileView === "rendered" ? "change" : "hunk"}
       <div
         id={activeFile.anchorId}
         class="kit-diff-viewer__file-panel"
         data-kit-diff-active-file={activeFile.path}
       >
-        <DiffFileHeader
-          file={activeFile}
-          view={activeFileView}
-          canToggleView={canToggleActiveView}
-          onViewChange={(next) => setFileView(activeFile.path, next)}
-          stepCount={activeFileView === "rendered" ? totalRenderedChanges : activeHunkCount}
-          activeStepIndex={activeFileView === "rendered" ? activeChangeIndex : activeHunkIndex}
-          stepSingular={activeFileView === "rendered" ? "change" : "hunk"}
-          stepPlural={activeFileView === "rendered" ? "changes" : "hunks"}
-          showStepper={activeFileView === "rendered" ? totalRenderedChanges > 0 : canStepHunks}
-          onStepPrev={() => stepActive(-1)}
-          onStepNext={() => stepActive(1)}
-          showViewed={showViewedControls}
-          viewed={Boolean(viewedPaths[activeFile.path])}
-          onViewedChange={(checked) => toggleViewed(activeFile.path, checked)}
-          fileIndex={selectedNavIndex}
-          fileCount={navFiles.length}
-          onPrevFile={() => stepFile(-1)}
-          onNextFile={() => stepFile(1)}
-          prevFileTitle="Previous file ([)"
-          nextFileTitle="Next file (])"
-          controlsExtra={fileHeaderControls ? renderFileHeaderControls : undefined}
-        />
-
-        {#if activeFileView === "rendered" && resolvedMarkdownPreview}
-          <div
-            class="kit-diff-viewer__rendered"
-            {@attach (node) => {
-              void effectiveViewMode;
-              void resolvedMarkdownPreview;
-              return onRenderedRoot && activeFile ? onRenderedRoot(node, activeFile) : undefined;
-            }}
-          >
-            {#if beforeFileContent}
-              {@render beforeFileContent(activeSlotContext)}
+        <div class="kit-diff-file-header" data-kit-diff-file-header={activeFile.path}>
+          <div class="kit-diff-file-header__identity">
+            <code
+              class={[
+                "kit-diff-file-header__path",
+                activeStatus === "deleted" && "kit-diff-file-header__path--deleted",
+              ]}
+              title={activeDisplayPath}
+            >
+              {activeDisplayPath}
+            </code>
+            <CopyButton
+              text={activeFile.path}
+              ariaLabel={`Copy file path ${activeFile.path}`}
+              copiedAriaLabel={`Copied file path ${activeFile.path}`}
+              title="Copy file path"
+              copiedTitle="Copied"
+            />
+            {#if activeFile.statusLabel}
+              <Chip size="xs" tone={activeFile.statusTone ?? "neutral"} uppercase={false}>
+                {activeFile.statusLabel}
+              </Chip>
             {/if}
+            {#if activeFile.additions !== undefined || activeFile.deletions !== undefined}
+              <DiffStats
+                additions={activeFile.additions ?? 0}
+                deletions={activeFile.deletions ?? 0}
+                dimZeros
+              />
+            {/if}
+          </div>
+
+          <div class="kit-diff-file-header__controls">
+            {#if activeStepCount > 0}
+              <div
+                class="kit-diff-file-header__group"
+                role="group"
+                aria-label={`${activeFileView === "rendered" ? "Changes" : "Hunks"} in ${activeFile.path}`}
+              >
+                <span class="kit-diff-file-header__count" aria-live="polite" aria-atomic="true">
+                  {#if activeStepIndex !== null}
+                    {activeStepIndex + 1} / {activeStepCount}
+                  {:else}
+                    {activeStepCount} {activeStepCount === 1 ? stepUnit : `${stepUnit}s`}
+                  {/if}
+                </span>
+                <Button
+                  size="sm"
+                  ariaLabel={`Previous ${stepUnit} in ${activeFile.path}`}
+                  onclick={() => stepActive(-1)}
+                >
+                  Previous
+                </Button>
+                <Button
+                  size="sm"
+                  ariaLabel={`Next ${stepUnit} in ${activeFile.path}`}
+                  onclick={() => stepActive(1)}
+                >
+                  Next
+                </Button>
+              </div>
+            {/if}
+
+            {#if fileHeaderControls}
+              {@render fileHeaderControls(activeSlotContext)}
+            {/if}
+
+            {#if canToggleActiveView}
+              <SegmentedControl
+                ariaLabel={`View ${activeFile.path}`}
+                value={activeFileView}
+                onchange={(next) => setFileView(activeFile.path, next as DiffFileViewerMode)}
+                options={FILE_VIEW_OPTIONS}
+              />
+            {/if}
+
+            {#if showViewedControls}
+              <Checkbox
+                checked={Boolean(viewedPaths[activeFile.path])}
+                label="Viewed"
+                ariaLabel={`Viewed ${activeFile.path}`}
+                onchange={(checked) => toggleViewed(activeFile.path, checked)}
+              />
+            {/if}
+
+            {#if navFiles.length > 1}
+              <div class="kit-diff-file-header__group" role="group" aria-label="File navigation">
+                <span class="kit-diff-file-header__count">
+                  {selectedNavIndex >= 0
+                    ? `${selectedNavIndex + 1} / ${navFiles.length}`
+                    : navFiles.length}
+                </span>
+                <IconButton
+                  size="sm"
+                  ariaLabel="Previous file"
+                  title="Previous file ([)"
+                  onclick={() => stepFile(-1)}
+                >
+                  <ArrowUpIcon size={14} aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  size="sm"
+                  ariaLabel="Next file"
+                  title="Next file (])"
+                  onclick={() => stepFile(1)}
+                >
+                  <ArrowDownIcon size={14} aria-hidden="true" />
+                </IconButton>
+              </div>
+            {/if}
+          </div>
+        </div>
+
+        <div
+          class={isRendered ? "kit-diff-viewer__rendered" : "kit-diff-viewer__source"}
+          {@attach (node) => {
+            if (!isRendered || !onRenderedRoot || !activeFile) return;
+            void effectiveViewMode;
+            void resolvedMarkdownPreview;
+            return onRenderedRoot(node, activeFile);
+          }}
+        >
+          {#if beforeFileContent}
+            {@render beforeFileContent(activeSlotContext)}
+          {/if}
+          {#if resolvedMarkdownPreview}
             <MarkdownDiff
               bind:this={markdownDiffRef}
               preview={resolvedMarkdownPreview}
               viewMode={effectiveViewMode}
               stackBreakpoint={narrowLayoutBreakpoint}
-              beforeLabel={markdownBeforeLabel}
-              afterLabel={markdownAfterLabel}
-              activeChangeIndex={markdownActiveChange}
-              onChangeClick={(entry) => {
-                activeChangeIndex = resolvedLeadingChanges + entry.changeIndex;
-              }}
+              activeChangeIndex={activeStepIndex !== null &&
+              activeStepIndex >= resolvedLeadingChanges
+                ? activeStepIndex - resolvedLeadingChanges
+                : null}
+              onChangeClick={(entry) =>
+                (activeStepIndex = resolvedLeadingChanges + entry.changeIndex)}
             />
-            {#if afterFileContent}
-              {@render afterFileContent(activeSlotContext)}
-            {/if}
-          </div>
-        {:else}
-          <div class="kit-diff-viewer__source">
-            {#if beforeFileContent}
-              {@render beforeFileContent(activeSlotContext)}
-            {/if}
-            {#if activeFile.isBinary}
-              <p class="kit-diff-viewer__empty">{binaryLabel}</p>
-            {:else if sourceDiff}
-              {@render sourceDiff(activeSlotContext)}
-            {:else}
-              <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
-            {/if}
-            {#if afterFileContent}
-              {@render afterFileContent(activeSlotContext)}
-            {/if}
-          </div>
-        {/if}
+          {:else if activeFile.isBinary}
+            <p class="kit-diff-viewer__empty">Binary file changed</p>
+          {:else if sourceDiff}
+            {@render sourceDiff(activeSlotContext)}
+          {:else}
+            <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
+          {/if}
+          {#if afterFileContent}
+            {@render afterFileContent(activeSlotContext)}
+          {/if}
+        </div>
       </div>
     {:else}
-      <p class="kit-diff-viewer__empty">{files.length > 0 ? noSelectionLabel : emptyLabel}</p>
+      <p class="kit-diff-viewer__empty">
+        {files.length > 0 ? "Select a file" : "No changed files"}
+      </p>
     {/if}
   </CollapsibleSidebar>
 </div>
 
 <style>
-  .kit-diff-viewer {
+  .kit-diff-viewer,
+  .kit-diff-tree {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
-    min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--bg-surface);
   }
 
-  .kit-diff-viewer :global(.kit-sidebar-layout__main) {
-    background: var(--bg-surface);
-  }
-
-  .kit-diff-viewer__file-panel {
+  .kit-diff-viewer,
+  .kit-diff-viewer__file-panel,
+  .kit-diff-viewer__rendered,
+  .kit-diff-viewer__source,
+  .kit-diff-toolbar__meta,
+  .kit-diff-file-header__identity {
     min-width: 0;
   }
 
+  .kit-diff-viewer,
+  .kit-diff-viewer :global(.kit-sidebar-layout__main),
   .kit-diff-viewer__rendered {
-    min-width: 0;
     background: var(--bg-surface);
   }
 
   .kit-diff-viewer__source {
-    min-width: 0;
     background: var(--bg-inset);
   }
 
@@ -682,5 +829,229 @@
     padding: var(--space-6);
     color: var(--text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  .kit-diff-toolbar,
+  .kit-diff-file-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: var(--border-width) solid var(--diff-border, var(--border-default));
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kit-diff-toolbar {
+    background: var(--diff-toolbar-bg, var(--bg-inset));
+  }
+
+  .kit-diff-file-header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--diff-header-bg, var(--bg-inset));
+  }
+
+  .kit-diff-toolbar__meta,
+  .kit-diff-toolbar__controls,
+  .kit-diff-file-header__identity,
+  .kit-diff-file-header__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .kit-diff-file-header__identity {
+    gap: var(--space-2);
+  }
+
+  .kit-diff-toolbar__controls,
+  .kit-diff-file-header__controls,
+  .kit-diff-tree__group-meta {
+    margin-left: auto;
+  }
+
+  .kit-diff-toolbar__progress,
+  .kit-diff-file-header__count {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .kit-diff-file-header__count {
+    margin-right: var(--space-1);
+  }
+
+  .kit-diff-file-header__group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .kit-diff-file-header__path {
+    color: var(--diff-text, var(--text-primary));
+    font-family: var(--font-mono);
+    font-weight: var(--font-weight-semibold, 600);
+    overflow-wrap: anywhere;
+  }
+
+  .kit-diff-file-header__path--deleted,
+  .kit-diff-tree__name--deleted {
+    text-decoration: line-through;
+  }
+
+  .kit-diff-file-header__path--deleted {
+    color: var(--text-secondary);
+  }
+
+  .kit-diff-toolbar__layout-toggle :global(.kit-segmented),
+  .kit-diff-file-header :global(.kit-segmented) {
+    border: var(--border-width) solid var(--border-default);
+    background: var(--bg-surface);
+  }
+
+  .kit-diff-tree__head {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-bottom: var(--border-width) solid var(--border-muted);
+  }
+
+  .kit-diff-tree__head :global(.kit-segmented) {
+    width: 100%;
+    border: var(--border-width) solid var(--border-muted);
+    background: var(--bg-inset);
+  }
+
+  .kit-diff-tree__groups {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-2);
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+  }
+
+  .kit-diff-tree__empty {
+    margin: 0;
+    padding: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    text-align: center;
+  }
+
+  .kit-diff-tree__group,
+  .kit-diff-tree__list {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .kit-diff-tree__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kit-diff-tree__group-toggle,
+  .kit-diff-tree__row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: var(--space-1) var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font: inherit;
+    font-size: var(--font-size-xs);
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .kit-diff-tree__group-toggle {
+    gap: var(--space-1);
+    color: var(--text-muted);
+    font-weight: var(--font-weight-medium, 500);
+  }
+
+  .kit-diff-tree__row {
+    gap: var(--space-2);
+    color: var(--text-secondary);
+  }
+
+  .kit-diff-tree__group-toggle:hover,
+  .kit-diff-tree__row:hover {
+    background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+
+  .kit-diff-tree__group-toggle--contains-active,
+  .kit-diff-tree__row--active {
+    background: color-mix(in srgb, var(--accent-blue) 12%, var(--bg-inset));
+    color: var(--text-primary);
+    font-weight: var(--font-weight-medium, 500);
+  }
+
+  .kit-diff-tree__row--viewed {
+    color: var(--text-muted);
+  }
+
+  .kit-diff-tree__group-name,
+  .kit-diff-tree__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+  }
+
+  .kit-diff-tree__name {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .kit-diff-toolbar,
+  .kit-diff-tree__head,
+  .kit-diff-tree__group-meta,
+  .kit-diff-tree__status,
+  .kit-diff-tree__viewed,
+  .kit-diff-tree__row :global(.kit-diff-stats) {
+    flex-shrink: 0;
+  }
+
+  .kit-diff-tree__group-meta {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kit-diff-tree__status {
+    width: 12px;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-2xs);
+    font-weight: var(--font-weight-semibold, 600);
+    text-align: center;
+  }
+
+  .kit-diff-tree__status--added {
+    color: var(--accent-green);
+  }
+  .kit-diff-tree__status--modified {
+    color: var(--accent-blue);
+  }
+  .kit-diff-tree__status--deleted {
+    color: var(--accent-red);
+  }
+  .kit-diff-tree__status--renamed,
+  .kit-diff-tree__status--copied {
+    color: var(--accent-amber);
+  }
+
+  .kit-diff-tree__viewed {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent-green);
   }
 </style>

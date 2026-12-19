@@ -277,31 +277,26 @@
     padding: var(--space-5) var(--space-6);
   }
 
-  .kit-markdown-diff__surface--split {
+  .kit-markdown-diff__surface--split,
+  .kit-markdown-diff__split-rows {
     display: flex;
     flex-direction: column;
-    gap: 0;
+  }
+
+  .kit-markdown-diff__surface--split {
     width: 100%;
     max-width: none;
-    padding: 0;
   }
 
   .kit-markdown-diff__split-header,
   .kit-markdown-diff__split-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0;
   }
 
   .kit-markdown-diff__split-header {
     border-bottom: var(--border-width) solid var(--_diff-border);
     background: var(--bg-inset);
-  }
-
-  .kit-markdown-diff__split-rows {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
   }
 
   .kit-markdown-diff__split-row {
@@ -315,38 +310,29 @@
   .kit-markdown-diff__pane {
     min-width: 0;
     padding: var(--space-3) var(--space-5);
-    border: 0;
-    border-radius: 0;
-    background: transparent;
   }
 
-  .kit-markdown-diff__pane + .kit-markdown-diff__pane {
+  .kit-markdown-diff__pane + .kit-markdown-diff__pane,
+  .kit-markdown-diff__split-label + .kit-markdown-diff__split-label {
     border-left: var(--border-width) solid var(--_diff-border);
+  }
+
+  .kit-markdown-diff__split-label,
+  .kit-markdown-diff__pane-label {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold, 600);
+    text-transform: var(--label-transform, none);
   }
 
   .kit-markdown-diff__split-label {
     margin: 0;
     padding: var(--space-2) var(--space-5);
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold, 600);
-    text-transform: var(--label-transform, none);
-  }
-
-  .kit-markdown-diff__split-label + .kit-markdown-diff__split-label {
-    border-left: var(--border-width) solid var(--_diff-border);
   }
 
   .kit-markdown-diff__pane-label {
     display: none;
     margin: 0 0 var(--space-2);
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold, 600);
-    text-transform: var(--label-transform, none);
   }
 
   .kit-markdown-diff__row--changed .kit-markdown-diff__pane--delete {
@@ -626,7 +612,6 @@
     display: block;
     margin: var(--space-2) 0;
     padding: var(--space-2) var(--space-4);
-    border: 0;
     border-left: 3px solid transparent;
     border-radius: 0;
     text-decoration: none;

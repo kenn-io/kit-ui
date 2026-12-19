@@ -372,9 +372,9 @@ test.describe("markdown-diff utilities", () => {
         await import("/src/lib/utils/markdown-diff.ts");
 
       const findWhitespaceMarks = (html: string) => {
-        const template = document.createElement("template");
-        template.innerHTML = html;
-        return Array.from(template.content.querySelectorAll("ins, del"))
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return Array.from(t.content.querySelectorAll("ins, del"))
           .filter((el) => el.children.length === 0 && /^\s*$/.test(el.textContent ?? ""))
           .map((el) => `${el.tagName.toLowerCase()}:${JSON.stringify(el.textContent)}`);
       };
@@ -383,46 +383,35 @@ test.describe("markdown-diff utilities", () => {
         before: "# Old heading\n\nRemoved paragraph.\n\n- Keep\n- Gone\n",
         after: "# New heading\n\n- Keep\n- Added\n\n> Added callout\n\nAdded trailing paragraph.\n",
       });
-
-      const directAdded = renderMarkdownDiff("", "<h2>New section</h2>\n<p>Added body.</p>\n");
-      const directDeleted = renderMarkdownDiff("<h2>Old section</h2>\n<p>Old body.</p>\n", "");
-      const directSplit = renderMarkdownSplitDiff(
+      const listHtml = renderMarkdownDiff(
         "<ul>\n<li>Keep</li>\n<li>Gone</li>\n</ul>\n",
         "<ul>\n<li>Keep</li>\n<li>Added</li>\n</ul>\n",
       );
-
-      const listParse = document.createElement("template");
-      listParse.innerHTML = renderMarkdownDiff(
+      const listSplit = renderMarkdownSplitDiff(
         "<ul>\n<li>Keep</li>\n<li>Gone</li>\n</ul>\n",
         "<ul>\n<li>Keep</li>\n<li>Added</li>\n</ul>\n",
       );
-
-      // Non-breaking space and sole inline paragraph content remain diffed rather than dropped.
-      const nbspDeleted = renderMarkdownDiff("<p>&nbsp;</p>", "<p></p>");
-      const nbspAddedSplit = renderMarkdownSplitDiff("<p></p>", "<p>&nbsp;</p>");
-
+      const listDoc = document.createElement("template");
+      listDoc.innerHTML = listHtml;
+      const htmlSamples = [
+        ...preview.blocks.flatMap((b) => [b.unifiedHtml, b.beforeHtml, b.afterHtml]),
+        renderMarkdownDiff("", "<h2>New</h2>\n<p>Added.</p>\n"),
+        renderMarkdownDiff("<h2>Old</h2>\n<p>Old.</p>\n", ""),
+        renderMarkdownDiff("<p>A</p>\n<p>B</p>", "<p>A</p>\n\n<p>B</p>"),
+        listSplit.beforeHtml,
+        listSplit.afterHtml,
+      ];
+      const nbspSplit = renderMarkdownSplitDiff("<p></p>", "<p>&nbsp;</p>");
       return {
-        previewUnifiedSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.unifiedHtml)),
-        previewBeforeSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.beforeHtml)),
-        previewAfterSlivers: preview.blocks.flatMap((b) => findWhitespaceMarks(b.afterHtml)),
-        directAddedSlivers: findWhitespaceMarks(directAdded),
-        directDeletedSlivers: findWhitespaceMarks(directDeleted),
-        directSplitBeforeSlivers: findWhitespaceMarks(directSplit.beforeHtml),
-        directSplitAfterSlivers: findWhitespaceMarks(directSplit.afterHtml),
-        listHasDirectDelOrIns: listParse.content.querySelector("ul > del, ul > ins") !== null,
-        nbspDeleted,
-        nbspAddedBefore: nbspAddedSplit.beforeHtml,
-        nbspAddedAfter: nbspAddedSplit.afterHtml,
+        slivers: htmlSamples.flatMap(findWhitespaceMarks),
+        listHasDirectDelOrIns: listDoc.content.querySelector("ul > del, ul > ins") !== null,
+        nbspDeleted: renderMarkdownDiff("<p>&nbsp;</p>", "<p></p>"),
+        nbspAddedBefore: nbspSplit.beforeHtml,
+        nbspAddedAfter: nbspSplit.afterHtml,
       };
     });
 
-    expect(result.previewUnifiedSlivers).toEqual([]);
-    expect(result.previewBeforeSlivers).toEqual([]);
-    expect(result.previewAfterSlivers).toEqual([]);
-    expect(result.directAddedSlivers).toEqual([]);
-    expect(result.directDeletedSlivers).toEqual([]);
-    expect(result.directSplitBeforeSlivers).toEqual([]);
-    expect(result.directSplitAfterSlivers).toEqual([]);
+    expect(result.slivers).toEqual([]);
     expect(result.listHasDirectDelOrIns).toBe(false);
     expect(result.nbspDeleted).toContain("<del>&nbsp;</del>");
     expect(result.nbspAddedBefore).not.toContain("&nbsp;");
@@ -576,31 +565,30 @@ test.describe("MarkdownDiff component", () => {
       demo.locator('[data-kit-diff-change-index="1"][data-kit-diff-active-change="true"]'),
     ).toBeVisible();
 
-    // Flat Forge-style unified layout: added/deleted blocks use a left accent bar with zero radius
-    // and zero top/bottom margin on first/last children inside `.kit-markdown-diff__block`.
-    const unifiedBlockStyles = await demo
+    const unified = await demo
       .locator(".kit-markdown-diff__surface--unified .kit-markdown-diff__block")
       .first()
       .evaluate((el) => {
         const s = getComputedStyle(el);
-        const firstChild = el.firstElementChild ? getComputedStyle(el.firstElementChild) : null;
-        const lastChild = el.lastElementChild ? getComputedStyle(el.lastElementChild) : null;
         return {
-          borderRadius: s.borderRadius,
-          borderTopWidth: s.borderTopWidth,
-          borderLeftWidth: s.borderLeftWidth,
-          firstMarginTop: firstChild?.marginTop ?? null,
-          lastMarginBottom: lastChild?.marginBottom ?? null,
+          radius: s.borderRadius,
+          top: s.borderTopWidth,
+          left: s.borderLeftWidth,
+          firstTop: el.firstElementChild ? getComputedStyle(el.firstElementChild).marginTop : null,
+          lastBottom: el.lastElementChild
+            ? getComputedStyle(el.lastElementChild).marginBottom
+            : null,
         };
       });
-    expect(unifiedBlockStyles.borderRadius).toBe("0px");
-    expect(unifiedBlockStyles.borderTopWidth).toBe("0px");
-    expect(unifiedBlockStyles.borderLeftWidth).toBe("3px");
-    expect(unifiedBlockStyles.firstMarginTop).toBe("0px");
-    expect(unifiedBlockStyles.lastMarginBottom).toBe("0px");
+    expect(unified).toEqual({
+      radius: "0px",
+      top: "0px",
+      left: "3px",
+      firstTop: "0px",
+      lastBottom: "0px",
+    });
 
-    // Switching to split view shows aligned before/after panes with accessible group roles
-    // and flat Forge-style table/grid geometry.
+    // Switching to split view shows aligned before/after panes with accessible group roles.
     await page.getByRole("radio", { name: "Split" }).click();
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
     await expect(demo.locator(".kit-markdown-diff__split-header")).toBeVisible();
@@ -610,36 +598,32 @@ test.describe("MarkdownDiff component", () => {
     ).toBeVisible();
     await expect(demo.getByRole("group", { name: "After markdown preview" }).first()).toBeVisible();
 
-    const splitStyles = await demo.evaluate((root) => {
-      const label = root.querySelector(".kit-markdown-diff__split-label");
-      const unchangedPane = root.querySelector(
-        ".kit-markdown-diff__split-row:not(.kit-markdown-diff__row--changed) .kit-markdown-diff__pane--delete",
-      );
-      const changedBeforePane = root.querySelector(
-        ".kit-markdown-diff__row--changed .kit-markdown-diff__pane--delete",
-      );
-      const changedAfterPane = root.querySelector(
-        ".kit-markdown-diff__row--changed .kit-markdown-diff__pane--add",
-      );
+    const split = await demo.evaluate((root) => {
+      const style = (sel: string) => {
+        const el = root.querySelector(sel);
+        return el ? getComputedStyle(el) : null;
+      };
+      const changedAfter = style(".kit-markdown-diff__row--changed .kit-markdown-diff__pane--add");
       return {
-        labelTransform: label ? getComputedStyle(label).textTransform : null,
-        unchangedBg: unchangedPane ? getComputedStyle(unchangedPane).backgroundColor : null,
-        changedBeforeBg: changedBeforePane
-          ? getComputedStyle(changedBeforePane).backgroundColor
-          : null,
-        changedAfterBg: changedAfterPane
-          ? getComputedStyle(changedAfterPane).backgroundColor
-          : null,
-        paneRadius: changedAfterPane ? getComputedStyle(changedAfterPane).borderRadius : null,
-        centerDivider: changedAfterPane ? getComputedStyle(changedAfterPane).borderLeftWidth : null,
+        labelTransform: style(".kit-markdown-diff__split-label")?.textTransform,
+        unchangedBg: style(
+          ".kit-markdown-diff__split-row:not(.kit-markdown-diff__row--changed) .kit-markdown-diff__pane--delete",
+        )?.backgroundColor,
+        changedBeforeBg: style(".kit-markdown-diff__row--changed .kit-markdown-diff__pane--delete")
+          ?.backgroundColor,
+        changedAfterBg: changedAfter?.backgroundColor,
+        paneRadius: changedAfter?.borderRadius,
+        centerDivider: changedAfter?.borderLeftWidth,
       };
     });
-    expect(splitStyles.labelTransform).toBe("none");
-    expect(splitStyles.unchangedBg).toBe("rgba(0, 0, 0, 0)");
-    expect(splitStyles.changedBeforeBg).not.toBe("rgba(0, 0, 0, 0)");
-    expect(splitStyles.changedAfterBg).not.toBe("rgba(0, 0, 0, 0)");
-    expect(splitStyles.paneRadius).toBe("0px");
-    expect(splitStyles.centerDivider).toBe("1px");
+    expect(split).toMatchObject({
+      labelTransform: "none",
+      unchangedBg: "rgba(0, 0, 0, 0)",
+      paneRadius: "0px",
+      centerDivider: "1px",
+    });
+    expect(split.changedBeforeBg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(split.changedAfterBg).not.toBe("rgba(0, 0, 0, 0)");
 
     // At narrow viewports (<= 760px), hide the shared top headers and show per-pane labels.
     await page.setViewportSize({ width: 720, height: 900 });

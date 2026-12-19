@@ -49,24 +49,16 @@ export { default as CopyButton } from "./components/CopyButton.svelte";
 export { default as DetailDrawer } from "./components/DetailDrawer.svelte";
 export { default as Disclosure } from "./components/Disclosure.svelte";
 export type { DisclosureSummaryAttributes, DisclosureVariant } from "./components/disclosure.js";
-export { default as DiffFileHeader } from "./components/DiffFileHeader.svelte";
-export { default as DiffFileTree } from "./components/DiffFileTree.svelte";
 export { default as DiffStats } from "./components/DiffStats.svelte";
 export { formatDiffStat } from "./components/diff-stats.js";
-export { default as DiffToolbar } from "./components/DiffToolbar.svelte";
 export { default as DiffViewer } from "./components/DiffViewer.svelte";
 export {
-  DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD,
   defaultSelectedDiffPath,
   diffFileHunkCount,
-  diffFileStatusLetter,
-  fileHasMarkdownPreview,
   formatDiffFileDisplayPath,
   groupDiffFiles,
   normalizeDiffFileStatus,
-  splitDiffFilePath,
   type DiffFileChangeFilter,
-  type DiffFileCounts,
   type DiffFileEntry,
   type DiffFileGroup,
   type DiffFileSlotContext,
@@ -74,7 +66,6 @@ export {
   type DiffMainSlotContext,
   type DiffNarrowBreakpoint,
   type DiffViewerFile,
-  type DiffViewerHandle,
   type GroupedDiffFiles,
   type GroupDiffFilesOptions,
 } from "./components/diff-viewer.js";

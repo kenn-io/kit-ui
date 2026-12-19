@@ -12,34 +12,20 @@ import type {
 } from "../utils/markdown-rich-preview.js";
 
 export type DiffFileViewerMode = "rendered" | "diff";
-
 export type DiffFileChangeFilter = "all" | "changed" | "deleted";
-
 export type DiffNarrowBreakpoint = "compact" | "medium";
 
-/** A file entry displayed by `DiffViewer`, `PierreDiffViewer`, `DiffFileTree`,
- * and `DiffFileHeader`. Extends `DiffFileInput` so Forge's `DiffFile` and
- * patch-based diff items map with minimal adaptation. */
+/** A file entry displayed by `DiffViewer` and `PierreDiffViewer`. */
 export interface DiffViewerFile extends DiffFileInput {
-  /** Number of added lines (shown in `DiffStats` when present). */
   additions?: number | undefined;
-  /** Number of deleted lines (shown in `DiffStats` when present). */
   deletions?: number | undefined;
-  /** True for binary files with no textual diff. */
   isBinary?: boolean | undefined;
-  /** Optional display badge/label for the file action (e.g. "Added", "Deleted"). */
   statusLabel?: string | undefined;
-  /** Optional semantic tone for `statusLabel`. */
   statusTone?: ChipTone | undefined;
-  /** Optional rich Markdown diff source (enables per-file Rendered/Diff toggle). */
   markdownSource?: MarkdownRichPreviewSource | null | undefined;
-  /** Optional precomputed Markdown rich preview (takes precedence over `markdownSource`). */
   markdownPreview?: MarkdownRichPreview | null | undefined;
-  /** Optional `MarkdownDiff` options for this file. */
   markdownOptions?: MarkdownRichPreviewOptions | undefined;
-  /** Default view when the file has rendered Markdown support (`"rendered"` or `"diff"`). */
   defaultView?: DiffFileViewerMode | undefined;
-  /** Optional stable DOM anchor ID for this file's container. */
   anchorId?: string | undefined;
 }
 
@@ -47,7 +33,6 @@ export interface DiffFileEntry<T extends DiffViewerFile = DiffViewerFile> {
   readonly file: T;
   readonly index: number;
   readonly status: DiffFileStatus;
-  readonly directory: string;
   readonly name: string;
 }
 
@@ -60,33 +45,17 @@ export interface DiffFileGroup<T extends DiffViewerFile = DiffViewerFile> {
   readonly files: readonly DiffFileEntry<T>[];
 }
 
-export interface DiffFileCounts {
-  readonly total: number;
-  readonly changed: number;
-  readonly added: number;
-  readonly modified: number;
-  readonly deleted: number;
-  readonly renamed: number;
-}
-
 export interface GroupedDiffFiles<T extends DiffViewerFile = DiffViewerFile> {
-  readonly counts: DiffFileCounts;
+  readonly counts: { readonly total: number; readonly changed: number; readonly deleted: number };
   readonly groups: readonly DiffFileGroup<T>[];
   readonly orderedFiles: readonly DiffFileEntry<T>[];
 }
 
 export interface GroupDiffFilesOptions {
-  /** Case-insensitive substring filter matched against `path` and `old_path`. */
   query?: string | undefined;
-  /** Optional change-type filter (`"all"`, `"changed"`, or `"deleted"`). */
   filter?: DiffFileChangeFilter | undefined;
-  /** Group deleted files in separate directory sections after changed files (default `true`). */
   separateDeleted?: boolean | undefined;
-  /** Auto-collapse deleted directory groups with at least this many files (default `5`;
-   * set `0` or `false` to disable auto-collapse). */
   autoCollapseDeletedThreshold?: number | false | undefined;
-  /** Directory label for files at the repository root (default `"Repository root"`). */
-  rootLabel?: string | undefined;
 }
 
 export interface DiffFileSlotContext {
@@ -96,9 +65,7 @@ export interface DiffFileSlotContext {
   readonly view: DiffFileViewerMode;
   readonly viewMode: DiffViewMode;
   readonly wordWrap: boolean;
-  /** 0-based active change index across leading + Markdown body changes, or `null`. */
   readonly activeChangeIndex: number | null;
-  /** 0-based active hunk index in source diff view, or `-1`. */
   readonly activeHunkIndex: number;
 }
 
@@ -115,17 +82,6 @@ export interface DiffMainSlotContext {
   readonly selectFile: (path: string) => void;
   readonly toggleViewed: (path: string, next?: boolean) => void;
 }
-
-export interface DiffViewerHandle {
-  selectFile(path: string): void;
-  stepFile(delta: -1 | 1): void;
-  stepChange(delta: -1 | 1): void;
-  stepHunk(delta: -1 | 1): void;
-  focusFilter(): void;
-  resetScroll(): void;
-}
-
-export const DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD = 5;
 
 const STATUS_ALIASES: Record<string, DiffFileStatus> = {
   add: "added",
@@ -146,18 +102,6 @@ export function normalizeDiffFileStatus(status?: string): DiffFileStatus {
   return STATUS_ALIASES[status?.trim().toLowerCase() ?? ""] ?? "modified";
 }
 
-/** Single-letter status badge glyph for file-tree rows. */
-export function diffFileStatusLetter(status: DiffFileStatus): string {
-  return status[0]!.toUpperCase();
-}
-
-/** Split a repository-relative path into its directory prefix and basename. */
-export function splitDiffFilePath(repoPath: string): { directory: string; name: string } {
-  const slash = repoPath.lastIndexOf("/");
-  if (slash < 0) return { directory: "", name: repoPath };
-  return { directory: repoPath.slice(0, slash), name: repoPath.slice(slash + 1) };
-}
-
 /** Format a file path for headers, showing `old_path -> path` on renames. */
 export function formatDiffFileDisplayPath(
   file: Pick<DiffFileInput, "path" | "old_path" | "status">,
@@ -173,110 +117,93 @@ export function formatDiffFileDisplayPath(
   return file.path;
 }
 
-/** Check whether a file has rich Markdown diff data available. */
-export function fileHasMarkdownPreview(file: DiffViewerFile | null | undefined): boolean {
-  return Boolean(file && (file.markdownPreview != null || file.markdownSource != null));
-}
-
 /** Count hunks in a `DiffFileInput` from structured hunks or unified diff patch. */
 export function diffFileHunkCount(file: DiffFileInput | null | undefined): number {
   return effectiveDiffHunks(file).length;
 }
 
-/** Group and filter diff files by directory. By default changed files come first
- * sorted by directory, followed by deleted files grouped by directory; bulk
- * deleted directories (e.g. folded `changelog.d` fragments) default to collapsed
- * unless the user is actively searching or filtering to deleted files. */
+/** Group and filter diff files by directory, placing changed directories before
+ * deleted directories and auto-collapsing bulk-deleted directories. */
 export function groupDiffFiles<T extends DiffViewerFile>(
   files: readonly T[],
   options: GroupDiffFilesOptions = {},
 ): GroupedDiffFiles<T> {
   let changed = 0;
-  let added = 0;
-  let modified = 0;
   let deleted = 0;
-  let renamed = 0;
-
   const query = (options.query ?? "").trim().toLowerCase();
   const filter = options.filter ?? "all";
   const separateDeleted = options.separateDeleted ?? true;
   const threshold =
     options.autoCollapseDeletedThreshold === false
       ? 0
-      : (options.autoCollapseDeletedThreshold ?? DEFAULT_AUTO_COLLAPSE_DELETED_THRESHOLD);
-  const rootLabel = options.rootLabel ?? "Repository root";
+      : (options.autoCollapseDeletedThreshold ?? 5);
 
   const primaryByDir = new Map<string, DiffFileEntry<T>[]>();
   const deletedByDir = new Map<string, DiffFileEntry<T>[]>();
 
-  files.forEach((file, index) => {
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index]!;
     const status = normalizeDiffFileStatus(file.status);
-    if (status === "deleted") {
-      deleted += 1;
-    } else {
-      changed += 1;
-      if (status === "added") added += 1;
-      else if (status === "renamed" || status === "copied") renamed += 1;
-      else modified += 1;
+    if (status === "deleted") deleted += 1;
+    else changed += 1;
+
+    if (
+      (filter === "changed" && status === "deleted") ||
+      (filter === "deleted" && status !== "deleted") ||
+      (query &&
+        !file.path.toLowerCase().includes(query) &&
+        !file.old_path?.toLowerCase().includes(query))
+    ) {
+      continue;
     }
 
-    if (filter === "changed" && status === "deleted") return;
-    if (filter === "deleted" && status !== "deleted") return;
-    if (query) {
-      const pathMatch = file.path.toLowerCase().includes(query);
-      const oldPathMatch = file.old_path ? file.old_path.toLowerCase().includes(query) : false;
-      if (!pathMatch && !oldPathMatch) return;
-    }
-
-    const { directory, name } = splitDiffFilePath(file.path);
-    const entry: DiffFileEntry<T> = { file, index, status, directory, name };
+    const slash = file.path.lastIndexOf("/");
+    const directory = slash < 0 ? "" : file.path.slice(0, slash);
+    const entry: DiffFileEntry<T> = {
+      file,
+      index,
+      status,
+      name: slash < 0 ? file.path : file.path.slice(slash + 1),
+    };
     const bucket = separateDeleted && status === "deleted" ? deletedByDir : primaryByDir;
     const list = bucket.get(directory);
     if (list) list.push(entry);
     else bucket.set(directory, [entry]);
-  });
+  }
 
-  const toGroups = (
-    bucket: Map<string, DiffFileEntry<T>[]>,
-    isDeletedGroup: boolean,
-  ): DiffFileGroup<T>[] =>
-    Array.from(bucket.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([directory, entries]) => ({
-        key: `${isDeletedGroup ? "del" : "chg"}:${directory}`,
+  const groups: DiffFileGroup<T>[] = [];
+  const appendGroups = (bucket: Map<string, DiffFileEntry<T>[]>, isDeleted: boolean) => {
+    for (const [directory, entries] of Array.from(bucket.entries()).sort(([a], [b]) =>
+      a.localeCompare(b),
+    )) {
+      groups.push({
+        key: `${isDeleted ? "del" : "chg"}:${directory}`,
         directory,
-        label: directory || rootLabel,
-        deleted: isDeletedGroup,
+        label: directory || "Repository root",
+        deleted: isDeleted,
         collapsedByDefault:
-          isDeletedGroup &&
+          isDeleted &&
           !query &&
           filter !== "deleted" &&
           threshold > 0 &&
           entries.length >= threshold,
         files: entries,
-      }));
-
-  const groups = [...toGroups(primaryByDir, false), ...toGroups(deletedByDir, true)];
-  const orderedFiles = groups.flatMap((group) => group.files);
+      });
+    }
+  };
+  appendGroups(primaryByDir, false);
+  appendGroups(deletedByDir, true);
 
   return {
-    counts: {
-      total: files.length,
-      changed,
-      added,
-      modified,
-      deleted,
-      renamed,
-    },
+    counts: { total: files.length, changed, deleted },
     groups,
-    orderedFiles,
+    orderedFiles: groups.flatMap((group) => group.files),
   };
 }
 
-/** Pick the initial file to show: the first non-deleted file, falling back to
- * the first file in the list, or `null` when empty. */
+/** Pick the first non-deleted file, falling back to the first file, or `null`. */
 export function defaultSelectedDiffPath(files: readonly DiffViewerFile[]): string | null {
   if (files.length === 0) return null;
-  const firstChanged = files.find((file) => normalizeDiffFileStatus(file.status) !== "deleted");
-  return (firstChanged ?? files[0]!).path;
+  return (files.find((file) => normalizeDiffFileStatus(file.status) !== "deleted") ?? files[0]!)
+    .path;
 }
