@@ -164,7 +164,7 @@
     "src/lib",
     "types",
     "bin",
-    "checks/rules.mjs"
+    "checks"
   ],
   "scripts": {
     "dev": "vp dev",
@@ -212,7 +212,7 @@
     "marked": "^18.0.0",
     "mermaid": "12.3.0",
     "shiki": "^4.0.0",
-    "svelte": "^5.29.0"
+    "svelte": "^5.56.0"
   },
   "peerDependenciesMeta": {
     "@pierre/diffs": {
