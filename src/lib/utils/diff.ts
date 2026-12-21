@@ -127,3 +127,16 @@ export function parseUnifiedDiffHunks(patch: string): DiffHunk[] {
 
   return hunks;
 }
+
+/** Return structured hunks for a file, falling back to parsing `patch` when
+ * structured hunks are absent or omit line bodies. */
+export function effectiveDiffHunks(file: DiffFileInput | null | undefined): readonly DiffHunk[] {
+  if (!file) return [];
+  if (file.hunks && file.hunks.length > 0) {
+    const hasStructuredLines = file.hunks.every((hunk) => hunk.lines != null);
+    if (hasStructuredLines || !file.patch) return file.hunks;
+    const parsed = parseUnifiedDiffHunks(file.patch);
+    return parsed.length > 0 ? parsed : file.hunks;
+  }
+  return file.patch ? parseUnifiedDiffHunks(file.patch) : [];
+}

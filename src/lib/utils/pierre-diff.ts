@@ -9,7 +9,7 @@
 import { getFiletypeFromFileName, parsePatchFiles, processFile } from "@pierre/diffs";
 import type { FileContents, FileDiffMetadata, SupportedLanguages, ThemeTypes } from "@pierre/diffs";
 import {
-  parseUnifiedDiffHunks,
+  effectiveDiffHunks,
   type DiffFileInput,
   type DiffHunk,
   type NormalizedDiffFile,
@@ -183,13 +183,7 @@ export function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile {
   return patchedFile;
 }
 
-/** Return the structured hunks for a file, falling back to parsing `patch` when
- * structured hunks were not supplied. */
-export function effectiveDiffHunks(file: DiffFileInput): readonly DiffHunk[] {
-  if (file.hunks && file.hunks.length > 0) return file.hunks;
-  if (file.patch) return parseUnifiedDiffHunks(file.patch);
-  return [];
-}
+export { effectiveDiffHunks };
 
 /** Whether the diff omits unchanged lines before or between hunks. */
 export function hasCollapsedContext(file: DiffFileInput): boolean {

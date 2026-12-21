@@ -6,6 +6,11 @@
  * `mermaid`), so apps that do not install `@pierre/diffs` stay unaffected.
  */
 
+export { default as PierreDiffViewer } from "./components/PierreDiffViewer.svelte";
+export type {
+  PierreDiffViewerFileProps,
+  PierreDiffViewerOptions,
+} from "./components/pierre-diff-viewer.js";
 export { default as PierreFileDiff } from "./components/PierreFileDiff.svelte";
 export type {
   DiffContextLoadPriority,

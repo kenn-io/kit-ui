@@ -29,6 +29,8 @@
     options?: MarkdownRichPreviewOptions | undefined;
     /** Unified inline diff or side-by-side split panes. */
     viewMode?: MarkdownDiffViewMode | undefined;
+    /** Viewport breakpoint at which Split mode stacks vertically (`"medium"` = 760px, `"compact"` = 640px). */
+    stackBreakpoint?: "compact" | "medium" | undefined;
     beforeLabel?: string | undefined;
     afterLabel?: string | undefined;
     beforeAriaLabel?: string | undefined;
@@ -58,6 +60,7 @@
     preview = null,
     options = undefined,
     viewMode = "unified",
+    stackBreakpoint = "medium",
     beforeLabel = "Before",
     afterLabel = "After",
     beforeAriaLabel = "Before markdown preview",
@@ -121,7 +124,16 @@
   }
 </script>
 
-<div bind:this={root} class={["kit-markdown-diff", className]}>
+<div
+  bind:this={root}
+  class={[
+    "kit-markdown-diff",
+    stackBreakpoint === "compact"
+      ? "kit-markdown-diff--stack-compact"
+      : "kit-markdown-diff--stack-medium",
+    className,
+  ]}
+>
   {#if header}
     <div class="kit-markdown-diff__header">
       {@render header()}
@@ -137,10 +149,10 @@
   {:else if viewMode === "split"}
     <div class="kit-markdown-diff__surface kit-markdown-diff__surface--split">
       <div class="kit-markdown-diff__split-header" aria-hidden="true">
-        <div class="kit-markdown-diff__split-label kit-markdown-diff__pane--delete">
+        <div class="kit-markdown-diff__split-label">
           {beforeLabel}
         </div>
-        <div class="kit-markdown-diff__split-label kit-markdown-diff__pane--add">
+        <div class="kit-markdown-diff__split-label">
           {afterLabel}
         </div>
       </div>
@@ -257,18 +269,21 @@
 
   .kit-markdown-diff__surface {
     box-sizing: border-box;
-    padding: var(--space-7) var(--space-8);
     color: var(--text-primary);
   }
 
   .kit-markdown-diff__surface--unified {
     max-width: 920px;
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .kit-markdown-diff__surface--split,
+  .kit-markdown-diff__split-rows {
+    display: flex;
+    flex-direction: column;
   }
 
   .kit-markdown-diff__surface--split {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
     width: 100%;
     max-width: none;
   }
@@ -277,66 +292,67 @@
   .kit-markdown-diff__split-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-5);
   }
 
-  .kit-markdown-diff__split-rows {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
+  .kit-markdown-diff__split-header {
+    border-bottom: var(--border-width) solid var(--_diff-border);
+    background: var(--bg-inset);
+  }
+
+  .kit-markdown-diff__split-row {
+    border-bottom: var(--border-width) solid var(--border-muted);
+  }
+
+  .kit-markdown-diff__split-row:last-child {
+    border-bottom: 0;
   }
 
   .kit-markdown-diff__pane {
     min-width: 0;
-    padding: var(--space-5) var(--space-6);
-    border: var(--border-width) solid var(--_diff-border);
-    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .kit-markdown-diff__pane + .kit-markdown-diff__pane,
+  .kit-markdown-diff__split-label + .kit-markdown-diff__split-label {
+    border-left: var(--border-width) solid var(--_diff-border);
+  }
+
+  .kit-markdown-diff__split-label,
+  .kit-markdown-diff__pane-label {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold, 600);
+    text-transform: var(--label-transform, none);
   }
 
   .kit-markdown-diff__split-label {
     margin: 0;
-    padding: var(--space-4) var(--space-5);
-    border: var(--border-width) solid var(--_diff-border);
-    border-radius: var(--radius-md);
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold, 600);
-    text-transform: var(--label-transform, uppercase);
+    padding: var(--space-2) var(--space-5);
   }
 
   .kit-markdown-diff__pane-label {
     display: none;
-    margin: 0 0 var(--space-3);
-    color: var(--text-muted);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-semibold, 600);
-    text-transform: var(--label-transform, uppercase);
+    margin: 0 0 var(--space-2);
   }
 
-  .kit-markdown-diff__pane--add {
-    background: color-mix(in srgb, var(--_diff-add-bg) 76%, transparent);
-    border-color: color-mix(in srgb, var(--_diff-add-text) 42%, var(--_diff-border));
+  .kit-markdown-diff__row--changed .kit-markdown-diff__pane--delete {
+    background: color-mix(in srgb, var(--_diff-del-bg) 65%, transparent);
   }
 
-  .kit-markdown-diff__pane--delete {
-    background: color-mix(in srgb, var(--_diff-del-bg) 78%, transparent);
-    border-color: color-mix(in srgb, var(--_diff-del-text) 42%, var(--_diff-border));
-  }
-
-  .kit-markdown-diff__pane--add :global(*),
-  .kit-markdown-diff__pane--delete :global(*) {
-    color: var(--text-primary);
+  .kit-markdown-diff__row--changed .kit-markdown-diff__pane--add {
+    background: color-mix(in srgb, var(--_diff-add-bg) 65%, transparent);
   }
 
   /* Active change highlight for next/prev change navigation. */
   .kit-markdown-diff__anchored-block--active {
     border-radius: var(--radius-sm);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-blue) 55%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--accent-blue) 60%, transparent);
+    outline-offset: 2px;
   }
 
   .kit-markdown-diff__row--active {
-    border-radius: var(--radius-md);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-blue) 55%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--accent-blue) 60%, transparent);
+    outline-offset: -2px;
   }
 
   /* Prose styling (mirrors Markdown.svelte so diffs render cleanly standalone). */
@@ -517,11 +533,13 @@
     margin-bottom: 0;
   }
 
-  .kit-markdown-diff__anchored-block :global(> :first-child) {
+  .kit-markdown-diff__anchored-block :global(> :first-child),
+  .kit-markdown-diff :global(.kit-markdown-diff__block > :first-child) {
     margin-top: 0;
   }
 
-  .kit-markdown-diff__anchored-block :global(> :last-child) {
+  .kit-markdown-diff__anchored-block :global(> :last-child),
+  .kit-markdown-diff :global(.kit-markdown-diff__block > :last-child) {
     margin-bottom: 0;
   }
 
@@ -592,21 +610,21 @@
 
   .kit-markdown-diff__surface--unified :global(.kit-markdown-diff__block) {
     display: block;
-    margin: var(--space-3) 0;
-    padding: var(--space-3) var(--space-4);
-    border: var(--border-width) solid transparent;
-    border-radius: var(--radius-sm);
+    margin: var(--space-2) 0;
+    padding: var(--space-2) var(--space-4);
+    border-left: 3px solid transparent;
+    border-radius: 0;
     text-decoration: none;
   }
 
   .kit-markdown-diff__surface--unified :global(ins.kit-markdown-diff__block) {
     background: var(--_diff-add-bg);
-    border-color: color-mix(in srgb, var(--_diff-add-text) 32%, transparent);
+    border-left-color: var(--_diff-add-text);
   }
 
   .kit-markdown-diff__surface--unified :global(del.kit-markdown-diff__block) {
     background: var(--_diff-del-bg);
-    border-color: color-mix(in srgb, var(--_diff-del-text) 36%, transparent);
+    border-left-color: var(--_diff-del-text);
   }
 
   .kit-markdown-diff__surface--unified
@@ -641,20 +659,56 @@
   }
 
   @media (max-width: 760px) {
-    .kit-markdown-diff__surface {
-      padding: var(--space-5);
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__surface--unified {
+      padding: var(--space-4) var(--space-5);
     }
 
-    .kit-markdown-diff__split-header {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__split-header {
       display: none;
     }
 
-    .kit-markdown-diff__pane-label {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane-label {
       display: block;
     }
 
-    .kit-markdown-diff__split-row {
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__split-row {
       grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .kit-markdown-diff--stack-medium .kit-markdown-diff__pane + .kit-markdown-diff__pane {
+      border-left: 0;
+      border-top: var(--border-width) solid var(--border-muted);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__surface--unified {
+      padding: var(--space-4) var(--space-5);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__split-header {
+      display: none;
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane-label {
+      display: block;
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__split-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane {
+      padding: var(--space-3) var(--space-4);
+    }
+
+    .kit-markdown-diff--stack-compact .kit-markdown-diff__pane + .kit-markdown-diff__pane {
+      border-left: 0;
+      border-top: var(--border-width) solid var(--border-muted);
     }
   }
 </style>

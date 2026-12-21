@@ -234,6 +234,9 @@ export interface ShortcutOptions {
    * fires once, and its repeats are claimed (default prevented) without
    * running the handler. */
   repeat?: boolean;
+  /** Optional predicate checked before claiming a keydown. When it returns
+   * `false`, the shortcut does not fire or call `preventDefault()`. */
+  enabled?: (() => boolean) | undefined;
 }
 
 export interface RegisteredShortcut {
@@ -275,15 +278,23 @@ interface Entry {
   scope: string;
   allowInInput: boolean;
   repeat: boolean;
+  enabled?: (() => boolean) | undefined;
   description?: string | undefined;
 }
 
 // Duck-typed (no HTMLElement reference) so the manager stays SSR-safe and
 // testable without a DOM.
 function isEditableTarget(target: EventTarget | null): boolean {
-  const el = target as { tagName?: unknown; isContentEditable?: unknown } | null;
+  const el = target as {
+    tagName?: unknown;
+    isContentEditable?: unknown;
+    closest?: (selector: string) => unknown;
+  } | null;
   if (!el || typeof el.tagName !== "string") return false;
   if (el.isContentEditable === true) return true;
+  if (typeof el.closest === "function" && el.closest("[contenteditable='true']") !== null) {
+    return true;
+  }
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
 }
 
@@ -322,6 +333,7 @@ export function createShortcutManager(isMac: boolean = isMacPlatform()): Shortcu
         scope: options.scope ?? ROOT_SCOPE,
         allowInInput: options.allowInInput ?? false,
         repeat: options.repeat ?? false,
+        enabled: options.enabled,
         description: options.description,
       };
       // Conflict policy: first registered wins (handleKeydown fires the
@@ -371,6 +383,7 @@ export function createShortcutManager(isMac: boolean = isMacPlatform()): Shortcu
         const { parsed } = entry;
         const hasModifier = parsed.mod || parsed.ctrl || parsed.alt || parsed.meta;
         if (inInput && !entry.allowInInput && !hasModifier) continue;
+        if (entry.enabled && !entry.enabled()) continue;
         event.preventDefault();
         if (event.repeat && !entry.repeat) return true;
         entry.handler(event);
