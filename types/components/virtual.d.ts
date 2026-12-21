@@ -1,9 +1,9 @@
 /**
- * Pure windowing math for VirtualList — separated so the slice logic is
- * unit-testable without a DOM. One O(count) pass per call; at the list
- * sizes this library targets (tens of thousands of rows) that is well
- * under a millisecond and beats maintaining an incremental prefix tree.
- * Uniform-height lists skip the pass entirely via `fixedHeight`.
+ * Pure windowing math, separated so the slice logic is unit-testable without
+ * a DOM. {@link virtualSlice} and {@link offsetOfIndex} take any height
+ * function and walk the rows, or skip the walk with `fixedHeight`. VirtualList
+ * and VirtualTable window on every scroll event, so rows they measure go
+ * through {@link RowHeights}, which finds rows and offsets in O(log count).
  */
 export interface VirtualSliceInput {
     /** Scroll offset of the viewport within the list. */
@@ -39,7 +39,11 @@ export declare function offsetOfIndex(index: number, count: number, heightOf: (i
  * kept by key, so a row keeps its height when rows are inserted,
  * removed, reordered, or appended around it, and heights of rows no longer
  * in the list are dropped. Without one they are kept by index, and a new
- * items array drops them all, since an index may now name another row. */
+ * items array drops them all, since an index may now name another row.
+ *
+ * Offsets come from a Fenwick tree over how far each measured row is from the
+ * estimate, so most of it is zeros and measuring a row, finding a row's
+ * offset, or finding the row at an offset each visit O(log count) nodes. */
 export declare class RowHeights<T> {
     #private;
     /** Follow the list's current items. `keys` holds every row's key in
@@ -55,6 +59,13 @@ export declare class RowHeights<T> {
     get(index: number): number | undefined;
     /** Record row `index`'s height. Returns whether it changed. */
     set(index: number, height: number): boolean;
+    /** The height rows count as until they are measured; must be > 0. */
+    estimate(height: number): void;
+    /** The offset of row `index`'s top edge from the top of the list; the
+     * whole list's height for an index past its end. */
+    offsetOf(index: number): number;
+    /** The same window {@link virtualSlice} finds for these heights. */
+    slice(scrollTop: number, viewport: number, overscan: number): VirtualSlice;
 }
 /** A box's vertical extent in viewport coordinates. */
 export interface VerticalBounds {

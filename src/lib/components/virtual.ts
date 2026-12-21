@@ -1,9 +1,9 @@
 /**
- * Pure windowing math for VirtualList — separated so the slice logic is
- * unit-testable without a DOM. One O(count) pass per call; at the list
- * sizes this library targets (tens of thousands of rows) that is well
- * under a millisecond and beats maintaining an incremental prefix tree.
- * Uniform-height lists skip the pass entirely via `fixedHeight`.
+ * Pure windowing math, separated so the slice logic is unit-testable without
+ * a DOM. {@link virtualSlice} and {@link offsetOfIndex} take any height
+ * function and walk the rows, or skip the walk with `fixedHeight`. VirtualList
+ * and VirtualTable window on every scroll event, so rows they measure go
+ * through {@link RowHeights}, which finds rows and offsets in O(log count).
  */
 
 export interface VirtualSliceInput {
@@ -108,12 +108,22 @@ export function offsetOfIndex(
  * kept by key, so a row keeps its height when rows are inserted,
  * removed, reordered, or appended around it, and heights of rows no longer
  * in the list are dropped. Without one they are kept by index, and a new
- * items array drops them all, since an index may now name another row. */
+ * items array drops them all, since an index may now name another row.
+ *
+ * Offsets come from a Fenwick tree over how far each measured row is from the
+ * estimate, so most of it is zeros and measuring a row, finding a row's
+ * offset, or finding the row at an offset each visit O(log count) nodes. */
 export class RowHeights<T> {
   #heights = new Map<unknown, number>();
   #items: readonly T[] | undefined;
   // Every row's key, in order; undefined when rows are keyed by index.
   #keys: readonly unknown[] | undefined;
+
+  #count = 0;
+  #estimate = 1;
+  // One-based: node i sums the rows (i - lowbit(i), i]. Undefined until the
+  // next offset is asked for, after a change that moved rows.
+  #tree: Float64Array | undefined;
 
   /** Follow the list's current items. `keys` holds every row's key in
    * order, for rows that have keys; pass a new array whenever a key may have
@@ -123,11 +133,21 @@ export class RowHeights<T> {
    * happens for a new array of rows keyed by index. */
   sync(items: readonly T[], keys?: readonly unknown[]): boolean {
     const keyedBefore = this.#keys !== undefined;
-    if (keys ? keys === this.#keys : !keyedBefore && items === this.#items) return false;
+    if (keys ? keys === this.#keys : !keyedBefore && items === this.#items) {
+      // An index-keyed array can grow or shrink in place.
+      if (items.length !== this.#count) {
+        this.#count = items.length;
+        this.#tree = undefined;
+      }
+      return false;
+    }
     const before = this.#items;
     this.#items = items;
     this.#keys = keys;
+    this.#count = items.length;
+    this.#tree = undefined;
     if (keys && keyedBefore) {
+      if (this.#heights.size === 0) return false;
       const live = new Set(keys);
       for (const key of this.#heights.keys()) if (!live.has(key)) this.#heights.delete(key);
       return false;
@@ -149,9 +169,76 @@ export class RowHeights<T> {
   /** Record row `index`'s height. Returns whether it changed. */
   set(index: number, height: number): boolean {
     const key = this.keyOf(index);
-    if (this.#heights.get(key) === height) return false;
+    const before = this.#heights.get(key);
+    if (before === height) return false;
     this.#heights.set(key, height);
+    const tree = this.#tree;
+    if (tree && index < this.#count) {
+      const change = height - (before ?? this.#estimate);
+      for (let node = index + 1; node < tree.length; node += node & -node) tree[node]! += change;
+    }
     return true;
+  }
+
+  /** The height rows count as until they are measured; must be > 0. */
+  estimate(height: number): void {
+    if (height === this.#estimate) return;
+    this.#estimate = height;
+    this.#tree = undefined;
+  }
+
+  #offsets(): Float64Array {
+    if (this.#tree) return this.#tree;
+    const tree = new Float64Array(this.#count + 1);
+    if (this.#heights.size > 0) {
+      for (let i = 0; i < this.#count; i += 1) {
+        const height = this.get(i);
+        if (height !== undefined) tree[i + 1]! += height - this.#estimate;
+        const parent = i + 1 + ((i + 1) & -(i + 1));
+        if (parent < tree.length) tree[parent]! += tree[i + 1]!;
+      }
+    }
+    this.#tree = tree;
+    return tree;
+  }
+
+  /** The offset of row `index`'s top edge from the top of the list; the
+   * whole list's height for an index past its end. */
+  offsetOf(index: number): number {
+    const tree = this.#offsets();
+    const rows = Math.min(Math.max(0, index), this.#count);
+    let offset = rows * this.#estimate;
+    for (let node = rows; node > 0; node -= node & -node) offset += tree[node]!;
+    return offset;
+  }
+
+  // How many rows from the top end before `offset`, or at it with `inclusive`.
+  #rowsAbove(offset: number, inclusive: boolean): number {
+    const tree = this.#offsets();
+    let rows = 0;
+    let bottom = 0;
+    for (let step = 2 ** Math.floor(Math.log2(this.#count || 1)); step >= 1; step /= 2) {
+      const node = rows + step;
+      if (node > this.#count) continue;
+      const next = bottom + step * this.#estimate + tree[node]!;
+      if (inclusive ? next <= offset : next < offset) {
+        rows = node;
+        bottom = next;
+      }
+    }
+    return rows;
+  }
+
+  /** The same window {@link virtualSlice} finds for these heights. */
+  slice(scrollTop: number, viewport: number, overscan: number): VirtualSlice {
+    const count = this.#count;
+    const top = Math.max(0, scrollTop);
+    const bottom = top + viewport;
+    const first = this.#rowsAbove(top, true);
+    const last = bottom > 0 ? Math.min(count, this.#rowsAbove(bottom, false) + 1) : 0;
+    const start = Math.max(0, first - overscan);
+    const end = Math.min(count, Math.max(last + overscan, start));
+    return { start, end, topPad: this.offsetOf(start), totalHeight: this.offsetOf(count) };
   }
 }
 

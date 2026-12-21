@@ -208,6 +208,82 @@ function releaseHostAttr(host: HTMLElement): void {
   }
 }
 
+/** One attached scroller, updated in phases so that a batch of scrollers reads
+ * the page in one go and then writes to it in one go. */
+interface Scroller {
+  viewport: HTMLElement;
+  /** Take the tracks out of the way when they may be what overflows. */
+  release: () => void;
+  measure: () => void;
+  apply: () => void;
+}
+
+function updateScrollers(scrollers: Iterable<Scroller>): void {
+  const batch = [...scrollers];
+  for (const scroller of batch) scroller.release();
+  for (const scroller of batch) scroller.measure();
+  for (const scroller of batch) scroller.apply();
+}
+
+// A page can hold hundreds of scrollers (one per changed file, say) and many
+// change together: on a window resize, or while content streams into nested
+// ones. Measuring each on its own reads layout, writes a track, and makes the
+// next one lay the page out again. One observer therefore serves them all. Its
+// callback runs once per frame, after the browser has laid out, so a batch
+// reads a page that is already laid out.
+const watchers = new WeakMap<Element, Set<Scroller>>();
+const pending = new Set<Scroller>();
+let pendingFrame = 0;
+let sizes: ResizeObserver | undefined;
+
+function onSizes(entries: ResizeObserverEntry[]): void {
+  const changed = new Set<Scroller>();
+  for (const { target } of entries) {
+    for (const scroller of watchers.get(target) ?? []) changed.add(scroller);
+  }
+  updateScrollers(changed);
+}
+
+function watchSize(el: Element, scroller: Scroller): void {
+  if (typeof ResizeObserver === "undefined") return;
+  sizes ??= new ResizeObserver(onSizes);
+  const watching = watchers.get(el);
+  if (watching) {
+    // Observed for another scroller already, so it would not be reported again.
+    watching.add(scroller);
+    sizes.unobserve(el);
+  } else {
+    watchers.set(el, new Set([scroller]));
+  }
+  sizes.observe(el);
+}
+
+function unwatchSize(el: Element, scroller: Scroller): void {
+  const watching = watchers.get(el);
+  if (!watching?.delete(scroller) || watching.size > 0) return;
+  watchers.delete(el);
+  sizes?.unobserve(el);
+}
+
+/** Update `scroller` after the next layout. Observing an element afresh makes
+ * the observer report it once that layout is done. It is done from an
+ * animation frame, since from inside an observer's callback the report could
+ * go undelivered (a "ResizeObserver loop" error). */
+function scheduleUpdate(scroller: Scroller): void {
+  pending.add(scroller);
+  if (pendingFrame !== 0) return;
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = 0;
+    const scrollers = [...pending];
+    pending.clear();
+    if (!sizes) return updateScrollers(scrollers);
+    for (const { viewport } of scrollers) {
+      sizes.unobserve(viewport);
+      sizes.observe(viewport);
+    }
+  });
+}
+
 function zoomOf(el: HTMLElement): number {
   const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom;
   return typeof zoom === "number" && Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
@@ -417,15 +493,13 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     let scrolling = false;
     let draggingAxis: "x" | "y" | null = null;
     let hideTimer: ReturnType<typeof setTimeout> | undefined;
-    let frame = 0;
 
     let metricsY: ThumbMetrics = { visible: false, size: 0, offset: 0 };
     let metricsX: ThumbMetrics = { visible: false, size: 0, offset: 0 };
     let trackLenY = 0;
     let trackLenX = 0;
 
-    let observedInsetEls = new Set<HTMLElement>();
-    let observedChildren = new Set<Element>();
+    let insetEls = new Set<HTMLElement>();
 
     function syncTrackVisibility(): void {
       const show = visibility === "always" || hovered || scrolling || draggingAxis !== null;
@@ -469,7 +543,7 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
 
     function setStyleIfChanged(
       el: HTMLElement,
-      prop: "top" | "left" | "width" | "height" | "transform",
+      prop: "top" | "left" | "width" | "height" | "transform" | "translate",
       value: string,
     ): void {
       if (el.style[prop] !== value) el.style[prop] = value;
@@ -485,36 +559,60 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       setStyleIfChanged(track, length, "0px");
     }
 
-    function collapseSelfTrack(pair: { track: HTMLDivElement } | null): void {
-      if (!pair || pair.track.parentElement !== viewport) return;
-      pair.track.style.top = "0px";
-      pair.track.style.left = "0px";
-      pair.track.style.width = "0px";
-      pair.track.style.height = "0px";
+    // A self-mode track sits inside the scrolling content, moved into view by
+    // `translate`, so following a scroll changes no layout. How far the tracks
+    // reach into the content, for telling whether they make it overflow.
+    let reachX = 0;
+    let reachY = 0;
+    let released = false;
+
+    // What the last `measure` read, for `apply` to write.
+    let placement:
+      | {
+          originLeft: number;
+          originTop: number;
+          startY: number;
+          startX: number;
+          trackSize: number;
+          vpW: number;
+          vpH: number;
+          maxScrollX: number;
+          maxScrollY: number;
+          rtl: boolean;
+        }
+      | undefined;
+
+    // Content that shrank can leave a self-mode track as the furthest thing in
+    // it, holding the old scroll size open. The tracks are only then moved
+    // back to the start before measuring; every other update leaves them
+    // alone, since moving them would cost a second layout.
+    function release(): void {
+      released = false;
+      if (!selfMode || (reachX === 0 && reachY === 0)) return;
+      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = viewport;
+      const holdsX =
+        scrollWidth > clientWidth && (reachX < 0 || reachX >= scrollWidth - OVERFLOW_EPSILON);
+      const holdsY = scrollHeight > clientHeight && reachY >= scrollHeight - OVERFLOW_EPSILON;
+      if (!holdsX && !holdsY) return;
+      released = true;
+      for (const pair of [yTrack, xTrack]) {
+        if (pair?.track.parentElement !== viewport) continue;
+        pair.track.style.translate = "";
+        pair.track.style.width = "0px";
+        pair.track.style.height = "0px";
+      }
     }
 
-    function update(): void {
-      if (frame) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-      }
+    function hideTracks(): void {
+      metricsY = { visible: false, size: 0, offset: 0 };
+      metricsX = { visible: false, size: 0, offset: 0 };
+      placement = undefined;
+    }
+
+    function measure(): void {
       const vpW = viewport.clientWidth;
       const vpH = viewport.clientHeight;
-      if (vpW <= 0 || vpH <= 0) {
-        metricsY = { visible: false, size: 0, offset: 0 };
-        metricsX = { visible: false, size: 0, offset: 0 };
-        syncTrackVisibility();
-        return;
-      }
-
-      // In self-mode, tracks are absolutely positioned inside `viewport`.
-      // Collapse mounted tracks to (0, 0) before measuring so an old track
-      // position never inflates `scrollWidth` / `scrollHeight` after content
-      // shrinks, then clamp any scroll offset that now lies past the true end.
-      if (selfMode) {
-        collapseSelfTrack(yTrack);
-        collapseSelfTrack(xTrack);
-      }
+      if (vpW <= 0 || vpH <= 0) return hideTracks();
 
       const zoom = zoomOf(viewport);
       const scrollW = viewport.scrollWidth;
@@ -524,27 +622,9 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
 
       const style = getComputedStyle(viewport);
       const rtl = style.direction === "rtl";
-
-      if (selfMode) {
-        if (viewport.scrollTop > maxScrollY) viewport.scrollTop = maxScrollY;
-        if (rtl) {
-          if (viewport.scrollLeft < -maxScrollX) viewport.scrollLeft = -maxScrollX;
-          else if (viewport.scrollLeft > 0) viewport.scrollLeft = 0;
-        } else {
-          if (viewport.scrollLeft > maxScrollX) viewport.scrollLeft = maxScrollX;
-          else if (viewport.scrollLeft < 0) viewport.scrollLeft = 0;
-        }
-      }
-
       const hasY = allowY && isScrollableOverflow(style.overflowY) && maxScrollY > OVERFLOW_EPSILON;
       const hasX = allowX && isScrollableOverflow(style.overflowX) && maxScrollX > OVERFLOW_EPSILON;
-
-      if (!hasY && !hasX) {
-        metricsY = { visible: false, size: 0, offset: 0 };
-        metricsX = { visible: false, size: 0, offset: 0 };
-        syncTrackVisibility();
-        return;
-      }
+      if (!hasY && !hasX) return hideTracks();
 
       const trackSize = parsePx(
         style.getPropertyValue("--scrollbar-track-size"),
@@ -558,103 +638,146 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       const leftIn = resolveInset(options.insetLeft, zoom);
       const rightIn = resolveInset(options.insetRight, zoom);
 
-      if (resizeObserver) {
-        const nextInsetEls = new Set<HTMLElement>();
-        for (const el of [topIn.element, bottomIn.element, leftIn.element, rightIn.element]) {
-          if (el) nextInsetEls.add(el);
-        }
-        for (const el of observedInsetEls) {
-          if (!nextInsetEls.has(el)) resizeObserver.unobserve(el);
-        }
-        for (const el of nextInsetEls) {
-          if (!observedInsetEls.has(el)) resizeObserver.observe(el);
-        }
-        observedInsetEls = nextInsetEls;
+      const nextInsetEls = new Set<HTMLElement>();
+      for (const { element } of [topIn, bottomIn, leftIn, rightIn]) {
+        if (element) nextInsetEls.add(element);
       }
+      for (const el of insetEls) if (!nextInsetEls.has(el)) unwatch(el);
+      for (const el of nextInsetEls) if (!insetEls.has(el)) watch(el);
+      insetEls = nextInsetEls;
 
       const vpRect = viewport.getBoundingClientRect();
       const corners = readCornerRadii(viewport, host, vpRect, zoom, cornerRadius);
+      const { scrollTop, scrollLeft } = viewport;
 
-      let originLeft = 0;
-      let originTop = 0;
+      let originLeft: number;
+      let originTop: number;
       if (host) {
         const hostRect = host.getBoundingClientRect();
         originLeft = (vpRect.left - hostRect.left) / zoom - host.clientLeft + viewport.clientLeft;
         originTop = (vpRect.top - hostRect.top) / zoom - host.clientTop + viewport.clientTop;
       } else {
         originLeft = rtl
-          ? Math.min(0, Math.max(-maxScrollX, viewport.scrollLeft))
-          : Math.min(maxScrollX, Math.max(0, viewport.scrollLeft));
-        originTop = Math.min(maxScrollY, Math.max(0, viewport.scrollTop));
+          ? Math.min(0, Math.max(-maxScrollX, scrollLeft))
+          : Math.min(maxScrollX, Math.max(0, scrollLeft));
+        originTop = Math.min(maxScrollY, Math.max(0, scrollTop));
       }
 
-      if (yTrack) {
-        const boundsY = computeTrackBounds({
-          viewportLength: vpH,
-          edgeInset,
-          startInset: topIn.px,
-          endInset: bottomIn.px,
-          startCornerRadius: corners.topRight,
-          endCornerRadius: corners.bottomRight,
-          reserveEndForOtherAxis: hasX ? trackSize + edgeInset : 0,
-        });
-        trackLenY = boundsY.length;
-        metricsY = hasY
-          ? computeThumbMetrics({
-              scrollSize: scrollH,
-              clientSize: vpH,
-              scrollPos: viewport.scrollTop,
-              trackLength: boundsY.length,
-              minThumbSize: minThumb,
-            })
-          : { visible: false, size: 0, offset: 0 };
+      const boundsY = computeTrackBounds({
+        viewportLength: vpH,
+        edgeInset,
+        startInset: topIn.px,
+        endInset: bottomIn.px,
+        startCornerRadius: corners.topRight,
+        endCornerRadius: corners.bottomRight,
+        reserveEndForOtherAxis: hasX ? trackSize + edgeInset : 0,
+      });
+      trackLenY = boundsY.length;
+      metricsY = hasY
+        ? computeThumbMetrics({
+            scrollSize: scrollH,
+            clientSize: vpH,
+            scrollPos: scrollTop,
+            trackLength: boundsY.length,
+            minThumbSize: minThumb,
+          })
+        : { visible: false, size: 0, offset: 0 };
 
-        if (metricsY.visible) {
+      const boundsX = computeTrackBounds({
+        viewportLength: vpW,
+        edgeInset,
+        startInset: leftIn.px,
+        endInset: rightIn.px,
+        startCornerRadius: corners.bottomLeft,
+        endCornerRadius: corners.bottomRight,
+        reserveEndForOtherAxis: hasY ? trackSize + edgeInset : 0,
+      });
+      trackLenX = boundsX.length;
+      metricsX = hasX
+        ? computeThumbMetrics({
+            scrollSize: scrollW,
+            clientSize: vpW,
+            scrollPos: normalizeScrollLeft(scrollLeft, maxScrollX, rtl),
+            trackLength: boundsX.length,
+            minThumbSize: minThumb,
+          })
+        : { visible: false, size: 0, offset: 0 };
+
+      placement = {
+        originLeft,
+        originTop,
+        startY: boundsY.start,
+        startX: boundsX.start,
+        trackSize,
+        vpW,
+        vpH,
+        maxScrollX,
+        maxScrollY,
+        rtl,
+      };
+    }
+
+    function place(
+      pair: { track: HTMLDivElement; thumb: HTMLDivElement },
+      left: number,
+      top: number,
+    ): void {
+      if (selfMode) {
+        setStyleIfChanged(pair.track, "translate", `${left}px ${top}px`);
+      } else {
+        setStyleIfChanged(pair.track, "left", `${left}px`);
+        setStyleIfChanged(pair.track, "top", `${top}px`);
+      }
+    }
+
+    function apply(): void {
+      if (placement) {
+        const { originLeft, originTop, startX, startY, trackSize, vpW, vpH } = placement;
+        if (released) {
+          // Only the tracks held the content open this far.
+          const { maxScrollX, maxScrollY, rtl } = placement;
+          if (viewport.scrollTop > maxScrollY) viewport.scrollTop = maxScrollY;
+          const [least, most] = rtl ? [-maxScrollX, 0] : [0, maxScrollX];
+          if (viewport.scrollLeft < least) viewport.scrollLeft = least;
+          else if (viewport.scrollLeft > most) viewport.scrollLeft = most;
+        }
+        if (yTrack && metricsY.visible) {
           if (selfMode) setStyleIfChanged(yTrack.track, "width", "");
-          setStyleIfChanged(yTrack.track, "top", `${originTop + boundsY.start}px`);
-          setStyleIfChanged(yTrack.track, "left", `${originLeft + vpW - trackSize}px`);
-          setStyleIfChanged(yTrack.track, "height", `${boundsY.length}px`);
+          place(yTrack, originLeft + vpW - trackSize, originTop + startY);
+          setStyleIfChanged(yTrack.track, "height", `${trackLenY}px`);
           setStyleIfChanged(yTrack.thumb, "height", `${metricsY.size}px`);
           setStyleIfChanged(yTrack.thumb, "transform", `translate3d(0, ${metricsY.offset}px, 0)`);
         }
-      }
-
-      if (xTrack) {
-        const boundsX = computeTrackBounds({
-          viewportLength: vpW,
-          edgeInset,
-          startInset: leftIn.px,
-          endInset: rightIn.px,
-          startCornerRadius: corners.bottomLeft,
-          endCornerRadius: corners.bottomRight,
-          reserveEndForOtherAxis: hasY ? trackSize + edgeInset : 0,
-        });
-        trackLenX = boundsX.length;
-        metricsX = hasX
-          ? computeThumbMetrics({
-              scrollSize: scrollW,
-              clientSize: vpW,
-              scrollPos: normalizeScrollLeft(viewport.scrollLeft, maxScrollX, rtl),
-              trackLength: boundsX.length,
-              minThumbSize: minThumb,
-            })
-          : { visible: false, size: 0, offset: 0 };
-
-        if (metricsX.visible) {
+        if (xTrack && metricsX.visible) {
           if (selfMode) setStyleIfChanged(xTrack.track, "height", "");
-          setStyleIfChanged(xTrack.track, "top", `${originTop + vpH - trackSize}px`);
-          setStyleIfChanged(xTrack.track, "left", `${originLeft + boundsX.start}px`);
-          setStyleIfChanged(xTrack.track, "width", `${boundsX.length}px`);
+          place(xTrack, originLeft + startX, originTop + vpH - trackSize);
+          setStyleIfChanged(xTrack.track, "width", `${trackLenX}px`);
           setStyleIfChanged(xTrack.thumb, "width", `${metricsX.size}px`);
           setStyleIfChanged(xTrack.thumb, "transform", `translate3d(${metricsX.offset}px, 0, 0)`);
         }
+        // Right to left, content overflows toward negative offsets.
+        const right = metricsY.visible ? originLeft + vpW : originLeft + startX + trackLenX;
+        reachX = placement.rtl ? -1 : right;
+        reachY = metricsX.visible ? originTop + vpH : originTop + startY + trackLenY;
+      } else {
+        reachX = 0;
+        reachY = 0;
       }
-
       syncTrackVisibility();
     }
 
-    function schedule(): void {
-      if (!frame) frame = requestAnimationFrame(update);
+    const scroller: Scroller = { viewport, release, measure, apply };
+    const update = (): void => updateScrollers([scroller]);
+    const schedule = (): void => scheduleUpdate(scroller);
+
+    const watched = new Set<Element>();
+    function watch(el: Element): void {
+      watched.add(el);
+      watchSize(el, scroller);
+    }
+    function unwatch(el: Element): void {
+      watched.delete(el);
+      unwatchSize(el, scroller);
     }
 
     function scheduleHide(): void {
@@ -667,7 +790,7 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
 
     function onScroll(): void {
       scrolling = true;
-      update();
+      schedule();
       scheduleHide();
     }
 
@@ -681,8 +804,11 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     // is already inside hoverTarget, no pointerenter arrives until it leaves.
     // Pointer activity inside a descendant popover card belongs to that
     // popover, not the enclosing scroll container.
+    let pointerTarget: EventTarget | null = null;
     function onPointerInside(event: PointerEvent): void {
       if (event.pointerType === "touch") return;
+      if (event.type === "pointermove" && event.target === pointerTarget) return;
+      pointerTarget = event.target;
       if (isInNestedPopover(event.target)) {
         if (hovered) {
           hovered = false;
@@ -697,6 +823,7 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
 
     function onPointerLeave(event: PointerEvent): void {
       if (event.pointerType === "touch") return;
+      pointerTarget = null;
       hovered = false;
       syncTrackVisibility();
     }
@@ -738,7 +865,16 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         } catch {
           // Synthetic PointerEvents in tests may not have an active pointer id.
         }
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", endDrag);
+        window.addEventListener("pointercancel", endDrag);
         syncTrackVisibility();
+      }
+
+      function stopFollowingPointer(): void {
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerup", endDrag);
+        window.removeEventListener("pointercancel", endDrag);
       }
 
       function onThumbPointerDown(event: PointerEvent): void {
@@ -791,12 +927,13 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
           trackLength,
           thumbSize: metrics.size,
         });
+        // The scroll this causes moves the thumb.
         writeScrollPos(nextPos);
-        update();
       }
 
       function endDrag(event: PointerEvent): void {
         if (draggingAxis !== kind || activePointerId !== event.pointerId) return;
+        stopFollowingPointer();
         draggingAxis = null;
         activePointerId = null;
         try {
@@ -879,9 +1016,6 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       thumb.addEventListener("pointerup", endDrag);
       thumb.addEventListener("pointercancel", endDrag);
       thumb.addEventListener("lostpointercapture", endDrag);
-      window.addEventListener("pointermove", onPointerMove);
-      window.addEventListener("pointerup", endDrag);
-      window.addEventListener("pointercancel", endDrag);
 
       return () => {
         track.removeEventListener("pointerdown", onTrackPointerDown);
@@ -894,9 +1028,7 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         thumb.removeEventListener("pointerup", endDrag);
         thumb.removeEventListener("pointercancel", endDrag);
         thumb.removeEventListener("lostpointercapture", endDrag);
-        window.removeEventListener("pointermove", onPointerMove);
-        window.removeEventListener("pointerup", endDrag);
-        window.removeEventListener("pointercancel", endDrag);
+        stopFollowingPointer();
       };
     }
 
@@ -904,57 +1036,44 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     if (yTrack) cleanups.push(wireTrack("y", yTrack));
     if (xTrack) cleanups.push(wireTrack("x", xTrack));
 
-    const isOwnNode = (node: Node | null): boolean =>
-      node !== null &&
-      ((yTrack !== null && (node === yTrack.track || yTrack.track.contains(node))) ||
-        (xTrack !== null && (node === xTrack.track || xTrack.track.contains(node))));
+    const isTrack = (node: Node): boolean => node === yTrack?.track || node === xTrack?.track;
 
-    const resizeObserver =
-      typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
-
-    function syncObservedChildren(): void {
-      if (!resizeObserver) return;
-      const next = new Set<Element>();
-      for (const child of viewport.children) {
-        if (!isOwnNode(child)) next.add(child);
+    // The content's size is its children's sizes, plus whatever overflows
+    // them deeper down, which only shows as a change to the tree. The records
+    // name the children that came and went, so a scroller with thousands of
+    // them never goes through them all again.
+    const contentChanged = new MutationObserver((records) => {
+      let relevant = false;
+      for (const { target, addedNodes, removedNodes } of records) {
+        if (target !== viewport) {
+          relevant = true;
+          continue;
+        }
+        for (const nodes of [removedNodes, addedNodes]) {
+          for (const node of nodes) {
+            if (isTrack(node)) continue;
+            relevant = true;
+            if (!(node instanceof Element)) continue;
+            if (node.parentNode !== viewport) unwatch(node);
+            else if (!watched.has(node)) watch(node);
+          }
+        }
       }
-      for (const child of observedChildren) {
-        if (!next.has(child)) resizeObserver.unobserve(child);
-      }
-      for (const child of next) {
-        if (!observedChildren.has(child)) resizeObserver.observe(child);
-      }
-      observedChildren = next;
-    }
+      if (relevant) schedule();
+    });
 
-    if (resizeObserver) {
-      resizeObserver.observe(viewport);
-      if (host) resizeObserver.observe(host);
-      syncObservedChildren();
-    }
-
-    const mutationObserver =
-      typeof MutationObserver !== "undefined"
-        ? new MutationObserver((records) => {
-            const relevant = records.some(
-              (record) =>
-                !isOwnNode(record.target) &&
-                (!record.addedNodes.length ||
-                  Array.from(record.addedNodes).some((node) => !isOwnNode(node))) &&
-                (!record.removedNodes.length ||
-                  Array.from(record.removedNodes).some((node) => !isOwnNode(node))),
-            );
-            if (!relevant) return;
-            syncObservedChildren();
-            schedule();
-          })
-        : null;
-
-    mutationObserver?.observe(viewport, {
+    contentChanged.observe(viewport, {
       childList: true,
       subtree: true,
       characterData: true,
     });
+
+    // Each newly watched element is reported after the next layout, which
+    // places the tracks before the first paint.
+    watch(viewport);
+    if (host) watch(host);
+    for (const child of viewport.children) watch(child);
+    syncTrackVisibility();
 
     viewport.addEventListener("scroll", onScroll, { passive: true });
     hoverTarget.addEventListener("pointerenter", onPointerInside);
@@ -962,18 +1081,16 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     hoverTarget.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("resize", schedule);
 
-    update();
-
     return () => {
-      cancelAnimationFrame(frame);
+      pending.delete(scroller);
       clearTimeout(hideTimer);
       viewport.removeEventListener("scroll", onScroll);
       hoverTarget.removeEventListener("pointerenter", onPointerInside);
       hoverTarget.removeEventListener("pointermove", onPointerInside);
       hoverTarget.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("resize", schedule);
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
+      contentChanged.disconnect();
+      for (const el of watched) unwatchSize(el, scroller);
       cleanups.forEach((cleanup) => cleanup());
       yTrack?.track.remove();
       xTrack?.track.remove();

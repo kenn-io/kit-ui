@@ -485,7 +485,13 @@ test("shrinking a deeply scrolled self-mode VirtualList clamps invalid scroll po
   await vlist.hover();
   await expect(vtrack).toHaveAttribute("data-visible", "true");
   await expect
-    .poll(() => vtrack.evaluate((el) => Number.parseFloat((el as HTMLElement).style.top || "0")))
+    .poll(() =>
+      vtrack.evaluate((el) => {
+        const list = el.parentElement!;
+        const offset = el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        return list.scrollTop + offset;
+      }),
+    )
     .toBeGreaterThan(19000);
 
   // 1. Shrink from 2,000 items (64,000px) to 30 items (960px, maxScrollY = 760):

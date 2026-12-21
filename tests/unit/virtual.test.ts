@@ -241,4 +241,69 @@ describe("RowHeights", () => {
     expect(heights.set(0, 30)).toBe(false);
     expect(heights.set(0, 31)).toBe(true);
   });
+
+  // Rows measured to a spread of heights, some left at the estimate.
+  function measuredRows(count: number, estimate: number) {
+    const heights = new RowHeights<number>();
+    const items = Array.from({ length: count }, (_, i) => i);
+    heights.sync(items);
+    heights.estimate(estimate);
+    const heightOf = (i: number) => heights.get(i) ?? estimate;
+    return { heights, items, heightOf };
+  }
+
+  test("offsets and windows match a walk over every row", () => {
+    for (const count of [0, 1, 2, 7, 64, 100, 257]) {
+      const { heights, heightOf } = measuredRows(count, 30);
+      // Before, while, and after rows are measured, out of order.
+      for (let step = 0; step <= count; step += 1) {
+        if (step > 0) heights.set((step * 37) % count, 10 + ((step * 53) % 90));
+        if (step % 16 !== 0 && step !== count) continue;
+        for (let i = 0; i <= count; i += 9) {
+          expect(heights.offsetOf(i)).toBeCloseTo(offsetOfIndex(i, count, heightOf), 6);
+        }
+        const total = offsetOfIndex(count, count, heightOf);
+        for (const scrollTop of [-20, 0, 1, 30, total / 3, total - 1, total, total + 500]) {
+          for (const viewport of [0, 1, 200]) {
+            for (const overscan of [0, 4]) {
+              const expected = virtualSlice({ scrollTop, viewport, count, overscan, heightOf });
+              const actual = heights.slice(scrollTop, viewport, overscan);
+              expect({ start: actual.start, end: actual.end }).toEqual({
+                start: expected.start,
+                end: expected.end,
+              });
+              expect(actual.topPad).toBeCloseTo(expected.topPad, 6);
+              expect(actual.totalHeight).toBeCloseTo(expected.totalHeight, 6);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test("offsets follow a changed estimate, a remeasured row, and new rows", () => {
+    const heights = new RowHeights<string>();
+    heights.sync(["a", "b", "c"], ["a", "b", "c"]);
+    heights.estimate(10);
+    heights.set(1, 50);
+    expect([0, 1, 2, 3].map((i) => heights.offsetOf(i))).toEqual([0, 10, 60, 70]);
+    heights.estimate(20);
+    expect([0, 1, 2, 3].map((i) => heights.offsetOf(i))).toEqual([0, 20, 70, 90]);
+    heights.set(1, 5);
+    expect(heights.offsetOf(3)).toBe(45);
+    heights.sync(["x", "a", "b", "c", "d"], ["x", "a", "b", "c", "d"]);
+    expect([0, 1, 2, 3, 4, 5].map((i) => heights.offsetOf(i))).toEqual([0, 20, 40, 45, 65, 85]);
+  });
+
+  test("offsets follow index-keyed rows pushed onto the same array", () => {
+    const heights = new RowHeights<string>();
+    const items = ["a", "b"];
+    heights.sync(items);
+    heights.estimate(10);
+    heights.set(0, 30);
+    expect(heights.offsetOf(2)).toBe(40);
+    items.push("c");
+    heights.sync(items);
+    expect(heights.offsetOf(3)).toBe(50);
+  });
 });
