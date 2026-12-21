@@ -349,6 +349,9 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
         const events: string[] = [];
         (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
         const base = { enableLineSelection: true, disableSyntaxHighlighting: true };
+        const record = (label: string) => (range: { start: number } | null) => {
+          if (range) events.push(`${label}:${range.start}`);
+        };
         const files = [
           { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
           { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
@@ -358,18 +361,8 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
           props: {
             files,
             pierreProps: useCallback
-              ? (file) => ({
-                  ...base,
-                  onLineSelected: (range) => {
-                    if (range) events.push(`${file.path}:${range.start}`);
-                  },
-                })
-              : {
-                  ...base,
-                  onLineSelected: (range) => {
-                    if (range) events.push(`static:${range.start}`);
-                  },
-                },
+              ? (file) => ({ ...base, onLineSelected: record(file.path) })
+              : { ...base, onLineSelected: record("static") },
           },
         });
       }, perFile);
@@ -397,25 +390,18 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     page,
   }) => {
     await gotoPage(page, "button");
-    await page.evaluate(async () => {
-      const { createRawSnippet, mount } = await import("/node_modules/.vite/deps/svelte.js");
-      const { SvelteMap } = await import("/node_modules/.vite/deps/svelte_reactivity.js");
+    const fixture = await page.evaluateHandle(async () => {
+      const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+      const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
       const { default: DiffViewer } = await import("/src/lib/components/DiffViewer.svelte");
       document.body.replaceChildren();
       const host = document.createElement("div");
       host.style.cssText = "height:420px;display:flex";
       document.body.append(host);
 
-      const paneState = new SvelteMap<string, boolean>([["custom", false]]);
-      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane = (v) => {
-        paneState.set("custom", v);
-      };
-
-      const props = {
+      return mountReactive(DiffViewer, host, {
         files: [{ path: "src/tall.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-a\n+b\n" }],
-        get showCustomPane() {
-          return paneState.get("custom") ?? false;
-        },
+        showCustomPane: false,
         sourceDiff: createRawSnippet(() => ({
           render: () => `<div data-testid="tall-file" style="height:1400px">Tall file</div>`,
         })),
@@ -423,8 +409,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
           render: () =>
             `<div data-testid="tall-custom" style="height:1400px;flex-shrink:0">Tall custom</div>`,
         })),
-      };
-      mount(DiffViewer, { target: host, props: props as never });
+      });
     });
 
     const scroller = page.locator(".kit-sidebar-layout__main");
@@ -434,9 +419,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     });
     expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
-    await page.evaluate(() =>
-      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane(true),
-    );
+    await fixture.evaluate((c) => c.update({ showCustomPane: true }));
     await expect(page.getByTestId("tall-custom")).toBeVisible();
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
 
@@ -445,10 +428,9 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     });
     expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 
-    await page.evaluate(() =>
-      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane(false),
-    );
+    await fixture.evaluate((c) => c.update({ showCustomPane: false }));
     await expect(page.getByTestId("tall-file")).toBeVisible();
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+    await fixture.dispose();
   });
 });
