@@ -43,7 +43,6 @@ export interface GroupedDiffFiles<T extends DiffViewerFile = DiffViewerFile> {
 export interface GroupDiffFilesOptions {
     query?: string | undefined;
     filter?: DiffFileChangeFilter | undefined;
-    separateDeleted?: boolean | undefined;
     autoCollapseDeletedThreshold?: number | false | undefined;
 }
 export interface DiffFileSlotContext {

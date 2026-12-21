@@ -113,12 +113,21 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       treeNav.getByRole("button", { name: /modified.*src\/scheduler\.ts.*Viewed/i }),
     ).toBeVisible();
 
-    // Overview & PR custom pane and back.
-    await demo.getByRole("button", { name: "Overview & PR" }).click();
+    // Overview & PR custom pane resets scroll position, marks aria-current, and returns cleanly.
+    const mainScroller = demo.locator(".kit-sidebar-layout__main");
+    await mainScroller.evaluate((el) => {
+      el.scrollTop = 120;
+    });
+    const overviewBtn = demo.getByRole("button", { name: "Overview & PR" });
+    await overviewBtn.click();
     await expect(demo.getByTestId("diff-viewer-overview")).toBeVisible();
+    await expect(overviewBtn).toHaveAttribute("aria-current", "page");
+    await expect(treeNav.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(demo.getByRole("radio", { name: "Split" })).toHaveCount(0);
+    expect(await mainScroller.evaluate((el) => el.scrollTop)).toBe(0);
     await demo.getByRole("button", { name: "Review files (8)" }).click();
     await expect(demo.locator('[data-kit-diff-active-file="docs/release-notes.md"]')).toBeVisible();
+    await expect(overviewBtn).not.toHaveAttribute("aria-current", "page");
 
     // Deleted filter expands deleted groups; search isolates collapse state and restores on clear.
     await demo.getByRole("radio", { name: "Deleted (5)" }).click();
@@ -242,6 +251,7 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
           {
             path: "README.md",
             status: "modified",
+            defaultView: "diff",
             markdownSource: { before: "# Title\n\nOld.\n", after: "# Title\n\nNew.\n" },
           },
           {
@@ -249,17 +259,22 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
             status: "deleted",
             patch: "@@ -1,1 +0,0 @@\n-old\n@@ -10,1 +0,0 @@\n-old2\n",
           },
+          { path: "constructor", status: "constructor" },
         ],
       },
     });
 
     await expect(page.locator('[data-kit-diff-active-file="README.md"]')).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Diff" })).toHaveCount(0);
+    await page.keyboard.press("d");
+    await expect(page.locator(".kit-markdown-diff__surface--unified")).toBeVisible();
+    await expect(page.locator("[data-kit-diff-progress]")).toHaveText("0 / 3 viewed");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
     const rootToggle = page.locator('[data-kit-diff-group="chg:"] .kit-diff-tree__group-toggle');
     await rootToggle.click();
     await expect(page.locator('[data-kit-diff-file="README.md"]')).toHaveCount(0);
-    await page.getByRole("radio", { name: "Changed (1)" }).click();
+    await page.getByRole("radio", { name: "Changed (2)" }).click();
     await expect(page.locator('[data-kit-diff-file="README.md"]')).toBeVisible();
 
     await page.getByRole("radio", { name: "Split" }).click();
@@ -270,15 +285,19 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       ),
     ).toEqual(["mount:README.md:unified", "cleanup:README.md:unified", "mount:README.md:split"]);
 
-    // Source view without sourceDiff shows emptyDiffLabel, hides Split/stepper, and ignores `s`.
-    await page.getByRole("radio", { name: "All (2)" }).click();
+    // Source view without sourceDiff shows preview-unavailable for patched files, emptyDiffLabel for empty files, and hides Split/Wrap/stepper.
+    await page.getByRole("radio", { name: "All (3)" }).click();
     await page.locator('[data-kit-diff-file="src/old.ts"]').click();
-    await expect(page.getByText("No textual diff")).toBeVisible();
+    await expect(page.getByText("Source diff preview unavailable")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Wrap" })).toHaveCount(0);
     await expect(page.getByRole("group", { name: "Hunks in src/old.ts" })).toHaveCount(0);
     await page.keyboard.press("s");
 
     await rootToggle.click();
+    await page.locator('[data-kit-diff-file="constructor"]').click();
+    await expect(page.getByText("No textual diff")).toBeVisible();
+
     await page.locator('[data-kit-diff-file="README.md"]').click();
     await expect(page.getByRole("radio", { name: "Split" })).toHaveAttribute(
       "aria-checked",
@@ -311,8 +330,100 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(page.getByRole("group", { name: "Hunks in src/multi.ts" })).toHaveCount(0);
 
     await expect(page.getByRole("radio", { name: "Split" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Wrap" })).toBeVisible();
     await page.locator('[data-kit-diff-file="assets/logo.png"]').click();
     await expect(page.getByText("Binary file changed")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Split" })).toHaveCount(0);
+    await expect(page.getByRole("switch", { name: "Wrap" })).toHaveCount(0);
+  });
+
+  test("PierreDiffViewer forwards static pierreProps and routes per-file callbacks", async ({
+    page,
+  }) => {
+    await gotoPage(page, "button");
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreDiffViewer } =
+        await import("/src/lib/components/PierreDiffViewer.svelte");
+      document.body.replaceChildren();
+      const host = document.createElement("div");
+      host.style.cssText = "height:420px;display:flex";
+      document.body.append(host);
+
+      const events: string[] = [];
+      (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
+      const files = [
+        { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
+        { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
+      ];
+
+      mount(PierreDiffViewer, {
+        target: host,
+        props: {
+          files,
+          pierreProps: {
+            enableLineSelection: true,
+            disableSyntaxHighlighting: true,
+            onLineSelected: (range) => {
+              if (range) events.push(`static:${range.start}`);
+            },
+          },
+        },
+      });
+    });
+
+    const lineBtn = page.locator("diffs-container [data-column-number]").first();
+    await expect(lineBtn).toBeVisible();
+    await lineBtn.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents,
+        ),
+      )
+      .toEqual(["static:1"]);
+
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreDiffViewer } =
+        await import("/src/lib/components/PierreDiffViewer.svelte");
+      document.body.replaceChildren();
+      const host = document.createElement("div");
+      host.style.cssText = "height:420px;display:flex";
+      document.body.append(host);
+
+      const events: string[] = [];
+      (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
+      const files = [
+        { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
+        { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
+      ];
+
+      mount(PierreDiffViewer, {
+        target: host,
+        props: {
+          files,
+          pierreProps: (file) => ({
+            enableLineSelection: true,
+            disableSyntaxHighlighting: true,
+            onLineSelected: (range) => {
+              if (range) events.push(`${file.path}:${range.start}`);
+            },
+          }),
+        },
+      });
+    });
+
+    await page.locator('[data-kit-diff-file="src/b.ts"]').click();
+    const secondBtn = page.locator("diffs-container [data-column-number]").first();
+    await expect(secondBtn).toBeVisible();
+    await secondBtn.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents,
+        ),
+      )
+      .toEqual(["src/b.ts:1"]);
   });
 });

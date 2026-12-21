@@ -27,35 +27,41 @@ Reusable multi-file diff viewer shell for reviewing code and documentation chang
 
 ## Props (`DiffViewer`)
 
-| Prop                           | Type                                              | Default             | Notes                                                                                             |
-| ------------------------------ | ------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
-| `files`                        | `readonly DiffViewerFile[]`                       | required            | Files to group and display                                                                        |
-| `selectedPath`                 | `string \| null \| undefined` (bindable)          | `undefined`         | `undefined` or stale path auto-selects first non-deleted file; `null` shows `customPane` or empty |
-| `onSelectFile`                 | `(path: string) => void`                          | `undefined`         | Called when the user selects a file from the tree or via keyboard navigation                      |
-| `viewMode`                     | `"unified" \| "split"` (bindable)                 | `"unified"`         | Falls back to `"unified"` below `narrowLayoutBreakpoint`                                          |
-| `wordWrap`                     | `boolean` (bindable)                              | `false`             | Word wrap toggle state for source diffs                                                           |
-| `viewedPaths`                  | `Record<string, boolean>` (bindable)              | `{}`                | Viewed state per `file.path`                                                                      |
-| `fileViews`                    | `Record<string, "rendered" \| "diff">` (bindable) | `{}`                | Per-file Rendered / Diff overrides                                                                |
-| `query`                        | `string` (bindable)                               | `""`                | Sidebar search filter                                                                             |
-| `filter`                       | `"all" \| "changed" \| "deleted"` (bindable)      | `"all"`             | Sidebar change-type filter                                                                        |
-| `sidebarCollapsed`             | `boolean` (bindable)                              | `false`             | Auto-collapses at `<= 900px`                                                                      |
-| `sidebarWidth`                 | `number`                                          | `276`               | Initial sidebar width forwarded to `CollapsibleSidebar` (`200`–`460` resize range)                |
-| `onSidebarResize`              | `(width: number) => void`                         | `undefined`         | Called when the user resizes the sidebar                                                          |
-| `hideSidebar`                  | `boolean`                                         | auto                | Defaults to hidden when `files` is empty and no `sidebarTop` snippet is provided                  |
-| `showSearch`                   | `boolean \| "auto"`                               | `"auto"`            | `"auto"` shows search when `files.length > 1`                                                     |
-| `showChangeFilter`             | `boolean \| "auto"`                               | `"auto"`            | `"auto"` shows All/Changed/Deleted tabs when both changed and deleted files exist                 |
-| `autoCollapseDeletedThreshold` | `number \| false`                                 | `5`                 | Minimum deleted files in a directory to collapse by default                                       |
-| `showViewedControls`           | `boolean`                                         | `true`              | Show viewed progress counter, checkboxes, and checkmarks                                          |
-| `showLayoutToggle`             | `boolean`                                         | `true`              | Show Unified / Split segmented control when layout switching applies                              |
-| `showWordWrap`                 | `boolean \| "diff-only"`                          | `"diff-only"`       | Show Wrap toggle only in source diff mode or always                                               |
-| `narrowLayoutBreakpoint`       | `"compact" \| "medium"`                           | `"compact"`         | Breakpoint (`640px` or `760px`) for Unified fallback                                              |
-| `showCustomPane`               | `boolean`                                         | `false`             | Renders `customPane` snippet instead of active file                                               |
-| `leadingChangeCount`           | `number \| ((file) => number)`                    | `0`                 | Changes above `MarkdownDiff` (e.g. frontmatter) included in stepping                              |
-| `onStepLeadingChange`          | `(file, index) => void`                           | `undefined`         | Called when stepping lands on a leading change                                                    |
-| `onStepHunk`                   | `(file, hunkIndex) => void`                       | `undefined`         | Called when stepping hunks in source diff view                                                    |
-| `onRenderedRoot`               | `(root, file) => void \| (() => void)`            | `undefined`         | Attachment hook on rendered Markdown wrapper (e.g. Mermaid, link clicks)                          |
-| `enableShortcuts`              | `boolean`                                         | `true`              | Enable or pause built-in keyboard shortcuts                                                       |
-| `emptyDiffLabel`               | `string`                                          | `"No textual diff"` | Placeholder shown when a source diff has no renderer or textual patch                             |
+| Prop                           | Type                                              | Default                             | Notes                                                                                             |
+| ------------------------------ | ------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `files`                        | `readonly DiffViewerFile[]`                       | required                            | Files to group and display                                                                        |
+| `selectedPath`                 | `string \| null \| undefined` (bindable)          | `undefined`                         | `undefined` or stale path auto-selects first non-deleted file; `null` shows `customPane` or empty |
+| `onSelectFile`                 | `(path: string) => void`                          | `undefined`                         | Called when the user selects a file from the tree or via keyboard navigation                      |
+| `viewMode`                     | `"unified" \| "split"` (bindable)                 | `"unified"`                         | Falls back to `"unified"` below `narrowLayoutBreakpoint`                                          |
+| `wordWrap`                     | `boolean` (bindable)                              | `false`                             | Word wrap toggle state for source diffs                                                           |
+| `viewedPaths`                  | `Record<string, boolean>` (bindable)              | `{}`                                | Viewed state per `file.path`                                                                      |
+| `fileViews`                    | `Record<string, "rendered" \| "diff">` (bindable) | `{}`                                | Per-file Rendered / Diff overrides                                                                |
+| `query`                        | `string` (bindable)                               | `""`                                | Sidebar search filter                                                                             |
+| `filter`                       | `"all" \| "changed" \| "deleted"` (bindable)      | `"all"`                             | Sidebar change-type filter                                                                        |
+| `sidebarCollapsed`             | `boolean` (bindable)                              | `false`                             | Auto-collapses at `<= 900px`                                                                      |
+| `sidebarWidth`                 | `number`                                          | `276`                               | Initial sidebar width forwarded to `CollapsibleSidebar` (`200`–`460` resize range)                |
+| `onSidebarResize`              | `(width: number) => void`                         | `undefined`                         | Called when the user resizes the sidebar                                                          |
+| `hideSidebar`                  | `boolean`                                         | auto                                | Defaults to hidden when `files` is empty and no `sidebarTop` snippet is provided                  |
+| `showSearch`                   | `boolean \| "auto"`                               | `"auto"`                            | `"auto"` shows search when `files.length > 1`                                                     |
+| `showChangeFilter`             | `boolean \| "auto"`                               | `"auto"`                            | `"auto"` shows All/Changed/Deleted tabs when both changed and deleted files exist                 |
+| `autoCollapseDeletedThreshold` | `number \| false`                                 | `5`                                 | Minimum deleted files in a directory to collapse by default                                       |
+| `showViewedControls`           | `boolean`                                         | `true`                              | Show viewed progress counter, checkboxes, and checkmarks                                          |
+| `showLayoutToggle`             | `boolean`                                         | `true`                              | Show Unified / Split segmented control when layout switching applies                              |
+| `showWordWrap`                 | `boolean \| "diff-only"`                          | `"diff-only"`                       | Show Wrap toggle only in source diff mode or always                                               |
+| `narrowLayoutBreakpoint`       | `"compact" \| "medium"`                           | `"compact"`                         | Breakpoint (`640px` or `760px`) for Unified fallback                                              |
+| `showCustomPane`               | `boolean`                                         | `false`                             | Renders `customPane` snippet instead of active file                                               |
+| `leadingChangeCount`           | `number \| ((file) => number)`                    | `0`                                 | Changes above `MarkdownDiff` (e.g. frontmatter) included in stepping                              |
+| `onStepLeadingChange`          | `(file, index) => void`                           | `undefined`                         | Called when stepping lands on a leading change                                                    |
+| `onStepHunk`                   | `(file, hunkIndex) => void`                       | `undefined`                         | Called when stepping hunks in source diff view                                                    |
+| `onRenderedRoot`               | `(root, file) => void \| (() => void)`            | `undefined`                         | Attachment hook on rendered Markdown wrapper (e.g. Mermaid, link clicks)                          |
+| `enableShortcuts`              | `boolean`                                         | `true`                              | Enable or pause built-in keyboard shortcuts                                                       |
+| `searchPlaceholder`            | `string`                                          | `"Filter files"`                    | Placeholder and accessible label for the file filter input                                        |
+| `noMatchingFilesLabel`         | `string`                                          | `"No matching files"`               | Placeholder when search/filter matches no files                                                   |
+| `binaryFileLabel`              | `string`                                          | `"Binary file changed"`             | Placeholder for binary files                                                                      |
+| `noSelectionLabel`             | `string`                                          | `"Select a file"`                   | Placeholder when `selectedPath` is `null` without `customPane`                                    |
+| `emptyFilesLabel`              | `string`                                          | `"No changed files"`                | Placeholder when `files` is empty without `customPane`                                            |
+| `sourceUnavailableLabel`       | `string`                                          | `"Source diff preview unavailable"` | Placeholder when a changed source file is rendered without `sourceDiff` or `main`                 |
+| `emptyDiffLabel`               | `string`                                          | `"No textual diff"`                 | Placeholder when a source diff has no textual patch or hunks                                      |
 
 ## Snippets
 
@@ -65,7 +71,7 @@ Reusable multi-file diff viewer shell for reviewing code and documentation chang
 - `main` — complete main-pane override receiving `DiffMainSlotContext` (for stacked virtualized diff views).
 - `fileHeaderControls` — extra controls in the sticky file header.
 - `beforeFileContent` / `afterFileContent` — strips above/below the diff surface (frontmatter diff, file-level or detached review threads).
-- `sourceDiff` — source diff renderer (`PierreDiffViewer` supplies `PierreFileDiff`).
+- `sourceDiff` — source diff renderer (`PierreDiffViewer` supplies `PierreFileDiff`). When neither `sourceDiff` nor `main` is supplied to the root `DiffViewer`, Markdown files stay in Rendered view without a Diff toggle and non-Markdown files render `sourceUnavailableLabel` (or `emptyDiffLabel` when no patch/hunks exist).
 
 ## `PierreDiffViewer` additional props
 

@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { AriaAttributes } from "svelte/elements";
   import Spinner from "./Spinner.svelte";
 
   interface Props {
@@ -30,6 +31,7 @@
     label?: string;
     shortLabel?: string;
     ariaExpanded?: boolean;
+    ariaCurrent?: AriaAttributes["aria-current"] | undefined;
     class?: string;
     onclick?: ((event: MouseEvent) => void) | undefined;
     children?: Snippet;
@@ -51,6 +53,7 @@
     label = undefined,
     shortLabel = undefined,
     ariaExpanded = undefined,
+    ariaCurrent = undefined,
     class: className = "",
     onclick = undefined,
     children,
@@ -111,6 +114,7 @@
   disabled={disabled && !busy && !focusableWhenDisabled}
   {title}
   aria-expanded={ariaExpanded}
+  aria-current={ariaCurrent}
   aria-label={busy ? (busyName ?? restingLabel) : restingLabel}
   aria-describedby={ariaDescribedby}
   aria-disabled={busy || (disabled && focusableWhenDisabled) || undefined}

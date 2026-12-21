@@ -29,6 +29,12 @@ interface Props {
     onStepHunk?: ((file: DiffViewerFile, hunkIndex: number) => void) | undefined;
     onRenderedRoot?: ((root: HTMLElement, file: DiffViewerFile) => void | (() => void)) | undefined;
     enableShortcuts?: boolean | undefined;
+    searchPlaceholder?: string | undefined;
+    noMatchingFilesLabel?: string | undefined;
+    binaryFileLabel?: string | undefined;
+    noSelectionLabel?: string | undefined;
+    emptyFilesLabel?: string | undefined;
+    sourceUnavailableLabel?: string | undefined;
     emptyDiffLabel?: string | undefined;
     toolbarMeta?: Snippet | undefined;
     toolbarActions?: Snippet | undefined;

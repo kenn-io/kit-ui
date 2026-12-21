@@ -1,6 +1,7 @@
 import type { ButtonTone, ButtonSurface, ButtonSize } from "./button.js";
 export type { ButtonTone, ButtonSurface, ButtonSize };
 import type { Snippet } from "svelte";
+import type { AriaAttributes } from "svelte/elements";
 interface Props {
     tone?: ButtonTone;
     surface?: ButtonSurface;
@@ -23,6 +24,7 @@ interface Props {
     label?: string;
     shortLabel?: string;
     ariaExpanded?: boolean;
+    ariaCurrent?: AriaAttributes["aria-current"] | undefined;
     class?: string;
     onclick?: ((event: MouseEvent) => void) | undefined;
     children?: Snippet;

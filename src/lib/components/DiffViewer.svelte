@@ -73,6 +73,12 @@
     onStepHunk?: ((file: DiffViewerFile, hunkIndex: number) => void) | undefined;
     onRenderedRoot?: ((root: HTMLElement, file: DiffViewerFile) => void | (() => void)) | undefined;
     enableShortcuts?: boolean | undefined;
+    searchPlaceholder?: string | undefined;
+    noMatchingFilesLabel?: string | undefined;
+    binaryFileLabel?: string | undefined;
+    noSelectionLabel?: string | undefined;
+    emptyFilesLabel?: string | undefined;
+    sourceUnavailableLabel?: string | undefined;
     emptyDiffLabel?: string | undefined;
     toolbarMeta?: Snippet | undefined;
     toolbarActions?: Snippet | undefined;
@@ -111,7 +117,7 @@
     hideSidebar = undefined,
     showSearch = "auto",
     showChangeFilter = "auto",
-    autoCollapseDeletedThreshold = 5,
+    autoCollapseDeletedThreshold = undefined,
     showViewedControls = true,
     showLayoutToggle = true,
     showWordWrap = "diff-only",
@@ -122,6 +128,12 @@
     onStepHunk = undefined,
     onRenderedRoot = undefined,
     enableShortcuts = true,
+    searchPlaceholder = "Filter files",
+    noMatchingFilesLabel = "No matching files",
+    binaryFileLabel = "Binary file changed",
+    noSelectionLabel = "Select a file",
+    emptyFilesLabel = "No changed files",
+    sourceUnavailableLabel = "Source diff preview unavailable",
     emptyDiffLabel = "No textual diff",
     toolbarMeta = undefined,
     toolbarActions = undefined,
@@ -177,7 +189,11 @@
     { value: "changed", label: `Changed (${grouped.counts.changed})` },
     { value: "deleted", label: `Deleted (${grouped.counts.deleted})` },
   ]);
-  const viewedCount = $derived(files.filter((file) => viewedPaths[file.path]).length);
+  function isPathViewed(path: string): boolean {
+    return Object.hasOwn(viewedPaths, path) && Boolean(viewedPaths[path]);
+  }
+
+  const viewedCount = $derived(files.filter((file) => isPathViewed(file.path)).length);
 
   function isGroupCollapsed(
     groupKey: string,
@@ -251,16 +267,20 @@
     activeFile ? navFiles.findIndex((entry) => entry.file.path === activeFile.path) : -1,
   );
 
-  const canToggleActiveView = $derived(
+  const hasMarkdownPreview = $derived(
     Boolean(
       activeFile && (activeFile.markdownPreview != null || activeFile.markdownSource != null),
     ),
   );
-  const activeFileView = $derived<DiffFileViewerMode>(
-    activeFile && canToggleActiveView
-      ? (fileViews[activeFile.path] ?? activeFile.defaultView ?? "rendered")
-      : "diff",
-  );
+  const hasSourceSurface = $derived(Boolean(sourceDiff || main));
+  const canToggleActiveView = $derived(hasMarkdownPreview && hasSourceSurface);
+  const activeFileView = $derived.by<DiffFileViewerMode>(() => {
+    if (!activeFile || !hasMarkdownPreview) return "diff";
+    if (!hasSourceSurface) return "rendered";
+    return Object.hasOwn(fileViews, activeFile.path)
+      ? fileViews[activeFile.path]!
+      : (activeFile.defaultView ?? "rendered");
+  });
   const resolvedMarkdownPreview = $derived.by<MarkdownRichPreview | null>(() => {
     if (!activeFile || activeFileView !== "rendered") return null;
     if (activeFile.markdownPreview) return activeFile.markdownPreview;
@@ -297,7 +317,9 @@
   );
   const wordWrapVisible = $derived(
     showWordWrap === "diff-only"
-      ? Boolean(activeFile && activeFileView === "diff")
+      ? Boolean(
+          activeFile && activeFileView === "diff" && (main || (sourceDiff && !activeFile.isBinary)),
+        )
       : Boolean(showWordWrap),
   );
 
@@ -335,7 +357,7 @@
   }
 
   let lastResetKey = "";
-  let lastScrolledFile = "";
+  let lastScrolledPane = "";
   $effect(() => {
     const filePath = activeFile?.path ?? "";
     const nextKey = filePath ? `${filePath}\0${activeFileView}` : "";
@@ -343,8 +365,9 @@
       lastResetKey = nextKey;
       activeStepIndex = null;
     }
-    if (filePath && filePath !== lastScrolledFile) {
-      lastScrolledFile = filePath;
+    const paneKey = showCustomPane ? "\0custom" : filePath;
+    if (paneKey !== lastScrolledPane) {
+      lastScrolledPane = paneKey;
       scrollMainTop();
     }
   });
@@ -381,7 +404,7 @@
   }
 
   function toggleViewed(path: string, next?: boolean): void {
-    viewedPaths = { ...viewedPaths, [path]: next ?? !viewedPaths[path] };
+    viewedPaths = { ...viewedPaths, [path]: next ?? !isPathViewed(path) };
   }
 
   function setFileView(path: string, next: DiffFileViewerMode): void {
@@ -507,8 +530,8 @@
                 bind:value={query}
                 size="sm"
                 block
-                placeholder="Filter files"
-                ariaLabel="Filter files"
+                placeholder={searchPlaceholder}
+                ariaLabel={searchPlaceholder}
               />
             {/if}
             {#if changeFilterVisible}
@@ -525,7 +548,7 @@
 
         <div class="kit-diff-tree__groups" {@attach overlayScrollbars({ axis: "y" })}>
           {#if grouped.groups.length === 0}
-            <p class="kit-diff-tree__empty">No matching files</p>
+            <p class="kit-diff-tree__empty">{noMatchingFilesLabel}</p>
           {:else}
             {#each grouped.groups as group (group.key)}
               {@const containsSelected =
@@ -565,7 +588,7 @@
                   <ul class="kit-diff-tree__list">
                     {#each group.files as entry (entry.file.path)}
                       {@const isSelected = treeSelectedPath === entry.file.path}
-                      {@const isViewed = Boolean(viewedPaths[entry.file.path])}
+                      {@const isViewed = isPathViewed(entry.file.path)}
                       <li>
                         <button
                           type="button"
@@ -715,7 +738,7 @@
 
             {#if showViewedControls}
               <Checkbox
-                checked={Boolean(viewedPaths[activeFile.path])}
+                checked={isPathViewed(activeFile.path)}
                 label="Viewed"
                 ariaLabel={`Viewed ${activeFile.path}`}
                 onchange={(checked) => toggleViewed(activeFile.path, checked)}
@@ -776,11 +799,15 @@
                 (activeStepIndex = resolvedLeadingChanges + entry.changeIndex)}
             />
           {:else if activeFile.isBinary}
-            <p class="kit-diff-viewer__empty">Binary file changed</p>
+            <p class="kit-diff-viewer__empty">{binaryFileLabel}</p>
           {:else if sourceDiff}
             {@render sourceDiff(activeSlotContext)}
           {:else}
-            <p class="kit-diff-viewer__empty">{emptyDiffLabel}</p>
+            <p class="kit-diff-viewer__empty">
+              {activeFile.patch || activeFile.hunks?.length
+                ? sourceUnavailableLabel
+                : emptyDiffLabel}
+            </p>
           {/if}
           {#if afterFileContent}
             {@render afterFileContent(activeSlotContext)}
@@ -789,7 +816,7 @@
       </div>
     {:else}
       <p class="kit-diff-viewer__empty">
-        {files.length > 0 ? "Select a file" : "No changed files"}
+        {files.length > 0 ? noSelectionLabel : emptyFilesLabel}
       </p>
     {/if}
   </CollapsibleSidebar>

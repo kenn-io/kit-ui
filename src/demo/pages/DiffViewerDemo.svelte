@@ -147,6 +147,7 @@ export function queueStatus(n: number): string {
           size="sm"
           tone={showOverview ? "info" : "neutral"}
           surface={showOverview ? "soft" : "outline"}
+          ariaCurrent={showOverview ? "page" : undefined}
           onclick={() => (showOverview = true)}
         >
           <FileTextIcon size={14} aria-hidden="true" />

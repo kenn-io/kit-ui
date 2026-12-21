@@ -54,7 +54,6 @@ export interface GroupedDiffFiles<T extends DiffViewerFile = DiffViewerFile> {
 export interface GroupDiffFilesOptions {
   query?: string | undefined;
   filter?: DiffFileChangeFilter | undefined;
-  separateDeleted?: boolean | undefined;
   autoCollapseDeletedThreshold?: number | false | undefined;
 }
 
@@ -99,7 +98,8 @@ const STATUS_ALIASES: Record<string, DiffFileStatus> = {
 /** Normalize raw status strings (such as `"delete"`, `"add"`, `"renamed"`) into
  * a canonical `DiffFileStatus`. */
 export function normalizeDiffFileStatus(status?: string): DiffFileStatus {
-  return STATUS_ALIASES[status?.trim().toLowerCase() ?? ""] ?? "modified";
+  const key = status?.trim().toLowerCase() ?? "";
+  return Object.hasOwn(STATUS_ALIASES, key) ? STATUS_ALIASES[key]! : "modified";
 }
 
 /** Format a file path for headers, showing `old_path -> path` on renames. */
@@ -132,7 +132,6 @@ export function groupDiffFiles<T extends DiffViewerFile>(
   let deleted = 0;
   const query = (options.query ?? "").trim().toLowerCase();
   const filter = options.filter ?? "all";
-  const separateDeleted = options.separateDeleted ?? true;
   const threshold =
     options.autoCollapseDeletedThreshold === false
       ? 0
@@ -165,7 +164,7 @@ export function groupDiffFiles<T extends DiffViewerFile>(
       status,
       name: slash < 0 ? file.path : file.path.slice(slash + 1),
     };
-    const bucket = separateDeleted && status === "deleted" ? deletedByDir : primaryByDir;
+    const bucket = status === "deleted" ? deletedByDir : primaryByDir;
     const list = bucket.get(directory);
     if (list) list.push(entry);
     else bucket.set(directory, [entry]);

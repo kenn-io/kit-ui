@@ -19,6 +19,8 @@ describe("diff-viewer helpers", () => {
       ["copied", "copied"],
       [undefined, "modified"],
       ["unknown", "modified"],
+      ["constructor", "modified"],
+      ["__proto__", "modified"],
     ] as const;
     for (const [raw, expected] of statusCases) {
       expect(normalizeDiffFileStatus(raw)).toBe(expected);
@@ -91,12 +93,6 @@ describe("diff-viewer helpers", () => {
         (g) => g.key === "del:changelog.d",
       )?.collapsedByDefault,
     ).toBe(false);
-    expect(groupDiffFiles(files, { separateDeleted: false }).groups.map((g) => g.key)).toEqual([
-      "chg:",
-      "chg:changelog.d",
-      "chg:docs",
-      "chg:src",
-    ]);
   });
 
   test("picks default selected path and counts hunks across patches and structured hunks", () => {
