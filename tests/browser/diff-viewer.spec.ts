@@ -113,18 +113,13 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
       treeNav.getByRole("button", { name: /modified.*src\/scheduler\.ts.*Viewed/i }),
     ).toBeVisible();
 
-    // Overview & PR custom pane resets scroll position, marks aria-current, and returns cleanly.
-    const mainScroller = demo.locator(".kit-sidebar-layout__main");
-    await mainScroller.evaluate((el) => {
-      el.scrollTop = 120;
-    });
+    // Overview & PR custom pane marks aria-current and returns cleanly.
     const overviewBtn = demo.getByRole("button", { name: "Overview & PR" });
     await overviewBtn.click();
     await expect(demo.getByTestId("diff-viewer-overview")).toBeVisible();
     await expect(overviewBtn).toHaveAttribute("aria-current", "page");
     await expect(treeNav.locator('[aria-current="page"]')).toHaveCount(1);
     await expect(demo.getByRole("radio", { name: "Split" })).toHaveCount(0);
-    expect(await mainScroller.evaluate((el) => el.scrollTop)).toBe(0);
     await demo.getByRole("button", { name: "Review files (8)" }).click();
     await expect(demo.locator('[data-kit-diff-active-file="docs/release-notes.md"]')).toBeVisible();
     await expect(overviewBtn).not.toHaveAttribute("aria-current", "page");
@@ -341,89 +336,119 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     page,
   }) => {
     await gotoPage(page, "button");
-    await page.evaluate(async () => {
-      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
-      const { default: PierreDiffViewer } =
-        await import("/src/lib/components/PierreDiffViewer.svelte");
-      document.body.replaceChildren();
-      const host = document.createElement("div");
-      host.style.cssText = "height:420px;display:flex";
-      document.body.append(host);
+    const mountPierre = (perFile: boolean) =>
+      page.evaluate(async (useCallback) => {
+        const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+        const { default: PierreDiffViewer } =
+          await import("/src/lib/components/PierreDiffViewer.svelte");
+        document.body.replaceChildren();
+        const host = document.createElement("div");
+        host.style.cssText = "height:420px;display:flex";
+        document.body.append(host);
 
-      const events: string[] = [];
-      (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
-      const files = [
-        { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
-        { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
-      ];
-
-      mount(PierreDiffViewer, {
-        target: host,
-        props: {
-          files,
-          pierreProps: {
-            enableLineSelection: true,
-            disableSyntaxHighlighting: true,
-            onLineSelected: (range) => {
-              if (range) events.push(`static:${range.start}`);
-            },
+        const events: string[] = [];
+        (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
+        const base = { enableLineSelection: true, disableSyntaxHighlighting: true };
+        const files = [
+          { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
+          { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
+        ];
+        mount(PierreDiffViewer, {
+          target: host,
+          props: {
+            files,
+            pierreProps: useCallback
+              ? (file) => ({
+                  ...base,
+                  onLineSelected: (range) => {
+                    if (range) events.push(`${file.path}:${range.start}`);
+                  },
+                })
+              : {
+                  ...base,
+                  onLineSelected: (range) => {
+                    if (range) events.push(`static:${range.start}`);
+                  },
+                },
           },
-        },
-      });
-    });
+        });
+      }, perFile);
 
-    const lineBtn = page.locator("diffs-container [data-column-number]").first();
-    await expect(lineBtn).toBeVisible();
-    await lineBtn.click();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents,
-        ),
-      )
-      .toEqual(["static:1"]);
+    const readEvents = () =>
+      page.evaluate(
+        () => (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents,
+      );
 
-    await page.evaluate(async () => {
-      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
-      const { default: PierreDiffViewer } =
-        await import("/src/lib/components/PierreDiffViewer.svelte");
-      document.body.replaceChildren();
-      const host = document.createElement("div");
-      host.style.cssText = "height:420px;display:flex";
-      document.body.append(host);
+    await mountPierre(false);
+    const firstBtn = page.locator("diffs-container [data-column-number]").first();
+    await expect(firstBtn).toBeVisible();
+    await firstBtn.click();
+    await expect.poll(readEvents).toEqual(["static:1"]);
 
-      const events: string[] = [];
-      (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents = events;
-      const files = [
-        { path: "src/a.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldA\n+newA\n" },
-        { path: "src/b.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-oldB\n+newB\n" },
-      ];
-
-      mount(PierreDiffViewer, {
-        target: host,
-        props: {
-          files,
-          pierreProps: (file) => ({
-            enableLineSelection: true,
-            disableSyntaxHighlighting: true,
-            onLineSelected: (range) => {
-              if (range) events.push(`${file.path}:${range.start}`);
-            },
-          }),
-        },
-      });
-    });
-
+    await mountPierre(true);
     await page.locator('[data-kit-diff-file="src/b.ts"]').click();
     const secondBtn = page.locator("diffs-container [data-column-number]").first();
     await expect(secondBtn).toBeVisible();
     await secondBtn.click();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as { __pierrePropEvents: string[] }).__pierrePropEvents,
-        ),
-      )
-      .toEqual(["src/b.ts:1"]);
+    await expect.poll(readEvents).toEqual(["src/b.ts:1"]);
+  });
+
+  test("resets main pane scroll when switching between a tall file and a tall customPane", async ({
+    page,
+  }) => {
+    await gotoPage(page, "button");
+    await page.evaluate(async () => {
+      const { createRawSnippet, mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { SvelteMap } = await import("/node_modules/.vite/deps/svelte_reactivity.js");
+      const { default: DiffViewer } = await import("/src/lib/components/DiffViewer.svelte");
+      document.body.replaceChildren();
+      const host = document.createElement("div");
+      host.style.cssText = "height:420px;display:flex";
+      document.body.append(host);
+
+      const paneState = new SvelteMap<string, boolean>([["custom", false]]);
+      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane = (v) => {
+        paneState.set("custom", v);
+      };
+
+      const props = {
+        files: [{ path: "src/tall.ts", status: "modified", patch: "@@ -1,1 +1,1 @@\n-a\n+b\n" }],
+        get showCustomPane() {
+          return paneState.get("custom") ?? false;
+        },
+        sourceDiff: createRawSnippet(() => ({
+          render: () => `<div data-testid="tall-file" style="height:1400px">Tall file</div>`,
+        })),
+        customPane: createRawSnippet(() => ({
+          render: () =>
+            `<div data-testid="tall-custom" style="height:1400px;flex-shrink:0">Tall custom</div>`,
+        })),
+      };
+      mount(DiffViewer, { target: host, props: props as never });
+    });
+
+    const scroller = page.locator(".kit-sidebar-layout__main");
+    await expect(page.getByTestId("tall-file")).toBeVisible();
+    await scroller.evaluate((el) => {
+      el.scrollTop = 240;
+    });
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+    await page.evaluate(() =>
+      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane(true),
+    );
+    await expect(page.getByTestId("tall-custom")).toBeVisible();
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await scroller.evaluate((el) => {
+      el.scrollTop = 240;
+    });
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+
+    await page.evaluate(() =>
+      (window as unknown as { __setCustomPane: (v: boolean) => void }).__setCustomPane(false),
+    );
+    await expect(page.getByTestId("tall-file")).toBeVisible();
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
   });
 });
