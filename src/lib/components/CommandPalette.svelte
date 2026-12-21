@@ -99,6 +99,7 @@
   );
 
   interface Group {
+    key: string;
     section: string | undefined;
     commands: PaletteCommand[];
   }
@@ -142,7 +143,10 @@
       for (const c of rows) {
         let group = bySection.get(c.section);
         if (!group) {
-          group = { section: c.section, commands: [] };
+          // A match and a fallback can share a section, and a section can be
+          // titled "undefined".
+          const key = JSON.stringify([rows === extra, c.section]);
+          group = { key, section: c.section, commands: [] };
           bySection.set(c.section, group);
           out.push(group);
         }
@@ -312,7 +316,7 @@
         {#if flat.length === 0}
           <div class="kit-command-palette__empty">{emptyLabel}</div>
         {/if}
-        {#each groups as group, gi (gi)}
+        {#each groups as group (group.key)}
           {#if group.section}
             <div class="kit-command-palette__section" role="presentation">
               {group.section}

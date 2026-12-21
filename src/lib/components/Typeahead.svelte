@@ -355,7 +355,19 @@
   });
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
-  const exactOption = $derived(findByName(options, query.trim()));
+  // The first option with each name, groups included.
+  const optionsByName = $derived.by(() => {
+    const found = new Map<string, TypeaheadOption>();
+    const walk = (opts: TypeaheadOption[]) => {
+      for (const option of opts) {
+        if (!found.has(option.name)) found.set(option.name, option);
+        if (option.children) walk(option.children);
+      }
+    };
+    walk(options);
+    return found;
+  });
+  const exactOption = $derived(optionsByName.get(query.trim()));
   const customValue = $derived(
     allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
   );
@@ -379,24 +391,22 @@
       Math.max(rowCount - 1, 0),
     ),
   );
+  // The same row, as one flag per index, so that moving the highlight updates
+  // two rows rather than comparing every row with `activeIndex`.
+  const highlighted = $state<Record<number, boolean>>({});
+  $effect.pre(() => {
+    const index = activeIndex;
+    highlighted[index] = true;
+    return () => (highlighted[index] = false);
+  });
 
-  function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
-    for (const option of opts) {
-      if (option.name === name) return option;
-      const child = option.children && findByName(option.children, name);
-      if (child) return child;
-    }
-    return undefined;
-  }
-
-  function isChosen(name: string): boolean {
-    return multiple ? values.includes(name) : name === value;
-  }
+  // A set, since every row looks itself up in it.
+  const chosen = $derived(new Set(multiple ? values : [value]));
   const nothingChosen = $derived(multiple ? values.length === 0 : value === "");
   // The one value the closed trigger names: in multiple mode, the only
   // choice, or none when there are several.
   const shownValue = $derived(multiple ? (values.length === 1 ? values[0]! : "") : value);
-  const selectedOption = $derived(shownValue === "" ? undefined : findByName(options, shownValue));
+  const selectedOption = $derived(shownValue === "" ? undefined : optionsByName.get(shownValue));
   // A `triggerPrefix` makes a filter chip.
   const filterChip = $derived(!trigger && triggerPrefix !== "");
   // A custom value has no matching option — show it verbatim so the closed
@@ -531,21 +541,22 @@
     };
   }
 
+  // Apart from `sizers`, which reads the shown label, so that a choice doesn't
+  // measure a long list again.
+  const ranked = $derived.by((): Sizer[] => {
+    const { labels, rows } = candidates;
+    if (!longList) return [...labels, ...rows];
+    if (!labelEl || !rowProbe || !groupProbe) return [];
+    void fontLoads;
+    const labelFont = fontOf(getComputedStyle(labelEl));
+    return [
+      ...widest(labels, ({ label }) => textWidth(label, labelFont)),
+      ...widest(rows, rowWidth(rowProbe, groupProbe)),
+    ];
+  });
+
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const { labels, rows, count } = candidates;
-    let ranked: Sizer[] = [...labels, ...rows];
-    if (longList) {
-      ranked = [];
-      if (labelEl && rowProbe && groupProbe) {
-        void fontLoads;
-        const labelFont = fontOf(getComputedStyle(labelEl));
-        ranked = [
-          ...widest(labels, ({ label }) => textWidth(label, labelFont)),
-          ...widest(rows, rowWidth(rowProbe, groupProbe)),
-        ];
-      }
-    }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
       const { label, meta, row } = sizer;
@@ -557,7 +568,8 @@
     // required, but some callers leave it out.
     add({ label: (filterChip ? chipLabel : fallbackLabel) ?? "" });
     if (multiple) {
-      for (const n of filterChip ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
+      const most = Math.max(candidates.count, 2);
+      for (const n of filterChip ? [2, most] : [most]) {
         add({ label: filterChip ? chipCount(n) : multipleLabel.replace("{count}", String(n)) });
       }
     }
@@ -588,9 +600,9 @@
   // must leave its label on the trigger after the remote rows are gone.
   function rememberSelectedLabel(): void {
     if (!remote) return;
-    const chosen = multiple ? values : selectedOption ? [selectedOption.name] : [];
-    for (const name of chosen) {
-      const option = findByName(options, name);
+    const names = multiple ? values : selectedOption ? [selectedOption.name] : [];
+    for (const name of names) {
+      const option = optionsByName.get(name);
       if (option) cacheSelectedLabel(name, option.displayLabel ?? option.label);
     }
   }
@@ -726,7 +738,7 @@
 
   async function select(name: string) {
     const seq = ++selectSeq;
-    const option = findByName(options, name);
+    const option = optionsByName.get(name);
     const selectedLabel = option?.displayLabel ?? option?.label;
     const selectedLabelVersion = ++labelSeq;
     try {
@@ -1036,16 +1048,17 @@
               </li>
             {/if}
             {#each rows as row, i (row.option.name)}
+              {@const selected = !row.group && chosen.has(row.option.name)}
               <li
                 class="kit-typeahead__option"
                 class:kit-typeahead__option--group={row.group}
                 class:kit-typeahead__option--root-group={row.group && row.depth === 0}
                 class:kit-typeahead__option--nested={row.depth > 0}
-                class:highlighted={i + clearOffset === activeIndex}
-                class:selected={!row.group && isChosen(row.option.name)}
+                class:highlighted={highlighted[i + clearOffset]}
+                class:selected
                 id={`${listId}-row-${i + clearOffset}`}
                 role={grouped ? "treeitem" : "option"}
-                aria-selected={row.group ? undefined : isChosen(row.option.name)}
+                aria-selected={row.group ? undefined : selected}
                 aria-expanded={row.group ? row.expanded : undefined}
                 aria-level={grouped ? row.depth + 1 : undefined}
                 aria-posinset={grouped
@@ -1066,7 +1079,7 @@
                     aria-hidden="true"
                   />
                 {/if}
-                {#if multiple && !row.group}{@render check(isChosen(row.option.name))}{/if}
+                {#if multiple && !row.group}{@render check(selected)}{/if}
                 {#if icon}
                   <span class="kit-typeahead__icon" aria-hidden="true">
                     {@render icon(row.option)}
@@ -1086,17 +1099,17 @@
               <li
                 class="kit-typeahead__option"
                 class:highlighted={activeIndex === customOffset}
-                class:selected={isChosen(customValue)}
+                class:selected={chosen.has(customValue)}
                 id={`${listId}-row-${customOffset}`}
                 role={grouped ? "treeitem" : "option"}
-                aria-selected={isChosen(customValue)}
+                aria-selected={chosen.has(customValue)}
                 aria-level={grouped ? 1 : undefined}
                 aria-posinset={grouped ? rootTreeSize : undefined}
                 aria-setsize={grouped ? rootTreeSize : undefined}
                 onmousedown={() => void select(customValue)}
                 onmouseenter={() => (highlightIndex = customOffset)}
               >
-                {#if multiple}{@render check(isChosen(customValue))}{/if}
+                {#if multiple}{@render check(chosen.has(customValue))}{/if}
                 {#if icon}<span class="kit-typeahead__icon" aria-hidden="true"></span>{/if}
                 <span class="kit-typeahead__option-label">
                   {customLabel.replace("{query}", customValue)}
