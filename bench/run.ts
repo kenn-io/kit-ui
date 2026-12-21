@@ -11,6 +11,7 @@ import { parseArgs, promisify } from "node:util";
 import { chromium, type Browser, type CDPSession } from "@playwright/test";
 import { cases, type BenchCase } from "./cases.ts";
 import { serve } from "./serve.ts";
+import { warmUp } from "./warm-up.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "output/bench");
@@ -33,6 +34,8 @@ interface Sample {
   layout: number;
   style: number;
   layouts: number;
+  /** Longest single task; 0 when none reached the 50 ms the browser reports. */
+  longest: number;
 }
 
 // Copies a commit's library source here, where it resolves this checkout's
@@ -83,7 +86,7 @@ async function measure(browser: Browser, url: string, bench: BenchCase): Promise
   });
   await page.goto(`${url}/?${query}`);
   await page.waitForFunction(() => "bench" in window);
-  await page.evaluate(() => window.bench.settle());
+  await warmUp(page);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(args.throttle) });
@@ -94,9 +97,11 @@ async function measure(browser: Browser, url: string, bench: BenchCase): Promise
     await page.waitForTimeout(100);
   }
   await cdp.send("HeapProfiler.collectGarbage");
+  await page.evaluate(() => window.bench.watchTasks());
   const before = await metrics(cdp);
   await (bench.run ? bench.run(page) : mount());
   const after = await metrics(cdp);
+  const longest = await page.evaluate(() => window.bench.longestTask());
   await context.close();
   if (errors.length > 0) throw new Error(`${bench.name}: ${errors.join("; ")}`);
   const spent = (name: string) => (after.get(name) ?? 0) - (before.get(name) ?? 0);
@@ -106,10 +111,13 @@ async function measure(browser: Browser, url: string, bench: BenchCase): Promise
     layout: spent("LayoutDuration") * 1000,
     style: spent("RecalcStyleDuration") * 1000,
     layouts: spent("LayoutCount"),
+    longest,
   };
 }
 
-function median(samples: Sample[]): Sample {
+/** Medians, but the worst run for the longest task: a freeze in one run of
+ * three is one a user meets, and a median hides it. */
+function summarize(samples: Sample[]): Sample {
   const middle = (key: keyof Sample): number => {
     const sorted = samples.map((sample) => sample[key]).sort((a, b) => a - b);
     return sorted[Math.floor(sorted.length / 2)]!;
@@ -120,6 +128,7 @@ function median(samples: Sample[]): Sample {
     layout: middle("layout"),
     style: middle("style"),
     layouts: middle("layouts"),
+    longest: Math.max(...samples.map((sample) => sample.longest)),
   };
 }
 
@@ -137,8 +146,8 @@ const ms = (value: number) => value.toFixed(value < 10 ? 1 : 0);
 
 console.log(
   args.baseline
-    ? "| Case | Before | After | Faster | Script | Layout | Style | Layouts |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
-    : "| Case | Total | Script | Layout | Style | Layouts |\n| --- | ---: | ---: | ---: | ---: | ---: |",
+    ? "| Case | Before | After | Faster | Script | Layout | Style | Layouts | Longest task |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+    : "| Case | Total | Script | Layout | Style | Layouts | Longest task |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
 );
 try {
   for (const bench of selected) {
@@ -149,7 +158,7 @@ try {
         samples.get(site.name)!.push(await measure(browser, site.url, bench));
       }
     }
-    const medians = Object.fromEntries([...samples].map(([name, list]) => [name, median(list)]));
+    const medians = Object.fromEntries([...samples].map(([name, list]) => [name, summarize(list)]));
     results[bench.name] = medians;
     const { before, after } = medians as { before?: Sample; after: Sample };
     const pair = (key: keyof Sample) =>
@@ -157,7 +166,7 @@ try {
     const cells = before
       ? [ms(before.total), ms(after.total), `${(before.total / after.total).toFixed(1)}x`]
       : [ms(after.total)];
-    cells.push(pair("script"), pair("layout"), pair("style"), pair("layouts"));
+    cells.push(pair("script"), pair("layout"), pair("style"), pair("layouts"), pair("longest"));
     console.log(`| ${bench.name} | ${cells.join(" | ")} |`);
   }
 } finally {

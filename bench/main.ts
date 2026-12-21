@@ -27,8 +27,22 @@ const settle = (frames = 2): Promise<void> =>
     next(frames);
   });
 
+let longest = 0;
+const noteTasks = (tasks: PerformanceEntryList): void => {
+  for (const { duration } of tasks) longest = Math.max(longest, duration);
+};
+const tasks = new PerformanceObserver((list) => noteTasks(list.getEntries()));
+
 const bench = {
   settle,
+  watchTasks(): void {
+    tasks.observe({ entryTypes: ["longtask"] });
+  },
+  async longestTask(): Promise<number> {
+    await settle();
+    noteTasks(tasks.takeRecords());
+    return longest;
+  },
   mount(): Promise<void> {
     app = mount(Scenario, { target: document.getElementById("app")!, props }) as Actions;
     flushSync();

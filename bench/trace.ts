@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { cases } from "./cases.ts";
 import { serve } from "./serve.ts";
+import { warmUp } from "./warm-up.ts";
 
 interface TraceEvent {
   name: string;
@@ -31,6 +32,7 @@ const query = new URLSearchParams({
 });
 await page.goto(`${url}/?${query}`);
 await page.waitForFunction(() => "bench" in window);
+await warmUp(page);
 const file = path.join(out, "trace.json");
 const start = () =>
   browser.startTracing(page, {
