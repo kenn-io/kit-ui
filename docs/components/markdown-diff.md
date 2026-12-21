@@ -57,7 +57,7 @@ Exported from `@kenn-io/kit-ui`, `@kenn-io/kit-ui/utils/markdown-diff`, and
 
 - `renderMarkdownDiff(beforeHtml, afterHtml, options?)` — DOM-level unified HTML diff.
 - `renderMarkdownSplitDiff(beforeHtml, afterHtml, options?)` — aligned `{ beforeHtml, afterHtml }` projection with hidden placeholders.
-- `buildMarkdownRichPreview(source, options?)` — block-aligned preview builder with line mappings and `hasChanges` flags.
+- `buildMarkdownRichPreview(source, options?)` — block-aligned preview builder with line mappings and `hasChanges` flags. `unifiedHtml`, `beforeHtml`, and `afterHtml` are computed each time they are read, so keep the string if you use it more than once.
 - `resolveMarkdownAnchorSplitLines(source, targets)` — expands `(side, line)` anchor targets into paired `splitOldLines`/`splitNewLines` so lists split at aligned item boundaries.
 
 ## Security model

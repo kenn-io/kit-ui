@@ -9,6 +9,7 @@
  */
 
 import { parseUnifiedDiffHunks, type DiffFileInput, type DiffHunk, type DiffLine } from "./diff.js";
+import { diffSequence, type DiffOp } from "./diff-sequence.js";
 import {
   extractMarkdownDefinitionLines,
   renderMarkdownBlocks,
@@ -17,17 +18,13 @@ import {
 } from "./markdown.js";
 import {
   finalizeMarkdownDiffHtml,
-  renderMarkdownDiff,
-  renderMarkdownSplitDiff,
+  renderMarkdownDiffSide,
   type MarkdownDiffOptions,
+  type MarkdownDiffSide,
 } from "./markdown-diff.js";
 
-type DiffOp<T> =
-  | { kind: "equal"; oldItem: T; newItem: T }
-  | { kind: "delete"; oldItem: T }
-  | { kind: "insert"; newItem: T };
-
-const MAX_BLOCK_COMPARISON_SIZE = 20_000;
+// Past this, the blocks between the common start and end count as replaced.
+const MAX_BLOCK_COMPARISON_SIZE = 4_000_000;
 
 interface MarkdownSideDocument {
   text: string;
@@ -72,9 +69,10 @@ export interface MarkdownRichPreviewBlock {
   newLines?: number[] | undefined;
   /** True when this block differs between the old and new sides. */
   hasChanges: boolean;
-  unifiedHtml: string;
-  beforeHtml: string;
-  afterHtml: string;
+  /** Each view is computed when read, so keep the string if you need it often. */
+  readonly unifiedHtml: string;
+  readonly beforeHtml: string;
+  readonly afterHtml: string;
 }
 
 export interface MarkdownRichPreview {
@@ -441,12 +439,10 @@ function alignBlocks(
 
   const middleOld = oldBlocks.slice(prefixLength, oldBlocks.length - suffixLength);
   const middleNew = newBlocks.slice(prefixLength, newBlocks.length - suffixLength);
-  if (middleOld.length > 0 || middleNew.length > 0) {
-    if (middleOld.length * middleNew.length > MAX_BLOCK_COMPARISON_SIZE) {
-      appendCoarseBlocks(blocks, middleOld, middleNew, diffOptions);
-    } else {
-      appendAlignedBlocks(blocks, middleOld, middleNew, diffOptions);
-    }
+  if (middleOld.length * middleNew.length > MAX_BLOCK_COMPARISON_SIZE) {
+    appendCoarseBlocks(blocks, middleOld, middleNew, diffOptions);
+  } else {
+    appendAlignedBlocks(blocks, middleOld, middleNew, diffOptions);
   }
 
   for (let offset = suffixLength - 1; offset >= 0; offset--) {
@@ -468,7 +464,12 @@ function appendAlignedBlocks(
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
 ): void {
-  const ops = diffSequence(oldBlocks, newBlocks, blocksAlign);
+  const ops = diffSequence(
+    oldBlocks,
+    newBlocks,
+    (block) => alignmentHtml(block.html),
+    MAX_BLOCK_COMPARISON_SIZE,
+  );
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i]!;
     if (op.kind === "equal") {
@@ -540,12 +541,10 @@ function renderBlock(
   const oldHtml = oldBlock?.html ?? "";
   const newHtml = newBlock?.html ?? "";
   const aligned = Boolean(oldBlock && newBlock && blocksAlign(oldBlock, newBlock));
-  const split = aligned
-    ? {
-        beforeHtml: finalizeMarkdownDiffHtml(oldHtml, "before", diffOptions),
-        afterHtml: finalizeMarkdownDiffHtml(newHtml, "after", diffOptions),
-      }
-    : renderMarkdownSplitDiff(oldHtml, newHtml, diffOptions);
+  const view = (side: MarkdownDiffSide): string =>
+    aligned
+      ? finalizeMarkdownDiffHtml(side === "before" ? oldHtml : newHtml, side, diffOptions)
+      : renderMarkdownDiffSide(oldHtml, newHtml, side, diffOptions);
   return {
     key: `${index}:${oldBlock?.key ?? ""}:${newBlock?.key ?? ""}`,
     oldStart: oldBlock?.sourceStart,
@@ -555,55 +554,18 @@ function renderBlock(
     newEnd: newBlock?.sourceEnd,
     newLines: newBlock?.sourceLines,
     hasChanges: !aligned,
-    unifiedHtml: aligned
-      ? finalizeMarkdownDiffHtml(newHtml, "unified", diffOptions)
-      : renderMarkdownDiff(oldHtml, newHtml, diffOptions),
-    beforeHtml: split.beforeHtml,
-    afterHtml: split.afterHtml,
+    // Diffing and sanitizing is most of the work, and a diff shows either the
+    // unified view or the split one.
+    get unifiedHtml() {
+      return view("unified");
+    },
+    get beforeHtml() {
+      return view("before");
+    },
+    get afterHtml() {
+      return view("after");
+    },
   };
-}
-
-function diffSequence<T>(
-  oldItems: readonly T[],
-  newItems: readonly T[],
-  equal: (left: T, right: T) => boolean,
-): DiffOp<T>[] {
-  const rows = oldItems.length + 1;
-  const cols = newItems.length + 1;
-  const lengths = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
-  for (let i = oldItems.length - 1; i >= 0; i--) {
-    for (let j = newItems.length - 1; j >= 0; j--) {
-      lengths[i]![j] = equal(oldItems[i]!, newItems[j]!)
-        ? lengths[i + 1]![j + 1]! + 1
-        : Math.max(lengths[i + 1]![j]!, lengths[i]![j + 1]!);
-    }
-  }
-
-  const ops: DiffOp<T>[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < oldItems.length && j < newItems.length) {
-    if (equal(oldItems[i]!, newItems[j]!)) {
-      ops.push({ kind: "equal", oldItem: oldItems[i]!, newItem: newItems[j]! });
-      i++;
-      j++;
-    } else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) {
-      ops.push({ kind: "delete", oldItem: oldItems[i]! });
-      i++;
-    } else {
-      ops.push({ kind: "insert", newItem: newItems[j]! });
-      j++;
-    }
-  }
-  while (i < oldItems.length) {
-    ops.push({ kind: "delete", oldItem: oldItems[i]! });
-    i++;
-  }
-  while (j < newItems.length) {
-    ops.push({ kind: "insert", newItem: newItems[j]! });
-    j++;
-  }
-  return ops;
 }
 
 /** Expand a list of `(side, line)` anchor targets (such as inline review thread

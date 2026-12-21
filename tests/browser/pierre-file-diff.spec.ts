@@ -115,6 +115,36 @@ test.describe("PierreFileDiff component", () => {
     expect(lightBg).not.toBe(darkBg);
   });
 
+  test("labels the rows a virtualized diff renders as it scrolls", async ({ page }) => {
+    // Line 2 of the old file goes, so every later line is one lower in the new.
+    const lines = Array.from({ length: 3000 }, (_, i) => `${i === 1 ? "-" : " "}line ${i + 1}`);
+    await page.evaluate(
+      async (patch) => {
+        const { mountVirtualDiff } = await import("/tests/browser/fixtures/mount-virtual-diff.ts");
+        mountVirtualDiff(patch);
+      },
+      `--- a/big.txt\n+++ b/big.txt\n@@ -1,3000 +1,2999 @@\n${lines.join("\n")}\n`,
+    );
+    const area = page.locator("#virtual-diff");
+    const row = (text: RegExp) => area.locator("[data-line][data-diff-path]", { hasText: text });
+    await expect(row(/^line 2\s*$/)).toHaveAttribute("data-diff-old-line", "2");
+    await expect(row(/^line 2\s*$/)).not.toHaveAttribute("data-diff-new-line");
+
+    await area.evaluate((el) => (el.scrollTop = el.scrollHeight / 2));
+    const middle = area.locator("[data-line][data-diff-path]").filter({ hasText: /^line 15\d\d/ });
+    await expect(middle.first()).toBeVisible();
+    const labels = await middle.evaluateAll((rows) =>
+      rows.map((el) => {
+        const line = Number(/\d+/.exec(el.textContent ?? "")![0]);
+        return [
+          Number(el.getAttribute("data-diff-old-line")) - line,
+          Number(el.getAttribute("data-diff-new-line")) - line,
+        ];
+      }),
+    );
+    expect(new Set(labels.map(String))).toEqual(new Set(["0,-1"]));
+  });
+
   test("invalidates cached context on identity change and announces load errors with Retry", async ({
     page,
   }) => {

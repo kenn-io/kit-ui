@@ -33,6 +33,8 @@ export interface MarkdownDiffOptions {
  * an already-rendered HTML block for a specific side (`"unified"`, `"before"`,
  * or `"after"`). */
 export declare function finalizeMarkdownDiffHtml(html: string, side: MarkdownDiffSide, options?: MarkdownDiffOptions): string;
+/** One of the three views of a diff, computed on its own. */
+export declare function renderMarkdownDiffSide(beforeHtml: string, afterHtml: string, side: MarkdownDiffSide, options?: MarkdownDiffOptions): string;
 /** Diff two rendered HTML fragments into one unified sanitized HTML string with
  * `<del>` / `<ins>` annotations and structural change markers. */
 export declare function renderMarkdownDiff(beforeHtml: string, afterHtml: string, options?: MarkdownDiffOptions): string;

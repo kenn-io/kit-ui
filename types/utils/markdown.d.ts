@@ -11,12 +11,13 @@
  * (CodeBlock, Markdown) switch on `html.dark`, so code follows the
  * kit-ui theme without re-rendering.
  *
- * Security model: rendered HTML is DOMPurify-sanitized. Inline `style`
- * attributes are stripped everywhere EXCEPT on shiki-generated nodes,
- * which are tagged with a per-render nonce and only allowed to carry
- * `--shiki-*` custom-property declarations with hex-color values — a
- * crafted markdown document can't smuggle arbitrary CSS through the
- * highlighter's style channel.
+ * Security model: rendered HTML is DOMPurify-sanitized, and inline `style`
+ * attributes are stripped from it. Highlighted fences are sanitized on their
+ * own, where only `--shiki-*` custom-property declarations with hex-color
+ * values survive. The document pass sees an empty `<pre>` tagged with a
+ * per-render nonce in place of each fence, and the fence goes in afterwards,
+ * so a crafted document can't smuggle CSS through the highlighter's style
+ * channel and a long fence is sanitized once instead of on every render.
  *
  * Strict Content Security Policies work too. Shiki uses its JavaScript
  * regex engine, so no WebAssembly compiles, and `applyShikiStyles`
@@ -59,8 +60,7 @@ export declare function codeHighlightPlan(marked: Marked, tokens: Tokens.Generic
  * Highlight one code block (dual-theme, budgeted) for direct component
  * use (CodeBlock). Resolves to the shiki `<pre class="shiki">…` HTML, or
  * null for unknown languages / over-budget content — callers fall back
- * to escaped plain text. Shiki escapes the code text itself, so the
- * output is safe for `{@html}` without a DOMPurify pass.
+ * to escaped plain text. The HTML is sanitized, so it is safe for `{@html}`.
  */
 export declare function highlightCode(code: string, lang: string): Promise<string | null>;
 /** GitHub alert kinds: a blockquote whose first line is `[!NOTE]`,
