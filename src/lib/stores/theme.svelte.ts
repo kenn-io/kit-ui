@@ -348,6 +348,10 @@ function applyClasses(): void {
   });
 }
 
+// The title changes often (unread counts, page names) and holds no styles.
+const inTitle = (node: Node): boolean =>
+  (node instanceof Element ? node : node.parentElement)?.closest("title") != null;
+
 const isStylesheet = (node: unknown): boolean =>
   node instanceof HTMLStyleElement || node instanceof HTMLLinkElement;
 
@@ -418,7 +422,9 @@ function start(options?: ThemeOptions): void {
         applyClasses();
       });
       // Recheck when the head changes or a stylesheet finishes loading.
-      const observer = new MutationObserver(() => applyClasses());
+      const observer = new MutationObserver((records) => {
+        if (!records.every((record) => inTitle(record.target))) applyClasses();
+      });
       observer.observe(document.head, {
         childList: true,
         subtree: true,

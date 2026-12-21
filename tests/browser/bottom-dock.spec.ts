@@ -376,6 +376,16 @@ test("refreshes CSS-variable limits when data-kit-theme changes", async ({ page 
   await expect(separator).toHaveAttribute("aria-valuenow", "260");
 });
 
+test("reports the final limits while a host transition runs", async ({ page }) => {
+  await gotoPage(page, "bottom-dock");
+  await page.addStyleTag({ content: ".kit-bottom-dock { transition: all 60s; }" });
+
+  const separator = page.getByRole("separator", { name: "Review details" });
+  await page.getByRole("button", { name: "Use theme variable limits" }).click();
+  await expect(separator).toHaveAttribute("aria-valuemin", "150");
+  await expect(separator).toHaveAttribute("aria-valuemax", "390");
+});
+
 test("keeps body scroll position while measuring responsive limits", async ({ page }) => {
   await gotoPage(page, "bottom-dock");
 
@@ -434,19 +444,17 @@ test("coalesces dock-owned resizes and refreshes after a concurrent context chan
     const dock = element.closest(".kit-bottom-dock");
     const workspace = element.closest<HTMLElement>(".workspace-surface");
     const workspaceContent = workspace?.querySelector<HTMLElement>(".workspace-content");
-    const row = dock?.querySelector<HTMLElement>(".review-row");
-    if (!row || !workspace || !workspaceContent) {
+    if (!dock || !workspace || !workspaceContent) {
       throw new Error("Bottom dock test layout is missing");
     }
 
+    // Each refresh of the limits checks the dock once for running transitions.
     let reads = 0;
-    Object.defineProperty(row, "scrollHeight", {
-      configurable: true,
-      get: () => {
-        reads += 1;
-        return 0;
-      },
-    });
+    const getAnimations = dock.getAnimations.bind(dock);
+    dock.getAnimations = (options) => {
+      reads += 1;
+      return getAnimations(options);
+    };
 
     const heightBefore = Math.round(workspace.getBoundingClientRect().height);
     for (let step = 0; step < 3; step += 1) {
