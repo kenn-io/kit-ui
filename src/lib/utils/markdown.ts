@@ -186,6 +186,10 @@ class SourceCache<V> {
     return value;
   }
 
+  has(source: string): boolean {
+    return this.entries.has(source);
+  }
+
   /** A source over the whole budget is left out, keeping the working set. */
   set(source: string, value: V): void {
     this.delete(source);
@@ -718,8 +722,8 @@ export function createMarkdownRenderer(
       // A document that streams in replaces its previous state, which would
       // otherwise fill the cache with copies nobody asks for again.
       if (latestSource && raw.startsWith(latestSource)) cache.delete(latestSource);
-      latestSource = raw;
       cache.set(raw, html);
+      latestSource = cache.has(raw) ? raw : "";
       html.catch(() => {
         // An evicted render may fail after the same source was cached again.
         if (cache.get(raw) === html) cache.delete(raw);

@@ -206,7 +206,8 @@ export class RowHeights<T> {
    * whole list's height for an index past its end. */
   offsetOf(index: number): number {
     const tree = this.#offsets();
-    const rows = Math.min(Math.max(0, index), this.#count);
+    // A caller's index may be fractional, and only whole ones are in the tree.
+    const rows = Math.min(Math.max(0, Math.ceil(index)), this.#count);
     let offset = rows * this.#estimate;
     for (let node = rows; node > 0; node -= node & -node) offset += tree[node]!;
     return offset;

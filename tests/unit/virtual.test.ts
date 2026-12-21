@@ -281,6 +281,16 @@ describe("RowHeights", () => {
     }
   });
 
+  test("a fractional index counts the row it falls in", () => {
+    const heights = new RowHeights<number>();
+    heights.sync([0, 1, 2, 3]);
+    heights.estimate(10);
+    heights.set(1, 25);
+    for (const index of [0.5, 1, 1.5, 3.2, 9.9]) {
+      expect(heights.offsetOf(index)).toBe(offsetOfIndex(index, 4, (i) => (i === 1 ? 25 : 10)));
+    }
+  });
+
   test("offsets follow a changed estimate, a remeasured row, and new rows", () => {
     const heights = new RowHeights<string>();
     heights.sync(["a", "b", "c"], ["a", "b", "c"]);

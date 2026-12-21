@@ -16,7 +16,7 @@
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import { MediaQuery } from "svelte/reactivity";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { innerHeight } from "svelte/reactivity/window";
   import { BREAKPOINTS, MEDIA } from "../breakpoints.js";
   import { trapFocus } from "../utils/focus-trap.js";
@@ -319,7 +319,8 @@
   // arrives after sign-in.
   $effect(() => {
     if (rail || !panel) return;
-    fitWidth = measureFit();
+    // `refit` measures again when the font size it depends on changes.
+    fitWidth = untrack(measureFit);
     const observer = new MutationObserver(scheduleRefit);
     observer.observe(panel, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();

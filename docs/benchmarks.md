@@ -48,25 +48,25 @@ milliseconds.
 | feed: open 1,000 events               |     95 |    95 |   1.0x |  0.2 → 2.4 |   25 → 25 |   15 → 16 |  3.0 → 2.0 |
 | feed: scroll 5,000 events             |    448 |   452 |   1.0x |  2.9 → 3.3 | 0.0 → 0.0 | 2.2 → 2.2 |  0.0 → 0.0 |
 | feed: clock ticks, 5,000 events       |    490 |   511 |   1.0x |  105 → 124 | 256 → 258 | 0.0 → 0.0 |  9.0 → 9.0 |
-| chat: open 200 messages               |    138 |    87 |   1.6x |  4.4 → 3.9 |   93 → 55 | 7.5 → 2.7 | 1203 → 2.0 |
-| chat: stream 60 chunks                |     66 |    61 |   1.1x |  7.5 → 6.5 |   13 → 12 | 1.9 → 1.8 |    60 → 60 |
-| chat: scroll                          |    107 |   107 |   1.0x |  3.6 → 3.5 | 4.7 → 0.0 | 6.9 → 6.3 |   60 → 0.0 |
-| log: stream 100 lines onto 5,000      |    669 |   416 |   1.6x |   120 → 69 | 341 → 126 |   27 → 35 |  500 → 100 |
-| log: scroll 5,000 lines               |    165 |   134 |   1.2x |  4.5 → 4.4 |  62 → 0.0 |  4.9 → 15 |   60 → 0.0 |
-| diffs: open 300 files                 |    127 |    92 |   1.4x |  4.8 → 3.3 |   70 → 43 | 9.1 → 4.9 |  902 → 2.0 |
-| diffs: move the pointer               |    111 |    55 |   2.0x |  4.4 → 1.7 | 1.1 → 0.0 | 5.1 → 4.8 |   12 → 0.0 |
-| diffs: resize the window              |    341 |    90 |   3.8x |    43 → 17 |  204 → 20 |   47 → 17 |  9616 → 16 |
-| diffs: scroll 5,000-line files        |   3930 |   128 |  30.8x |  3863 → 66 | 6.5 → 6.9 | 4.5 → 4.5 |  9.0 → 9.0 |
-| chat: stream 40 chunks of Markdown    |   1565 |    81 |  19.3x |   158 → 29 |  87 → 4.4 |  56 → 1.4 |    39 → 39 |
-| diffs: open a 400-block Markdown diff |    188 |    72 |   2.6x |  0.4 → 0.2 |   15 → 11 | 2.5 → 1.4 |  1.0 → 1.0 |
-| list: open 20,000 measured rows       |     40 |    31 |   1.3x |  8.4 → 1.5 | 7.3 → 7.3 | 0.4 → 0.3 |   27 → 5.0 |
-| list: scroll 20,000 measured rows     |    202 |   100 |   2.0x |   135 → 21 |  12 → 7.9 |  11 → 5.6 |   255 → 60 |
-| list: hold ArrowDown                  |     77 |    58 |   1.3x |    41 → 19 | 3.9 → 3.8 | 5.2 → 5.2 |   158 → 52 |
-| list: append 20 rows                  |     47 |    44 |   1.1x |    35 → 35 | 1.1 → 0.8 | 1.5 → 0.5 |    57 → 19 |
-| table: open 20,000 rows               |     34 |    30 |   1.1x |  3.2 → 1.3 | 8.7 → 9.0 | 1.5 → 1.5 |  5.0 → 5.0 |
-| table: scroll 20,000 measured rows    |    151 |   114 |   1.3x |    59 → 22 |   11 → 11 |   16 → 16 |    34 → 34 |
-| table: scroll 20,000 fixed rows       |    154 |   156 |   1.0x |    31 → 31 |   18 → 18 |   23 → 23 |    53 → 53 |
-| table: hold ArrowDown                 |     86 |    83 |   1.0x |    41 → 25 | 4.2 → 5.3 |  9.5 → 13 |    19 → 19 |
+| chat: open 200 messages               |    141 |    89 |   1.6x |  4.1 → 4.0 |   94 → 55 | 7.6 → 2.7 | 1203 → 2.0 |
+| chat: stream 60 chunks                |     87 |    84 |   1.0x |  8.5 → 8.0 |   17 → 16 | 2.0 → 2.0 |    60 → 60 |
+| chat: scroll                          |    159 |   142 |   1.1x |  4.5 → 4.8 | 7.5 → 0.0 | 8.7 → 8.6 |   60 → 0.0 |
+| log: stream 100 lines onto 5,000      |    557 |   420 |   1.3x |   113 → 74 | 272 → 145 |   15 → 29 |  500 → 100 |
+| log: scroll 5,000 lines               |    102 |  1058 |   0.1x |  3.4 → 3.3 |  34 → 0.0 | 3.6 → 7.8 |   60 → 0.0 |
+| diffs: open 300 files                 |    125 |    91 |   1.4x |  4.6 → 3.3 |   69 → 42 | 9.0 → 4.9 |  902 → 2.0 |
+| diffs: move the pointer               |    107 |    60 |   1.8x |  4.4 → 1.7 | 1.1 → 0.0 | 4.8 → 4.7 |   12 → 0.0 |
+| diffs: resize the window              |    324 |    91 |   3.5x |    41 → 17 |  199 → 19 |   45 → 18 |  9616 → 16 |
+| diffs: scroll 5,000-line files        |   3871 |   145 |  26.7x |  3806 → 68 | 6.5 → 7.0 | 4.6 → 4.4 |  9.0 → 9.0 |
+| chat: stream 40 chunks of Markdown    |   1555 |   129 |  12.1x |   154 → 48 |  86 → 6.4 |  56 → 1.8 |    39 → 39 |
+| diffs: open a 400-block Markdown diff |    195 |    75 |   2.6x |  0.3 → 0.2 |   15 → 11 | 2.5 → 1.4 |  1.0 → 1.0 |
+| list: open 20,000 measured rows       |     43 |    32 |   1.3x |  8.8 → 1.6 | 7.5 → 7.4 | 0.5 → 0.3 |   27 → 5.0 |
+| list: scroll 20,000 measured rows     |    228 |   107 |   2.1x |   150 → 24 |  14 → 8.8 |  13 → 6.7 |   255 → 60 |
+| list: hold ArrowDown                  |     79 |    57 |   1.4x |    43 → 18 | 4.0 → 3.9 | 5.1 → 5.1 |   158 → 52 |
+| list: append 20 rows                  |     46 |    49 |   0.9x |    35 → 39 | 1.0 → 0.8 | 1.4 → 0.5 |    57 → 19 |
+| table: open 20,000 rows               |     48 |    43 |   1.1x |  3.2 → 1.4 |   14 → 13 | 3.9 → 4.0 |    11 → 11 |
+| table: scroll 20,000 measured rows    |    799 |   826 |   1.0x |    78 → 31 |   15 → 16 |   24 → 24 |    30 → 30 |
+| table: scroll 20,000 fixed rows       |    171 |   168 |   1.0x |    33 → 33 |   19 → 19 |   29 → 29 |    30 → 30 |
+| table: hold ArrowDown                 |    108 |    92 |   1.2x |    49 → 26 | 3.9 → 4.6 |   12 → 14 |    18 → 18 |
 | multi picker: hold ArrowDown          |    134 |    50 |   2.7x |    94 → 12 | 0.0 → 0.0 | 4.5 → 4.2 |  0.0 → 0.0 |
 | multi picker: choose 10 options       |   9324 |   692 |  13.5x | 9245 → 623 |   13 → 12 | 5.2 → 4.5 |    10 → 10 |
 | multi picker: type a query            |   6680 |   385 |  17.4x | 6517 → 234 |   73 → 70 |   17 → 17 |    27 → 27 |
@@ -76,8 +76,8 @@ milliseconds.
 | picker: type a query                  |    120 |   124 |   1.0x |    69 → 69 |   24 → 24 | 5.2 → 5.1 |    27 → 27 |
 | palette: hold ArrowDown               |     37 |    50 |   0.7x |    15 → 19 | 0.0 → 0.0 | 2.6 → 2.9 |  0.0 → 0.0 |
 | palette: type a query                 |    104 |   104 |   1.0x |    71 → 71 |   12 → 12 | 3.6 → 3.7 |    15 → 15 |
-| dock: resize the window               |     94 |    30 |   3.1x |   53 → 2.5 |  19 → 5.5 | 2.8 → 2.0 |    64 → 16 |
-| sidebar: footer text ticks            |     83 |    74 |   1.1x |  5.3 → 4.8 |   16 → 11 | 3.0 → 1.6 |   117 → 79 |
+| dock: resize the window               |     98 |    33 |   3.0x |   60 → 2.6 |  17 → 5.6 | 2.5 → 2.4 |    64 → 16 |
+| sidebar: footer text ticks            |     81 |    76 |   1.1x |  5.5 → 4.9 |   15 → 10 | 3.0 → 1.6 |   117 → 79 |
 | title: unread count changes           |    543 |   5.9 |  92.5x |  1.7 → 0.6 | 177 → 0.0 | 246 → 0.0 |   39 → 0.0 |
 
 Holding ArrowDown in the palette did not get slower: 11 runs gave 45 and 48.

@@ -92,7 +92,7 @@
   /* Computed styles resolve lengths such as 80vh or var(--x) to one px value,
    * but leave percentages, some calc() expressions, and keywords as written. */
   function pixels(length: string): number | null {
-    return /^[\d.]+px$/.test(length) ? Math.round(Number.parseFloat(length)) : null;
+    return /^[\d.]+px$/.test(length) ? Number.parseFloat(length) : null;
   }
 
   function measureHeights(
@@ -101,8 +101,20 @@
     maximum: string,
   ): { height: number; min: number; max: number } {
     const style = getComputedStyle(element);
-    const min = pixels(style.minHeight);
-    const max = pixels(style.maxHeight);
+    // Limits count the padding and border only in a border-box dock, and no
+    // dock is smaller than those.
+    const frame =
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderTopWidth) +
+      Number.parseFloat(style.borderBottomWidth);
+    const outer = (length: string): number | null => {
+      const limit = pixels(length);
+      if (limit === null) return null;
+      return Math.round(style.boxSizing === "border-box" ? Math.max(limit, frame) : limit + frame);
+    };
+    const min = outer(style.minHeight);
+    const max = outer(style.maxHeight);
     // A transition from a host's class reports a value between the limits.
     if (min === null || max === null || element.getAnimations().length > 0) {
       return measureByResizing(element, minimum, maximum);

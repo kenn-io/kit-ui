@@ -18,7 +18,7 @@
   }
 </script>
 
-<div class="frame">
+<div class={["frame", rowHeight !== undefined && "fixed"]}>
   <VirtualTable
     {items}
     {rowHeight}
@@ -28,13 +28,11 @@
     aria-label="Items"
   >
     {#snippet header()}
-      <tr>
-        <TableHeaderCell label="Item" width={90} />
-        <TableHeaderCell label="State" width={110} />
-        <TableHeaderCell label="Title" fill minWidth={200} />
-        <TableHeaderCell label="Author" width={120} />
-        <TableHeaderCell label="Repository" width={140} />
-      </tr>
+      <TableHeaderCell label="Item" width={90} />
+      <TableHeaderCell label="State" width={110} />
+      <TableHeaderCell label="Title" fill minWidth={200} />
+      <TableHeaderCell label="Author" width={120} />
+      <TableHeaderCell label="Repository" width={140} />
     {/snippet}
     {#snippet row(item)}
       <tr>
@@ -53,6 +51,16 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+  }
+
+  /* One-line rows of the height the table is told they have. */
+  .fixed :global(tbody > tr:not(.kit-virtual-table__spacer)) {
+    height: 34px;
+  }
+
+  .fixed :global(tbody td) {
+    padding-block: 0;
+    white-space: nowrap;
   }
 
   .wrap {

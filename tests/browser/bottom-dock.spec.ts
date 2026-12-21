@@ -386,6 +386,22 @@ test("reports the final limits while a host transition runs", async ({ page }) =
   await expect(separator).toHaveAttribute("aria-valuemax", "390");
 });
 
+for (const [sizing, css, min, max] of [
+  ["content-box", "box-sizing: content-box; min-height: 180px; max-height: 360px;", 201, 381],
+  ["zero-minimum", "min-height: 0px; max-height: 360px;", 21, 360],
+] as const) {
+  test(`limits count the dock's padding and border: ${sizing}`, async ({ page }) => {
+    await gotoPage(page, "bottom-dock");
+    await page.addStyleTag({
+      content: `.kit-bottom-dock { padding-block: 10px !important; border-width: 0 0 1px !important; ${css.replaceAll(";", " !important;")} }`,
+    });
+    await page.setViewportSize({ width: 1200, height: 900 });
+    const separator = page.getByRole("separator", { name: "Review details" });
+    await expect(separator).toHaveAttribute("aria-valuemin", String(min));
+    await expect(separator).toHaveAttribute("aria-valuemax", String(max));
+  });
+}
+
 test("keeps body scroll position while measuring responsive limits", async ({ page }) => {
   await gotoPage(page, "bottom-dock");
 

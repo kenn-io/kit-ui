@@ -212,7 +212,9 @@ function releaseHostAttr(host: HTMLElement): void {
  * the page in one go and then writes to it in one go. */
 interface Scroller {
   viewport: HTMLElement;
-  /** Take the tracks out of the way when they may be what overflows. */
+  /** Read whether the tracks may be what overflows. */
+  inspect: () => void;
+  /** Take such tracks out of the way. */
   release: () => void;
   measure: () => void;
   apply: () => void;
@@ -220,6 +222,7 @@ interface Scroller {
 
 function updateScrollers(scrollers: Iterable<Scroller>): void {
   const batch = [...scrollers];
+  for (const scroller of batch) scroller.inspect();
   for (const scroller of batch) scroller.release();
   for (const scroller of batch) scroller.measure();
   for (const scroller of batch) scroller.apply();
@@ -576,6 +579,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
           trackSize: number;
           vpW: number;
           vpH: number;
+          scrollLeft: number;
+          scrollTop: number;
           maxScrollX: number;
           maxScrollY: number;
           rtl: boolean;
@@ -586,15 +591,18 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
     // it, holding the old scroll size open. The tracks are only then moved
     // back to the start before measuring; every other update leaves them
     // alone, since moving them would cost a second layout.
-    function release(): void {
+    function inspect(): void {
       released = false;
       if (!selfMode || (reachX === 0 && reachY === 0)) return;
       const { scrollWidth, scrollHeight, clientWidth, clientHeight } = viewport;
       const holdsX =
         scrollWidth > clientWidth && (reachX < 0 || reachX >= scrollWidth - OVERFLOW_EPSILON);
       const holdsY = scrollHeight > clientHeight && reachY >= scrollHeight - OVERFLOW_EPSILON;
-      if (!holdsX && !holdsY) return;
-      released = true;
+      released = holdsX || holdsY;
+    }
+
+    function release(): void {
+      if (!released) return;
       for (const pair of [yTrack, xTrack]) {
         if (pair?.track.parentElement !== viewport) continue;
         pair.track.style.translate = "";
@@ -711,6 +719,8 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         trackSize,
         vpW,
         vpH,
+        scrollLeft,
+        scrollTop,
         maxScrollX,
         maxScrollY,
         rtl,
@@ -735,11 +745,11 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
         const { originLeft, originTop, startX, startY, trackSize, vpW, vpH } = placement;
         if (released) {
           // Only the tracks held the content open this far.
-          const { maxScrollX, maxScrollY, rtl } = placement;
-          if (viewport.scrollTop > maxScrollY) viewport.scrollTop = maxScrollY;
+          const { scrollLeft, scrollTop, maxScrollX, maxScrollY, rtl } = placement;
+          if (scrollTop > maxScrollY) viewport.scrollTop = maxScrollY;
           const [least, most] = rtl ? [-maxScrollX, 0] : [0, maxScrollX];
-          if (viewport.scrollLeft < least) viewport.scrollLeft = least;
-          else if (viewport.scrollLeft > most) viewport.scrollLeft = most;
+          if (scrollLeft < least) viewport.scrollLeft = least;
+          else if (scrollLeft > most) viewport.scrollLeft = most;
         }
         if (yTrack && metricsY.visible) {
           if (selfMode) setStyleIfChanged(yTrack.track, "width", "");
@@ -766,7 +776,7 @@ export function overlayScrollbars(options: OverlayScrollbarsOptions = {}): Attac
       syncTrackVisibility();
     }
 
-    const scroller: Scroller = { viewport, release, measure, apply };
+    const scroller: Scroller = { viewport, inspect, release, measure, apply };
     const update = (): void => updateScrollers([scroller]);
     const schedule = (): void => scheduleUpdate(scroller);
 
