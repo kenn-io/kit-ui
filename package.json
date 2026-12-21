@@ -200,8 +200,8 @@
     "svelte-check": "4.7.7",
     "svelte2tsx": "0.7.62",
     "typescript": "^6.0.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plus": "1.10.0"
   },
   "peerDependencies": {
     "@lucide/svelte": ">=1.0.0",
@@ -227,6 +227,6 @@
   },
   "packageManager": "bun@1.4.4",
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
   }
 }
