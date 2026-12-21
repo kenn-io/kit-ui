@@ -431,6 +431,5 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await fixture.evaluate((c) => c.update({ showCustomPane: false }));
     await expect(page.getByTestId("tall-file")).toBeVisible();
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
-    await fixture.dispose();
   });
 });
