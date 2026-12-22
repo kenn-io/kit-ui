@@ -293,6 +293,13 @@ test.describe("sanitization", () => {
     }
   });
 
+  test("ignores closing tags and comment openers inside closed scripts", async ({ page }) => {
+    for (const source of ["const s = '</div>';", 'var s = "<!--";']) {
+      const html = await render(page, `<div>before<script>${source}</script>after</div>`);
+      expect.soft(html.trim()).toBe("<div>beforeafter</div>");
+    }
+  });
+
   test("removes closed scripts without rendering markup inside them", async ({ page }) => {
     const lines = ["<script>", `var a = '<img src="x.gif">';`, "var s = '<script>';", "</script>"];
     for (const separator of ["\n", " "]) {

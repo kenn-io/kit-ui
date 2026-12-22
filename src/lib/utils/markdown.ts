@@ -514,7 +514,7 @@ const markdownPolicy = { FORBID_TAGS: ["style"] };
 // the end so each nested opener doesn't rescan the rest of the block.
 // Browsers allow adjacent attributes after a quoted value.
 const htmlTag =
-  /<!--(?:-?>|[\s\S]*?(?:-->|$))|<\?[\s\S]*?(?:\?>|$)|<![a-z][\s\S]*?(?:>|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\/[a-z][\w:-]*\s*>|<[a-z][\w-]*(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|</gi;
+  /<!--(?:-?>|[\s\S]*?(?:-->|$))|<\?[\s\S]*?(?:\?>|$)|<![a-z][\s\S]*?(?:>|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\/[a-z][\w:-]*\s*>|<(script|style|iframe|noscript|noembed|noframes|title|xmp)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>[\s\S]*?(?=<\/\1[\s/>])|<[a-z][\w-]*(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|</gi;
 
 // Leave closed blocks intact so DOMPurify drops their contents with them.
 const hiddenBlocks = new Set([
