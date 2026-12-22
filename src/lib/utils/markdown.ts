@@ -566,6 +566,7 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
         kinds.set(name, kind);
       }
       if (kind === "literal") continue;
+      const pairName = hiddenBlocks.has(name) ? name : rawName;
       if (kind === "void") {
         if (
           name === "br" ||
@@ -573,12 +574,12 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
         )
           keep.add(index);
       } else if (tag.startsWith("</")) {
-        const start = open.get(rawName)?.pop();
+        const start = open.get(pairName)?.pop();
         if (start !== undefined) keep.add(start).add(index);
       } else {
-        const stack = open.get(rawName) ?? [];
+        const stack = open.get(pairName) ?? [];
         if (!stack.length || !hiddenBlocks.has(name)) stack.push(index);
-        open.set(rawName, stack);
+        open.set(pairName, stack);
       }
     }
   }

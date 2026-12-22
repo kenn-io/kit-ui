@@ -301,6 +301,11 @@ test.describe("sanitization", () => {
     }
   });
 
+  test("removes mixed-case script pairs and their contents", async ({ page }) => {
+    const html = await render(page, 'x <SCRIPT> <img src="x.gif"> </script> y');
+    expect(html.trim()).toBe("<p>x  y</p>");
+  });
+
   test("removes closed scripts without rendering markup inside them", async ({ page }) => {
     const lines = ["<script>", `var a = '<img src="x.gif">';`, "var s = '<script>';", "</script>"];
     for (const separator of ["\n", " "]) {
