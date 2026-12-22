@@ -69,6 +69,10 @@ stays visible during a re-render, and a stale async render never
 overwrites a newer one. Pass `renderer` (below) for app syntax. Prose
 styles are namespaced under `.kit-markdown` and use theme tokens.
 
+Unsupported HTML tags such as `<ref>`, and opening or closing tags with
+no match, show as typed; tags that never close, such as `<br>`, still
+render.
+
 ## Alerts
 
 GitHub alert blockquotes render as toned callouts that match
