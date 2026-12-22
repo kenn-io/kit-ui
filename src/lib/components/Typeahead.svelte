@@ -50,6 +50,7 @@
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { autoReposition } from "../utils/popover.js";
   import { scrollFade } from "../utils/scroll-fade.js";
+  import { batchedRows, ROW_BATCH, watchListEnd } from "./virtual.js";
 
   interface Props {
     options: TypeaheadOption[];
@@ -287,7 +288,7 @@
 
   // Rows that arrive or change while open can change the widest one.
   $effect(() => {
-    void [rows, query, customValue, listShown, value, values];
+    void [renderedRows, query, customValue, listShown, value, values];
     if (!open || !panelEl) return;
     // A loading row stands in for the list, so keep the last rows' width.
     if (!filterChip) rowsWidth = 0;
@@ -391,6 +392,19 @@
       Math.max(rowCount - 1, 0),
     ),
   );
+  // A long list renders its first rows, and more as they are scrolled or
+  // moved to. Each opening and each query starts over.
+  let rowLimit = $derived.by(() => {
+    void [open, query];
+    return ROW_BATCH;
+  });
+  const renderedCount = $derived.by(() => {
+    const active = activeIndex - clearOffset;
+    return batchedRows(rowLimit, active < rows.length ? active : 0);
+  });
+  const renderedRows = $derived(rows.length > renderedCount ? rows.slice(0, renderedCount) : rows);
+  // Assistive tech counts the rows in the page unless told otherwise.
+  const numbered = $derived(rows.length > ROW_BATCH);
   // The same row, as one flag per index, so that moving the highlight updates
   // two rows rather than comparing every row with `activeIndex`.
   const highlighted = $state<Record<number, boolean>>({});
@@ -1037,8 +1051,8 @@
                 role={grouped ? "treeitem" : "option"}
                 aria-selected={nothingChosen}
                 aria-level={grouped ? 1 : undefined}
-                aria-posinset={grouped ? 1 : undefined}
-                aria-setsize={grouped ? rootTreeSize : undefined}
+                aria-posinset={grouped || numbered ? 1 : undefined}
+                aria-setsize={grouped ? rootTreeSize : numbered ? rowCount : undefined}
                 onmousedown={() => void select("")}
                 onmouseenter={() => (highlightIndex = 0)}
               >
@@ -1047,7 +1061,7 @@
                 <span class="kit-typeahead__option-label">{clearLabel}</span>
               </li>
             {/if}
-            {#each rows as row, i (row.option.name)}
+            {#each renderedRows as row, i (row.option.name)}
               {@const selected = !row.group && chosen.has(row.option.name)}
               <li
                 class="kit-typeahead__option"
@@ -1063,8 +1077,16 @@
                 aria-level={grouped ? row.depth + 1 : undefined}
                 aria-posinset={grouped
                   ? row.posInSet + (row.depth === 0 ? clearOffset : 0)
-                  : undefined}
-                aria-setsize={grouped ? (row.depth === 0 ? rootTreeSize : row.setSize) : undefined}
+                  : numbered
+                    ? i + clearOffset + 1
+                    : undefined}
+                aria-setsize={grouped
+                  ? row.depth === 0
+                    ? rootTreeSize
+                    : row.setSize
+                  : numbered
+                    ? rowCount
+                    : undefined}
                 style:--typeahead-depth={row.depth}
                 onmousedown={() => activateRow(row)}
                 onmouseenter={() => (highlightIndex = i + clearOffset)}
@@ -1104,8 +1126,8 @@
                 role={grouped ? "treeitem" : "option"}
                 aria-selected={chosen.has(customValue)}
                 aria-level={grouped ? 1 : undefined}
-                aria-posinset={grouped ? rootTreeSize : undefined}
-                aria-setsize={grouped ? rootTreeSize : undefined}
+                aria-posinset={grouped ? rootTreeSize : numbered ? rowCount : undefined}
+                aria-setsize={grouped ? rootTreeSize : numbered ? rowCount : undefined}
                 onmousedown={() => void select(customValue)}
                 onmouseenter={() => (highlightIndex = customOffset)}
               >
@@ -1117,6 +1139,14 @@
               </li>
             {/if}
           </ul>
+          {#if renderedRows.length < rows.length}
+            <!-- Keyed, so a batch that leaves the end in view asks again. -->
+            {#key renderedCount}
+              <div
+                {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
+              ></div>
+            {/key}
+          {/if}
         {/if}
         {#if !loading && rows.length === 0 && customValue === ""}
           <div class="kit-typeahead__empty">{emptyLabel}</div>

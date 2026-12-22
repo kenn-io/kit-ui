@@ -283,6 +283,17 @@ export function scrollerOf(el: Element, onlyOverflowing = false): HTMLElement {
   return (document.scrollingElement ?? document.documentElement) as HTMLElement;
 }
 
+/** How many rows a long option list renders at first, and adds each time the
+ * end of those comes near. Rows keep their natural heights, and a list this
+ * short renders whole. */
+export const ROW_BATCH = 100;
+
+/** The number of rows to render: whole batches, up to the one that holds the
+ * highlighted row, which `aria-activedescendant` has to find in the page. */
+export function batchedRows(limit: number, activeRow: number): number {
+  return Math.max(limit, (Math.floor(activeRow / ROW_BATCH) + 1) * ROW_BATCH);
+}
+
 /** Watch the end of a list half a scroll box ahead of view; inside a
  * `VirtualTable`, as soon as the end row is rendered, which is within
  * `overscan` rows of view. */

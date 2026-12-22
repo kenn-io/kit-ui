@@ -85,6 +85,13 @@ export declare function visibleWindow(bodyTop: number, view: VerticalBounds): {
  * `overflow-y` auto, scroll, or overlay, or the document's scrolling element
  * when none is. When requiring overflow, check `el` itself first. */
 export declare function scrollerOf(el: Element, onlyOverflowing?: boolean): HTMLElement;
+/** How many rows a long option list renders at first, and adds each time the
+ * end of those comes near. Rows keep their natural heights, and a list this
+ * short renders whole. */
+export declare const ROW_BATCH = 100;
+/** The number of rows to render: whole batches, up to the one that holds the
+ * highlighted row, which `aria-activedescendant` has to find in the page. */
+export declare function batchedRows(limit: number, activeRow: number): number;
 /** Watch the end of a list half a scroll box ahead of view; inside a
  * `VirtualTable`, as soon as the end row is rendered, which is within
  * `overscan` rows of view. */
