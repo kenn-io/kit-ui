@@ -18,6 +18,10 @@ export function serve(dir: string): Promise<{ server: Server; url: string }> {
     if (!file.startsWith(dir) || !existsSync(file)) return response.writeHead(404).end();
     response.writeHead(200, {
       "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
+      // An isolated page gets a clock finer than the 1 ms Firefox and WebKit
+      // give others.
+      "cross-origin-opener-policy": "same-origin",
+      "cross-origin-embedder-policy": "require-corp",
     });
     response.end(readFileSync(file));
   });

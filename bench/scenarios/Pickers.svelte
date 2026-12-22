@@ -5,27 +5,36 @@
   import { words } from "../data.js";
 
   type Kind = "multi" | "single" | "palette";
-  let { kind = "multi", remote = false }: { kind?: Kind; remote?: boolean } = $props();
+  let {
+    kind = "multi",
+    remote = false,
+    count = { multi: 5000, single: 2000, palette: 1000 }[kind],
+  }: { kind?: Kind; remote?: boolean; count?: number } = $props();
 
   const label = (i: number) => `${words(4, i)} ${i}`;
   const SECTIONS = ["Sessions", "View", "Navigate", "Share", "Settings"];
   const RECENT = ["command-3", "command-141", "command-592", "command-653"];
 
   const options = $derived(
-    Array.from({ length: kind === "multi" ? 5000 : 2000 }, (_, i) => ({
+    Array.from({ length: count }, (_, i) => ({
       name: `option-${i}`,
       label: label(i),
     })),
   );
-  const commands = Array.from({ length: 1000 }, (_, i) => ({
-    id: `command-${i}`,
-    label: label(i),
-    section: SECTIONS[i % SECTIONS.length]!,
-  }));
+  const commands = $derived(
+    Array.from({ length: count }, (_, i) => ({
+      id: `command-${i}`,
+      label: label(i),
+      section: SECTIONS[i % SECTIONS.length]!,
+    })),
+  );
 
   let value = $state("option-7");
-  // Every fifth option, so 1,000 of the 5,000.
-  let values = $state(Array.from({ length: 1000 }, (_, i) => `option-${i * 5}`));
+  // Every fifth option.
+  let values = $state(
+    // svelte-ignore state_referenced_locally
+    Array.from({ length: Math.ceil(count / 5) }, (_, i) => `option-${i * 5}`),
+  );
   let query = $state("");
   // A remote source sends the picker only the options that match.
   const listed = $derived(remote ? options.filter((o) => o.label.includes(query)) : options);

@@ -1,4 +1,4 @@
-// Benchmarks kit-ui in a real Chromium. See docs/benchmarks.md.
+// Benchmarks kit-ui in real browsers. See docs/benchmarks.md.
 //
 //   bun run bench                          measure this checkout
 //   bun run bench --baseline origin/main   compare it with another commit
@@ -8,7 +8,14 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
-import { chromium, type Browser, type CDPSession } from "@playwright/test";
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type CDPSession,
+  type Page,
+} from "@playwright/test";
 import { cases, type BenchCase } from "./cases.ts";
 import { serve } from "./serve.ts";
 import { warmUp } from "./warm-up.ts";
@@ -21,21 +28,29 @@ const { values: args } = parseArgs({
     only: { type: "string" },
     runs: { type: "string", default: "5" },
     throttle: { type: "string", default: "1" },
+    browser: { type: "string", default: "chromium,firefox,webkit" },
     json: { type: "string" },
     "skip-build": { type: "boolean", default: false },
   },
 });
 const runs = Number(args.runs);
 
+const ENGINES = { chromium, firefox, webkit };
+type Engine = keyof typeof ENGINES;
+const engines = args.browser.split(",").map((name) => {
+  if (!Object.hasOwn(ENGINES, name)) throw new Error(`No browser named "${name}"`);
+  return name as Engine;
+});
+
 /** Main-thread milliseconds, except the counts. */
 interface Sample {
   total: number;
-  script: number;
-  layout: number;
-  style: number;
-  layouts: number;
-  /** Longest single task; 0 when none reached the 50 ms the browser reports. */
   longest: number;
+  /** From Chromium's counters, so missing in the other browsers. */
+  script?: number;
+  layout?: number;
+  style?: number;
+  layouts?: number;
 }
 
 // Copies a commit's library source here, where it resolves this checkout's
@@ -75,11 +90,46 @@ async function metrics(cdp: CDPSession): Promise<Map<string, number>> {
   return new Map(list.map(({ name, value }) => [name, value]));
 }
 
-async function measure(browser: Browser, url: string, bench: BenchCase): Promise<Sample> {
+/** Chromium's own counters. Its longest task is 0 when none reached the 50 ms
+ * it reports. */
+async function count(page: Page, run: () => Promise<void>): Promise<Sample> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  await page.evaluate(() => window.bench.watchTasks());
+  const before = await metrics(cdp);
+  await run();
+  const after = await metrics(cdp);
+  const longest = await page.evaluate(() => window.bench.longestTask());
+  const spent = (name: string) => (after.get(name) ?? 0) - (before.get(name) ?? 0);
+  return {
+    total: spent("TaskDuration") * 1000,
+    longest,
+    script: spent("ScriptDuration") * 1000,
+    layout: spent("LayoutDuration") * 1000,
+    style: spent("RecalcStyleDuration") * 1000,
+    layouts: spent("LayoutCount"),
+  };
+}
+
+async function timeBusy(page: Page, run: () => Promise<void>): Promise<Sample> {
+  await page.evaluate(() => window.bench.watchBusy());
+  await run();
+  return page.evaluate(() => window.bench.busyTime());
+}
+
+async function measure(
+  engine: Engine,
+  browser: Browser,
+  url: string,
+  bench: BenchCase,
+): Promise<Sample> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", ({ message }) => {
+    // WebKit reports it when a resize callback waits for the next frame.
+    if (!message.startsWith("ResizeObserver loop")) errors.push(message);
+  });
   const query = new URLSearchParams({
     scenario: bench.scenario,
     props: JSON.stringify(bench.props ?? {}),
@@ -87,49 +137,33 @@ async function measure(browser: Browser, url: string, bench: BenchCase): Promise
   await page.goto(`${url}/?${query}`);
   await page.waitForFunction(() => "bench" in window);
   await warmUp(page);
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("Performance.enable");
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(args.throttle) });
+  if (engine === "chromium") {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(args.throttle) });
+  }
   const mount = () => page.evaluate(() => window.bench.mount());
   if (bench.run) {
     await mount();
     await bench.prepare?.(page);
     await page.waitForTimeout(100);
   }
-  await cdp.send("HeapProfiler.collectGarbage");
-  await page.evaluate(() => window.bench.watchTasks());
-  const before = await metrics(cdp);
-  await (bench.run ? bench.run(page) : mount());
-  const after = await metrics(cdp);
-  const longest = await page.evaluate(() => window.bench.longestTask());
+  await page.requestGC();
+  const run = () => (bench.run ? bench.run(page) : mount());
+  const sample = await (engine === "chromium" ? count(page, run) : timeBusy(page, run));
   await context.close();
   if (errors.length > 0) throw new Error(`${bench.name}: ${errors.join("; ")}`);
-  const spent = (name: string) => (after.get(name) ?? 0) - (before.get(name) ?? 0);
-  return {
-    total: spent("TaskDuration") * 1000,
-    script: spent("ScriptDuration") * 1000,
-    layout: spent("LayoutDuration") * 1000,
-    style: spent("RecalcStyleDuration") * 1000,
-    layouts: spent("LayoutCount"),
-    longest,
-  };
+  return sample;
 }
 
 /** Medians, but the worst run for the longest task: a freeze in one run of
  * three is one a user meets, and a median hides it. */
 function summarize(samples: Sample[]): Sample {
-  const middle = (key: keyof Sample): number => {
-    const sorted = samples.map((sample) => sample[key]).sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)]!;
-  };
-  return {
-    total: middle("total"),
-    script: middle("script"),
-    layout: middle("layout"),
-    style: middle("style"),
-    layouts: middle("layouts"),
-    longest: Math.max(...samples.map((sample) => sample.longest)),
-  };
+  const summary: Sample = { total: 0, longest: 0 };
+  for (const key of Object.keys(samples[0]!) as (keyof Sample)[]) {
+    const sorted = samples.map((sample) => sample[key]!).sort((a, b) => a - b);
+    summary[key] = key === "longest" ? sorted.at(-1)! : sorted[Math.floor(sorted.length / 2)]!;
+  }
+  return summary;
 }
 
 const builds = await Promise.all([
@@ -139,38 +173,60 @@ const builds = await Promise.all([
 
 const only = new RegExp(args.only ?? "", "i");
 const selected = cases.filter((bench) => only.test(bench.name));
-const browser = await chromium.launch();
 const sites = await Promise.all(builds.map(async (b) => ({ ...b, ...(await serve(b.dir)) })));
-const results: Record<string, Record<string, Sample>> = {};
+const results: Record<string, Record<string, Record<string, Sample>>> = {};
 const ms = (value: number) => value.toFixed(value < 10 ? 1 : 0);
 
-console.log(
-  args.baseline
-    ? "| Case | Before | After | Faster | Script | Layout | Style | Layouts | Longest task |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
-    : "| Case | Total | Script | Layout | Style | Layouts | Longest task |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
-);
-try {
+const COLUMNS: [keyof Sample, string][] = [
+  ["script", "Script"],
+  ["layout", "Layout"],
+  ["style", "Style"],
+  ["layouts", "Layouts"],
+  ["longest", "Longest task"],
+];
+
+async function compare(engine: Engine, browser: Browser): Promise<void> {
+  const columns = COLUMNS.filter(([key]) => engine === "chromium" || key === "longest");
+  const headings = [
+    ...(args.baseline ? ["Before", "After", "Faster"] : ["Total"]),
+    ...columns.map(([, heading]) => heading),
+  ];
+  console.log(`\n### ${engine} ${browser.version()}\n`);
+  console.log(`| Case | ${headings.join(" | ")} |`);
+  console.log(`| --- | ${headings.map(() => "---:").join(" | ")} |`);
+  const medians: Record<string, Record<string, Sample>> = (results[engine] = {});
   for (const bench of selected) {
     const samples = new Map<string, Sample[]>(sites.map((site) => [site.name, []]));
     // The builds take turns, so a busy moment on the machine hits both.
     for (let i = 0; i < runs; i += 1) {
       for (const site of i % 2 ? [...sites].reverse() : sites) {
-        samples.get(site.name)!.push(await measure(browser, site.url, bench));
+        samples.get(site.name)!.push(await measure(engine, browser, site.url, bench));
       }
     }
-    const medians = Object.fromEntries([...samples].map(([name, list]) => [name, summarize(list)]));
-    results[bench.name] = medians;
-    const { before, after } = medians as { before?: Sample; after: Sample };
-    const pair = (key: keyof Sample) =>
-      before ? `${ms(before[key])} → ${ms(after[key])}` : ms(after[key]);
+    const byBuild = Object.fromEntries([...samples].map(([name, list]) => [name, summarize(list)]));
+    medians[bench.name] = byBuild;
+    const { before, after } = byBuild as { before?: Sample; after: Sample };
     const cells = before
       ? [ms(before.total), ms(after.total), `${(before.total / after.total).toFixed(1)}x`]
       : [ms(after.total)];
-    cells.push(pair("script"), pair("layout"), pair("style"), pair("layouts"), pair("longest"));
+    for (const [key] of columns) {
+      cells.push(before ? `${ms(before[key]!)} → ${ms(after[key]!)}` : ms(after[key]!));
+    }
     console.log(`| ${bench.name} | ${cells.join(" | ")} |`);
   }
+}
+
+try {
+  // One browser at a time, so they do not slow each other down.
+  for (const engine of engines) {
+    const browser = await ENGINES[engine].launch();
+    try {
+      await compare(engine, browser);
+    } finally {
+      await browser.close();
+    }
+  }
 } finally {
-  await browser.close();
   for (const { server } of sites) server.close();
 }
 mkdirSync(out, { recursive: true });

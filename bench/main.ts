@@ -27,6 +27,23 @@ const settle = (frames = 2): Promise<void> =>
     next(frames);
   });
 
+// How long the main thread was too busy to answer, in browsers without
+// Chromium's counters. The page sends itself messages without a pause, so a
+// longer gap between two of them is work that ran in between.
+const IDLE_GAP_MS = 0.5;
+const channel = new MessageChannel();
+let pinging = false;
+let lastPing = 0;
+let busy = 0;
+channel.port1.onmessage = (): void => {
+  const now = performance.now();
+  const gap = now - lastPing;
+  lastPing = now;
+  if (gap >= IDLE_GAP_MS) busy += gap;
+  longest = Math.max(longest, gap);
+  if (pinging) channel.port2.postMessage(0);
+};
+
 let longest = 0;
 const noteTasks = (tasks: PerformanceEntryList): void => {
   for (const { duration } of tasks) longest = Math.max(longest, duration);
@@ -35,6 +52,16 @@ const tasks = new PerformanceObserver((list) => noteTasks(list.getEntries()));
 
 const bench = {
   settle,
+  watchBusy(): void {
+    pinging = true;
+    lastPing = performance.now();
+    channel.port2.postMessage(0);
+  },
+  async busyTime(): Promise<{ total: number; longest: number }> {
+    await settle();
+    pinging = false;
+    return { total: busy, longest };
+  },
   watchTasks(): void {
     tasks.observe({ entryTypes: ["longtask"] });
   },
