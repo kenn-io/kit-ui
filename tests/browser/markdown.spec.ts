@@ -293,6 +293,19 @@ test.describe("sanitization", () => {
     }
   });
 
+  test("removes closed scripts without rendering markup inside them", async ({ page }) => {
+    const lines = ["<script>", `var a = '<img src="x.gif">';`, "var s = '<script>';", "</script>"];
+    for (const separator of ["\n", " "]) {
+      const html = await render(page, ["before", ...lines, "after"].join(separator));
+      const text = await page.evaluate(
+        (value) => new DOMParser().parseFromString(value, "text/html").body.textContent,
+        html,
+      );
+      expect(text.trim()).toMatch(/^before\s+after$/);
+      expect(html).not.toMatch(/<(img|script)\b/i);
+    }
+  });
+
   test("an unmatched script leaves later text and links visible", async ({ page }) => {
     const html = await render(page, "run <script> <args...> x\n\nkenn://example/item");
     expect(html).toContain("run &lt;script&gt; &lt;args...&gt; x");

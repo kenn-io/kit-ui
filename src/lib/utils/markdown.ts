@@ -516,6 +516,18 @@ const markdownPolicy = { FORBID_TAGS: ["style"] };
 const htmlTag =
   /<!--(?:-?>|[\s\S]*?(?:-->|$))|<\?[\s\S]*?(?:\?>|$)|<![a-z][\s\S]*?(?:>|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\/[a-z][\w:-]*\s*>|<[a-z][\w-]*(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|</gi;
 
+// Leave closed blocks intact so DOMPurify drops their contents with them.
+const hiddenBlocks = new Set([
+  "script",
+  "style",
+  "iframe",
+  "noscript",
+  "noembed",
+  "noframes",
+  "title",
+  "xmp",
+]);
+
 function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
   const kinds = new Map<string, "void" | "paired" | "literal">();
   const open = new Map<string, number[]>();
@@ -544,11 +556,12 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
             : name === "math"
               ? document.createElementNS("http://www.w3.org/1998/Math/MathML", name)
               : document.createElement(name);
-        kind = !DOMPurify.sanitize(element, markdownPolicy)
-          ? "literal"
-          : element.outerHTML.includes("</")
-            ? "paired"
-            : "void";
+        kind =
+          !hiddenBlocks.has(name) && !DOMPurify.sanitize(element, markdownPolicy)
+            ? "literal"
+            : element.outerHTML.includes("</")
+              ? "paired"
+              : "void";
         kinds.set(name, kind);
       }
       if (kind === "literal") continue;
@@ -563,7 +576,7 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
         if (start !== undefined) keep.add(start).add(index);
       } else {
         const stack = open.get(name) ?? [];
-        stack.push(index);
+        if (!stack.length || !hiddenBlocks.has(name)) stack.push(index);
         open.set(name, stack);
       }
     }
