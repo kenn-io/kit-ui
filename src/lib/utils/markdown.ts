@@ -543,11 +543,12 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
     if (token.type !== "html" || typeof token.text !== "string") continue;
     for (const [tag] of token.text.matchAll(htmlTag)) {
       index++;
-      const name = /^<\/?([\w-]+)/.exec(tag)?.[1]?.toLowerCase();
-      if (!name) {
+      const rawName = /^<\/?([\w-]+)/.exec(tag)?.[1];
+      if (!rawName) {
         if (tag.startsWith("<!--") && tag.endsWith("-->")) keep.add(index);
         continue;
       }
+      const name = rawName.toLowerCase();
       let kind = kinds.get(name);
       if (!kind) {
         const element =
@@ -572,16 +573,15 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
         )
           keep.add(index);
       } else if (tag.startsWith("</")) {
-        const start = open.get(name)?.pop();
+        const start = open.get(rawName)?.pop();
         if (start !== undefined) keep.add(start).add(index);
       } else {
-        const stack = open.get(name) ?? [];
+        const stack = open.get(rawName) ?? [];
         if (!stack.length || !hiddenBlocks.has(name)) stack.push(index);
-        open.set(name, stack);
+        open.set(rawName, stack);
       }
     }
   }
-
   // Pair across block boundaries before changing any token.
   index = 0;
   let foreign = 0;

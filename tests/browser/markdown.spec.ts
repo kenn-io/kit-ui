@@ -280,6 +280,7 @@ test.describe("sanitization", () => {
         "<details>\n<summary>More</summary>\n\nbody\n\n</details>",
         "<details>\n<summary>More</summary>",
       ],
+      ["Use <b>Promise<B></b>", "Use <b>Promise&lt;B&gt;</b>"],
       ["one</br>two", "one<br>two"],
       ['<div align="center"class="x">hi</div>', '<div align="center" class="x">hi</div>'],
       ["one<br>two", "one<br>two"],
