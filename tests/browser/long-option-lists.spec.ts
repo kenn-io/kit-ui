@@ -147,3 +147,47 @@ test("ArrowUp from the first palette command shows and runs the last", async ({ 
   await page.keyboard.press("Enter");
   await expect(page.locator("#ran-command-350")).toBeAttached();
 });
+
+for (const [name, mount, scroller] of [
+  ["typeahead", mountTypeahead, ".kit-typeahead__body"],
+  ["palette", mountPalette, ".kit-command-palette__list"],
+] as const) {
+  test(`a new query in a scrolled ${name} list starts at its first match`, async ({ page }) => {
+    await mount(page, 350);
+    await scrollToEnd(page, scroller);
+    await expect(options(page)).toHaveCount(200);
+    await scrollToEnd(page, scroller);
+    await expect(options(page)).toHaveCount(300);
+    // Matches every option.
+    await page.getByRole("combobox").fill("o");
+    await expect(options(page)).toHaveCount(100);
+    await expect(options(page).first()).toBeInViewport();
+    expect(await page.locator(scroller).evaluate((el) => el.scrollTop)).toBe(0);
+    // No more arrive until the reader asks for them.
+    await page.evaluate(async () => {
+      for (let i = 0; i < 5; i += 1) await new Promise(requestAnimationFrame);
+    });
+    await expect(options(page)).toHaveCount(100);
+  });
+}
+
+test("moving back up a long palette keeps its rendered commands", async ({ page }) => {
+  await mountPalette(page, 350);
+  await page.keyboard.press("ArrowUp");
+  await expect(options(page)).toHaveCount(350);
+  const list = page.locator(".kit-command-palette__list");
+  await list.evaluate((el) => (el.scrollTop -= 60 * 36));
+  const before = await list.evaluate((el) => el.scrollTop);
+  await list.hover();
+  await expect.poll(() => activeOption(page)).not.toBe("Command 350");
+  await expect(options(page)).toHaveCount(350);
+  expect(await list.evaluate((el) => el.scrollTop)).toBe(before);
+});
+
+test("moving back up a long typeahead list keeps its rendered rows", async ({ page }) => {
+  await mountTypeahead(page, 350);
+  for (let i = 0; i < 100; i += 1) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => activeOption(page)).toBe("Option 100");
+  await expect(options(page)).toHaveCount(200);
+});

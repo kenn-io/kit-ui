@@ -212,6 +212,12 @@
     highlighted = firstEnabled();
   });
 
+  // New results start at the top, where the highlight goes.
+  $effect(() => {
+    void query;
+    if (listEl) listEl.scrollTop = 0;
+  });
+
   $effect(() => {
     if (parentId !== undefined && !parent) setParent(undefined);
   });
@@ -249,6 +255,9 @@
       if (!flat[next]?.disabled) break;
     }
     highlighted = next;
+    // Keep these rows when the highlight moves back, or the list would shrink
+    // under the reader.
+    rowLimit = renderedCount;
     // The option may not be rendered yet.
     await tick();
     document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });

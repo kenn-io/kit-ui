@@ -172,6 +172,7 @@
   let openLabel = $state<string>();
   let openWasCustom = $state<boolean>();
   let panelEl = $state<HTMLDivElement>();
+  let bodyEl = $state<HTMLDivElement>();
   let panelStyle = $state("");
   // Places a filter chip's search input at the list's left edge and width.
   let inputStyle = $state("");
@@ -624,6 +625,8 @@
   function updateQuery(nextQuery: string): void {
     if (open && nextQuery !== query) selectSeq += 1;
     rememberSelectedLabel();
+    // New results start at the top, where the highlight goes.
+    if (nextQuery !== query && bodyEl) bodyEl.scrollTop = 0;
     query = nextQuery;
     onquery?.(nextQuery);
   }
@@ -810,6 +813,12 @@
     return true;
   }
 
+  // Rows a key moved to stay when the highlight moves back, or the list would
+  // shrink under the reader.
+  function keepRendered(): void {
+    rowLimit = renderedCount;
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     if (handleEscape(e)) return;
     // Enter and the arrows belong to an input method while it composes.
@@ -827,9 +836,11 @@
     if (e.key === "ArrowDown") {
       e.preventDefault();
       highlightIndex = Math.min(activeIndex + 1, Math.max(rowCount - 1, 0));
+      keepRendered();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       highlightIndex = Math.max(activeIndex - 1, 0);
+      keepRendered();
     } else if (e.key === "ArrowRight" && grouped && filterQuery === "") {
       const row = rows[activeIndex - clearOffset];
       if (row?.group && !row.expanded) {
@@ -1020,6 +1031,7 @@
       <!-- Messages sit outside the listbox but scroll with it, so a long error
            can't push the panel past its height cap and hide the options. -->
       <div
+        bind:this={bodyEl}
         class="kit-typeahead__body"
         {@attach scrollFade}
         {@attach overlayScrollbars({ axis: "both", host: panelEl })}
