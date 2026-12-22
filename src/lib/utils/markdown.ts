@@ -27,6 +27,7 @@
 import DOMPurify from "dompurify";
 import type { UponSanitizeAttributeHook } from "dompurify";
 import {
+  Lexer,
   Marked,
   type RendererObject,
   type Tokens,
@@ -507,6 +508,84 @@ export function filterAllowedDataAttributes(
   });
 }
 
+const markdownPolicy = { FORBID_TAGS: ["style"] };
+
+// Marked anchors each alternative at the start of an inline token. A block
+// can contain many tags, plus stray angle brackets between them.
+const htmlTag = new RegExp(
+  Lexer.rules.inline.gfm.tag.source.slice(1).replaceAll("|^", "|") + "|<",
+  "g",
+);
+
+function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
+  const kinds = new Map<string, "void" | "paired" | "literal">();
+  const open = new Map<string, number[]>();
+  const keep = new Set<number>();
+  let index = 0;
+  void marked.walkTokens(tokens, (token) => {
+    if (token.type !== "html" || typeof token.text !== "string") return;
+    for (const [tag] of token.text.matchAll(htmlTag)) {
+      index++;
+      const name = /^<\/?([\w-]+)/.exec(tag)?.[1]?.toLowerCase();
+      if (!name) {
+        if (tag.startsWith("<!--")) keep.add(index);
+        continue;
+      }
+      let kind = kinds.get(name);
+      if (!kind) {
+        const element =
+          name === "svg"
+            ? document.createElementNS("http://www.w3.org/2000/svg", name)
+            : name === "math"
+              ? document.createElementNS("http://www.w3.org/1998/Math/MathML", name)
+              : document.createElement(name);
+        kind = !DOMPurify.sanitize(element, markdownPolicy)
+          ? "literal"
+          : element.outerHTML.includes("</")
+            ? "paired"
+            : "void";
+        kinds.set(name, kind);
+      }
+      if (kind === "literal") continue;
+      if (tag.startsWith("</")) {
+        const start = open.get(name)?.pop();
+        if (start !== undefined) keep.add(start).add(index);
+      } else if (kind === "void") keep.add(index);
+      else {
+        const stack = open.get(name) ?? [];
+        stack.push(index);
+        open.set(name, stack);
+      }
+    }
+  });
+
+  // Pair across block boundaries before changing any token.
+  index = 0;
+  let foreign = 0;
+  let verbatim = 0;
+  void marked.walkTokens(tokens, (token) => {
+    if (token.type === "html" && typeof token.text === "string") {
+      token.text = token.text.replace(htmlTag, (tag: string) => {
+        if (!keep.has(++index)) return foreign ? tag : escapeHtml(tag);
+        const delta = tag.startsWith("</") ? -1 : 1;
+        if (/^<\/?(?:svg|math)(?=[\s/>])/i.test(tag)) foreign += delta;
+        if (/^<\/?(?:pre|code|kbd)(?=[\s/>])/i.test(tag)) verbatim += delta;
+        return tag;
+      });
+    } else if (
+      verbatim &&
+      token.type === "link" &&
+      token.raw === token.href &&
+      /^kenn:\/\//i.test(token.raw)
+    ) {
+      Object.assign(token, { type: "text", tokens: undefined });
+    } else if (!verbatim && token.type === "text" && token.escaped && token.text === token.raw) {
+      // An unmatched raw opener leaves Marked in raw mode even in later paragraphs.
+      token.escaped = false;
+    }
+  });
+}
+
 function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
@@ -516,7 +595,7 @@ function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string
       // <style> elements pass DOMPurify defaults but would let untrusted
       // markdown inject document-wide CSS; the only sanctioned style
       // channel is the nonce-gated --shiki-* attribute allowlist.
-      FORBID_TAGS: ["style"],
+      ...markdownPolicy,
       ADD_ATTR: ["target", "rel", SHIKI_GENERATED_ATTR, ...allowedAttributes],
     });
     return sanitized.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
@@ -587,7 +666,7 @@ const kennAddressLink: TokenizerAndRendererExtension = {
     return src.search(/kenn:\/\//i);
   },
   tokenizer(src, tokens) {
-    if (this.lexer.state.inLink || this.lexer.state.inRawBlock) return;
+    if (this.lexer.state.inLink) return;
     if (/[\p{L}\p{N}_.+-]$/u.test(tokens.at(-1)?.raw ?? "")) return;
     const address = /^kenn:\/\/[a-z0-9][^\s<`[\\]*/i.exec(src)?.[0];
     if (!address) return;
@@ -626,10 +705,7 @@ export function createMarkdownRenderer(
   const cache = new Map<string, Promise<string>>();
   let cacheSourceCharacters = 0;
 
-  function renderTokens(
-    tokens: Tokens.Generic[],
-    highlightedCodeTokens?: WeakSet<Tokens.Code>,
-  ): string {
+  function lexDocument(raw: string) {
     if (typeof window === "undefined") {
       // DOMPurify needs a DOM and unsanitized output must never escape —
       // fail loudly instead of returning unsafe HTML in SSR/tests.
@@ -637,6 +713,16 @@ export function createMarkdownRenderer(
         "kit-ui markdown rendering is browser-only (DOMPurify needs a DOM); render on the client",
       );
     }
+    const tokens = marked.lexer(raw) as Tokens.Generic[];
+    if (alerts) applyMarkdownAlerts(tokens);
+    keepLiteralTags(marked, tokens);
+    return tokens;
+  }
+
+  function renderTokens(
+    tokens: Tokens.Generic[],
+    highlightedCodeTokens?: WeakSet<Tokens.Code>,
+  ): string {
     renderState = {
       highlightedCodeTokens,
       nonce: shikiNonce(),
@@ -655,8 +741,7 @@ export function createMarkdownRenderer(
         return cached;
       }
       const html = (async () => {
-        const tokens = marked.lexer(raw) as Tokens.Generic[];
-        if (alerts) applyMarkdownAlerts(tokens);
+        const tokens = lexDocument(raw);
         const skip = options.codeFence
           ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
           : undefined;
@@ -688,8 +773,7 @@ export function createMarkdownRenderer(
 
     renderSync(raw: string): string {
       if (!raw) return "";
-      const tokens = marked.lexer(raw) as Tokens.Generic[];
-      if (alerts) applyMarkdownAlerts(tokens);
+      const tokens = lexDocument(raw);
       const skip = options.codeFence
         ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
         : undefined;
@@ -699,8 +783,7 @@ export function createMarkdownRenderer(
 
     renderBlocks(raw: string): RenderedMarkdownBlock[] {
       if (!raw) return [];
-      const tokens = marked.lexer(raw) as Tokens.Generic[];
-      if (alerts) applyMarkdownAlerts(tokens);
+      const tokens = lexDocument(raw);
       const blocks: RenderedMarkdownBlock[] = [];
       let line = 1;
       for (let i = 0; i < tokens.length; i++) {

@@ -257,6 +257,56 @@ for (const method of ["render", "renderSync"] as const) {
 test.describe("sanitization", () => {
   test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
 
+  test("shows placeholders, generic types, and unmatched tags as written", async ({ page }) => {
+    for (const source of [
+      "Fix: run kata show <ref> and then kata claim <ref>.",
+      "The handler returns Promise<User> but the caller expects Array<User>, and <div> is never closed.",
+    ]) {
+      const html = await render(page, source);
+      const text = await page.evaluate(
+        (value) => new DOMParser().parseFromString(value, "text/html").body.textContent.trim(),
+        html,
+      );
+      expect(text).toBe(source);
+    }
+  });
+
+  test("preserves supported markup, comments, and code spans", async ({ page }) => {
+    for (const [source, expected] of [
+      [
+        "<details>\n<summary>More</summary>\n\nbody\n\n</details>",
+        "<details>\n<summary>More</summary>",
+      ],
+      ["one<br>two", "one<br>two"],
+      ["a <b>word</b>", "<b>word</b>"],
+      ["a <b><i>word</b></i>", "<b><i>word</i></b>"],
+      ["a <!-- hidden --> word", "a  word"],
+      ['a <svg><path d="M0 0" /></svg>', '<svg><path d="M0 0"></path></svg>'],
+      ["a `<ref>`", "<code>&lt;ref&gt;</code>"],
+    ] as const) {
+      expect(await render(page, source)).toContain(expected);
+    }
+  });
+
+  test("an unmatched script leaves later text and links visible", async ({ page }) => {
+    const html = await render(page, "run <script> <args...> x\n\nkenn://example/item");
+    expect(html).toContain("run &lt;script&gt; &lt;args...&gt; x");
+    expect(html).toContain('<a href="kenn://example/item">kenn://example/item</a>');
+    expect(html).not.toContain("<script");
+  });
+
+  test("pairs tags across separately rendered blocks", async ({ page }) => {
+    const html = await page.evaluate(async () => {
+      const { renderMarkdownBlocks } = await import("/src/lib/utils/markdown.ts");
+      return renderMarkdownBlocks("<div>\n\nbody\n\n</div>")
+        .map((block) => block.html)
+        .join("");
+    });
+    expect(html).toContain("<div>");
+    expect(html).toContain("body");
+    expect(html).not.toContain("&lt;");
+  });
+
   test("trims long trailing punctuation suffixes from bare addresses", async ({ page }) => {
     const results = await page.evaluate(async () => {
       const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
