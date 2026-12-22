@@ -310,6 +310,16 @@ test.describe("sanitization", () => {
     expect(html.trim()).toBe("<p>before  after</p>");
   });
 
+  test("an unclosed script keeps the rest of its block literal", async ({ page }) => {
+    const html = await render(page, "<script><script><b>text</b>");
+    expect(html.trim()).toBe("&lt;script&gt;&lt;script&gt;&lt;b&gt;text&lt;/b&gt;");
+  });
+
+  test("a script can close in a later HTML block", async ({ page }) => {
+    const html = await render(page, "<div>before<script>hidden\n\n</script>after</div>");
+    expect(html).toContain("<div>beforeafter</div>");
+  });
+
   test("an unmatched script leaves later text and links visible", async ({ page }) => {
     const html = await render(page, "run <script> <args...> x\n\nkenn://example/item");
     expect(html).toContain("run &lt;script&gt; &lt;args...&gt; x");
