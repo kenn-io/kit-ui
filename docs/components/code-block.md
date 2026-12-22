@@ -70,8 +70,10 @@ overwrites a newer one. Pass `renderer` (below) for app syntax. Prose
 styles are namespaced under `.kit-markdown` and use theme tokens.
 
 Unsupported HTML tags such as `<ref>`, and opening or closing tags with
-no match, show as typed; tags that never close, such as `<br>`, still
-render.
+no match, show as typed. Of the tags that never close, `<br>`, `<hr>`, and
+`<wbr>` always render; others render only when an attribute has a value, so
+`<img src="a.png">` renders but a bare `<source>` or `<input>` shows as
+typed.
 
 ## Alerts
 
