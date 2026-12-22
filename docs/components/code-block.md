@@ -71,12 +71,13 @@ styles are namespaced under `.kit-markdown` and use theme tokens.
 
 Unsupported HTML tags such as `<ref>`, and opening or closing tags with
 no match, show as typed. Closed `<script>`, `<style>`, `<iframe>`,
-`<noscript>`, `<noembed>`, `<noframes>`, `<title>`, and `<xmp>` blocks are
-removed along with everything inside them. Of the tags that never take a
-closing tag, `<br>`, `<hr>`, and `<wbr>` always render; others render only
+`<noscript>`, `<noembed>`, `<noframes>`, and `<xmp>` blocks are removed
+along with everything inside them. Of the tags that never take a closing tag, `<br>`, `<hr>`, and `<wbr>` always render; others render only
 when an attribute has a value, so `<img src="a.png">` renders but a bare
 `<source>` or `<input>` shows as typed. Other supported tags render only
 when closed, so an unclosed `<div>` shows as typed even with attributes.
+Both tags must use the same capitalization, so `<Div>` with `</div>` shows
+as typed; only `<title>` pairs in any case.
 
 ## Alerts
 
