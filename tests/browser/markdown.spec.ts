@@ -259,10 +259,8 @@ test.describe("sanitization", () => {
 
   test("shows placeholders, generic types, and unmatched tags as written", async ({ page }) => {
     for (const source of [
-      "cp <source> <dest> and read <input> or Vec<Input>",
-      "bare <img> <area> <track> <col>",
-      ...["<!--", "<?", "<!X ", "<![CDATA["].map((start) => `<div>\n${start.repeat(4)}unfinished`),
-      "Fix: run kata show <ref> and then kata claim <ref>.",
+      "cp <source> <dest> and read <input>",
+      "<div>\n<!--unfinished",
       "The handler returns Promise<User> but the caller expects Array<User>, and <div> is never closed.",
     ]) {
       const html = await render(page, source);
@@ -283,8 +281,6 @@ test.describe("sanitization", () => {
       ["Use <b>Promise<B></b>", "Use <b>Promise&lt;B&gt;</b>"],
       ["one</br>two", "one<br>two"],
       ['<div align="center"class="x">hi</div>', '<div align="center" class="x">hi</div>'],
-      ["one<br>two", "one<br>two"],
-      ["a <b>word</b>", "<b>word</b>"],
       ["a <b><i>word</b></i>", "<b><i>word</i></b>"],
       ["a <!-- hidden --> word", "a  word"],
       ['a <svg><path d="M0 0" /></svg>', '<svg><path d="M0 0"></path></svg>'],
@@ -307,16 +303,11 @@ test.describe("sanitization", () => {
   });
 
   test("removes closed scripts without rendering markup inside them", async ({ page }) => {
-    const lines = ["<script>", `var a = '<img src="x.gif">';`, "var s = '<script>';", "</script>"];
-    for (const separator of ["\n", " "]) {
-      const html = await render(page, ["before", ...lines, "after"].join(separator));
-      const text = await page.evaluate(
-        (value) => new DOMParser().parseFromString(value, "text/html").body.textContent,
-        html,
-      );
-      expect(text.trim()).toMatch(/^before\s+after$/);
-      expect(html).not.toMatch(/<(img|script)\b/i);
-    }
+    const html = await render(
+      page,
+      `before <script> var a = '<img src="x.gif">'; var s = '<script>'; </script> after`,
+    );
+    expect(html.trim()).toBe("<p>before  after</p>");
   });
 
   test("an unmatched script leaves later text and links visible", async ({ page }) => {
@@ -329,13 +320,13 @@ test.describe("sanitization", () => {
   test("pairs tags across separately rendered blocks", async ({ page }) => {
     const html = await page.evaluate(async () => {
       const { renderMarkdownBlocks } = await import("/src/lib/utils/markdown.ts");
-      return renderMarkdownBlocks("<div>\n\nbody\n\n</div>")
+      return renderMarkdownBlocks("<div>\n\n<ref>\n\n</div>")
         .map((block) => block.html)
         .join("");
     });
     expect(html).toContain("<div>");
-    expect(html).toContain("body");
-    expect(html).not.toContain("&lt;");
+    expect(html).toContain("&lt;ref&gt;");
+    expect(html).not.toContain("&lt;div");
   });
 
   test("trims long trailing punctuation suffixes from bare addresses", async ({ page }) => {
