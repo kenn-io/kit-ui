@@ -27,9 +27,9 @@
 import DOMPurify from "dompurify";
 import type { UponSanitizeAttributeHook } from "dompurify";
 import {
-  Lexer,
   Marked,
   type RendererObject,
+  type Token,
   type Tokens,
   type TokenizerAndRendererExtension,
   type TokenizerObject,
@@ -510,25 +510,30 @@ export function filterAllowedDataAttributes(
 
 const markdownPolicy = { FORBID_TAGS: ["style"] };
 
-// Marked anchors each alternative at the start of an inline token. A block
-// can contain many tags, plus stray angle brackets between them.
-const htmlTag = new RegExp(
-  Lexer.rules.inline.gfm.tag.source.slice(1).replaceAll("|^", "|") + "|<",
-  "g",
-);
+// Scan whole HTML blocks. Consume unfinished declarations and comments to
+// the end so each nested opener doesn't rescan the rest of the block.
+// Browsers allow adjacent attributes after a quoted value.
+const htmlTag =
+  /<!--(?:-?>|[\s\S]*?(?:-->|$))|<\?[\s\S]*?(?:\?>|$)|<![a-z][\s\S]*?(?:>|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\/[a-z][\w:-]*\s*>|<[a-z][\w-]*(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|</gi;
 
 function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
   const kinds = new Map<string, "void" | "paired" | "literal">();
   const open = new Map<string, number[]>();
   const keep = new Set<number>();
-  let index = 0;
+  const relevant: Token[] = [];
   void marked.walkTokens(tokens, (token) => {
-    if (token.type !== "html" || typeof token.text !== "string") return;
+    if (token.type === "html" || token.type === "text" || token.type === "link")
+      relevant.push(token);
+  });
+
+  let index = 0;
+  for (const token of relevant) {
+    if (token.type !== "html" || typeof token.text !== "string") continue;
     for (const [tag] of token.text.matchAll(htmlTag)) {
       index++;
       const name = /^<\/?([\w-]+)/.exec(tag)?.[1]?.toLowerCase();
       if (!name) {
-        if (tag.startsWith("<!--")) keep.add(index);
+        if (tag.startsWith("<!--") && tag.endsWith("-->")) keep.add(index);
         continue;
       }
       let kind = kinds.get(name);
@@ -547,23 +552,28 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
         kinds.set(name, kind);
       }
       if (kind === "literal") continue;
-      if (tag.startsWith("</")) {
+      if (kind === "void") {
+        if (
+          name === "br" ||
+          (!tag.startsWith("</") && (name === "hr" || name === "wbr" || tag.includes("=")))
+        )
+          keep.add(index);
+      } else if (tag.startsWith("</")) {
         const start = open.get(name)?.pop();
         if (start !== undefined) keep.add(start).add(index);
-      } else if (kind === "void") keep.add(index);
-      else {
+      } else {
         const stack = open.get(name) ?? [];
         stack.push(index);
         open.set(name, stack);
       }
     }
-  });
+  }
 
   // Pair across block boundaries before changing any token.
   index = 0;
   let foreign = 0;
   let verbatim = 0;
-  void marked.walkTokens(tokens, (token) => {
+  for (const token of relevant) {
     if (token.type === "html" && typeof token.text === "string") {
       token.text = token.text.replace(htmlTag, (tag: string) => {
         if (!keep.has(++index)) return foreign ? tag : escapeHtml(tag);
@@ -583,7 +593,7 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
       // An unmatched raw opener leaves Marked in raw mode even in later paragraphs.
       token.escaped = false;
     }
-  });
+  }
 }
 
 function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string {

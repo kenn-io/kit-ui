@@ -259,6 +259,9 @@ test.describe("sanitization", () => {
 
   test("shows placeholders, generic types, and unmatched tags as written", async ({ page }) => {
     for (const source of [
+      "cp <source> <dest> and read <input> or Vec<Input>",
+      "bare <img> <area> <track> <col>",
+      ...["<!--", "<?", "<!X ", "<![CDATA["].map((start) => `<div>\n${start.repeat(4)}unfinished`),
       "Fix: run kata show <ref> and then kata claim <ref>.",
       "The handler returns Promise<User> but the caller expects Array<User>, and <div> is never closed.",
     ]) {
@@ -277,6 +280,8 @@ test.describe("sanitization", () => {
         "<details>\n<summary>More</summary>\n\nbody\n\n</details>",
         "<details>\n<summary>More</summary>",
       ],
+      ["one</br>two", "one<br>two"],
+      ['<div align="center"class="x">hi</div>', '<div align="center" class="x">hi</div>'],
       ["one<br>two", "one<br>two"],
       ["a <b>word</b>", "<b>word</b>"],
       ["a <b><i>word</b></i>", "<b><i>word</i></b>"],
