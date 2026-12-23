@@ -10,6 +10,7 @@
 
 import DOMPurify from "dompurify";
 import type { UponSanitizeAttributeHook } from "dompurify";
+import { diffSequence, type DiffOp } from "./diff-sequence.js";
 import {
   allowedShikiStyle,
   allowKennLinkAttribute,
@@ -46,17 +47,12 @@ export interface MarkdownDiffOptions {
   transformFragment?: ((root: HTMLElement, side: MarkdownDiffSide) => void) | undefined;
 }
 
-type DiffOp<T> =
-  | { kind: "equal"; oldItem: T; newItem: T }
-  | { kind: "delete"; oldItem: T }
-  | { kind: "insert"; newItem: T };
-
 type PairedNodeOp = DiffOp<Node> | { kind: "replace"; oldItem: Node; newItem: Node };
 type DeleteNodeOp = Extract<DiffOp<Node>, { kind: "delete" }>;
 type InsertNodeOp = Extract<DiffOp<Node>, { kind: "insert" }>;
-type ChangedNodeRunItem = { node: Node };
 type TextOp = { kind: "equal"; text: string } | { kind: "del" | "ins"; tokens: string[] };
 
+// Past this, a run of nodes or words is shown as replaced as a whole.
 const MAX_SEQUENCE_CELLS = 20_000;
 
 function assertBrowserDOM(): void {
@@ -81,84 +77,17 @@ function parseHTMLFragment(doc: Document, html: string): HTMLTemplateElement {
   return template;
 }
 
-function nodesEqual(left: Node, right: Node): boolean {
-  if (left.nodeType !== right.nodeType) return false;
-  if (left.nodeType === Node.TEXT_NODE) return left.textContent === right.textContent;
-  return isElement(left) && isElement(right) && left.outerHTML === right.outerHTML;
+/** Equal for nodes that render the same. */
+function nodeKey(node: Node): string {
+  return isElement(node) ? node.outerHTML : `text:${node.textContent}`;
 }
 
-function nodesCompatible(left: Node, right: Node): boolean {
-  if (left.nodeType === Node.TEXT_NODE && right.nodeType === Node.TEXT_NODE) return true;
-  if (!isElement(left) || !isElement(right)) return false;
-  return left.tagName === right.tagName && compatibleAttributes(left, right);
-}
-
-function compatibleAttributes(left: Element, right: Element): boolean {
-  const leftAttrs = attributesMap(left);
-  const rightAttrs = attributesMap(right);
-  if (leftAttrs.size !== rightAttrs.size) return false;
-  for (const [name, value] of leftAttrs) {
-    if (rightAttrs.get(name) !== value) return false;
-  }
-  return true;
-}
-
-function attributesMap(element: Element): Map<string, string> {
-  const attrs = new Map<string, string>();
-  for (const attr of Array.from(element.attributes)) {
-    attrs.set(attr.name, attr.value);
-  }
-  return attrs;
-}
-
-function diffSequence<T>(
-  oldItems: readonly T[],
-  newItems: readonly T[],
-  equal: (left: T, right: T) => boolean,
-): DiffOp<T>[] {
-  if (oldItems.length * newItems.length > MAX_SEQUENCE_CELLS) {
-    return [
-      ...oldItems.map((oldItem): DiffOp<T> => ({ kind: "delete", oldItem })),
-      ...newItems.map((newItem): DiffOp<T> => ({ kind: "insert", newItem })),
-    ];
-  }
-
-  const rows = oldItems.length + 1;
-  const cols = newItems.length + 1;
-  const lengths = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
-  for (let i = oldItems.length - 1; i >= 0; i--) {
-    for (let j = newItems.length - 1; j >= 0; j--) {
-      lengths[i]![j] = equal(oldItems[i]!, newItems[j]!)
-        ? lengths[i + 1]![j + 1]! + 1
-        : Math.max(lengths[i + 1]![j]!, lengths[i]![j + 1]!);
-    }
-  }
-
-  const ops: DiffOp<T>[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < oldItems.length && j < newItems.length) {
-    if (equal(oldItems[i]!, newItems[j]!)) {
-      ops.push({ kind: "equal", oldItem: oldItems[i]!, newItem: newItems[j]! });
-      i++;
-      j++;
-    } else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) {
-      ops.push({ kind: "delete", oldItem: oldItems[i]! });
-      i++;
-    } else {
-      ops.push({ kind: "insert", newItem: newItems[j]! });
-      j++;
-    }
-  }
-  while (i < oldItems.length) {
-    ops.push({ kind: "delete", oldItem: oldItems[i]! });
-    i++;
-  }
-  while (j < newItems.length) {
-    ops.push({ kind: "insert", newItem: newItems[j]! });
-    j++;
-  }
-  return ops;
+/** Equal for nodes whose contents can be compared: texts, or elements with
+ * the same tag and attributes. */
+function shapeKey(node: Node): string {
+  if (!isElement(node)) return "text";
+  const attributes = Array.from(node.attributes, (attr) => `${attr.name}=${attr.value}`);
+  return JSON.stringify([node.tagName, ...attributes.sort()]);
 }
 
 function isFormattingWhitespaceTextNode(node: Node): boolean {
@@ -196,7 +125,12 @@ function diffChildNodes(
   generatedChanges: WeakSet<Element>,
 ): Node[] {
   const ops = pairCompatibleNodes(
-    diffSequence(Array.from(oldParent.childNodes), Array.from(newParent.childNodes), nodesEqual),
+    diffSequence(
+      Array.from(oldParent.childNodes),
+      Array.from(newParent.childNodes),
+      nodeKey,
+      MAX_SEQUENCE_CELLS,
+    ),
   );
   const output: Node[] = [];
   for (const op of ops) {
@@ -258,22 +192,13 @@ function pairCompatibleNodes(ops: DiffOp<Node>[]): PairedNodeOp[] {
 }
 
 function pairChangedNodeRun(deleteRun: DeleteNodeOp[], insertRun: InsertNodeOp[]): PairedNodeOp[] {
-  const deleteItems = deleteRun.map((op): ChangedNodeRunItem => ({ node: op.oldItem }));
-  const insertItems = insertRun.map((op): ChangedNodeRunItem => ({ node: op.newItem }));
-  const aligned = diffSequence(deleteItems, insertItems, (left, right) =>
-    nodesCompatible(left.node, right.node),
+  const aligned = diffSequence<Node>(
+    deleteRun.map((op) => op.oldItem),
+    insertRun.map((op) => op.newItem),
+    shapeKey,
+    MAX_SEQUENCE_CELLS,
   );
-  return aligned.map((op): PairedNodeOp => {
-    if (op.kind === "equal") {
-      return {
-        kind: "replace",
-        oldItem: op.oldItem.node,
-        newItem: op.newItem.node,
-      };
-    }
-    if (op.kind === "delete") return { kind: "delete", oldItem: op.oldItem.node };
-    return { kind: "insert", newItem: op.newItem.node };
-  });
+  return aligned.map((op) => (op.kind === "equal" ? { ...op, kind: "replace" } : op));
 }
 
 function diffNode(
@@ -282,12 +207,12 @@ function diffNode(
   newNode: Node,
   generatedChanges: WeakSet<Element>,
 ): Node[] {
-  if (nodesEqual(oldNode, newNode)) return [oldNode.cloneNode(true)];
+  if (nodeKey(oldNode) === nodeKey(newNode)) return [oldNode.cloneNode(true)];
   if (oldNode.nodeType === Node.TEXT_NODE && newNode.nodeType === Node.TEXT_NODE) {
     return diffText(doc, oldNode.textContent ?? "", newNode.textContent ?? "", generatedChanges);
   }
   if (isElement(oldNode) && isElement(newNode)) {
-    if (oldNode.tagName === newNode.tagName && compatibleAttributes(oldNode, newNode)) {
+    if (shapeKey(oldNode) === shapeKey(newNode)) {
       const clone = oldNode.cloneNode(false) as Element;
       clone.append(...diffChildNodes(doc, oldNode, newNode, generatedChanges));
       markChangedContainer(clone);
@@ -412,7 +337,9 @@ function diffText(
 ): Node[] {
   const oldTokens = tokenizeText(oldText);
   const newTokens = tokenizeText(newText);
-  const ops = coalesceTextOps(diffSequence(oldTokens, newTokens, (left, right) => left === right));
+  const ops = coalesceTextOps(
+    diffSequence(oldTokens, newTokens, (token) => token, MAX_SEQUENCE_CELLS),
+  );
   const output: Node[] = [];
   for (const op of ops) {
     if (op.kind === "equal") {
@@ -651,6 +578,17 @@ function projectDiffHTML(
   return sanitizeMarkdownDiff(projection.innerHTML, safeAttrs);
 }
 
+/** One of the three views of a diff, computed on its own. */
+export function renderMarkdownDiffSide(
+  beforeHtml: string,
+  afterHtml: string,
+  side: MarkdownDiffSide,
+  options: MarkdownDiffOptions = {},
+): string {
+  if (side === "unified") return renderMarkdownDiff(beforeHtml, afterHtml, options);
+  return splitDiffSides(beforeHtml, afterHtml, [side], options)[0]!;
+}
+
 /** Diff two rendered HTML fragments into one unified sanitized HTML string with
  * `<del>` / `<ins>` annotations and structural change markers. */
 export function renderMarkdownDiff(
@@ -685,29 +623,32 @@ export function renderMarkdownSplitDiff(
   afterHtml: string,
   options: MarkdownDiffOptions = {},
 ): MarkdownSplitDiffResult {
+  const [before, after] = splitDiffSides(beforeHtml, afterHtml, ["before", "after"], options);
+  return { beforeHtml: before!, afterHtml: after! };
+}
+
+function splitDiffSides(
+  beforeHtml: string,
+  afterHtml: string,
+  sides: readonly ("before" | "after")[],
+  options: MarkdownDiffOptions,
+): string[] {
   assertBrowserDOM();
-  if (beforeHtml === afterHtml) {
-    return {
-      beforeHtml: finalizeMarkdownDiffHtml(beforeHtml, "before", options),
-      afterHtml: finalizeMarkdownDiffHtml(afterHtml, "after", options),
-    };
-  }
+  const unchanged = (before: string, after: string): string[] =>
+    sides.map((side) =>
+      finalizeMarkdownDiffHtml(side === "before" ? before : after, side, options),
+    );
+  if (beforeHtml === afterHtml) return unchanged(beforeHtml, afterHtml);
   const safeAttrs = filterAllowedDataAttributes(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
   const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs);
   const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
-  if (safeBefore === safeAfter) {
-    return {
-      beforeHtml: finalizeMarkdownDiffHtml(safeBefore, "before", options),
-      afterHtml: finalizeMarkdownDiffHtml(safeAfter, "after", options),
-    };
-  }
+  if (safeBefore === safeAfter) return unchanged(safeBefore, safeAfter);
   const doc = createInertDocument();
   const { host, generatedChanges } = diffHTMLFragment(doc, safeBefore, safeAfter);
-  return {
-    beforeHtml: projectDiffHTML(doc, host, "before", options, safeAttrs, generatedChanges),
-    afterHtml: projectDiffHTML(doc, host, "after", options, safeAttrs, generatedChanges),
-  };
+  return sides.map((side) =>
+    projectDiffHTML(doc, host, side, options, safeAttrs, generatedChanges),
+  );
 }

@@ -485,7 +485,13 @@ test("shrinking a deeply scrolled self-mode VirtualList clamps invalid scroll po
   await vlist.hover();
   await expect(vtrack).toHaveAttribute("data-visible", "true");
   await expect
-    .poll(() => vtrack.evaluate((el) => Number.parseFloat((el as HTMLElement).style.top || "0")))
+    .poll(() =>
+      vtrack.evaluate((el) => {
+        const list = el.parentElement!;
+        const offset = el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        return list.scrollTop + offset;
+      }),
+    )
     .toBeGreaterThan(19000);
 
   // 1. Shrink from 2,000 items (64,000px) to 30 items (960px, maxScrollY = 760):
@@ -1084,3 +1090,46 @@ test("sticky table header lifts an open header tooltip above the table overlay s
 
   expect(hitTooltip).toBe(true);
 });
+
+for (const dir of ["ltr", "rtl"]) {
+  test(`scrollers that resize together share their layouts: ${dir}`, async ({ page }) => {
+    await gotoPage(page, "scroll-box");
+    await page.evaluate(async (direction) => {
+      const { overlayScrollbars } = await import("/src/lib/utils/overlay-scrollbars.ts");
+      const list = document.createElement("div");
+      list.id = "many";
+      list.dir = direction;
+      list.style.width = "400px";
+      for (let i = 0; i < 40; i += 1) {
+        const box = document.createElement("div");
+        box.style.cssText = "overflow: auto; height: 60px";
+        box.innerHTML = '<div style="width: 900px; height: 200px"></div>';
+        list.append(box);
+      }
+      document.body.replaceChildren(list);
+      for (const box of list.children) overlayScrollbars({ axis: "both" })(box as HTMLElement);
+      for (const box of list.children) box.scrollTop = box.scrollHeight;
+    }, dir);
+    await expect(page.locator("#many .kit-scrollbar--x")).toHaveCount(40);
+
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const layouts = async (): Promise<number> =>
+      (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "LayoutCount")!
+        .value;
+    const frames = () =>
+      page.evaluate(async () => {
+        for (let i = 0; i < 3; i += 1) await new Promise(requestAnimationFrame);
+      });
+    await frames();
+    const before = await layouts();
+    await page.evaluate(() => (document.getElementById("many")!.style.width = "300px"));
+    await frames();
+    // A few for the whole page, not some for each of the 40.
+    expect((await layouts()) - before).toBeLessThan(10);
+    const box = await page.locator("#many > div").first().boundingBox();
+    const track = await page.locator("#many .kit-scrollbar--x").first().boundingBox();
+    expect(track!.x + track!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(track!.x).toBeGreaterThanOrEqual(box!.x);
+  });
+}

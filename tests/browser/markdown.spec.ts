@@ -379,6 +379,68 @@ test.describe("sanitization", () => {
   });
 });
 
+test("a document cannot place or forge a highlighted fence's marker", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  const forged = await render(
+    page,
+    '<pre data-kit-shiki="a:0"></pre>\n\n```js\nlet x = \'<pre data-kit-shiki="b:0"></pre>\';\n```',
+  );
+  const blocks = await page.evaluate((html) => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return Array.from(template.content.querySelectorAll("pre"), (pre) => ({
+      marker: pre.getAttribute("data-kit-shiki"),
+      text: pre.textContent,
+    }));
+  }, forged);
+  expect(blocks).toEqual([
+    { marker: null, text: "" },
+    { marker: null, text: "let x = '<pre data-kit-shiki=\"b:0\"></pre>';" },
+  ]);
+});
+
+test("a growing document keeps the blocks that did not change", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  const steps = await page.evaluate(async () => {
+    const { htmlPatcher } = await import("/src/lib/utils/html-patcher.ts");
+    const root = document.createElement("div");
+    const patch = htmlPatcher(root);
+    const first = "<p>one</p>\n<p>two</p>\n";
+
+    patch(`${first}<p>thr</p>`);
+    const [one, two, three] = root.children;
+    // An app wraps a finished block and adds to it, as the image buttons do.
+    const wrapper = document.createElement("span");
+    two!.before(wrapper);
+    wrapper.append(two!, "added");
+    patch(`${first}<p>three</p>\n<p>four</p>`);
+    const grown = root.innerHTML;
+    const kept = [root.children[0] === one, wrapper.contains(two!), root.contains(three!)];
+
+    patch("<p>one</p>\n<p>2</p>");
+    const changed = root.innerHTML;
+
+    // Text with escapes has no known end in the source, so it is replaced.
+    patch("a &amp; b<p>one</p>");
+    patch("a &amp; b<p>one</p><p>two</p>");
+    const escaped = root.innerHTML;
+    // Markup the parser corrects must not be split.
+    patch("<p>x<p>y");
+    patch("<p>x<p>y<p>z");
+    const corrected = root.innerHTML;
+    patch("");
+    return { grown, kept, changed, escaped, corrected, empty: root.innerHTML };
+  });
+  expect(steps).toEqual({
+    grown: "<p>one</p>\n<span><p>two</p>added</span>\n<p>three</p>\n<p>four</p>",
+    kept: [true, true, false],
+    changed: "<p>one</p>\n<p>2</p>",
+    escaped: "a &amp; b<p>one</p><p>two</p>",
+    corrected: "<p>x</p><p>y</p><p>z</p>",
+    empty: "",
+  });
+});
+
 test("GitHub alerts render as titled notes without the marker", async ({ page }) => {
   await gotoPage(page, "markdown");
   const html = await render(page, "> [!WARNING]\n> Rotate **keys** first.\n\n> plain quote");

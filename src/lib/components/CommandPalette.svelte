@@ -14,6 +14,7 @@
   import { scrollFade } from "../utils/scroll-fade.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { formatShortcutKeys } from "../utils/shortcuts.js";
+  import { batchedRows, ROW_BATCH, watchListEnd } from "./virtual.js";
   import KbdBadge from "./KbdBadge.svelte";
   import SearchInput from "./SearchInput.svelte";
 
@@ -99,6 +100,7 @@
   );
 
   interface Group {
+    key: string;
     section: string | undefined;
     commands: PaletteCommand[];
   }
@@ -142,7 +144,10 @@
       for (const c of rows) {
         let group = bySection.get(c.section);
         if (!group) {
-          group = { section: c.section, commands: [] };
+          // A match and a fallback can share a section, and a section can be
+          // titled "undefined".
+          const key = JSON.stringify([rows === extra, c.section]);
+          group = { key, section: c.section, commands: [] };
           bySection.set(c.section, group);
           out.push(group);
         }
@@ -163,6 +168,29 @@
     new Map(flat.filter((c) => c.combo).map((c) => [c.id, formatShortcutKeys(c.combo!)])),
   );
 
+  // A long list renders its first commands, and more as they are scrolled or
+  // moved to. Each opening, query, and child list starts over.
+  let rowLimit = $derived.by(() => {
+    void [open, query, parentId];
+    return ROW_BATCH;
+  });
+  const renderedCount = $derived(
+    batchedRows(rowLimit, highlighted < flat.length ? highlighted : 0),
+  );
+  const renderedGroups = $derived.by(() => {
+    if (flat.length <= renderedCount) return groups;
+    const out: Group[] = [];
+    let left = renderedCount;
+    for (const group of groups) {
+      if (left <= 0) break;
+      out.push({ ...group, commands: group.commands.slice(0, left) });
+      left -= group.commands.length;
+    }
+    return out;
+  });
+  // Assistive tech counts the options in the page unless told otherwise.
+  const numbered = $derived(flat.length > ROW_BATCH);
+
   const firstEnabled = (): number => flat.findIndex((c) => !c.disabled);
 
   // Reset search state on every open; push a shortcut scope so page-level
@@ -182,6 +210,12 @@
   $effect(() => {
     if (!open) return;
     highlighted = firstEnabled();
+  });
+
+  // New results start at the top, where the highlight goes.
+  $effect(() => {
+    void query;
+    if (listEl) listEl.scrollTop = 0;
   });
 
   $effect(() => {
@@ -213,7 +247,7 @@
     onrun(original, typed);
   }
 
-  function move(delta: number): void {
+  async function move(delta: number): Promise<void> {
     if (flat.length === 0 || firstEnabled() === -1) return;
     let next = highlighted >= 0 ? highlighted : delta > 0 ? -1 : flat.length;
     for (let i = 0; i < flat.length; i += 1) {
@@ -221,6 +255,11 @@
       if (!flat[next]?.disabled) break;
     }
     highlighted = next;
+    // Keep these rows when the highlight moves back, or the list would shrink
+    // under the reader.
+    rowLimit = renderedCount;
+    // The option may not be rendered yet.
+    await tick();
     document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -233,10 +272,10 @@
     }
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      move(1);
+      void move(1);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(-1);
+      void move(-1);
     } else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
       event.preventDefault();
       const command = flat[highlighted];
@@ -312,7 +351,7 @@
         {#if flat.length === 0}
           <div class="kit-command-palette__empty">{emptyLabel}</div>
         {/if}
-        {#each groups as group, gi (gi)}
+        {#each renderedGroups as group (group.key)}
           {#if group.section}
             <div class="kit-command-palette__section" role="presentation">
               {group.section}
@@ -329,6 +368,8 @@
               id="{uid}-option-{index}"
               role="option"
               aria-selected={index === highlighted}
+              aria-posinset={numbered ? index + 1 : undefined}
+              aria-setsize={numbered ? flat.length : undefined}
               aria-disabled={command.disabled ? "true" : undefined}
               tabindex="-1"
               onpointerdown={(event) => event.preventDefault()}
@@ -357,6 +398,15 @@
             </button>
           {/each}
         {/each}
+        {#if renderedCount < flat.length}
+          <!-- Keyed, so a batch that leaves the end in view asks again. -->
+          {#key renderedCount}
+            <div
+              role="presentation"
+              {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
+            ></div>
+          {/key}
+        {/if}
       </div>
       <div class="kit-command-palette__footer" aria-hidden="true">
         <KbdBadge keys={["↑", "↓"]} />

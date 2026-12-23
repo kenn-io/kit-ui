@@ -119,6 +119,32 @@ test("a list that grows past its height gains the bottom fade", async ({ page })
   await expect(list).toHaveAttribute("data-kit-scroll-fade-bottom", "");
 });
 
+test("rows added or moved after mount still update the fade when they grow", async ({ page }) => {
+  await gotoPage(page, "typeahead");
+  const list = page.locator("#rows");
+  await page.evaluate(async () => {
+    const { scrollFade } = await import("/src/lib/utils/scroll-fade.ts");
+    document.body.replaceChildren();
+    const el = document.createElement("div");
+    el.id = "rows";
+    // A fixed height, so only a row's own size can report the change.
+    el.style.cssText = "height:100px;overflow-y:auto";
+    el.innerHTML = "<div id='moved' style='height:20px'>row</div>";
+    document.body.append(el);
+    scrollFade(el);
+    el.insertAdjacentHTML("beforeend", "<div id='added' style='height:20px'>row</div>");
+    el.append(document.getElementById("moved")!);
+  });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  for (const id of ["added", "moved"]) {
+    const row = page.locator(`#${id}`);
+    await row.evaluate((el) => (el.style.height = "200px"));
+    await expect(list).toHaveAttribute("data-kit-scroll-fade-bottom", "");
+    await row.evaluate((el) => (el.style.height = "20px"));
+    await expect(list).not.toHaveAttribute("data-kit-scroll-fade-bottom", "");
+  }
+});
+
 // Mounts a Typeahead with `count` options and opens it.
 async function openTypeahead(page: Page, count: number): Promise<Locator> {
   await page.evaluate(async (count) => {

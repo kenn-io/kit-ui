@@ -66,7 +66,9 @@ Shiki emits `--shiki-light`/`--shiki-dark` custom properties per token
 GFM (tables, task lists, strikethrough, `breaks: true` by default), fences
 highlighted within budgets, everything sanitized. The previous document
 stays visible during a re-render, and a stale async render never
-overwrites a newer one. Pass `renderer` (below) for app syntax. Prose
+overwrites a newer one. When a document grows at its end, as a streamed
+reply does, the top-level blocks before the change stay in the DOM, so a
+text selection or a rendered diagram in them stays too. Pass `renderer` (below) for app syntax. Prose
 styles are namespaced under `.kit-markdown` and use theme tokens.
 
 ## Alerts
@@ -180,18 +182,16 @@ by DOMPurify regardless).
   rejects.
 - `<style>` elements are forbidden (`FORBID_TAGS`) — DOMPurify's defaults
   would let untrusted markdown inject document-wide CSS.
-- Inline `style` attributes are stripped everywhere **except** on
-  shiki-generated nodes: those are tagged with a per-render nonce and keep
-  only their `--shiki-*: #hex` declarations. Shiki's font hints, such as
-  `--shiki-light-font-weight: bold`, are dropped and the colors stay. A
-  crafted document that
-  fakes `<pre class="shiki">` markup can't smuggle CSS — it lacks the
-  nonce.
+- Inline `style` attributes are stripped from the document. Highlighted
+  fences are sanitized on their own and keep only their
+  `--shiki-*: #hex` declarations. Shiki's font hints, such as
+  `--shiki-light-font-weight: bold`, are dropped and the colors stay. The
+  document is sanitized with an empty `<pre>` in each fence's place, marked
+  with a per-render nonce, and the fences go in afterwards. A crafted
+  document that fakes `<pre class="shiki">` markup can't smuggle CSS.
 - Any `<a>` that keeps a `target` attribute gets
   `rel="noopener noreferrer"` forced after sanitization.
-- `highlightCode` output is shiki-generated from a plain string (shiki
-  escapes the code text), so CodeBlock renders it without a DOMPurify
-  pass.
+- `highlightCode` output is sanitized the same way.
 
 ### Strict Content Security Policy
 
@@ -224,7 +224,10 @@ units. Hits refresh recency; new entries evict the least recently used
 sources individually. Sources larger than the budget render without
 caching. Failed renders leave the cache so later calls can retry. This
 budget measures source length only; rendered HTML and cache overhead use
-additional memory. A working set larger than the budget that is
+additional memory. A source that continues the one rendered before it takes
+that one's place, so a streamed reply holds one entry. Highlighted fences
+have a cache of their own, shared by every renderer and `highlightCode`,
+with a budget of `1024 * 1024` source characters. A working set larger than the budget that is
 re-rendered in order, such as remounting an unvirtualized transcript,
 misses on every source; 8 Mi characters holds about 5,000 messages of
 1,600 source characters each.

@@ -50,6 +50,7 @@
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { autoReposition } from "../utils/popover.js";
   import { scrollFade } from "../utils/scroll-fade.js";
+  import { batchedRows, ROW_BATCH, watchListEnd } from "./virtual.js";
 
   interface Props {
     options: TypeaheadOption[];
@@ -171,6 +172,7 @@
   let openLabel = $state<string>();
   let openWasCustom = $state<boolean>();
   let panelEl = $state<HTMLDivElement>();
+  let bodyEl = $state<HTMLDivElement>();
   let panelStyle = $state("");
   // Places a filter chip's search input at the list's left edge and width.
   let inputStyle = $state("");
@@ -287,7 +289,7 @@
 
   // Rows that arrive or change while open can change the widest one.
   $effect(() => {
-    void [rows, query, customValue, listShown, value, values];
+    void [renderedRows, query, customValue, listShown, value, values];
     if (!open || !panelEl) return;
     // A loading row stands in for the list, so keep the last rows' width.
     if (!filterChip) rowsWidth = 0;
@@ -355,7 +357,19 @@
   });
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
-  const exactOption = $derived(findByName(options, query.trim()));
+  // The first option with each name, groups included.
+  const optionsByName = $derived.by(() => {
+    const found = new Map<string, TypeaheadOption>();
+    const walk = (opts: TypeaheadOption[]) => {
+      for (const option of opts) {
+        if (!found.has(option.name)) found.set(option.name, option);
+        if (option.children) walk(option.children);
+      }
+    };
+    walk(options);
+    return found;
+  });
+  const exactOption = $derived(optionsByName.get(query.trim()));
   const customValue = $derived(
     allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
   );
@@ -379,24 +393,35 @@
       Math.max(rowCount - 1, 0),
     ),
   );
+  // A long list renders its first rows, and more as they are scrolled or
+  // moved to. Each opening and each query starts over.
+  let rowLimit = $derived.by(() => {
+    void [open, query];
+    return ROW_BATCH;
+  });
+  const renderedCount = $derived.by(() => {
+    const active = activeIndex - clearOffset;
+    return batchedRows(rowLimit, active < rows.length ? active : 0);
+  });
+  const renderedRows = $derived(rows.length > renderedCount ? rows.slice(0, renderedCount) : rows);
+  // Assistive tech counts the rows in the page unless told otherwise.
+  const numbered = $derived(rows.length > ROW_BATCH);
+  // The same row, as one flag per index, so that moving the highlight updates
+  // two rows rather than comparing every row with `activeIndex`.
+  const highlighted = $state<Record<number, boolean>>({});
+  $effect.pre(() => {
+    const index = activeIndex;
+    highlighted[index] = true;
+    return () => (highlighted[index] = false);
+  });
 
-  function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
-    for (const option of opts) {
-      if (option.name === name) return option;
-      const child = option.children && findByName(option.children, name);
-      if (child) return child;
-    }
-    return undefined;
-  }
-
-  function isChosen(name: string): boolean {
-    return multiple ? values.includes(name) : name === value;
-  }
+  // A set, since every row looks itself up in it.
+  const chosen = $derived(new Set(multiple ? values : [value]));
   const nothingChosen = $derived(multiple ? values.length === 0 : value === "");
   // The one value the closed trigger names: in multiple mode, the only
   // choice, or none when there are several.
   const shownValue = $derived(multiple ? (values.length === 1 ? values[0]! : "") : value);
-  const selectedOption = $derived(shownValue === "" ? undefined : findByName(options, shownValue));
+  const selectedOption = $derived(shownValue === "" ? undefined : optionsByName.get(shownValue));
   // A `triggerPrefix` makes a filter chip.
   const filterChip = $derived(!trigger && triggerPrefix !== "");
   // A custom value has no matching option — show it verbatim so the closed
@@ -531,21 +556,22 @@
     };
   }
 
+  // Apart from `sizers`, which reads the shown label, so that a choice doesn't
+  // measure a long list again.
+  const ranked = $derived.by((): Sizer[] => {
+    const { labels, rows } = candidates;
+    if (!longList) return [...labels, ...rows];
+    if (!labelEl || !rowProbe || !groupProbe) return [];
+    void fontLoads;
+    const labelFont = fontOf(getComputedStyle(labelEl));
+    return [
+      ...widest(labels, ({ label }) => textWidth(label, labelFont)),
+      ...widest(rows, rowWidth(rowProbe, groupProbe)),
+    ];
+  });
+
   const sizers = $derived.by(() => {
     if (trigger) return [];
-    const { labels, rows, count } = candidates;
-    let ranked: Sizer[] = [...labels, ...rows];
-    if (longList) {
-      ranked = [];
-      if (labelEl && rowProbe && groupProbe) {
-        void fontLoads;
-        const labelFont = fontOf(getComputedStyle(labelEl));
-        ranked = [
-          ...widest(labels, ({ label }) => textWidth(label, labelFont)),
-          ...widest(rows, rowWidth(rowProbe, groupProbe)),
-        ];
-      }
-    }
     const found = new Map<string, Sizer>();
     const add = (sizer: Sizer) => {
       const { label, meta, row } = sizer;
@@ -557,7 +583,8 @@
     // required, but some callers leave it out.
     add({ label: (filterChip ? chipLabel : fallbackLabel) ?? "" });
     if (multiple) {
-      for (const n of filterChip ? [2, Math.max(count, 2)] : [Math.max(count, 2)]) {
+      const most = Math.max(candidates.count, 2);
+      for (const n of filterChip ? [2, most] : [most]) {
         add({ label: filterChip ? chipCount(n) : multipleLabel.replace("{count}", String(n)) });
       }
     }
@@ -588,9 +615,9 @@
   // must leave its label on the trigger after the remote rows are gone.
   function rememberSelectedLabel(): void {
     if (!remote) return;
-    const chosen = multiple ? values : selectedOption ? [selectedOption.name] : [];
-    for (const name of chosen) {
-      const option = findByName(options, name);
+    const names = multiple ? values : selectedOption ? [selectedOption.name] : [];
+    for (const name of names) {
+      const option = optionsByName.get(name);
       if (option) cacheSelectedLabel(name, option.displayLabel ?? option.label);
     }
   }
@@ -598,6 +625,8 @@
   function updateQuery(nextQuery: string): void {
     if (open && nextQuery !== query) selectSeq += 1;
     rememberSelectedLabel();
+    // New results start at the top, where the highlight goes.
+    if (nextQuery !== query && bodyEl) bodyEl.scrollTop = 0;
     query = nextQuery;
     onquery?.(nextQuery);
   }
@@ -726,7 +755,7 @@
 
   async function select(name: string) {
     const seq = ++selectSeq;
-    const option = findByName(options, name);
+    const option = optionsByName.get(name);
     const selectedLabel = option?.displayLabel ?? option?.label;
     const selectedLabelVersion = ++labelSeq;
     try {
@@ -784,6 +813,12 @@
     return true;
   }
 
+  // Rows a key moved to stay when the highlight moves back, or the list would
+  // shrink under the reader.
+  function keepRendered(): void {
+    rowLimit = renderedCount;
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     if (handleEscape(e)) return;
     // Enter and the arrows belong to an input method while it composes.
@@ -801,9 +836,11 @@
     if (e.key === "ArrowDown") {
       e.preventDefault();
       highlightIndex = Math.min(activeIndex + 1, Math.max(rowCount - 1, 0));
+      keepRendered();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       highlightIndex = Math.max(activeIndex - 1, 0);
+      keepRendered();
     } else if (e.key === "ArrowRight" && grouped && filterQuery === "") {
       const row = rows[activeIndex - clearOffset];
       if (row?.group && !row.expanded) {
@@ -994,6 +1031,7 @@
       <!-- Messages sit outside the listbox but scroll with it, so a long error
            can't push the panel past its height cap and hide the options. -->
       <div
+        bind:this={bodyEl}
         class="kit-typeahead__body"
         {@attach scrollFade}
         {@attach overlayScrollbars({ axis: "both", host: panelEl })}
@@ -1025,8 +1063,8 @@
                 role={grouped ? "treeitem" : "option"}
                 aria-selected={nothingChosen}
                 aria-level={grouped ? 1 : undefined}
-                aria-posinset={grouped ? 1 : undefined}
-                aria-setsize={grouped ? rootTreeSize : undefined}
+                aria-posinset={grouped || numbered ? 1 : undefined}
+                aria-setsize={grouped ? rootTreeSize : numbered ? rowCount : undefined}
                 onmousedown={() => void select("")}
                 onmouseenter={() => (highlightIndex = 0)}
               >
@@ -1035,23 +1073,32 @@
                 <span class="kit-typeahead__option-label">{clearLabel}</span>
               </li>
             {/if}
-            {#each rows as row, i (row.option.name)}
+            {#each renderedRows as row, i (row.option.name)}
+              {@const selected = !row.group && chosen.has(row.option.name)}
               <li
                 class="kit-typeahead__option"
                 class:kit-typeahead__option--group={row.group}
                 class:kit-typeahead__option--root-group={row.group && row.depth === 0}
                 class:kit-typeahead__option--nested={row.depth > 0}
-                class:highlighted={i + clearOffset === activeIndex}
-                class:selected={!row.group && isChosen(row.option.name)}
+                class:highlighted={highlighted[i + clearOffset]}
+                class:selected
                 id={`${listId}-row-${i + clearOffset}`}
                 role={grouped ? "treeitem" : "option"}
-                aria-selected={row.group ? undefined : isChosen(row.option.name)}
+                aria-selected={row.group ? undefined : selected}
                 aria-expanded={row.group ? row.expanded : undefined}
                 aria-level={grouped ? row.depth + 1 : undefined}
                 aria-posinset={grouped
                   ? row.posInSet + (row.depth === 0 ? clearOffset : 0)
-                  : undefined}
-                aria-setsize={grouped ? (row.depth === 0 ? rootTreeSize : row.setSize) : undefined}
+                  : numbered
+                    ? i + clearOffset + 1
+                    : undefined}
+                aria-setsize={grouped
+                  ? row.depth === 0
+                    ? rootTreeSize
+                    : row.setSize
+                  : numbered
+                    ? rowCount
+                    : undefined}
                 style:--typeahead-depth={row.depth}
                 onmousedown={() => activateRow(row)}
                 onmouseenter={() => (highlightIndex = i + clearOffset)}
@@ -1066,7 +1113,7 @@
                     aria-hidden="true"
                   />
                 {/if}
-                {#if multiple && !row.group}{@render check(isChosen(row.option.name))}{/if}
+                {#if multiple && !row.group}{@render check(selected)}{/if}
                 {#if icon}
                   <span class="kit-typeahead__icon" aria-hidden="true">
                     {@render icon(row.option)}
@@ -1086,17 +1133,17 @@
               <li
                 class="kit-typeahead__option"
                 class:highlighted={activeIndex === customOffset}
-                class:selected={isChosen(customValue)}
+                class:selected={chosen.has(customValue)}
                 id={`${listId}-row-${customOffset}`}
                 role={grouped ? "treeitem" : "option"}
-                aria-selected={isChosen(customValue)}
+                aria-selected={chosen.has(customValue)}
                 aria-level={grouped ? 1 : undefined}
-                aria-posinset={grouped ? rootTreeSize : undefined}
-                aria-setsize={grouped ? rootTreeSize : undefined}
+                aria-posinset={grouped ? rootTreeSize : numbered ? rowCount : undefined}
+                aria-setsize={grouped ? rootTreeSize : numbered ? rowCount : undefined}
                 onmousedown={() => void select(customValue)}
                 onmouseenter={() => (highlightIndex = customOffset)}
               >
-                {#if multiple}{@render check(isChosen(customValue))}{/if}
+                {#if multiple}{@render check(chosen.has(customValue))}{/if}
                 {#if icon}<span class="kit-typeahead__icon" aria-hidden="true"></span>{/if}
                 <span class="kit-typeahead__option-label">
                   {customLabel.replace("{query}", customValue)}
@@ -1104,6 +1151,14 @@
               </li>
             {/if}
           </ul>
+          {#if renderedRows.length < rows.length}
+            <!-- Keyed, so a batch that leaves the end in view asks again. -->
+            {#key renderedCount}
+              <div
+                {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
+              ></div>
+            {/key}
+          {/if}
         {/if}
         {#if !loading && rows.length === 0 && customValue === ""}
           <div class="kit-typeahead__empty">{emptyLabel}</div>

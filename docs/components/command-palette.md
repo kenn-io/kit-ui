@@ -128,6 +128,10 @@ const off = appShortcuts.register("mod+k", openPalette, {
   takes its parent's section in root results and in the child list. A disabled parent
   also disables its children, including in root search and Recent. Command ids
   must be globally unique. Reopening starts at the root.
+- A list of more than 100 commands renders the first 100, and 100 more each time
+  the end of those comes near, by scrolling or by arrow keys. Search always
+  covers every command, and `aria-setsize` and `aria-posinset` count the whole
+  list.
 - Matched label characters are bold. Keyword-only matches stay plain.
 - Fallback rows appear only at the root and follow all matches, grouped by their own sections. A fallback
   section that repeats a command section shows its header again after the matches.

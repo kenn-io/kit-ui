@@ -1,5 +1,6 @@
 <script lang="ts">
   import { beginCapturePending } from "../utils/capture.js";
+  import { htmlPatcher } from "../utils/html-patcher.js";
   import { applyShikiStyles, renderMarkdown, type MarkdownRenderer } from "../utils/markdown.js";
 
   interface Props {
@@ -14,12 +15,15 @@
   let { source, renderer = undefined, class: className = "" }: Props = $props();
 
   let html = $state("");
-  let root = $state<HTMLDivElement>();
 
-  $effect(() => {
-    void html;
-    if (root) applyShikiStyles(root);
-  });
+  // Not `{@html}`, which replaces the whole document for each streamed token.
+  function rendered(root: HTMLElement): void {
+    const patch = htmlPatcher(root);
+    $effect(() => {
+      patch(html);
+      applyShikiStyles(root);
+    });
+  }
 
   // Async render: fences highlight once their grammar chunk loads. The
   // previous document stays visible during a re-render (no flash), and a
@@ -49,9 +53,7 @@
   });
 </script>
 
-<div bind:this={root} class={["kit-markdown", className]}>
-  {@html html}
-</div>
+<div class={["kit-markdown", className]} {@attach rendered}></div>
 
 <style>
   .kit-markdown {

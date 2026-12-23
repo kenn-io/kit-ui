@@ -14,7 +14,7 @@
     type ColumnSizing,
     type TableGrid,
   } from "./table-columns.js";
-  import { offsetOfIndex, RowHeights, scrollerOf, virtualSlice, visibleWindow } from "./virtual.js";
+  import { RowHeights, scrollerOf, virtualSlice, visibleWindow } from "./virtual.js";
 
   /** Other attributes, such as `aria-label` (the table's name), `id`, and
    * event handlers, go to the <table>. */
@@ -213,20 +213,25 @@
   // push or splice on a reactive array), so measured heights follow their rows.
   const rowKeys = $derived(rowKey ? items.map((item, i) => rowKey(item, i)) : undefined);
 
-  const heightOf = (index: number): number => {
-    const h = fixedHeight ?? measured.get(index) ?? estimateRowHeight;
-    return h > 0 ? h : 1;
-  };
+  // Where row `index` starts, below the body's top; the body's height for the
+  // index past the last row.
+  const offsetOf = (index: number): number =>
+    fixedHeight === undefined ? measured.offsetOf(index) : index * fixedHeight;
 
-  const windowOf = () =>
-    virtualSlice({
-      scrollTop,
-      viewport,
-      count: items.length,
-      overscan: Math.max(0, Math.floor(overscan)),
-      heightOf,
-      fixedHeight,
-    });
+  const windowOf = () => {
+    const rowsBeyond = Math.max(0, Math.floor(overscan));
+    measured.estimate(estimateRowHeight > 0 ? estimateRowHeight : 1);
+    return fixedHeight === undefined
+      ? measured.slice(scrollTop, viewport, rowsBeyond)
+      : virtualSlice({
+          scrollTop,
+          viewport,
+          count: items.length,
+          overscan: rowsBeyond,
+          heightOf: () => fixedHeight,
+          fixedHeight,
+        });
+  };
 
   const slice = $derived.by(() => {
     void measureVersion;
@@ -235,11 +240,7 @@
   });
 
   // Height of the rows after the rendered window.
-  const bottomPad = $derived.by(() => {
-    let rendered = 0;
-    for (let i = slice.start; i < slice.end; i += 1) rendered += heightOf(i);
-    return Math.max(0, slice.totalHeight - slice.topPad - rendered);
-  });
+  const bottomPad = $derived(Math.max(0, slice.totalHeight - offsetOf(slice.end)));
 
   // Zebra striping counts rows with nth-child, and the top spacer is the
   // first child. A second, empty spacer before a window that starts on an
@@ -695,9 +696,7 @@
     const boxTop =
       scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
     const row = dataRows()[i - slice.start];
-    const top =
-      row?.getBoundingClientRect().top ??
-      body.getBoundingClientRect().top + offsetOfIndex(i, items.length, heightOf, fixedHeight);
+    const top = row?.getBoundingClientRect().top ?? body.getBoundingClientRect().top + offsetOf(i);
     scroller.scrollTop += top - boxTop - offset;
     updateWindow();
   }
@@ -826,10 +825,8 @@
     if (!area || !body || !scroller) return 0;
     const tr = dataRows()[index - slice.start];
     const box = tr?.getBoundingClientRect();
-    const top =
-      box?.top ??
-      body.getBoundingClientRect().top + offsetOfIndex(index, items.length, heightOf, fixedHeight);
-    const bottom = box?.bottom ?? top + heightOf(index);
+    const top = box?.top ?? body.getBoundingClientRect().top + offsetOf(index);
+    const bottom = box?.bottom ?? top + offsetOf(index + 1) - offsetOf(index);
     let delta = 0;
     if (top < area.top) delta = top - area.top;
     else if (bottom > area.bottom) delta = Math.min(bottom - area.bottom, top - area.top);
@@ -1088,8 +1085,13 @@
     untrack(updateWindow);
     // The window updates in the scroll event itself, before the next paint,
     // so overscan only has to cover what the compositor scrolls ahead.
-    target.addEventListener("scroll", updateWindow, { passive: true });
-    target.addEventListener("scroll", followEnd, { passive: true });
+    // Everything is read first: once the window moves, the next read would lay
+    // out the new rows early.
+    const scrolled = () => {
+      followEnd();
+      updateWindow();
+    };
+    target.addEventListener("scroll", scrolled, { passive: true });
     window.addEventListener("resize", resized);
     // Re-laying out inside an observer's callback would resize what it
     // observes in the same frame (a "ResizeObserver loop" error), so the work
@@ -1157,8 +1159,7 @@
       heldTop = -1;
       measuredHeight = Infinity;
       clearPendingReveal();
-      target.removeEventListener("scroll", updateWindow);
-      target.removeEventListener("scroll", followEnd);
+      target.removeEventListener("scroll", scrolled);
       window.removeEventListener("resize", resized);
       sizes.disconnect();
       columnsChanged.disconnect();

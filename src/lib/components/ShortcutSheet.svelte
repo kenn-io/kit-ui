@@ -48,6 +48,7 @@
 
   const uid = $props.id();
   let query = $state("");
+  let viewport = $state<HTMLDivElement>();
   const shown = $derived(filterShortcutGroups(groups, query));
   // On touch devices the on-screen keyboard would cover the shortcuts.
   const touch = new MediaQuery(MEDIA.touch);
@@ -70,7 +71,14 @@
   >
     <div class="kit-shortcut-sheet">
       <SearchInput
-        bind:value={query}
+        bind:value={
+          () => query,
+          (next) => {
+            query = next;
+            // The best matches are at the top of the narrowed list.
+            if (viewport) viewport.scrollTop = 0;
+          }
+        }
         block
         autofocus={!touch.current}
         placeholder={searchPlaceholder}
@@ -78,34 +86,32 @@
         {clearLabel}
       />
       <!-- Only the list scrolls, so the search box stays on screen. -->
-      {#key query}
-        <ScrollBox label={title} class="kit-shortcut-sheet__list">
-          {#if shown.length === 0}
-            <EmptyState title={emptyTitle} role="status" />
-          {:else}
-            <div class="kit-shortcut-sheet__columns">
-              {#each shown as group}
-                <section class="kit-shortcut-sheet__group" aria-label={group.title}>
-                  <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
-                  {#each group.items as item}
-                    <div class="kit-shortcut-sheet__row">
-                      <span>{item.label}</span>
-                      <span class="kit-shortcut-sheet__keys">
-                        <KbdBadge keys={item.keys} />
-                        {#if item.alternate}
-                          <span aria-hidden="true">/</span>
-                          <span class="kit-sr-only">{alternateLabel}</span>
-                          <KbdBadge keys={item.alternate} />
-                        {/if}
-                      </span>
-                    </div>
-                  {/each}
-                </section>
-              {/each}
-            </div>
-          {/if}
-        </ScrollBox>
-      {/key}
+      <ScrollBox bind:viewport label={title} class="kit-shortcut-sheet__list">
+        {#if shown.length === 0}
+          <EmptyState title={emptyTitle} role="status" />
+        {:else}
+          <div class="kit-shortcut-sheet__columns">
+            {#each shown as group}
+              <section class="kit-shortcut-sheet__group" aria-label={group.title}>
+                <h3 class="kit-shortcut-sheet__heading">{group.title}</h3>
+                {#each group.items as item}
+                  <div class="kit-shortcut-sheet__row">
+                    <span>{item.label}</span>
+                    <span class="kit-shortcut-sheet__keys">
+                      <KbdBadge keys={item.keys} />
+                      {#if item.alternate}
+                        <span aria-hidden="true">/</span>
+                        <span class="kit-sr-only">{alternateLabel}</span>
+                        <KbdBadge keys={item.alternate} />
+                      {/if}
+                    </span>
+                  </div>
+                {/each}
+              </section>
+            {/each}
+          </div>
+        {/if}
+      </ScrollBox>
     </div>
   </Modal>
 </div>

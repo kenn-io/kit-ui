@@ -37,14 +37,18 @@ export const scrollFade: Attachment<HTMLElement> = (node) => {
   const resizes = new ResizeObserver(update);
   // Content can rewrap (a font loads, line wrap toggles) while the scroller
   // keeps its size, so watch the children too.
-  function observeSizes(): void {
-    resizes.disconnect();
-    resizes.observe(node);
-    for (const child of node.children) resizes.observe(child);
-  }
-  observeSizes();
-  const mutations = new MutationObserver(() => {
-    observeSizes();
+  resizes.observe(node);
+  for (const child of node.children) resizes.observe(child);
+  const mutations = new MutationObserver((records) => {
+    for (const { target, addedNodes, removedNodes } of records) {
+      if (target !== node) continue;
+      for (const child of [...removedNodes, ...addedNodes]) {
+        if (!(child instanceof Element)) continue;
+        // A moved child is in both lists, so go by where it is now.
+        if (child.parentNode === node) resizes.observe(child);
+        else resizes.unobserve(child);
+      }
+    }
     schedule();
   });
   mutations.observe(node, { childList: true, subtree: true, characterData: true });
