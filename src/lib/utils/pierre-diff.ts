@@ -200,7 +200,10 @@ export function hasCollapsedContext(file: DiffFileInput): boolean {
 function mayHaveTrailingContext(hunk: DiffHunk | undefined): boolean {
   const lines = hunk?.lines;
   if (!lines) return false;
-  const contextWidth = Math.max(3, lines.findIndex((line) => line.type !== "context"));
+  const contextWidth = Math.max(
+    3,
+    lines.findIndex((line) => line.type !== "context"),
+  );
   return Boolean(
     lines.length >= contextWidth &&
     lines
