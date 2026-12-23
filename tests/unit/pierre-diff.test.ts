@@ -204,6 +204,11 @@ describe("Pierre diff parsing", () => {
     expect(parsed?.deletionLines.slice(4)).toEqual(["enabled: false\n", "name: example\n", "\n"]);
   });
 
+  test("shorter trailing context in a five-line patch shows the file ends there", () => {
+    const patch = "@@ -1,9 +1,9 @@\n a\n b\n c\n d\n e\n-old\n+new\n f\n g\n h\n";
+    expect(hasCollapsedContext({ path: "file.txt", patch })).toBe(false);
+  });
+
   test("unnumbered context cannot establish a trailing gap", () => {
     for (const missing of ["old_num", "new_num"]) {
       const file: DiffFileInput = {

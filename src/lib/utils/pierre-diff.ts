@@ -196,14 +196,15 @@ export function hasCollapsedContext(file: DiffFileInput): boolean {
   return mayHaveTrailingContext(hunks.at(-1));
 }
 
-// A standard Git patch stops after three unchanged lines unless it reaches EOF.
+// Git defaults to three context lines, but a wider leading block proves it used more.
 function mayHaveTrailingContext(hunk: DiffHunk | undefined): boolean {
   const lines = hunk?.lines;
+  if (!lines) return false;
+  const contextWidth = Math.max(3, lines.findIndex((line) => line.type !== "context"));
   return Boolean(
-    lines &&
-    lines.length >= 3 &&
+    lines.length >= contextWidth &&
     lines
-      .slice(-3)
+      .slice(-contextWidth)
       .every(
         (line) =>
           line.type === "context" &&
