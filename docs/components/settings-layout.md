@@ -68,8 +68,10 @@ the bound `active` id is absent from `categories` (a transient filter hid it),
 the layout displays the first category instead — nav highlight, `aria-current`
 and the id passed to `panel` all agree — without writing to `active`, so
 clearing the filter restores the original selection. Clicking a category
-commits it to `active` as usual. With an empty `categories` array no panel
-renders at all; put the "no matches" notice inside `sidebarHeader`.
+commits it to `active` as usual. With an empty `categories` array the panel is
+hidden but stays mounted with the last id it was given, so unsaved edits inside
+it survive; put the "no matches" notice inside `sidebarHeader`. If no category
+has been shown yet, no panel renders.
 
 ### Categories across the top
 

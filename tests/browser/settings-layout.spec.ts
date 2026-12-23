@@ -46,6 +46,28 @@ test("the current settings category keeps each theme's list fill", async ({ page
   }
 });
 
+test("keeps unsaved edits in the panel through a search with no match", async ({ page }) => {
+  await gotoPage(page, "settings-layout");
+  const layout = page.locator(".kit-settings:not(.kit-settings--top)").first();
+  const panel = layout.locator(".kit-settings__panel");
+  const search = layout.getByPlaceholder("Search settings…");
+  // Nothing outside the toggle holds its state, so it is lost if the panel is removed.
+  const toggle = layout.getByRole("switch", { name: "Desktop notifications" });
+
+  await layout.getByRole("button", { name: /Notifications/ }).click();
+  // The switch's input is visually hidden; click its label wrapper.
+  await panel.locator(".kit-toggle").click();
+  await expect(toggle).not.toBeChecked();
+
+  await search.fill("zzz");
+  await expect(layout.getByText("No matching settings")).toBeVisible();
+  await expect(panel).toBeHidden();
+
+  await search.fill("");
+  await expect(panel).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+});
+
 test.describe("categories across the top", () => {
   const top = (page: import("@playwright/test").Page) => page.locator(".kit-settings--top").first();
 

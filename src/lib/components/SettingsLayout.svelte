@@ -62,6 +62,11 @@
     categories.some((category) => category.id === active) ? active : (categories[0]?.id ?? ""),
   );
 
+  // An empty list hides the panel instead of removing it, so hosts keep the
+  // unsaved edits held inside it. The panel keeps the last id it was given.
+  let lastShown = "";
+  const panelId = $derived((lastShown = resolvedActive || lastShown));
+
   const runs = $derived.by(() => {
     const result: CategoryRun[] = [];
     for (const category of categories) {
@@ -155,9 +160,9 @@
       class="kit-settings__scroll"
       {@attach overlayScrollbars({ axis: "both", host: contentEl })}
     >
-      {#if resolvedActive}
-        <div class="kit-settings__panel">
-          {@render panel(resolvedActive)}
+      {#if panelId}
+        <div class="kit-settings__panel" hidden={!resolvedActive}>
+          {@render panel(panelId)}
         </div>
       {/if}
     </div>
@@ -320,6 +325,10 @@
     max-width: 760px;
     margin: 0 auto;
     padding: var(--space-7) var(--space-6) var(--space-8);
+  }
+
+  .kit-settings__panel[hidden] {
+    display: none;
   }
 
   .kit-settings__footer {
