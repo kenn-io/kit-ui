@@ -108,7 +108,6 @@
     emptyLabel?: string | undefined;
     contextErrorPrefix?: string | undefined;
     retryLabel?: string | undefined;
-    trailingContextLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
     /** Extension snippets around the diff surface. */
@@ -274,7 +273,6 @@
     emptyLabel = "No textual changes",
     contextErrorPrefix = "Could not load more context:",
     retryLabel = "Retry",
-    trailingContextLabel = "Show unmodified lines",
     gutterUtilityLabel = "Add comment to selected lines",
     lineSelectLabel = (side: "old" | "new", lineNumber: number) =>
       `Select ${side} line ${lineNumber}`,
@@ -1948,7 +1946,7 @@
         nextSeparatorHunkIndex = Math.max(nextSeparatorHunkIndex, hunkIndex + 1);
       }
       if (!fullContext && hunkIndex === pierreFile.hunks.length) {
-        label.textContent = trailingContextLabel;
+        label.textContent = "Show unmodified lines";
         continue;
       }
       const hunkHeader = Number.isFinite(hunkIndex)

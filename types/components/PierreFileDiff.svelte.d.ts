@@ -50,7 +50,6 @@ interface Props {
     emptyLabel?: string | undefined;
     contextErrorPrefix?: string | undefined;
     retryLabel?: string | undefined;
-    trailingContextLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
     /** Extension snippets around the diff surface. */
