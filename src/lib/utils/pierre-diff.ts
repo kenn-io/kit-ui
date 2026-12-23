@@ -202,7 +202,15 @@ function mayHaveTrailingContext(hunk: DiffHunk | undefined): boolean {
   return Boolean(
     lines &&
     lines.length >= 3 &&
-    lines.slice(-3).every((line) => line.type === "context" && !line.no_newline),
+    lines
+      .slice(-3)
+      .every(
+        (line) =>
+          line.type === "context" &&
+          line.old_num != null &&
+          line.new_num != null &&
+          !line.no_newline,
+      ),
   );
 }
 

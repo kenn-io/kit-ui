@@ -204,6 +204,30 @@ describe("Pierre diff parsing", () => {
     expect(parsed?.deletionLines.slice(4)).toEqual(["enabled: false\n", "name: example\n", "\n"]);
   });
 
+  test("unnumbered context cannot establish a trailing gap", () => {
+    for (const missing of ["old_num", "new_num"]) {
+      const file: DiffFileInput = {
+        path: "file.txt",
+        hunks: [
+          {
+            old_start: 1,
+            new_start: 1,
+            old_count: 4,
+            new_count: 4,
+            lines: [
+              { type: "delete", content: "old", old_num: 1 },
+              { type: "add", content: "new", new_num: 1 },
+              { type: "context", content: "a", old_num: 2, new_num: 2 },
+              { type: "context", content: "b", old_num: 3, new_num: 3, [missing]: undefined },
+              { type: "context", content: "c", old_num: 4, new_num: 4 },
+            ],
+          },
+        ],
+      };
+      expect(hasCollapsedContext(file)).toBe(false);
+    }
+  });
+
   test("a missing final newline rules out hidden lines after a full context block", () => {
     const patch = "@@ -1,4 +1,4 @@\n-old\n+new\n a\n b\n c\n\\ No newline at end of file\n";
     expect(hasCollapsedContext({ path: "file.txt", patch })).toBe(false);
