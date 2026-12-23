@@ -204,6 +204,11 @@ describe("Pierre diff parsing", () => {
     expect(parsed?.deletionLines.slice(4)).toEqual(["enabled: false\n", "name: example\n", "\n"]);
   });
 
+  test("a missing final newline rules out hidden lines after a full context block", () => {
+    const patch = "@@ -1,4 +1,4 @@\n-old\n+new\n a\n b\n c\n\\ No newline at end of file\n";
+    expect(hasCollapsedContext({ path: "file.txt", patch })).toBe(false);
+  });
+
   test("detects collapsed context and syntax-state gaps from hunks or patch-only inputs", () => {
     const gapFile = makeSparseTemplateGapFile();
     expect(hasCollapsedContext(gapFile)).toBe(true);

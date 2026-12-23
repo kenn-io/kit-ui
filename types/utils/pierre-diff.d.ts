@@ -37,7 +37,7 @@ export declare function pierreDiffDebugEnabled(): boolean;
  * hunk-only patch text when missing. */
 export declare function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile;
 export { effectiveDiffHunks };
-/** Whether the diff omits unchanged lines before or between hunks. */
+/** Whether the diff omits unchanged lines before, between, or potentially after hunks. */
 export declare function hasCollapsedContext(file: DiffFileInput): boolean;
 /** Detect whether any collapsed gap between hunks follows an unclosed template
  * literal or block comment, which can distort syntax highlighting in sparse

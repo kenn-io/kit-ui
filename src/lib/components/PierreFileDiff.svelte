@@ -1945,6 +1945,10 @@
       if (Number.isFinite(hunkIndex)) {
         nextSeparatorHunkIndex = Math.max(nextSeparatorHunkIndex, hunkIndex + 1);
       }
+      if (!fullContextRendered && hunkIndex === pierreFile.hunks.length) {
+        label.textContent = "Show unmodified lines";
+        continue;
+      }
       const hunkHeader = Number.isFinite(hunkIndex)
         ? pierreFile.hunks[hunkIndex]?.hunkSpecs?.trim()
         : undefined;
