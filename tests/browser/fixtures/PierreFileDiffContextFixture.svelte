@@ -82,6 +82,7 @@
       middleEnd,
       endLine,
       "}",
+      ...Array.from({ length: 12 }, (_, i) => `// trailing line ${i + 1}`),
       "",
     ].join("\n");
   }

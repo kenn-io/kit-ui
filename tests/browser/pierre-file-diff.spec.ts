@@ -42,6 +42,52 @@ test.describe("pierre-dom helpers", () => {
 
 test.describe("PierreFileDiff component", () => {
   test.beforeEach(async ({ page }) => gotoPage(page, "pierre-file-diff"));
+  for (const [scenario, atEnd] of [
+    ["at EOF", true],
+    ["with trailing context", false],
+  ] as const) {
+    test(`first-line edit ${scenario}`, async ({ page }) => {
+      await page.evaluate(async (atEnd) => {
+        const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+        const { default: PierreFileDiff } =
+          await import("/src/lib/components/PierreFileDiff.svelte");
+        const context = atEnd
+          ? ["", "export default timeout;"]
+          : ["", "export function delay() {", "  return timeout;"];
+        const before = "const timeout = 100;";
+        const after = "const timeout = 200;";
+        const size = context.length + 1;
+        const patch = [
+          `@@ -1,${size} +1,${size} @@`,
+          `-${before}`,
+          `+${after}`,
+          ...context.map((line) => ` ${line}`),
+          "",
+        ].join("\n");
+        const tail = atEnd ? [] : ["}", "", "export default delay;"];
+        const full = (first: string) => [first, ...context, ...tail, ""].join("\n");
+        document.body.replaceChildren();
+        mount(PierreFileDiff, {
+          target: document.body,
+          props: {
+            file: { path: "delay.ts", patch },
+            disableSyntaxHighlighting: true,
+            loadFileContext: async () => ({ oldText: full(before), newText: full(after) }),
+          },
+        });
+      }, atEnd);
+      const container = page.locator("diffs-container");
+      await expect(container).toContainText("const timeout = 200;");
+      const expand = container.locator("[data-expand-button]");
+      if (atEnd) {
+        await expect(expand).toHaveCount(0);
+        return;
+      }
+      await expect(container).toContainText("Show unmodified lines");
+      await expand.first().click();
+      await expect(container).toContainText("export default delay;");
+    });
+  }
 
   test("renders unified and split code diffs, expands context on demand, and supports keyboard line selection", async ({
     page,
@@ -113,6 +159,37 @@ test.describe("PierreFileDiff component", () => {
     await setTheme(page, { dark: true });
     const darkBg = await splitPre.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(lightBg).not.toBe(darkBg);
+  });
+
+  test("syntax prefetch preserves the trailing line count", async ({ page }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, {
+        target: document.body,
+        props: { initialDisableSyntaxHighlighting: false, withSyntaxGap: true },
+      });
+      // A later syntax render can restore the count and hide a wrong initial label.
+      const root = document.querySelector("diffs-container")?.shadowRoot;
+      if (!root) throw new Error("Missing diff shadow root");
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (
+            Array.from(record.addedNodes).some(
+              (node) => node.textContent === "Show unmodified lines",
+            )
+          ) {
+            document.body.dataset["placeholder"] = "shown";
+          }
+        }
+      }).observe(root, { childList: true, subtree: true });
+    });
+    await expect(page.locator("diffs-container [data-unmodified-lines]").last()).toHaveText(
+      "12 unmodified lines",
+    );
+    await expect(page.locator("body")).not.toHaveAttribute("data-placeholder", "shown");
   });
 
   test("invalidates cached context on identity change and announces load errors with Retry", async ({

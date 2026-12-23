@@ -185,14 +185,37 @@ export function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile {
 
 export { effectiveDiffHunks };
 
-/** Whether the diff omits unchanged lines before or between hunks. */
+/** Whether the diff omits unchanged lines before, between, or potentially after hunks. */
 export function hasCollapsedContext(file: DiffFileInput): boolean {
+  const hunks = effectiveDiffHunks(file);
   let previousOldEnd = 1;
-  for (const hunk of effectiveDiffHunks(file)) {
+  for (const hunk of hunks) {
     if (hunk.old_start > previousOldEnd) return true;
     previousOldEnd = Math.max(1, hunk.old_start + hunk.old_count);
   }
-  return false;
+  return mayHaveTrailingContext(hunks.at(-1));
+}
+
+// Git defaults to three context lines, but a wider leading block proves it used more.
+function mayHaveTrailingContext(hunk: DiffHunk | undefined): boolean {
+  const lines = hunk?.lines;
+  if (!lines) return false;
+  const contextWidth = Math.max(
+    3,
+    lines.findIndex((line) => line.type !== "context"),
+  );
+  return Boolean(
+    lines.length >= contextWidth &&
+    lines
+      .slice(-contextWidth)
+      .every(
+        (line) =>
+          line.type === "context" &&
+          line.old_num != null &&
+          line.new_num != null &&
+          !line.no_newline,
+      ),
+  );
 }
 
 /** Detect whether any collapsed gap between hunks follows an unclosed template
@@ -542,7 +565,8 @@ function sparsePatchContents(file: NormalizedDiffFile): {
   const oldLines: string[] = [];
   const newLines: string[] = [];
 
-  for (const hunk of effectiveDiffHunks(file)) {
+  const hunks = effectiveDiffHunks(file);
+  for (const hunk of hunks) {
     for (const line of hunk.lines ?? []) {
       if ((line.type === "context" || line.type === "delete") && line.old_num != null) {
         oldLines[line.old_num - 1] = line.content;
@@ -551,6 +575,12 @@ function sparsePatchContents(file: NormalizedDiffFile): {
         newLines[line.new_num - 1] = line.content;
       }
     }
+  }
+  // Pierre automatically shows a single hidden line. Reserve two so it renders
+  // the separator until the first click supplies the actual file contents.
+  if (mayHaveTrailingContext(hunks.at(-1))) {
+    oldLines.push("", "");
+    newLines.push("", "");
   }
   const oldContents = joinSparseLines(oldLines);
   const newContents = joinSparseLines(newLines);
