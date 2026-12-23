@@ -29,6 +29,7 @@ import type { UponSanitizeAttributeHook } from "dompurify";
 import {
   Marked,
   type RendererObject,
+  type Token,
   type Tokens,
   type TokenizerAndRendererExtension,
   type TokenizerObject,
@@ -507,6 +508,108 @@ export function filterAllowedDataAttributes(
   });
 }
 
+const markdownPolicy = { FORBID_TAGS: ["style"] };
+
+// Scan whole HTML blocks. Consume unfinished declarations and comments to
+// the end so each nested opener doesn't rescan the rest of the block.
+// Browsers allow adjacent attributes after a quoted value.
+const htmlTag =
+  /<!--(?:-?>|[\s\S]*?(?:-->|$))|<\?[\s\S]*?(?:\?>|$)|<![a-z][\s\S]*?(?:>|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\/[a-z][\w:-]*\s*>|<(script|style|iframe|noscript|noembed|noframes|title|xmp)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>[\s\S]*?(?=<\/\1[\s/>]|$)|<[a-z][\w-]*(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'<>])*>|</gi;
+
+// Leave closed blocks intact so DOMPurify drops their contents with them.
+const hiddenBlocks = new Set([
+  "script",
+  "style",
+  "iframe",
+  "noscript",
+  "noembed",
+  "noframes",
+  "title",
+  "xmp",
+]);
+
+function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
+  const kinds = new Map<string, "void" | "paired" | "literal">();
+  const open = new Map<string, number[]>();
+  const keep = new Set<number>();
+  const relevant: Token[] = [];
+  void marked.walkTokens(tokens, (token) => {
+    if (token.type === "html" || token.type === "text" || token.type === "link")
+      relevant.push(token);
+  });
+
+  let index = 0;
+  for (const token of relevant) {
+    if (token.type !== "html" || typeof token.text !== "string") continue;
+    for (const [tag] of token.text.matchAll(htmlTag)) {
+      index++;
+      const rawName = /^<\/?([\w-]+)/.exec(tag)?.[1];
+      if (!rawName) {
+        if (tag.startsWith("<!--") && tag.endsWith("-->")) keep.add(index);
+        continue;
+      }
+      const name = rawName.toLowerCase();
+      let kind = kinds.get(name);
+      if (!kind) {
+        const element =
+          name === "svg"
+            ? document.createElementNS("http://www.w3.org/2000/svg", name)
+            : name === "math"
+              ? document.createElementNS("http://www.w3.org/1998/Math/MathML", name)
+              : document.createElement(name);
+        kind =
+          !hiddenBlocks.has(name) && !DOMPurify.sanitize(element, markdownPolicy)
+            ? "literal"
+            : element.outerHTML.includes("</")
+              ? "paired"
+              : "void";
+        kinds.set(name, kind);
+      }
+      if (kind === "literal") continue;
+      const pairName = hiddenBlocks.has(name) ? name : rawName;
+      if (kind === "void") {
+        if (
+          name === "br" ||
+          (!tag.startsWith("</") && (name === "hr" || name === "wbr" || tag.includes("=")))
+        )
+          keep.add(index);
+      } else if (tag.startsWith("</")) {
+        const start = open.get(pairName)?.pop();
+        if (start !== undefined) keep.add(start).add(index);
+      } else {
+        const stack = open.get(pairName) ?? [];
+        if (!stack.length || !hiddenBlocks.has(name)) stack.push(index);
+        open.set(pairName, stack);
+      }
+    }
+  }
+  // Pair across block boundaries before changing any token.
+  index = 0;
+  let foreign = 0;
+  let verbatim = 0;
+  for (const token of relevant) {
+    if (token.type === "html" && typeof token.text === "string") {
+      token.text = token.text.replace(htmlTag, (tag: string) => {
+        if (!keep.has(++index)) return foreign ? tag : escapeHtml(tag);
+        const delta = tag.startsWith("</") ? -1 : 1;
+        if (/^<\/?(?:svg|math)(?=[\s/>])/i.test(tag)) foreign += delta;
+        if (/^<\/?(?:pre|code|kbd)(?=[\s/>])/i.test(tag)) verbatim += delta;
+        return tag;
+      });
+    } else if (
+      verbatim &&
+      token.type === "link" &&
+      token.raw === token.href &&
+      /^kenn:\/\//i.test(token.raw)
+    ) {
+      Object.assign(token, { type: "text", tokens: undefined });
+    } else if (!verbatim && token.type === "text" && token.escaped && token.text === token.raw) {
+      // An unmatched raw opener leaves Marked in raw mode even in later paragraphs.
+      token.escaped = false;
+    }
+  }
+}
+
 function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
@@ -516,7 +619,7 @@ function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string
       // <style> elements pass DOMPurify defaults but would let untrusted
       // markdown inject document-wide CSS; the only sanctioned style
       // channel is the nonce-gated --shiki-* attribute allowlist.
-      FORBID_TAGS: ["style"],
+      ...markdownPolicy,
       ADD_ATTR: ["target", "rel", SHIKI_GENERATED_ATTR, ...allowedAttributes],
     });
     return sanitized.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
@@ -587,7 +690,7 @@ const kennAddressLink: TokenizerAndRendererExtension = {
     return src.search(/kenn:\/\//i);
   },
   tokenizer(src, tokens) {
-    if (this.lexer.state.inLink || this.lexer.state.inRawBlock) return;
+    if (this.lexer.state.inLink) return;
     if (/[\p{L}\p{N}_.+-]$/u.test(tokens.at(-1)?.raw ?? "")) return;
     const address = /^kenn:\/\/[a-z0-9][^\s<`[\\]*/i.exec(src)?.[0];
     if (!address) return;
@@ -626,10 +729,7 @@ export function createMarkdownRenderer(
   const cache = new Map<string, Promise<string>>();
   let cacheSourceCharacters = 0;
 
-  function renderTokens(
-    tokens: Tokens.Generic[],
-    highlightedCodeTokens?: WeakSet<Tokens.Code>,
-  ): string {
+  function lexDocument(raw: string) {
     if (typeof window === "undefined") {
       // DOMPurify needs a DOM and unsanitized output must never escape —
       // fail loudly instead of returning unsafe HTML in SSR/tests.
@@ -637,6 +737,16 @@ export function createMarkdownRenderer(
         "kit-ui markdown rendering is browser-only (DOMPurify needs a DOM); render on the client",
       );
     }
+    const tokens = marked.lexer(raw) as Tokens.Generic[];
+    if (alerts) applyMarkdownAlerts(tokens);
+    keepLiteralTags(marked, tokens);
+    return tokens;
+  }
+
+  function renderTokens(
+    tokens: Tokens.Generic[],
+    highlightedCodeTokens?: WeakSet<Tokens.Code>,
+  ): string {
     renderState = {
       highlightedCodeTokens,
       nonce: shikiNonce(),
@@ -655,8 +765,7 @@ export function createMarkdownRenderer(
         return cached;
       }
       const html = (async () => {
-        const tokens = marked.lexer(raw) as Tokens.Generic[];
-        if (alerts) applyMarkdownAlerts(tokens);
+        const tokens = lexDocument(raw);
         const skip = options.codeFence
           ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
           : undefined;
@@ -688,8 +797,7 @@ export function createMarkdownRenderer(
 
     renderSync(raw: string): string {
       if (!raw) return "";
-      const tokens = marked.lexer(raw) as Tokens.Generic[];
-      if (alerts) applyMarkdownAlerts(tokens);
+      const tokens = lexDocument(raw);
       const skip = options.codeFence
         ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
         : undefined;
@@ -699,8 +807,7 @@ export function createMarkdownRenderer(
 
     renderBlocks(raw: string): RenderedMarkdownBlock[] {
       if (!raw) return [];
-      const tokens = marked.lexer(raw) as Tokens.Generic[];
-      if (alerts) applyMarkdownAlerts(tokens);
+      const tokens = lexDocument(raw);
       const blocks: RenderedMarkdownBlock[] = [];
       let line = 1;
       for (let i = 0; i < tokens.length; i++) {

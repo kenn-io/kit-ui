@@ -257,6 +257,88 @@ for (const method of ["render", "renderSync"] as const) {
 test.describe("sanitization", () => {
   test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
 
+  test("shows placeholders, generic types, and unmatched tags as written", async ({ page }) => {
+    for (const source of [
+      "cp <source> <dest> and read <input>",
+      "<div>\n<!--unfinished",
+      "The handler returns Promise<User> but the caller expects Array<User>, and <div> is never closed.",
+    ]) {
+      const html = await render(page, source);
+      const text = await page.evaluate(
+        (value) => new DOMParser().parseFromString(value, "text/html").body.textContent.trim(),
+        html,
+      );
+      expect(text).toBe(source);
+    }
+  });
+
+  test("preserves supported markup, comments, and code spans", async ({ page }) => {
+    for (const [source, expected] of [
+      [
+        "<details>\n<summary>More</summary>\n\nbody\n\n</details>",
+        "<details>\n<summary>More</summary>",
+      ],
+      ["Use <b>Promise<B></b>", "Use <b>Promise&lt;B&gt;</b>"],
+      ["one</br>two", "one<br>two"],
+      ['<div align="center"class="x">hi</div>', '<div align="center" class="x">hi</div>'],
+      ["a <b><i>word</b></i>", "<b><i>word</i></b>"],
+      ["a <!-- hidden --> word", "a  word"],
+      ['a <svg><path d="M0 0" /></svg>', '<svg><path d="M0 0"></path></svg>'],
+      ["a `<ref>`", "<code>&lt;ref&gt;</code>"],
+    ] as const) {
+      expect(await render(page, source)).toContain(expected);
+    }
+  });
+
+  test("ignores closing tags and comment openers inside closed scripts", async ({ page }) => {
+    for (const source of ["const s = '</div>';", 'var s = "<!--";']) {
+      const html = await render(page, `<div>before<script>${source}</script>after</div>`);
+      expect.soft(html.trim()).toBe("<div>beforeafter</div>");
+    }
+  });
+
+  test("removes mixed-case script pairs and their contents", async ({ page }) => {
+    const html = await render(page, 'x <SCRIPT> <img src="x.gif"> </script> y');
+    expect(html.trim()).toBe("<p>x  y</p>");
+  });
+
+  test("removes closed scripts without rendering markup inside them", async ({ page }) => {
+    const html = await render(
+      page,
+      `before <script> var a = '<img src="x.gif">'; var s = '<script>'; </script> after`,
+    );
+    expect(html.trim()).toBe("<p>before  after</p>");
+  });
+
+  test("an unclosed script keeps the rest of its block literal", async ({ page }) => {
+    const html = await render(page, "<script><script><b>text</b>");
+    expect(html.trim()).toBe("&lt;script&gt;&lt;script&gt;&lt;b&gt;text&lt;/b&gt;");
+  });
+
+  test("a script can close in a later HTML block", async ({ page }) => {
+    const html = await render(page, "<div>before<script>hidden\n\n</script>after</div>");
+    expect(html).toContain("<div>beforeafter</div>");
+  });
+
+  test("an unmatched script leaves later text and links visible", async ({ page }) => {
+    const html = await render(page, "run <script> <args...> x\n\nkenn://example/item");
+    expect(html).toContain("run &lt;script&gt; &lt;args...&gt; x");
+    expect(html).toContain('<a href="kenn://example/item">kenn://example/item</a>');
+    expect(html).not.toContain("<script");
+  });
+
+  test("pairs tags across separately rendered blocks", async ({ page }) => {
+    const html = await page.evaluate(async () => {
+      const { renderMarkdownBlocks } = await import("/src/lib/utils/markdown.ts");
+      return renderMarkdownBlocks("<div>\n\n<ref>\n\n</div>")
+        .map((block) => block.html)
+        .join("");
+    });
+    expect(html).toContain("<div>");
+    expect(html).toContain("&lt;ref&gt;");
+    expect(html).not.toContain("&lt;div");
+  });
+
   test("trims long trailing punctuation suffixes from bare addresses", async ({ page }) => {
     const results = await page.evaluate(async () => {
       const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
