@@ -120,6 +120,14 @@ test("Tab inserts nothing once the caret has left the mention", async ({ page })
   expect(await leaveAndTab(0, 0)).toBe(true);
   await expect(value).toHaveText("Review #ry");
   await expect(options).toHaveCount(0);
+
+  // A bare trigger has an empty query, which matches nothing to its left.
+  await textarea.fill("");
+  await textarea.pressSequentially("Review #");
+  await expect(options).toHaveCount(5);
+  expect(await leaveAndTab(0, 0)).toBe(true);
+  await expect(value).toHaveText("Review #");
+  await expect(options).toHaveCount(0);
 });
 
 test("the menu closes when a shortcut selects the text", async ({ page }) => {

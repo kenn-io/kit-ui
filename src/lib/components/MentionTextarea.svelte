@@ -214,7 +214,8 @@
   function caretEndsQuery(): boolean {
     if (!textarea || queryStart < 0) return false;
     const { selectionStart: caret, selectionEnd, value: text } = textarea;
-    return caret === selectionEnd && text.slice(queryStart + 1, caret) === query;
+    const end = queryStart + 1 + query.length;
+    return caret === selectionEnd && caret === end && text.slice(queryStart + 1, end) === query;
   }
 
   // Follows the caret while the menu is open, and never opens it: the event
