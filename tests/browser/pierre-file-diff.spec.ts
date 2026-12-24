@@ -89,6 +89,60 @@ test.describe("PierreFileDiff component", () => {
     });
   }
 
+  for (const viewMode of ["unified", "split"] as const) {
+    for (const [scenario, hidden, changed] of [
+      ["above the first change", 1, [5]],
+      ["between changes 7 unchanged lines apart", 6, [2, 10]],
+    ] as const) {
+      test(`one hidden line ${scenario} expands in ${viewMode} view`, async ({ page }) => {
+        await page.evaluate(
+          async ({ viewMode, hidden, changed }) => {
+            const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+            const { default: PierreFileDiff } =
+              await import("/src/lib/components/PierreFileDiff.svelte");
+            const oldLines = Array.from({ length: 19 }, (_, i) => `// line ${i + 1}`);
+            oldLines[hidden - 1] = "// hidden line";
+            const newLines = oldLines.map((line, i) =>
+              (changed as readonly number[]).includes(i + 1) ? `${line} changed` : line,
+            );
+            // Git's three context lines around each change.
+            const patch = changed.flatMap((at) => [
+              `@@ -${at - 3 > 0 ? at - 3 : 1},${Math.min(at - 1, 3) + 4} +${at - 3 > 0 ? at - 3 : 1},${Math.min(at - 1, 3) + 4} @@`,
+              ...oldLines.slice(Math.max(at - 4, 0), at - 1).map((line) => ` ${line}`),
+              `-${oldLines[at - 1]}`,
+              `+${newLines[at - 1]}`,
+              ...oldLines.slice(at, at + 3).map((line) => ` ${line}`),
+            ]);
+            document.body.replaceChildren();
+            mount(PierreFileDiff, {
+              target: document.body,
+              props: {
+                file: { path: "total.go", patch: [...patch, ""].join("\n") },
+                viewMode,
+                disableSyntaxHighlighting: true,
+                loadFileContext: async () => ({
+                  oldText: [...oldLines, ""].join("\n"),
+                  newText: [...newLines, ""].join("\n"),
+                }),
+              },
+            });
+          },
+          { viewMode, hidden, changed },
+        );
+        const container = page.locator("diffs-container");
+        await expect(container).toContainText("changed");
+        // The hidden line sits behind a control, not behind an empty numbered row.
+        const rows = container.locator(`[data-line="${hidden}"]`);
+        await expect(rows).toHaveCount(0);
+        await container
+          .locator(`[data-expand-index="${changed.length - 1}"] [data-expand-button]`)
+          .first()
+          .click();
+        await expect(rows.first()).toHaveText("// hidden line");
+      });
+    }
+  }
+
   test("renders unified and split code diffs, expands context on demand, and supports keyboard line selection", async ({
     page,
   }) => {

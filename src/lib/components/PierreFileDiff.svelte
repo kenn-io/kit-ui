@@ -385,6 +385,9 @@
     theme: { dark: "pierre-dark", light: "pierre-light" },
     themeType: resolvedThemeType,
     expansionLineCount: 40,
+    // Pierre draws a single hidden line instead of a separator. Until full
+    // contents load, that line is a blank sparse placeholder, so keep it hidden.
+    ...(!fullContext && { collapsedContextThreshold: 0 }),
     tokenizeMaxLineLength: diffTokenizeMaxLineLength,
     onPostRender: () => {
       finalizeRenderedDom();
