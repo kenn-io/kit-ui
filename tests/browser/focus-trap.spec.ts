@@ -70,6 +70,36 @@ test("a dialog opened from the keyboard returns focus past its own autofocus fie
   await expect(trigger).toBeFocused();
 });
 
+test("focus that circled inside a surface before the trap falls back to the pressed control", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const { trapFocus } = await import("/src/lib/utils/focus-trap.ts");
+    document.body.innerHTML = `<button>Open</button><button>Other</button>`;
+    document.querySelector("button")!.addEventListener("click", () => {
+      const surface = document.createElement("div");
+      surface.tabIndex = -1;
+      surface.innerHTML = `<input aria-label="First"><input aria-label="Second">`;
+      document.body.append(surface);
+      const [first, second] = surface.querySelectorAll("input");
+      first!.focus();
+      second!.focus();
+      first!.focus();
+      const release = trapFocus(surface);
+      surface.addEventListener("keydown", () => {
+        // Release first, as a surface that fades out does.
+        release();
+        surface.remove();
+      });
+    });
+  });
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("textbox", { name: "First" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open" })).toBeFocused();
+});
+
 test.describe("Focus restore when the trigger is gone", () => {
   // Safari and Firefox on macOS leave focus on nothing when a button is
   // pressed. Reproduce that default action unless the page prevented it.

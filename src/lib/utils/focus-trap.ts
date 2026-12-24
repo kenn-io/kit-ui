@@ -76,10 +76,10 @@ function focusTrigger(surface: HTMLElement): HTMLElement | null {
   let origin: EventTarget | null | undefined = document.activeElement;
   const inside = new Set<EventTarget>();
   while (origin instanceof Element && surface.contains(origin)) {
-    // Focus went round in a circle inside the surface.
-    if (inside.has(origin)) break;
     inside.add(origin);
     origin = focusedFrom.get(origin);
+    // Focus went round in a circle inside the surface, which hides its start.
+    if (origin && inside.has(origin)) origin = null;
   }
   if (origin instanceof HTMLElement && origin !== document.body && origin.isConnected) {
     return origin;
