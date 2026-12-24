@@ -118,9 +118,10 @@ reopen it.
 While the menu is open with results: ArrowDown/ArrowUp cycle, Enter (without
 Cmd/Ctrl, so submit shortcuts pass through) or Tab inserts the highlighted
 result, Escape dismisses. Everything else — including Enter when the menu is
-closed — reaches the textarea and the `onkeydown` prop. Caret movement
-(arrows, Home/End, clicks) re-evaluates whether the caret sits in a mention
-query.
+closed, and Shift+Tab, which moves to the previous control — reaches the
+textarea and the `onkeydown` prop. Caret movement (arrows, Home/End, clicks)
+re-evaluates whether the caret sits in a mention query. The menu closes when
+text is selected or the caret leaves the query some other way, such as Ctrl+A.
 
 Keys an input method uses while it composes text leave the menu alone: Enter
 or Tab confirming a candidate inserts nothing, and the arrows do not move the

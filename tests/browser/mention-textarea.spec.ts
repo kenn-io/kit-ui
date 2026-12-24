@@ -89,6 +89,65 @@ test("vertical caret movement keeps the menu in sync in multiline text", async (
   await expect(menu).not.toBeVisible();
 });
 
+test("Tab inserts nothing once the caret has left the mention", async ({ page }) => {
+  await gotoPage(page, "mention-textarea");
+  const textarea = page.getByRole("textbox", { name: "Task description" });
+  const value = page.locator('[data-demo="mention-value"]');
+  const options = page.locator(".kit-mention__option");
+
+  // Everything selected, as by Ctrl+A or Cmd+A. The key is dispatched in the
+  // same task, before the browser reports the new selection.
+  const leaveAndTab = (start: number, end: number) =>
+    textarea.evaluate(
+      (el, range) => {
+        (el as HTMLTextAreaElement).setSelectionRange(range.start, range.end);
+        const key = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+        return el.dispatchEvent(key);
+      },
+      { start, end },
+    );
+
+  await textarea.pressSequentially("Review #ry");
+  await expect(options).toHaveCount(1);
+  expect(await leaveAndTab(0, 10)).toBe(true);
+  await expect(value).toHaveText("Review #ry");
+  await expect(options).toHaveCount(0);
+
+  // The caret at the start of the line, as by Ctrl+A on a Mac.
+  await textarea.fill("");
+  await textarea.pressSequentially("Review #ry");
+  await expect(options).toHaveCount(1);
+  expect(await leaveAndTab(0, 0)).toBe(true);
+  await expect(value).toHaveText("Review #ry");
+  await expect(options).toHaveCount(0);
+});
+
+test("the menu closes when a shortcut selects the text", async ({ page }) => {
+  await gotoPage(page, "mention-textarea");
+  const textarea = page.getByRole("textbox", { name: "Task description" });
+
+  await textarea.pressSequentially("Review #ry");
+  await expect(page.locator(".kit-mention__option")).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator(".kit-mention__menu")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(textarea).not.toBeFocused();
+  await expect(page.locator('[data-demo="mention-value"]')).toHaveText("Review #ry");
+});
+
+test("Shift+Tab goes back and leaves the text alone", async ({ page }) => {
+  await gotoPage(page, "mention-textarea");
+  const comment = page.getByRole("textbox", { name: "Comment" });
+
+  await comment.pressSequentially("@ma");
+  await expect(page.locator(".kit-mention__option")).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+
+  await expect(comment).not.toBeFocused();
+  await expect(comment).toHaveValue("@ma");
+  await expect(page.locator(".kit-mention__menu")).toHaveCount(0);
+});
+
 test("a trigger inside a word does not open the menu", async ({ page }) => {
   await gotoPage(page, "mention-textarea");
   const textarea = page.getByRole("textbox", { name: "Task description" });
