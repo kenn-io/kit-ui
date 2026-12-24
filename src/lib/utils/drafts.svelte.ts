@@ -25,7 +25,9 @@ export class Drafts<T = string> {
   #prefix: string;
   #area: StorageArea;
   #codec: DraftCodec<T>;
-  #memory = new Map<string, string | null>();
+  /** Text that storage did not take, with what storage held at that time.
+   * Different text there now came from another tab. */
+  #memory = new Map<string, { text: string | null; stored: string | null }>();
   #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
 
@@ -53,7 +55,7 @@ export class Drafts<T = string> {
     const storageKey = this.#key(key);
     return (
       (this.#memory.has(storageKey)
-        ? this.#memory.get(storageKey)
+        ? this.#memory.get(storageKey)?.text
         : readStored(storageKey, this.#area)) ?? undefined
     );
   }
@@ -70,8 +72,26 @@ export class Drafts<T = string> {
         ? removeStored(storageKey, this.#area)
         : writeStored(storageKey, text, this.#area);
     if (saved) this.#memory.delete(storageKey);
-    else this.#memory.set(storageKey, text);
+    else {
+      const held = this.#memory.get(storageKey);
+      const stored = held ? held.stored : readStored(storageKey, this.#area);
+      this.#memory.set(storageKey, { text, stored });
+    }
     this.#tick++;
+  }
+
+  /** Clear the text being sent, but leave text another tab stored while
+   * this tab showed its own from memory: nobody has sent that text. */
+  #clearSent(key: string): void {
+    const storageKey = this.#key(key);
+    const held = this.#memory.get(storageKey);
+    const stored = held ? readStored(storageKey, this.#area) : null;
+    if (held && stored !== null && stored !== held.stored) {
+      this.#memory.delete(storageKey);
+      this.#tick++;
+    } else {
+      this.discard(key);
+    }
   }
 
   set(key: string, value: T): void {
@@ -116,7 +136,7 @@ export class Drafts<T = string> {
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
     const pending = { key };
     this.#sending.set(key, pending);
-    this.discard(key);
+    this.#clearSent(key);
     try {
       await save(value);
       return true;

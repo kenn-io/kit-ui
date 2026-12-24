@@ -225,6 +225,43 @@ test("memory overrides storage after failed writes until a successful write", as
   expect(drafts.get("a")).toBeUndefined();
 });
 
+test("sending text held in memory keeps newer text another tab stored", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "short");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  drafts.set("a", "too long for the space left");
+  drafts.set("a", "too long for the space left, edited");
+  storage.setItem = save;
+  const otherTab = new Drafts("comments");
+  otherTab.set("a", "from the other tab");
+
+  let sent = "";
+  await drafts.send("a", (text) => (sent = text));
+
+  expect(sent).toBe("too long for the space left, edited");
+  expect(new Drafts("comments").get("a")).toBe("from the other tab");
+  expect(drafts.get("a")).toBe("from the other tab");
+});
+
+test("sending text held in memory clears this tab's own older stored text", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "short");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  drafts.set("a", "too long for the space left");
+  storage.setItem = save;
+
+  await drafts.send("a", () => {});
+
+  expect(drafts.get("a")).toBeUndefined();
+  expect(new Drafts("comments").get("a")).toBeUndefined();
+});
+
 type Chat = { text: string; images: string[] };
 const isChat = (value: unknown): value is Chat => {
   if (typeof value !== "object" || value === null) return false;
