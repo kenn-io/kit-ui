@@ -93,10 +93,8 @@
       }
     }
     // Only swallow Escape when a clear will actually happen — a readonly/
-    // disabled field passes Escape through to its owner (modal, popover). A
-    // repeat belongs to a press that was used elsewhere, such as to close the
-    // dialog that just gave focus back to this field.
-    if (event.key === "Escape" && !event.repeat && value !== "" && !disabled && !readonly) {
+    // disabled field passes Escape through to its owner (modal, popover).
+    if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
       event.stopPropagation();
       // This Escape cancels an input method's composition, not the text.
       if (isComposingKey(event)) return;

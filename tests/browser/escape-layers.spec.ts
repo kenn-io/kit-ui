@@ -203,3 +203,34 @@ test("holding Escape to close a dialog keeps the text of the search field behind
   await page.keyboard.press("Escape");
   await expect(field).toHaveValue("");
 });
+
+test("holding Escape to close a dialog over the command palette keeps its query", async ({
+  page,
+}) => {
+  await gotoPage(page, "command-palette");
+  await page
+    .getByRole("button", { name: /Open palette/ })
+    .first()
+    .click();
+  const field = page.locator(".kit-command-palette input");
+  await field.fill("theme");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/ShortcutDialog.svelte"),
+    ]);
+    mountReactive(Fixture, document.body, {});
+  });
+  await field.press("F2");
+  const dialog = page.getByRole("dialog", { name: "Shortcut dialog" });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.down("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(field).toHaveValue("theme");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveValue("");
+});
