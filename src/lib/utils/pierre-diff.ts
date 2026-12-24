@@ -170,7 +170,7 @@ export function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile {
     path: file.path,
     old_path: file.old_path ?? "",
     status: file.status ?? "modified",
-    patch: file.patch ?? "",
+    patch: restoreBlankContext(file.patch ?? ""),
     hunks: file.hunks ?? [],
   };
   const patch =
@@ -181,6 +181,38 @@ export function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFile {
   const patchedFile: NormalizedDiffFile = { ...normalized, patch };
   syntheticPatchFiles.add(patchedFile);
   return patchedFile;
+}
+
+/** Give a blank context line back the leading space that trimming tools and
+ * some patch emitters drop. Pierre skips an empty line, and every later line
+ * in the hunk would get a number one too low. The counts in the hunk header
+ * tell such a line from an empty one after the hunk. */
+function restoreBlankContext(patch: string): string {
+  if (!/\n\r?\n/.test(patch)) return patch;
+  let oldLeft = 0;
+  let newLeft = 0;
+  return patch
+    .split("\n")
+    .map((line) => {
+      if (oldLeft <= 0 && newLeft <= 0) {
+        const header = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(line);
+        if (header) {
+          oldLeft = Number(header[1] ?? 1);
+          newLeft = Number(header[2] ?? 1);
+        }
+        return line;
+      }
+      if (line.startsWith("\\")) return line;
+      if (line.startsWith("-")) oldLeft--;
+      else if (line.startsWith("+")) newLeft--;
+      else {
+        oldLeft--;
+        newLeft--;
+        if (line === "" || line === "\r") return ` ${line}`;
+      }
+      return line;
+    })
+    .join("\n");
 }
 
 export { effectiveDiffHunks };
