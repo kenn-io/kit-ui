@@ -576,11 +576,11 @@ function sparsePatchContents(file: NormalizedDiffFile): {
       }
     }
   }
-  // Pierre automatically shows a single hidden line. Reserve two so it renders
-  // the separator until the first click supplies the actual file contents.
+  // Stand in for the unknown rest of the file so Pierre renders a separator
+  // below the last change. The first click loads the actual file contents.
   if (mayHaveTrailingContext(hunks.at(-1))) {
-    oldLines.push("", "");
-    newLines.push("", "");
+    oldLines.push("");
+    newLines.push("");
   }
   const oldContents = joinSparseLines(oldLines);
   const newContents = joinSparseLines(newLines);

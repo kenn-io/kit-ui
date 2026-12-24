@@ -89,30 +89,60 @@ test.describe("PierreFileDiff component", () => {
     });
   }
 
-  for (const viewMode of ["unified", "split"] as const) {
-    for (const [scenario, hidden, changed] of [
-      ["above the first change", 1, [5]],
-      ["between changes 7 unchanged lines apart", 6, [2, 10]],
-    ] as const) {
+  // Both patches change lines of one 19-line file, with Git's three context lines.
+  for (const { scenario, hidden, changed, patch } of [
+    {
+      scenario: "above the first change",
+      hidden: 1,
+      changed: [5],
+      patch: [
+        "@@ -2,7 +2,7 @@",
+        " // line 2",
+        " // line 3",
+        " // line 4",
+        "-// line 5",
+        "+// line 5 changed",
+        " // line 6",
+        " // line 7",
+        " // line 8",
+      ],
+    },
+    {
+      scenario: "between changes 7 unchanged lines apart",
+      hidden: 6,
+      changed: [2, 10],
+      patch: [
+        "@@ -1,5 +1,5 @@",
+        " // line 1",
+        "-// line 2",
+        "+// line 2 changed",
+        " // line 3",
+        " // line 4",
+        " // line 5",
+        "@@ -7,7 +7,7 @@",
+        " // line 7",
+        " // line 8",
+        " // line 9",
+        "-// line 10",
+        "+// line 10 changed",
+        " // line 11",
+        " // line 12",
+        " // line 13",
+      ],
+    },
+  ]) {
+    for (const viewMode of ["unified", "split"] as const) {
       test(`one hidden line ${scenario} expands in ${viewMode} view`, async ({ page }) => {
         await page.evaluate(
-          async ({ viewMode, hidden, changed }) => {
+          async ({ viewMode, hidden, changed, patch }) => {
             const { mount } = await import("/node_modules/.vite/deps/svelte.js");
             const { default: PierreFileDiff } =
               await import("/src/lib/components/PierreFileDiff.svelte");
             const oldLines = Array.from({ length: 19 }, (_, i) => `// line ${i + 1}`);
             oldLines[hidden - 1] = "// hidden line";
             const newLines = oldLines.map((line, i) =>
-              (changed as readonly number[]).includes(i + 1) ? `${line} changed` : line,
+              changed.includes(i + 1) ? `${line} changed` : line,
             );
-            // Git's three context lines around each change.
-            const patch = changed.flatMap((at) => [
-              `@@ -${at - 3 > 0 ? at - 3 : 1},${Math.min(at - 1, 3) + 4} +${at - 3 > 0 ? at - 3 : 1},${Math.min(at - 1, 3) + 4} @@`,
-              ...oldLines.slice(Math.max(at - 4, 0), at - 1).map((line) => ` ${line}`),
-              `-${oldLines[at - 1]}`,
-              `+${newLines[at - 1]}`,
-              ...oldLines.slice(at, at + 3).map((line) => ` ${line}`),
-            ]);
             document.body.replaceChildren();
             mount(PierreFileDiff, {
               target: document.body,
@@ -127,7 +157,7 @@ test.describe("PierreFileDiff component", () => {
               },
             });
           },
-          { viewMode, hidden, changed },
+          { viewMode, hidden, changed, patch },
         );
         const container = page.locator("diffs-container");
         await expect(container).toContainText("changed");
