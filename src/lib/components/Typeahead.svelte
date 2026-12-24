@@ -1027,7 +1027,7 @@
                 aria-level={grouped ? 1 : undefined}
                 aria-posinset={grouped ? 1 : undefined}
                 aria-setsize={grouped ? rootTreeSize : undefined}
-                onmousedown={() => void select("")}
+                onclick={() => void select("")}
                 onmouseenter={() => (highlightIndex = 0)}
               >
                 {#if multiple}{@render check(nothingChosen)}{/if}
@@ -1053,7 +1053,7 @@
                   : undefined}
                 aria-setsize={grouped ? (row.depth === 0 ? rootTreeSize : row.setSize) : undefined}
                 style:--typeahead-depth={row.depth}
-                onmousedown={() => activateRow(row)}
+                onclick={() => activateRow(row)}
                 onmouseenter={() => (highlightIndex = i + clearOffset)}
               >
                 {#if row.group}
@@ -1093,7 +1093,7 @@
                 aria-level={grouped ? 1 : undefined}
                 aria-posinset={grouped ? rootTreeSize : undefined}
                 aria-setsize={grouped ? rootTreeSize : undefined}
-                onmousedown={() => void select(customValue)}
+                onclick={() => void select(customValue)}
                 onmouseenter={() => (highlightIndex = customOffset)}
               >
                 {#if multiple}{@render check(isChosen(customValue))}{/if}

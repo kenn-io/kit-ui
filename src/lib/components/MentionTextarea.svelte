@@ -344,10 +344,7 @@
             id={`${listId}-opt-${index}`}
             role="option"
             aria-selected={index === highlight}
-            onmousedown={(event) => {
-              event.preventDefault();
-              void selectOption(item);
-            }}
+            onclick={() => void selectOption(item)}
             onmouseenter={() => (highlight = index)}
           >
             {#if option}
