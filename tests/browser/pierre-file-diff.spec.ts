@@ -360,4 +360,53 @@ test.describe("PierreFileDiff component", () => {
     await expect(loadCalls).toHaveText("2");
     await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
   });
+
+  for (const viewMode of ["unified", "split"] as const) {
+    test(`a jump in a long ${viewMode} diff does work only for the rows it draws`, async ({
+      page,
+    }) => {
+      // Line 2 of the old file goes, so every later line is one lower in the new.
+      // The jump stops in the middle, with undrawn lines above and below.
+      const lines = Array.from({ length: 300 }, (_, i) => `${i === 1 ? "-" : " "}line ${i + 1}`);
+      const patch = `--- a/big.txt\n+++ b/big.txt\n@@ -1,300 +1,299 @@\n${lines.join("\n")}\n`;
+      const work = await page.evaluateHandle(
+        async ([patch, viewMode]) => {
+          const { mountWindowedDiff } =
+            await import("/tests/browser/fixtures/mount-windowed-diff.ts");
+          return mountWindowedDiff(patch, viewMode);
+        },
+        [patch, viewMode] as const,
+      );
+      const area = page.locator("#windowed-diff");
+      const rows = area.locator("[data-line]");
+      const target = rows.filter({ hasText: /^line 130\s*$/ });
+      await expect(rows.first()).toBeVisible();
+      await expect(target).toHaveCount(0);
+
+      await work.evaluate((work) => (work.indexReads = 0));
+      await area.evaluate((el) => (el.scrollTop = el.scrollHeight * (125 / 300)));
+      await expect(target.first()).toBeVisible();
+      await expect(rows.filter({ hasText: /^line 290\s*$/ })).toHaveCount(0);
+
+      const reads = await work.evaluate((work) => work.indexReads);
+      const drawn = await rows.count();
+      expect(reads).toBeLessThan(drawn * 10);
+
+      // The drawn rows still carry both sides' line numbers.
+      const numbers = await target.evaluateAll((rows) =>
+        rows.map((row) => [
+          row.getAttribute("data-diff-old-line"),
+          row.getAttribute("data-diff-new-line"),
+        ]),
+      );
+      expect(numbers).toEqual(
+        viewMode === "unified"
+          ? [["130", "129"]]
+          : [
+              ["130", null],
+              [null, "129"],
+            ],
+      );
+    });
+  }
 });
