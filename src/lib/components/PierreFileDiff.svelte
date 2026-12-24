@@ -363,24 +363,10 @@
     ),
   );
   const emptyTextualDiff = $derived(!renderFile.patch.trim() || !hasRenderablePierreDiff);
-  // A line the patch lacks stays hidden, so an annotation on it needs the full file.
-  const annotationOutsidePatch = $derived(
-    [...lineAnnotations, transientLineAnnotation].some(
-      (annotation) =>
-        annotation &&
-        !fileHunks.some((hunk) =>
-          hunk.lines?.some(
-            (line) =>
-              (annotation.side === "deletions" ? line.old_num : line.new_num) ===
-              annotation.lineNumber,
-          ),
-        ),
-    ),
-  );
-  const needsFullContext = $derived(
+  const needsFullContextForSyntax = $derived(
     Boolean(loadFileContext) &&
       hasCollapsedContext(renderFile) &&
-      (annotationOutsidePatch || sparseContextMayDistortSyntax(renderFile)),
+      sparseContextMayDistortSyntax(renderFile),
   );
 
   const pierreOptions = $derived.by<FileDiffOptions<unknown, undefined>>(() => ({
@@ -598,7 +584,7 @@
     const generation = contextPrefetchIdentity;
     const requestFileKey = fileKey;
     const priority: DiffContextLoadPriority = active ? "foreground" : "background";
-    if (!needsFullContext || fullContext || (!active && !virtualizer)) return;
+    if (!needsFullContextForSyntax || fullContext || (!active && !virtualizer)) return;
     if (priority === "foreground" && syntaxContextLoadFailedFileKey === requestFileKey) return;
     if (priority === "background" && syntaxContextPrefetchFailedFileKey === requestFileKey) return;
     scheduleContextPrefetch(generation, requestFileKey, priority);
@@ -630,7 +616,7 @@
     const syntaxContextFailedForCurrentPriority =
       syntaxContextLoadFailedFileKey === fileKey ||
       (!active && syntaxContextPrefetchFailedFileKey === fileKey);
-    if (needsFullContext && !fullContext && !syntaxContextFailedForCurrentPriority) {
+    if (needsFullContextForSyntax && !fullContext && !syntaxContextFailedForCurrentPriority) {
       rendered = false;
       clearRenderedDomState();
       return;
