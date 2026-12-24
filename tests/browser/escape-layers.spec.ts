@@ -176,3 +176,30 @@ test("Escape that clears a SearchInput leaves a native dialog around it open", a
   await field.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("holding Escape to close a dialog keeps the text of the search field behind it", async ({
+  page,
+}) => {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/SearchThenDialog.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+  });
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  const dialog = page.getByRole("dialog", { name: "Saved searches" });
+  await field.fill("crash");
+  await field.press("F2");
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.down("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(field).toHaveValue("crash");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveValue("");
+});
