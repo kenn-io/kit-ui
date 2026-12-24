@@ -44,6 +44,24 @@ test("a modal opened over a drawer closes before the drawer", async ({ page }) =
   await expect(drawer).toBeHidden();
 });
 
+test("holding Escape closes one layer", async ({ page }) => {
+  const drawer = await openDrawer(page);
+  await page.getByRole("button", { name: "Confirm over drawer" }).click();
+  const modal = page.getByRole("dialog", { name: "Outer confirm" });
+  await expect(modal).toBeVisible();
+
+  // A second down without an up is a repeat, as from a held key.
+  await page.keyboard.down("Escape");
+  await expect(modal).toBeHidden();
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(drawer).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});
+
 test("a modal rendered inside a drawer closes on its own", async ({ page }) => {
   const drawer = await openDrawer(page);
   await page.getByRole("button", { name: "Confirm inside drawer" }).click();
@@ -115,3 +133,28 @@ for (const kind of ["composing", "keyCode229"] as const) {
     await expect(drawer).toBeHidden();
   });
 }
+
+test("Escape that clears a SearchInput leaves a native dialog around it open", async ({ page }) => {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: SearchInput }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/SearchInput.svelte"),
+    ]);
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("aria-label", "Native dialog");
+    document.body.append(dialog);
+    mount(SearchInput, { target: dialog, props: { value: "", ariaLabel: "Search repos" } });
+    dialog.showModal();
+  });
+  const dialog = page.getByRole("dialog", { name: "Native dialog" });
+  const field = page.getByRole("searchbox", { name: "Search repos" });
+
+  await field.fill("kit");
+  await field.press("Escape");
+  await expect(field).toHaveValue("");
+  await expect(dialog).toBeVisible();
+
+  await field.press("Escape");
+  await expect(dialog).toBeHidden();
+});

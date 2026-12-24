@@ -85,7 +85,10 @@
     if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
       event.stopPropagation();
       // This Escape cancels an input method's composition, not the text.
-      if (!isComposingKey(event)) clear();
+      if (isComposingKey(event)) return;
+      // The browser closes a native <dialog> on an Escape nobody canceled.
+      event.preventDefault();
+      clear();
       return;
     }
     onkeydown?.(event);

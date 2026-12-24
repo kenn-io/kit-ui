@@ -84,7 +84,9 @@ function handleEscape(event: KeyboardEvent): void {
   if (!top) return;
   // Claimed, so app shortcuts on window leave it alone.
   event.preventDefault();
-  top.onEscape();
+  // A key held down repeats. The press already closed its layer, and the
+  // repeats belong to that press, not to the layer below.
+  if (!event.repeat) top.onEscape();
 }
 
 /**
