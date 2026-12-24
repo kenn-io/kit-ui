@@ -5,7 +5,8 @@
 export function uniqueKeys(values: readonly unknown[]): unknown[] {
   const seen = new Set<unknown>();
   return values.map((value, index) => {
-    if (seen.has(value)) return `kit-repeat-${index}`;
+    // A symbol, so it cannot equal text in the list.
+    if (seen.has(value)) return Symbol.for(`kit-repeat-${index}`);
     seen.add(value);
     return value;
   });

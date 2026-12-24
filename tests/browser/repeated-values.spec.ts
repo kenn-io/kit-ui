@@ -15,7 +15,7 @@ test("ChipStack expands to a list with repeated items", async ({ page }) => {
       target: document.body,
       props: {
         ariaLabel: "Topics",
-        items: ["api", "docs", "api", "web", "api"],
+        items: ["api", "docs", "api", "kit-repeat-2", "api"],
         maxVisible: 2,
         chip: createRawSnippet((item: () => unknown) => ({
           render: () => `<span data-topic>${String(item())}</span>`,
@@ -26,7 +26,13 @@ test("ChipStack expands to a list with repeated items", async ({ page }) => {
   const stack = page.getByRole("group", { name: "Topics" });
   await expect(stack.locator("[data-topic]")).toHaveText(["api", "docs"]);
   await stack.getByRole("button", { name: "Show 3 more" }).click();
-  await expect(stack.locator("[data-topic]")).toHaveText(["api", "docs", "api", "web", "api"]);
+  await expect(stack.locator("[data-topic]")).toHaveText([
+    "api",
+    "docs",
+    "api",
+    "kit-repeat-2",
+    "api",
+  ]);
 });
 
 test("ColorInput keeps two swatches of the same color", async ({ page }) => {
