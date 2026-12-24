@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import Chip from "./Chip.svelte";
   import type { ChipSize } from "./chip.js";
+  import { uniqueKeys } from "../utils/each-keys.js";
 
   interface Props {
     items: T[];
@@ -12,7 +13,8 @@
     maxVisible?: number;
     /** Bindable. Expansion state; parents can control or observe it. */
     expanded?: boolean;
-    /** Stable key per item for keyed rendering; defaults to item identity. */
+    /** Stable key per item for keyed rendering; defaults to item identity,
+     * where a repeated item is keyed by its position. */
     key?: (item: T) => unknown;
     /** Gap between items as a spacing-scale step (--space-N). */
     gap?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -42,6 +44,7 @@
 
   const overflow = $derived(Math.max(0, items.length - maxVisible));
   const visible = $derived(expanded || overflow === 0 ? items : items.slice(0, maxVisible));
+  const keys = $derived(key ? visible.map((item) => key(item)) : uniqueKeys(visible));
 </script>
 
 <div
@@ -50,7 +53,7 @@
   aria-label={ariaLabel}
   style:gap="var(--space-{gap})"
 >
-  {#each visible as item, index (key ? key(item) : item)}
+  {#each visible as item, index (keys[index])}
     {@render chip(item, index)}
   {/each}
   {#if overflow > 0}
