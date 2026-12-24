@@ -63,6 +63,14 @@
     class: className = "",
     ...attachments
   }: Props = $props();
+
+  // Runs in the capture phase, so no listener on this button or on a parent
+  // sees the click of an unavailable button.
+  function guardClick(event: MouseEvent) {
+    if (!ariaDisabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
 </script>
 
 <button
@@ -85,14 +93,8 @@
   aria-keyshortcuts={ariaKeyshortcuts}
   aria-pressed={ariaPressed}
   aria-disabled={ariaDisabled || undefined}
-  onclick={(event) => {
-    if (ariaDisabled) {
-      event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    onclick?.(event);
-  }}
+  onclickcapture={guardClick}
+  {onclick}
 >
   {@render children()}
 </button>

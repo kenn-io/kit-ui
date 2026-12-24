@@ -792,6 +792,41 @@ test("a busy button ignores activation but keeps focus", async ({ page }) => {
   await expect(runs).toHaveText("Tasks started: 2");
 });
 
+test("inactive buttons do nothing inside a row with its own DOM click listener", async ({
+  page,
+}) => {
+  await gotoPage(page, "button");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/InactiveButtons.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.querySelector(".content__heading")!.after(host);
+    mountReactive(Fixture, host, {});
+  });
+  const invoice = page.getByRole("button", { name: "Issue invoice" });
+  const submits = page.getByTestId("inactive-submits");
+  const rowClicks = page.getByTestId("inactive-row-clicks");
+
+  await invoice.click();
+  await expect(invoice).toHaveAttribute("aria-busy", "true");
+  // force: Playwright waits for aria-disabled controls to become enabled.
+  await invoice.click({ force: true });
+  await invoice.press("Enter");
+  await expect(submits).toHaveText("1");
+  // A busy button's clicks still reach the row.
+  await expect(rowClicks).toHaveText("3");
+
+  const note = page.getByRole("textbox", { name: "Note" });
+  const reset = page.getByRole("button", { name: "Clear form" });
+  await note.fill("Paid by check");
+  const before = await rowClicks.textContent();
+  await reset.click({ force: true });
+  await expect(note).toHaveValue("Paid by check");
+  await expect(rowClicks).toHaveText(before!);
+});
+
 test("a busy button is named by busyLabel, falling back to its label", async ({ page }) => {
   await gotoPage(page, "button");
 
