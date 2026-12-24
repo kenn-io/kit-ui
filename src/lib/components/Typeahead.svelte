@@ -47,6 +47,7 @@
   import { floatingPopoverPosition } from "../utils/floating-position.js";
   import { highlightSegments } from "../utils/highlight.js";
   import { isComposingKey } from "../utils/ime.js";
+  import { choosesOption } from "../utils/option-press.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { autoReposition } from "../utils/popover.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -1027,7 +1028,8 @@
                 aria-level={grouped ? 1 : undefined}
                 aria-posinset={grouped ? 1 : undefined}
                 aria-setsize={grouped ? rootTreeSize : undefined}
-                onclick={() => void select("")}
+                onmousedown={(event) => choosesOption(event) && void select("")}
+                onclick={(event) => choosesOption(event) && void select("")}
                 onmouseenter={() => (highlightIndex = 0)}
               >
                 {#if multiple}{@render check(nothingChosen)}{/if}
@@ -1053,7 +1055,8 @@
                   : undefined}
                 aria-setsize={grouped ? (row.depth === 0 ? rootTreeSize : row.setSize) : undefined}
                 style:--typeahead-depth={row.depth}
-                onclick={() => activateRow(row)}
+                onmousedown={(event) => choosesOption(event) && activateRow(row)}
+                onclick={(event) => choosesOption(event) && activateRow(row)}
                 onmouseenter={() => (highlightIndex = i + clearOffset)}
               >
                 {#if row.group}
@@ -1093,7 +1096,8 @@
                 aria-level={grouped ? 1 : undefined}
                 aria-posinset={grouped ? rootTreeSize : undefined}
                 aria-setsize={grouped ? rootTreeSize : undefined}
-                onclick={() => void select(customValue)}
+                onmousedown={(event) => choosesOption(event) && void select(customValue)}
+                onclick={(event) => choosesOption(event) && void select(customValue)}
                 onmouseenter={() => (highlightIndex = customOffset)}
               >
                 {#if multiple}{@render check(isChosen(customValue))}{/if}
