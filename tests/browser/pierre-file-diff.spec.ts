@@ -173,6 +173,43 @@ test.describe("PierreFileDiff component", () => {
     }
   }
 
+  test("an annotation on the one hidden line shows with its line", async ({ page }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      const lines = Array.from({ length: 19 }, (_, i) => `// line ${i + 1}`);
+      const newLines = lines.map((line, i) => (i === 4 ? `${line} changed` : line));
+      const patch = [
+        "@@ -2,7 +2,7 @@",
+        " // line 2",
+        " // line 3",
+        " // line 4",
+        "-// line 5",
+        "+// line 5 changed",
+        " // line 6",
+        " // line 7",
+        " // line 8",
+      ];
+      document.body.replaceChildren();
+      mount(PierreFileDiff, {
+        target: document.body,
+        props: {
+          file: { path: "total.go", patch: [...patch, ""].join("\n") },
+          disableSyntaxHighlighting: true,
+          loadFileContext: async () => ({
+            oldText: [...lines, ""].join("\n"),
+            newText: [...newLines, ""].join("\n"),
+          }),
+          lineAnnotations: [{ side: "additions", lineNumber: 1, metadata: undefined }],
+          renderAnnotation: () =>
+            Object.assign(document.createElement("div"), { textContent: "draft comment" }),
+        },
+      });
+    });
+    await expect(page.getByText("draft comment")).toBeVisible();
+    await expect(page.locator('diffs-container [data-line="1"]')).toHaveText("// line 1");
+  });
+
   test("renders unified and split code diffs, expands context on demand, and supports keyboard line selection", async ({
     page,
   }) => {
