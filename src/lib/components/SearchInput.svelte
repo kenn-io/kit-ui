@@ -79,7 +79,19 @@
     inputEl?.focus();
   }
 
+  // The last Escape press cleared the field, so its repeats, if the key is
+  // held, must not go on to close what is around the field.
+  let pressCleared = false;
+
   function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      if (!event.repeat) pressCleared = false;
+      else if (pressCleared) {
+        event.stopPropagation();
+        event.preventDefault();
+        return;
+      }
+    }
     // Only swallow Escape when a clear will actually happen — a readonly/
     // disabled field passes Escape through to its owner (modal, popover).
     if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
@@ -88,6 +100,7 @@
       if (isComposingKey(event)) return;
       // The browser closes a native <dialog> on an Escape nobody canceled.
       event.preventDefault();
+      pressCleared = true;
       clear();
       return;
     }

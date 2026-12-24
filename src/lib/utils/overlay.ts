@@ -71,6 +71,9 @@ function releaseTarget(event: PointerEvent): EventTarget | null {
 // newest, so a dialog opened over a drawer or a dropdown closes before them,
 // wherever it sits in the markup.
 const layers: { onEscape: () => void; element: Element | null }[] = [];
+// The last Escape press closed a layer. Its repeats, if the key is held, are
+// part of that press and reach neither another layer nor an app shortcut.
+let pressUsed = false;
 
 function handleEscape(event: KeyboardEvent): void {
   // A handler nearer the focus already used the key: a search field
@@ -80,13 +83,17 @@ function handleEscape(event: KeyboardEvent): void {
   // the composition first and sends the key with isComposing false but the
   // IME keyCode 229.
   if (event.isComposing || event.keyCode === 229) return;
+  if (!event.repeat) pressUsed = false;
   const top = layers.at(-1);
-  if (!top) return;
+  if (!top && !pressUsed) {
+    document.removeEventListener("keydown", handleEscape);
+    return;
+  }
   // Claimed, so app shortcuts on window leave it alone.
   event.preventDefault();
-  // A key held down repeats. The press already closed its layer, and the
-  // repeats belong to that press, not to the layer below.
-  if (!event.repeat) top.onEscape();
+  if (!top || event.repeat) return;
+  pressUsed = true;
+  top.onEscape();
 }
 
 /**
@@ -111,6 +118,8 @@ export function escapeLayer(onEscape: () => void, element: Element | null = null
   return () => {
     const index = layers.indexOf(layer);
     if (index !== -1) layers.splice(index, 1);
-    if (layers.length === 0) document.removeEventListener("keydown", handleEscape);
+    // After the press that closed the last layer, the listener stays for that
+    // press's repeats and leaves at the next one.
+    if (layers.length === 0 && !pressUsed) document.removeEventListener("keydown", handleEscape);
   };
 }

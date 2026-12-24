@@ -58,8 +58,22 @@ test("holding Escape closes one layer", async ({ page }) => {
   await page.keyboard.up("Escape");
   await expect(drawer).toBeVisible();
 
-  await page.keyboard.press("Escape");
+  // The last layer's repeats do not reach the app's own Escape shortcut, but
+  // the next press does.
+  await page.evaluate(() => {
+    document.body.dataset["escapes"] = "0";
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      document.body.dataset["escapes"] = String(Number(document.body.dataset["escapes"]) + 1);
+    });
+  });
+  await page.keyboard.down("Escape");
   await expect(drawer).toBeHidden();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-escapes", "0");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-escapes", "1");
 });
 
 test("a modal rendered inside a drawer closes on its own", async ({ page }) => {
@@ -151,8 +165,12 @@ test("Escape that clears a SearchInput leaves a native dialog around it open", a
   const field = page.getByRole("searchbox", { name: "Search repos" });
 
   await field.fill("kit");
-  await field.press("Escape");
+  await page.keyboard.down("Escape");
   await expect(field).toHaveValue("");
+  await expect(dialog).toBeVisible();
+  // Still held down.
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
   await expect(dialog).toBeVisible();
 
   await field.press("Escape");
