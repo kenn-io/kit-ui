@@ -164,9 +164,14 @@ test("a required field holding only a minus sign blocks form submission", async 
   expect(await field.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(true);
 });
 
+type FieldProps = Pick<
+  ComponentProps<typeof NumberInput>,
+  "value" | "min" | "max" | "required" | "requiredMessage"
+>;
+
 /** Mounts a NumberInput in a form that Ctrl+S saves with requestSubmit(),
  * and returns what the form and onchange received. */
-async function mountInForm(page: Page, props: Partial<ComponentProps<typeof NumberInput>>) {
+async function mountInForm(page: Page, props: FieldProps) {
   await gotoPage(page, "number-input");
   await page.evaluate(async (initial) => {
     const [{ mountReactive }, { default: Field }] = await Promise.all([
