@@ -401,3 +401,85 @@ test("a searchable dropdown takes typing as soon as it opens", async ({ page }) 
   await expect(search).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+/** Mounts a searchable FilterDropdown in a form, with a field after it. */
+async function mountInForm(page: Page) {
+  await gotoPage(page, "filter-dropdown");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: FilterDropdown }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/FilterDropdown.svelte"),
+    ]);
+    const form = document.createElement("form");
+    form.dataset["submits"] = "0";
+    form.dataset["testid"] = "filter-form";
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      form.dataset["submits"] = String(Number(form.dataset["submits"]) + 1);
+    });
+    document.body.append(form);
+    const next = document.createElement("input");
+    next.setAttribute("aria-label", "Next field");
+    mount(FilterDropdown, {
+      target: form,
+      props: {
+        label: "Sort sessions",
+        detail: "Cost",
+        badgeCount: 2,
+        searchable: true,
+        sections: [
+          {
+            items: [
+              { id: "cost", label: "By cost", active: true, closeOnSelect: true, onSelect() {} },
+              {
+                id: "date",
+                label: "By date",
+                active: false,
+                closeOnSelect: true,
+                onSelect: () => next.focus(),
+              },
+            ],
+          },
+        ],
+      },
+    });
+    // With a submit button, Enter in any of the form's text fields submits.
+    const save = document.createElement("button");
+    save.textContent = "Save";
+    form.append(next, save);
+  });
+  return {
+    form: page.getByTestId("filter-form"),
+    trigger: page.getByRole("button", { name: "Sort sessions", exact: true }),
+  };
+}
+
+test("Enter in the search field does not submit a form around the dropdown", async ({ page }) => {
+  const { form, trigger } = await mountInForm(page);
+  await trigger.click();
+  const search = page.getByPlaceholder("Search…");
+  await search.fill("cost");
+  await search.press("Enter");
+  await expect(form).toHaveAttribute("data-submits", "0");
+  await expect(page.getByRole("button", { name: "By cost" })).toBeVisible();
+});
+
+test("a closing choice returns focus to the trigger, unless onSelect moved it", async ({
+  page,
+}) => {
+  const { trigger } = await mountInForm(page);
+  await trigger.press("Enter");
+  await page.getByRole("button", { name: "By cost" }).press("Enter");
+  await expect(page.getByRole("button", { name: "By cost" })).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await trigger.press("Enter");
+  await page.getByRole("button", { name: "By date" }).press("Enter");
+  await expect(page.getByRole("button", { name: "By date" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Next field" })).toBeFocused();
+});
+
+test("the closed trigger describes its current value and count", async ({ page }) => {
+  const { trigger } = await mountInForm(page);
+  await expect(trigger).toHaveAccessibleDescription("Cost 2");
+});

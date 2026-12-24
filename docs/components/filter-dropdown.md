@@ -40,26 +40,26 @@ otherwise.
 
 ## Props
 
-| Prop                                  | Type                           | Default                           | Notes                                                                    |
-| ------------------------------------- | ------------------------------ | --------------------------------- | ------------------------------------------------------------------------ |
-| `label`                               | `string`                       | required                          | Trigger text + aria-label                                                |
-| `sections`                            | `FilterDropdownSection[]`      | required                          | `{ title?, items }`                                                      |
-| `detail`                              | `string`                       | —                                 | Secondary trigger text                                                   |
-| `active`                              | `boolean`                      | `false`                           | Force the active trigger style                                           |
-| `badgeCount`                          | `number`                       | `0`                               | Count badge; also activates the trigger                                  |
-| `showBadge`                           | `boolean`                      | `true`                            |                                                                          |
-| `disabled`                            | `boolean`                      | `false`                           |                                                                          |
-| `resetLabel` / `onReset`              |                                | —                                 | Reset row (both required to show)                                        |
-| `searchable`                          | `boolean`                      | `false`                           | Text input filtering items across sections; focused when the panel opens |
-| `searchPlaceholder`                   | `string`                       | `"Search…"`                       |                                                                          |
-| `onSelectAll` / `onDeselectAll`       | `() => void`                   | —                                 | Bulk action row (either shows it)                                        |
-| `selectAllLabel` / `deselectAllLabel` | `string`                       | `"Select all"` / `"Deselect all"` |                                                                          |
-| `emptyLabel`                          | `string`                       | `"No matches"`                    | Shown when search filters everything out                                 |
-| `excludedLabel`                       | `string`                       | `"left out of results"`           | Screen-reader text on an excluded row                                    |
-| `minWidth`                            | `string`                       | `"200px"`                         | Panel min-width                                                          |
-| `align`                               | `"start" \| "end"`             | `"start"`                         | Panel alignment relative to trigger                                      |
-| `icon`                                | `"filter" \| "sort" \| "more"` | `"filter"`                        | Trigger icon                                                             |
-| `onOpenChange`                        | `(open: boolean) => void`      | —                                 | Called when the panel opens or closes                                    |
+| Prop                                  | Type                           | Default                           | Notes                                                                       |
+| ------------------------------------- | ------------------------------ | --------------------------------- | --------------------------------------------------------------------------- |
+| `label`                               | `string`                       | required                          | Trigger text + aria-label; `detail` and the shown count are its description |
+| `sections`                            | `FilterDropdownSection[]`      | required                          | `{ title?, items }`                                                         |
+| `detail`                              | `string`                       | —                                 | Secondary trigger text                                                      |
+| `active`                              | `boolean`                      | `false`                           | Force the active trigger style                                              |
+| `badgeCount`                          | `number`                       | `0`                               | Count badge; also activates the trigger                                     |
+| `showBadge`                           | `boolean`                      | `true`                            |                                                                             |
+| `disabled`                            | `boolean`                      | `false`                           |                                                                             |
+| `resetLabel` / `onReset`              |                                | —                                 | Reset row (both required to show)                                           |
+| `searchable`                          | `boolean`                      | `false`                           | Text input filtering items across sections; focused when the panel opens    |
+| `searchPlaceholder`                   | `string`                       | `"Search…"`                       |                                                                             |
+| `onSelectAll` / `onDeselectAll`       | `() => void`                   | —                                 | Bulk action row (either shows it)                                           |
+| `selectAllLabel` / `deselectAllLabel` | `string`                       | `"Select all"` / `"Deselect all"` |                                                                             |
+| `emptyLabel`                          | `string`                       | `"No matches"`                    | Shown when search filters everything out                                    |
+| `excludedLabel`                       | `string`                       | `"left out of results"`           | Screen-reader text on an excluded row                                       |
+| `minWidth`                            | `string`                       | `"200px"`                         | Panel min-width                                                             |
+| `align`                               | `"start" \| "end"`             | `"start"`                         | Panel alignment relative to trigger                                         |
+| `icon`                                | `"filter" \| "sort" \| "more"` | `"filter"`                        | Trigger icon                                                                |
+| `onOpenChange`                        | `(open: boolean) => void`      | —                                 | Called when the panel opens or closes                                       |
 
 ## Item shape
 
@@ -74,7 +74,7 @@ interface FilterDropdownItem {
   color?: string; // category color: shows a dot in it while active; no color, no dot
   count?: number; // right-aligned count
   disabled?: boolean;
-  closeOnSelect?: boolean; // e.g. sort menus
+  closeOnSelect?: boolean; // e.g. sort menus; focus returns to the trigger unless onSelect moved it
   detail?: string; // value summary at the row's end, e.g. "2 selected"
   submenu?: Snippet; // flyout content; the row opens it instead of calling onSelect
 }
