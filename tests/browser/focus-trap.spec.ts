@@ -44,6 +44,32 @@ test.describe("Modal focus trap", () => {
   });
 });
 
+test("a dialog opened from the keyboard returns focus past its own autofocus field", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/AutofocusDialog.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.querySelector(".content__heading")!.after(host);
+    mount(Fixture, { target: host });
+  });
+  const trigger = page.getByRole("button", { name: "Go to session" });
+  const field = page.getByRole("textbox", { name: "Session" });
+
+  await trigger.press("Enter");
+  await expect(field).toBeFocused();
+  // Focus that moved around inside before the close does not matter.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
 test.describe("Focus restore when the trigger is gone", () => {
   // Safari and Firefox on macOS leave focus on nothing when a button is
   // pressed. Reproduce that default action unless the page prevented it.
