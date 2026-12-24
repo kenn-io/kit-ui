@@ -1,5 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import type { ComponentProps } from "svelte";
+import type NumberInput from "../../src/lib/components/NumberInput.svelte";
 import { gotoPage, resolvedStyle, setTheme } from "./helpers.js";
+
+declare global {
+  interface Window {
+    __numberForm?: {
+      log: { submitted: unknown[]; changed: (number | null)[] };
+      setValue: (value: number | null) => void;
+    };
+  }
+}
 
 // NumberInput on the demo page: it must render exactly like the TextInput
 // beside it, filter typing to numeric text, step with the arrow keys, and
@@ -151,6 +162,84 @@ test("a required field holding only a minus sign blocks form submission", async 
   expect(await field.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(false);
   await field.pressSequentially("5");
   expect(await field.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(true);
+});
+
+/** Mounts a NumberInput in a form that Ctrl+S saves with requestSubmit(),
+ * and returns what the form and onchange received. */
+async function mountInForm(page: Page, props: Partial<ComponentProps<typeof NumberInput>>) {
+  await gotoPage(page, "number-input");
+  await page.evaluate(async (initial) => {
+    const [{ mountReactive }, { default: Field }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/NumberInput.svelte"),
+    ]);
+    const form = document.createElement("form");
+    document.body.append(form);
+    const log = { submitted: [] as unknown[], changed: [] as (number | null)[] };
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      log.submitted.push(new FormData(form).get("amount"));
+    });
+    form.addEventListener("keydown", (event) => {
+      if (event.key !== "s" || !event.ctrlKey) return;
+      event.preventDefault();
+      form.requestSubmit();
+    });
+    const { update } = mountReactive(Field, form, {
+      name: "amount",
+      ariaLabel: "Amount",
+      onchange: (value) => log.changed.push(value),
+      ...initial,
+    });
+    window.__numberForm = { log, setValue: (value) => update({ value }) };
+  }, props);
+  return page.getByRole("spinbutton", { name: "Amount" });
+}
+
+const formLog = (page: Page) => page.evaluate(() => window.__numberForm!.log);
+
+test("a typed number outside the range is not submitted before it is corrected", async ({
+  page,
+}) => {
+  const field = await mountInForm(page, { min: 5, max: 25 });
+  const message = () => field.evaluate((el) => (el as HTMLInputElement).validationMessage);
+
+  await field.pressSequentially("28");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted).toEqual([]);
+  expect(await message()).toBe("Enter 25 or less.");
+
+  await field.fill("3");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted).toEqual([]);
+  expect(await message()).toBe("Enter 5 or more.");
+
+  await field.fill("28");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("25");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted.at(-1)).toBe("25");
+});
+
+test("an empty requiredMessage still blocks a lone minus sign", async ({ page }) => {
+  const field = await mountInForm(page, { required: true, requiredMessage: "" });
+  await field.pressSequentially("-");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted).toEqual([]);
+  expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    "Enter a number.",
+  );
+});
+
+test("an edit back to the old number after a refresh is reported", async ({ page }) => {
+  const field = await mountInForm(page, { value: 25 });
+  await field.focus();
+  await page.evaluate(() => window.__numberForm!.setValue(20));
+  await expect(field).toHaveValue("20");
+  await field.fill("25");
+  await field.blur();
+  await expect(field).toHaveValue("25");
+  expect((await formLog(page)).changed).toEqual([25]);
 });
 
 test("a value set from outside replaces in-progress text", async ({ page }) => {
