@@ -502,12 +502,13 @@ function contrastSourceDeclarations(
 }
 
 function contrastDeclarations(mode: ThemeMode): string {
-  return declarations(
-    CONTRAST_VARIABLES.map(([, variable]) => [
-      variable,
-      `var(${contrastSourceVariable(mode, variable)})`,
-    ]),
-  );
+  return declarations([
+    ...CONTRAST_VARIABLES.map(
+      ([, variable]) => [variable, `var(${contrastSourceVariable(mode, variable)})`] as const,
+    ),
+    // Note alerts follow the high-contrast blue over any app's --accent-note.
+    ["--accent-note", "var(--accent-blue)"],
+  ]);
 }
 
 function sizeDeclarations(sizes: Record<SizeKey, string>, indent = "  "): string {
