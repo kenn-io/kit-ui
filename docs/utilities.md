@@ -406,7 +406,7 @@ message.
 `muller` finds "Müller". Fold both the query and the text it searches:
 
 ```ts
-import { foldText, highlightSegments } from "@kenn-io/kit-ui";
+import { findMatches, foldText, highlightSegments } from "@kenn-io/kit-ui";
 
 const q = foldText(query.trim());
 const visible = people.filter((person) => foldText(person.name).includes(q));

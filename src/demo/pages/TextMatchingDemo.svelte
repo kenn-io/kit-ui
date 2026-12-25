@@ -14,7 +14,7 @@
 
 <DemoSection
   title="Text matching"
-  description="foldText prepares text for a search that ignores case and accents. Fold both the query and the text it searches. highlightSegments splits the original text so you can mark the first match. findMatches gives the position of every match."
+  description="foldText prepares text for a search that ignores case and accents. Fold both the query and the text it searches. highlightSegments splits the original text so you can mark the first match."
   code={`const q = foldText(query.trim());
 const visible = people.filter((name) => foldText(name).includes(q));
 
