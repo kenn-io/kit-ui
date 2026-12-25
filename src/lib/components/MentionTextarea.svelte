@@ -193,7 +193,9 @@
     }
     const caret = textarea.selectionStart;
     const text = textarea.value;
-    const found = findTrigger(text, caret);
+    // Selected text is not a query: inserting an option there would keep
+    // the text on both sides of the selection's start.
+    const found = caret === textarea.selectionEnd ? findTrigger(text, caret) : null;
     if (!found) {
       open = false;
       query = "";
@@ -204,6 +206,22 @@
     activeIndex = found.index;
     query = text.slice(found.start + 1, caret);
     open = true;
+  }
+
+  /** Whether the caret still ends the query the results were found for.
+   * Shortcuts such as Ctrl+A move or select without a key this component
+   * knows, and `selectionchange` arrives only after the next key can. */
+  function caretEndsQuery(): boolean {
+    if (!textarea || queryStart < 0) return false;
+    const { selectionStart: caret, selectionEnd, value: text } = textarea;
+    const end = queryStart + 1 + query.length;
+    return caret === selectionEnd && caret === end && text.slice(queryStart + 1, end) === query;
+  }
+
+  // Follows the caret while the menu is open, and never opens it: the event
+  // for the last typed character can arrive after Escape closed the menu.
+  function handleSelectionChange(): void {
+    if (open && !caretEndsQuery()) refreshMention();
   }
 
   // Every key that can move the caret without editing. ArrowUp/ArrowDown
@@ -259,7 +277,9 @@
       onkeydown?.(event);
       return;
     }
-    if (open && results.length > 0) {
+    const current = caretEndsQuery();
+    if (open && !current) refreshMention();
+    if (open && current && results.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
         highlight = (highlight + 1) % results.length;
@@ -270,7 +290,10 @@
         highlight = (highlight - 1 + results.length) % results.length;
         return;
       }
-      if ((event.key === "Enter" && !event.metaKey && !event.ctrlKey) || event.key === "Tab") {
+      if (
+        (event.key === "Enter" && !event.metaKey && !event.ctrlKey) ||
+        (event.key === "Tab" && !event.shiftKey)
+      ) {
         event.preventDefault();
         const item = results[highlight];
         if (item) void selectOption(item);
@@ -295,6 +318,8 @@
     event.preventDefault();
   }
 </script>
+
+<svelte:document onselectionchange={handleSelectionChange} />
 
 <div class={["kit-mention", embedded && "kit-mention--embedded", className]} bind:this={wrapEl}>
   <textarea
