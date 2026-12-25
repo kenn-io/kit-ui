@@ -713,6 +713,42 @@ test.describe("markdown-diff section links", () => {
     });
   });
 
+  test("skip a list item or table row only the other version has", async ({ page }) => {
+    const targets = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const list = (items: string[]) => `<ul>\n${items.join("\n")}\n</ul>`;
+      const table = (rows: string[]) => `<table>\n<tbody>\n${rows.join("\n")}\n</tbody>\n</table>`;
+      const item = (text: string) => `<li id="item">${text}</li>`;
+      const row = (text: string) => `<tr id="row"><td>${text}</td></tr>`;
+      const links = "[Item](#item) [Row](#row)";
+      const source = {
+        before: [
+          links,
+          list([item("Old item"), "<li>Kept</li>"]),
+          table([row("Old row"), "<tr><td>Kept</td></tr>"]),
+        ].join("\n\n"),
+        after: [
+          links,
+          list(["<li>Kept</li>", item("New item")]),
+          table(["<tr><td>Kept</td></tr>", row("New row")]),
+        ].join("\n\n"),
+      };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        seen.push(this.textContent!.trim());
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      const diff = mount(MarkdownDiff, { target: host, props: { source } });
+      await tick();
+      for (const link of host.querySelectorAll<HTMLAnchorElement>("a[href]")) link.click();
+      await unmount(diff);
+      host.remove();
+      return seen;
+    });
+    expect(targets).toEqual(["New item", "New row"]);
+  });
+
   test("treat the author's strikethrough as text, not as a removal", async ({ page }) => {
     const followed = await page.evaluate(async () => {
       const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");

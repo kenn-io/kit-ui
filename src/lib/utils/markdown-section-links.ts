@@ -16,8 +16,12 @@ const SECTION_LINK = 'a[href^="#"]:not([target], [download])';
  * give that anchor. Matching at click time adds no IDs to the page, so
  * documents sharing a page can't collide. */
 function findSection(anchor: string, { parts, omit }: SectionDocument): Element | undefined {
-  // The diff's marks only: the author's own `<del>` is part of the text.
-  const other = omit && `${omit}.kit-markdown-diff__mark`;
+  // The diff's marks only: the author's own `<del>` is part of the text. A list
+  // item, row or cell holds its mark, so match its own tag too.
+  const kind = omit === "del" ? "delete" : "insert";
+  const other =
+    omit &&
+    `${omit}.kit-markdown-diff__mark, .kit-markdown-diff__structural[data-diff-kind="${kind}"]`;
   const all = (selector: string) =>
     Array.from(parts)
       .flatMap((part) => Array.from(part.querySelectorAll(selector)))
