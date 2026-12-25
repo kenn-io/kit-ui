@@ -115,5 +115,5 @@ visual cue. A title appears above the message in either variant.
 | `onaction`    | `() => void`    | —         |                                                                   |
 | `class`       | `string`        | `""`      |                                                                   |
 
-Markdown renders GitHub alert blockquotes (`> [!NOTE]`) with the same tone
-colors; see [CodeBlock + Markdown](code-block.md#alerts).
+Markdown renders GitHub alert blockquotes (`> [!NOTE]`) with GitHub's icons
+and colors, so Note and Tip differ from the Notice tones of the same name; see [CodeBlock + Markdown](code-block.md#alerts).

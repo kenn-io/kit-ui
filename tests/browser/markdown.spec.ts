@@ -498,12 +498,57 @@ test("alert options localize titles or turn alerts off", async ({ page }) => {
       off: await createMarkdownRenderer({ alerts: false }).render(source),
     };
   });
-  expect(result.localized).toContain('<p class="kit-markdown-alert__title">Astuce</p>');
+  expect(result.localized).toContain("</svg>Astuce</p>");
   // Undefined or blank overrides keep the default titles instead of failing.
-  expect(result.fallback).toContain('<p class="kit-markdown-alert__title">Tip</p>');
-  expect(result.fallback).toContain('<p class="kit-markdown-alert__title">Warning</p>');
+  expect(result.fallback).toContain("</svg>Tip</p>");
+  expect(result.fallback).toContain("</svg>Warning</p>");
   expect(result.off).toContain("<blockquote>");
   expect(result.off).toContain("[!TIP]");
+});
+
+test("gallery alerts show each kind's icon in its accent", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  const alerts = page.getByTestId("markdown-alerts").locator(".kit-markdown-alert");
+  await expect(alerts).toHaveCount(5);
+  const accents = ["blue", "green", "purple", "amber", "red"];
+  for (const [index, accent] of accents.entries()) {
+    const icon = alerts.nth(index).locator("svg.kit-markdown-alert__icon");
+    await expect(icon).toBeVisible();
+    const colors = await icon.evaluate((svg, name) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(--accent-${name})`;
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).color;
+      probe.remove();
+      return { actual: getComputedStyle(svg).color, expected };
+    }, accent);
+    expect(colors.actual).toBe(colors.expected);
+  }
+});
+
+test("a note is blue in every theme", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  const icon = page.getByTestId("markdown-alerts").locator("svg").first();
+  const themes = await page.evaluate(async () => {
+    const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
+    return ["", ...KIT_THEMES.map((theme) => theme.name)];
+  });
+  for (const theme of themes) {
+    for (const dark of [false, true]) {
+      await setTheme(page, { dark });
+      const hue = await icon.evaluate((svg, name) => {
+        if (name) document.documentElement.dataset["kitTheme"] = name;
+        else delete document.documentElement.dataset["kitTheme"];
+        const [r = 0, g = 0, b = 0] = getComputedStyle(svg).color.match(/\d+/g)!.map(Number);
+        const max = Math.max(r, g, b);
+        const span = max - Math.min(r, g, b);
+        // Only a color whose strongest channel is blue gets a hue here.
+        return max === b ? 240 + (60 * (r - g)) / span : 0;
+      }, theme);
+      expect(hue, `${theme || "default"} ${dark ? "dark" : "light"}`).toBeGreaterThan(190);
+      expect(hue, `${theme || "default"} ${dark ? "dark" : "light"}`).toBeLessThan(235);
+    }
+  }
 });
 
 test("gallery alerts keep readable text in both themes", async ({ page }) => {
@@ -866,9 +911,9 @@ test.describe("app hooks", () => {
       keepLiteralTags(marked, tokens);
       return marked.parser(tokens) as string;
     });
-    expect(html).toBe(
+    expect(html.replace(/<svg.*?<\/svg>/, "<svg></svg>")).toBe(
       '<div class="kit-markdown-alert kit-markdown-alert--note" role="note">' +
-        '<p class="kit-markdown-alert__title">Note</p>' +
+        '<p class="kit-markdown-alert__title"><svg></svg>Note</p>' +
         "<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n</div>\n",
     );
   });

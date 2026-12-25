@@ -82,7 +82,7 @@ shows as typed; `<title>` and the removed blocks pair in any case.
 
 ## Alerts
 
-GitHub alert blockquotes render as toned callouts that match
+GitHub alert blockquotes render as toned callouts, boxed like a
 [Notice](auth-surfaces.md#notice):
 
 ```markdown
@@ -95,6 +95,10 @@ case. As on GitHub, the marker must be alone on the quote's first line,
 and only top-level quotes become alerts. A quote inside a list stays a
 quote. The output is a `div.kit-markdown-alert.kit-markdown-alert--<kind>`
 with `role="note"` and a visible title.
+
+Each kind has GitHub's icon and color, taken from the theme's accents:
+Note `--accent-note` (else `--accent-blue`), Tip `--accent-green`, Important `--accent-purple`,
+Warning `--accent-amber`, and Caution `--accent-red`.
 
 `createMarkdownRenderer({ alerts: false })` keeps alerts as plain quotes.
 `alertLabels` localizes the titles; missing kinds keep the English
