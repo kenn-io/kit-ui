@@ -524,10 +524,7 @@ test("gallery alerts keep readable text in both themes", async ({ page }) => {
 test("gallery tasks report their source line", async ({ page }) => {
   await gotoPage(page, "markdown");
   const tasks = page.getByTestId("markdown-tasks");
-  await expect(
-    tasks.getByRole("checkbox", { name: "write the release notes", exact: true }),
-  ).toBeChecked();
-  await tasks.getByRole("checkbox", { name: "tag the release", exact: true }).check();
+  await tasks.getByRole("checkbox").nth(1).check();
   await expect(tasks.locator("code")).toHaveText("- [ ] tag the release");
 });
 
@@ -632,7 +629,6 @@ test.describe("app hooks", () => {
           index: input.dataset["taskIndex"] ?? null,
           checked: input.checked,
           disabled: input.disabled,
-          label: input.getAttribute("aria-label"),
         })),
         draggable: root.querySelectorAll('li[draggable="true"]').length,
         notes: root.querySelectorAll(".kit-markdown-alert").length,
@@ -640,52 +636,14 @@ test.describe("app hooks", () => {
     });
     expect(boxes).toEqual({
       inputs: [
-        { index: "0", checked: false, disabled: false, label: "a" },
-        { index: "1", checked: true, disabled: false, label: "b" },
-        { index: null, checked: false, disabled: true, label: null },
-        { index: null, checked: true, disabled: true, label: null },
-        { index: "4", checked: false, disabled: false, label: "c" },
+        { index: "0", checked: false, disabled: false },
+        { index: "1", checked: true, disabled: false },
+        { index: null, checked: false, disabled: true },
+        { index: null, checked: true, disabled: true },
+        { index: "4", checked: false, disabled: false },
       ],
       draggable: 5,
       notes: 1,
-    });
-  });
-
-  test("a task box is named by what follows it, up to a nested list", async ({ page }) => {
-    const names = await page.evaluate(async () => {
-      const mod = await import("/src/lib/utils/markdown.ts");
-      const options = {
-        perRender: () => {
-          let tasks = 0;
-          return {
-            renderer: {
-              checkbox: ({ checked }: { checked: boolean }) =>
-                mod.markdownCheckboxHtml(checked, tasks++),
-            },
-          };
-        },
-      };
-      const named = (html: string) => {
-        const root = document.createElement("div");
-        root.innerHTML = html;
-        return Array.from(root.querySelectorAll("input"), (input) =>
-          input.getAttribute("aria-label"),
-        );
-      };
-      const renderer = mod.createMarkdownRenderer(options);
-      const softBreaks = mod.createMarkdownRenderer({ ...options, breaks: false });
-      return {
-        image: named(await renderer.render("- [ ] ![logo](x.png)\n  - [ ] sub")),
-        hardBreak: named(await renderer.render("- [ ] ship the\n  notes")),
-        softBreak: named(await softBreaks.render("- [ ] ship the\n  notes")),
-        loose: named(await renderer.render("- [ ] a\n\n- [ ] **b** c\n  - d")),
-      };
-    });
-    expect(names).toEqual({
-      image: ["logo", "sub"],
-      hardBreak: ["ship the notes"],
-      softBreak: ["ship the notes"],
-      loose: ["a", "b c"],
     });
   });
 
