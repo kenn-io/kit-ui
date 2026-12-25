@@ -90,6 +90,12 @@
   const instanceId = $props.id();
 
   const isActive = $derived(active || badgeCount > 0);
+  // The label names the trigger; what it shows beside the label describes it.
+  const triggerDescription = $derived(
+    [detail && `${instanceId}-detail`, showBadge && badgeCount > 0 && `${instanceId}-badge`]
+      .filter(Boolean)
+      .join(" ") || undefined,
+  );
   const hasReset = $derived(resetLabel !== undefined && onReset !== undefined);
   const hasBulkActions = $derived(onSelectAll !== undefined || onDeselectAll !== undefined);
 
@@ -311,7 +317,11 @@
     submenuId = null;
     item.onSelect();
     if (item.closeOnSelect) {
+      // The chosen row goes away with the panel. Focus that onSelect moved
+      // somewhere else stays there.
+      const focusInPanel = dropdownRef?.contains(document.activeElement);
       closeDropdown();
+      if (focusInPanel) buttonRef?.focus({ preventScroll: true });
       return;
     }
     await tick();
@@ -341,6 +351,7 @@
     bind:this={buttonRef}
     onclick={toggleOpen}
     aria-label={label}
+    aria-describedby={triggerDescription}
     aria-expanded={isOpen}
     {title}
     {disabled}
@@ -355,10 +366,10 @@
     {/if}
     <span class="kit-filter-dropdown__trigger-label">{label}</span>
     {#if detail}
-      <span class="kit-filter-dropdown__trigger-detail">{detail}</span>
+      <span class="kit-filter-dropdown__trigger-detail" id={`${instanceId}-detail`}>{detail}</span>
     {/if}
     {#if showBadge && badgeCount > 0}
-      <span class="kit-filter-dropdown__badge">{badgeCount}</span>
+      <span class="kit-filter-dropdown__badge" id={`${instanceId}-badge`}>{badgeCount}</span>
     {/if}
   </button>
 
@@ -379,6 +390,10 @@
             size="sm"
             block
             placeholder={searchPlaceholder}
+            onkeydown={(event) => {
+              // The field belongs to the menu, not to a form around it.
+              if (event.key === "Enter") event.preventDefault();
+            }}
           />
         </div>
       {/if}
