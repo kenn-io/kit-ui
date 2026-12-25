@@ -114,8 +114,8 @@ look the same in any container. To make tasks clickable, override
 `checkbox` to return `markdownCheckboxHtml(checked, index)` (see
 [App hooks](#app-hooks)). Passing an index enables the box and sets its
 `data-task-index`; the app handles its events. A clickable box in a list item
-takes the first line of the item's text as its `aria-label`, which `afterSanitize` can replace.
-Sanitization drops any
+takes the text after it, up to a nested list, as its `aria-label`, which
+`afterSanitize` can replace. Sanitization drops any
 other `data-task-index`, so source HTML can't pose as a task. To put the
 number on your own element, such as a drag handle, write it with
 `markdownTaskIndexAttribute(index)`:

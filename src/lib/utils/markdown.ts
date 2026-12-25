@@ -379,7 +379,7 @@ export function markdownTaskIndexAttribute(taskIndex: number): string {
 /** The `.kit-checkbox` markup rendered for a task list item. With a
  * `taskIndex` the box is clickable and carries it as `data-task-index`, for
  * the app to handle; without one the box is disabled. The renderer labels a
- * clickable box with its list item's first line. */
+ * clickable box in a list item with the text after it, up to a nested list. */
 export function markdownCheckboxHtml(checked: boolean, taskIndex?: number): string {
   const readOnly = taskIndex === undefined;
   return (
@@ -681,6 +681,28 @@ export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
   }
 }
 
+// A line break reads as a space, and an image as its alt text.
+function spokenText(node: Node): string {
+  if (node instanceof HTMLImageElement) return node.alt;
+  if (node instanceof HTMLBRElement) return " ";
+  return node instanceof Text ? node.data : Array.from(node.childNodes, spokenText).join("");
+}
+
+// A screen reader names a clickable task box by what follows it in its list
+// item. A nested list holds other tasks.
+function labelTaskBoxes(root: HTMLElement): void {
+  for (const box of root.querySelectorAll("li input.kit-checkbox__input[data-task-index]")) {
+    let text = "";
+    let node = box.closest("label")?.nextSibling;
+    while (node && !(node instanceof HTMLUListElement || node instanceof HTMLOListElement)) {
+      text += spokenText(node);
+      node = node.nextSibling;
+    }
+    const name = text.replace(/\s+/g, " ").trim();
+    if (name) box.setAttribute("aria-label", name);
+  }
+}
+
 function sanitizeMarkdownHtml(
   html: string,
   allowedAttributes: string[],
@@ -709,11 +731,7 @@ function sanitizeMarkdownHtml(
   if (!(root instanceof HTMLElement)) {
     throw new Error("DOMPurify returned a non-element document root");
   }
-  // A screen reader names a clickable task box by its item's first line.
-  for (const box of root.querySelectorAll("input.kit-checkbox__input[data-task-index]")) {
-    const text = box.closest("li")?.textContent?.trim().split("\n")[0];
-    if (text) box.setAttribute("aria-label", text);
-  }
+  labelTaskBoxes(root);
   afterSanitize?.(root);
   return root.innerHTML.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
 }

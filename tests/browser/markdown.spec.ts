@@ -651,6 +651,44 @@ test.describe("app hooks", () => {
     });
   });
 
+  test("a task box is named by what follows it, up to a nested list", async ({ page }) => {
+    const names = await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const options = {
+        perRender: () => {
+          let tasks = 0;
+          return {
+            renderer: {
+              checkbox: ({ checked }: { checked: boolean }) =>
+                mod.markdownCheckboxHtml(checked, tasks++),
+            },
+          };
+        },
+      };
+      const named = (html: string) => {
+        const root = document.createElement("div");
+        root.innerHTML = html;
+        return Array.from(root.querySelectorAll("input"), (input) =>
+          input.getAttribute("aria-label"),
+        );
+      };
+      const renderer = mod.createMarkdownRenderer(options);
+      const softBreaks = mod.createMarkdownRenderer({ ...options, breaks: false });
+      return {
+        image: named(await renderer.render("- [ ] ![logo](x.png)\n  - [ ] sub")),
+        hardBreak: named(await renderer.render("- [ ] ship the\n  notes")),
+        softBreak: named(await softBreaks.render("- [ ] ship the\n  notes")),
+        loose: named(await renderer.render("- [ ] a\n\n- [ ] **b** c\n  - d")),
+      };
+    });
+    expect(names).toEqual({
+      image: ["logo", "sub"],
+      hardBreak: ["ship the notes"],
+      softBreak: ["ship the notes"],
+      loose: ["a", "b c"],
+    });
+  });
+
   test("source HTML cannot fake a task number", async ({ page }) => {
     const boxes = await page.evaluate(async () => {
       const mod = await import("/src/lib/utils/markdown.ts");
