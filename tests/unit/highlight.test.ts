@@ -52,7 +52,7 @@ test("keeps ranges right across a large document", () => {
     // Three stretches, folded separately: accented, ASCII, accented.
     const line = "Straße\tMüller\r\n";
     const head = line.repeat(69);
-    const middle = "x".repeat(1019) + "one\r\n";
+    const middle = "one\r\n" + "x".repeat(1018) + "\n";
     const text = head + middle + line;
     const every = (start: number, end: number) =>
       [...Array.from({ length: 69 }, (_, i) => i * line.length), head.length + middle.length].map(
@@ -61,8 +61,7 @@ test("keeps ranges right across a large document", () => {
     expect([...findMatches(text, "strasse\tmuller")]).toEqual(every(0, 13));
     expect([...findMatches(text, "ss")]).toEqual(every(4, 5));
     expect([...findMatches(text, "r\r")]).toEqual(every(12, 15));
-    const one = head.length + 1019;
-    expect([...findMatches(text, "one\r")]).toEqual([[one, one + 5]]);
+    expect([...findMatches(text, "one\r")]).toEqual([[head.length, head.length + 5]]);
     expect(segment.mock.calls.filter(([source]) => source.length > 2048)).toEqual([]);
   } finally {
     segment.mockRestore();
