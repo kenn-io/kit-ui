@@ -44,6 +44,38 @@ test("a modal opened over a drawer closes before the drawer", async ({ page }) =
   await expect(drawer).toBeHidden();
 });
 
+test("holding Escape closes one layer", async ({ page }) => {
+  const drawer = await openDrawer(page);
+  await page.getByRole("button", { name: "Confirm over drawer" }).click();
+  const modal = page.getByRole("dialog", { name: "Outer confirm" });
+  await expect(modal).toBeVisible();
+
+  // A second down without an up is a repeat, as from a held key.
+  await page.keyboard.down("Escape");
+  await expect(modal).toBeHidden();
+  await page.keyboard.down("Escape");
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(drawer).toBeVisible();
+
+  // The last layer's repeats do not reach the app's own Escape shortcut, but
+  // the next press does.
+  await page.evaluate(() => {
+    document.body.dataset["escapes"] = "0";
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      document.body.dataset["escapes"] = String(Number(document.body.dataset["escapes"]) + 1);
+    });
+  });
+  await page.keyboard.down("Escape");
+  await expect(drawer).toBeHidden();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-escapes", "0");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).toHaveAttribute("data-escapes", "1");
+});
+
 test("a modal rendered inside a drawer closes on its own", async ({ page }) => {
   const drawer = await openDrawer(page);
   await page.getByRole("button", { name: "Confirm inside drawer" }).click();
@@ -115,3 +147,90 @@ for (const kind of ["composing", "keyCode229"] as const) {
     await expect(drawer).toBeHidden();
   });
 }
+
+test("Escape that clears a SearchInput leaves a native dialog around it open", async ({ page }) => {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: SearchInput }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/SearchInput.svelte"),
+    ]);
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("aria-label", "Native dialog");
+    document.body.append(dialog);
+    mount(SearchInput, { target: dialog, props: { value: "", ariaLabel: "Search repos" } });
+    dialog.showModal();
+  });
+  const dialog = page.getByRole("dialog", { name: "Native dialog" });
+  const field = page.getByRole("searchbox", { name: "Search repos" });
+
+  await field.fill("kit");
+  await page.keyboard.down("Escape");
+  await expect(field).toHaveValue("");
+  await expect(dialog).toBeVisible();
+  // Still held down.
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(dialog).toBeVisible();
+
+  await field.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("holding Escape to close a dialog keeps the text of the search field behind it", async ({
+  page,
+}) => {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/SearchThenDialog.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+  });
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  const dialog = page.getByRole("dialog", { name: "Saved searches" });
+  await field.fill("crash");
+  await field.press("F2");
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.down("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(field).toHaveValue("crash");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveValue("");
+});
+
+test("holding Escape to close a dialog over the command palette keeps its query", async ({
+  page,
+}) => {
+  await gotoPage(page, "command-palette");
+  await page
+    .getByRole("button", { name: /Open palette/ })
+    .first()
+    .click();
+  const field = page.locator(".kit-command-palette input");
+  await field.fill("theme");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/ShortcutDialog.svelte"),
+    ]);
+    mountReactive(Fixture, document.body, {});
+  });
+  await field.press("F2");
+  const dialog = page.getByRole("dialog", { name: "Shortcut dialog" });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.down("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(field).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(field).toHaveValue("theme");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveValue("");
+});

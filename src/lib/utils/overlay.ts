@@ -72,6 +72,19 @@ function releaseTarget(event: PointerEvent): EventTarget | null {
 // wherever it sits in the markup.
 const layers: { onEscape: () => void; element: Element | null }[] = [];
 
+// A held key repeats. Once an Escape press has closed a layer, its repeats are
+// part of that press. They stop here, in the capture phase, before the control
+// that got focus back, a layer below, or an app shortcut can act on them. The
+// next key press ends it.
+function stopRepeats(event: KeyboardEvent): void {
+  if (event.key === "Escape" && event.repeat) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  } else {
+    document.removeEventListener("keydown", stopRepeats, true);
+  }
+}
+
 function handleEscape(event: KeyboardEvent): void {
   // A handler nearer the focus already used the key: a search field
   // clearing itself, a list closing its own menu.
@@ -84,6 +97,9 @@ function handleEscape(event: KeyboardEvent): void {
   if (!top) return;
   // Claimed, so app shortcuts on window leave it alone.
   event.preventDefault();
+  // The press was used by something else, such as a list that closed itself.
+  if (event.repeat) return;
+  document.addEventListener("keydown", stopRepeats, true);
   top.onEscape();
 }
 
