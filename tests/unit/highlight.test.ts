@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { highlightSegments } from "../../src/lib/utils/highlight.js";
+import { findMatches, highlightSegments } from "../../src/lib/utils/highlight.js";
 
 test("highlights literal substrings ignoring case", () => {
   expect(highlightSegments("[preview] a.b", "[PREVIEW]")).toEqual([
@@ -29,4 +29,46 @@ test("highlights whole graphemes in the original spelling", () => {
     { text: "한".normalize("NFD"), match: false },
     { text: "하".normalize("NFD"), match: true },
   ]);
+});
+
+test("finds every match as ranges in the original text", () => {
+  expect([...findMatches("Ab ab AB", "ab")]).toEqual([
+    [0, 2],
+    [3, 5],
+    [6, 8],
+  ]);
+  expect([...findMatches("aaaaa", "aa")]).toEqual([
+    [0, 2],
+    [2, 4],
+  ]);
+  expect([...findMatches("Maß, MASS, Mu\u0308ll", "mass")]).toEqual([
+    [0, 3],
+    [5, 9],
+  ]);
+  expect([...findMatches("Mu\u0308ll mull", "mu")]).toEqual([
+    [0, 3],
+    [6, 8],
+  ]);
+  expect([...findMatches("Theme", "")]).toEqual([]);
+  expect([...findMatches("Thème", "missing")]).toEqual([]);
+});
+
+test("never overlaps matches inside an expanded letter", () => {
+  expect([...findMatches("ßß", "s")]).toEqual([
+    [0, 1],
+    [1, 2],
+  ]);
+  expect([...findMatches("sßs", "ss")]).toEqual([[0, 2]]);
+  // The match starting inside the first ß is skipped, not the one after it.
+  expect([...findMatches("sxßxsxs", "sxs")]).toEqual([
+    [0, 3],
+    [4, 7],
+  ]);
+});
+
+test("keeps one search's ranges while another text is searched", () => {
+  const first = findMatches("é é", "e");
+  expect(first.next().value).toEqual([0, 1]);
+  expect([...findMatches("xé", "e")]).toEqual([[1, 2]]);
+  expect([...first]).toEqual([[2, 3]]);
 });
