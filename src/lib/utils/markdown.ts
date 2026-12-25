@@ -383,7 +383,7 @@ export function markdownCheckboxHtml(checked: boolean, taskIndex?: number): stri
   const readOnly = taskIndex === undefined;
   return (
     `<label class="kit-checkbox kit-checkbox--task${readOnly ? " kit-checkbox--disabled" : ""}">` +
-    `<input class="kit-checkbox__input" type="checkbox"${checked ? " checked" : ""}` +
+    `<input class="kit-checkbox__input" type="checkbox" aria-label="Task"${checked ? " checked" : ""}` +
     `${readOnly ? " disabled" : ` ${markdownTaskIndexAttribute(taskIndex)}`}>` +
     `<span class="kit-checkbox__box" aria-hidden="true">` +
     `<svg class="kit-checkbox__glyph kit-checkbox__glyph--check" viewBox="0 0 16 16" fill="none">` +

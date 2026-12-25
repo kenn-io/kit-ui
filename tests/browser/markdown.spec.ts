@@ -647,6 +647,20 @@ test.describe("app hooks", () => {
     });
   });
 
+  test("task boxes are named for screen readers", async ({ page }) => {
+    await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const root = document.createElement("div");
+      root.id = "named";
+      root.innerHTML =
+        (await mod.renderMarkdown("- [x] read-only")) + mod.markdownCheckboxHtml(false, 0);
+      document.body.append(root);
+    });
+    const boxes = page.locator("#named").getByRole("checkbox");
+    await expect(boxes).toHaveCount(2);
+    for (const box of await boxes.all()) await expect(box).toHaveAccessibleName("Task");
+  });
+
   test("source HTML cannot fake a task number", async ({ page }) => {
     const boxes = await page.evaluate(async () => {
       const mod = await import("/src/lib/utils/markdown.ts");
