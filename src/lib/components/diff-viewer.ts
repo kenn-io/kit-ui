@@ -1,3 +1,4 @@
+import { foldText } from "../utils/text-match.js";
 import type { ChipTone } from "./chip.js";
 import {
   effectiveDiffHunks,
@@ -130,7 +131,7 @@ export function groupDiffFiles<T extends DiffViewerFile>(
 ): GroupedDiffFiles<T> {
   let changed = 0;
   let deleted = 0;
-  const query = (options.query ?? "").trim().toLowerCase();
+  const query = foldText((options.query ?? "").trim());
   const filter = options.filter ?? "all";
   const threshold =
     options.autoCollapseDeletedThreshold === false
@@ -150,8 +151,8 @@ export function groupDiffFiles<T extends DiffViewerFile>(
       (filter === "changed" && status === "deleted") ||
       (filter === "deleted" && status !== "deleted") ||
       (query &&
-        !file.path.toLowerCase().includes(query) &&
-        !file.old_path?.toLowerCase().includes(query))
+        !foldText(file.path).includes(query) &&
+        (!file.old_path || !foldText(file.old_path).includes(query)))
     ) {
       continue;
     }

@@ -1,3 +1,4 @@
+import { foldText } from "../utils/text-match.js";
 import { glyphNames } from "./kbd-badge.js";
 
 const shortNames: Record<string, string> = {
@@ -26,12 +27,12 @@ export interface ShortcutGroup {
   items: ShortcutItem[];
 }
 
-/** The groups whose items' action or keys contain the query, ignoring case.
+/** The groups whose items' action or keys contain the query, ignoring case and accents.
  * Keys match by glyph and by name ("⇧" also answers to "shift", "⌘" to "cmd"),
  * and in keys "ctrl+k" reads as "ctrl k". A group with no matching item drops
  * out; an empty query keeps everything. */
 export function filterShortcutGroups(groups: ShortcutGroup[], query: string): ShortcutGroup[] {
-  const needle = query.trim().toLowerCase();
+  const needle = foldText(query.trim());
   if (!needle) return groups;
   const keyNeedle = needle.replace(/(?<=\S)\s*\+\s*(?=\S|$)/g, " ").trimEnd();
   // Every way to type these keys: each as shown, by name, or by short name.
@@ -46,9 +47,9 @@ export function filterShortcutGroups(groups: ShortcutGroup[], query: string): Sh
       [""],
     );
   const matches = (item: ShortcutItem) =>
-    item.label.toLowerCase().includes(needle) ||
+    foldText(item.label).includes(needle) ||
     [...keyTexts(item.keys), ...keyTexts(item.alternate ?? [])].some((text) =>
-      text.toLowerCase().includes(keyNeedle),
+      foldText(text).includes(keyNeedle),
     );
   return groups
     .map((group) => ({ ...group, items: group.items.filter(matches) }))

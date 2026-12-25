@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { foldText } from "../utils/text-match.js";
   import ArrowUpDownIcon from "@lucide/svelte/icons/arrow-up-down";
   import CheckIcon from "@lucide/svelte/icons/check";
   import XIcon from "@lucide/svelte/icons/x";
@@ -94,11 +95,11 @@
 
   const visibleSections = $derived.by(() => {
     if (!search) return sections;
-    const q = search.toLowerCase();
+    const q = foldText(search);
     return sections
       .map((section) => ({
         ...section,
-        items: section.items.filter((item) => item.label.toLowerCase().includes(q)),
+        items: section.items.filter((item) => foldText(item.label).includes(q)),
       }))
       .filter((section) => section.items.length > 0);
   });

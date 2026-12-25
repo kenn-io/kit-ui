@@ -260,3 +260,8 @@ describe("no match", () => {
     expect(parse(padded)).toEqual(none);
   });
 });
+
+test("Russian month names distinguish й from и", () => {
+  expect(parse("10 май", { locale: "ru-RU" })).toEqual(date("2026-05-10"));
+  expect(parse("10 маи", { locale: "ru-RU" })).toEqual(none);
+});
