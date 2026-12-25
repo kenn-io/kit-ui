@@ -665,7 +665,7 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   --kit-markdown-alert-accent: var(--accent-red);
 }
 
-.kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
+.kit-markdown-alert.kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
@@ -688,11 +688,11 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 
 /* An app's `p` rules must not push the text away from its title, whether the
  * margin sits on the first block or on a first element nested inside it. */
-.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + *,
+.kit-markdown-alert.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + *,
 .kit-markdown-alert.kit-markdown-alert
   > .kit-markdown-alert__title
   + *
-  :first-child:not(.kit-markdown-alert__title + * :not(:first-child) *) {
+  :is(p, li, blockquote > *):first-child:not(.kit-markdown-alert__title + * :not(:first-child) *) {
   margin-top: 0;
 }
 

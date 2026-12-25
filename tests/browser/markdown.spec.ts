@@ -602,6 +602,75 @@ test("a note's text stays under its title among an app's paragraph styles", asyn
   expect(result.laterMargin).not.toBe("0px");
 });
 
+test("a block after a list item's text keeps the app's space above it", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({
+    content: "[data-app] .kit-markdown :is(p, pre, ul, li, blockquote) { margin: 2em 0; }",
+  });
+  const margins = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const renderer = createMarkdownRenderer();
+    const cases = [
+      ["code block", "> - First line\n>   ```\n>   code\n>   ```", "pre"],
+      ["nested list", "> - First line\n>   - nested", "ul"],
+      ["nested quote", "> - First line\n>   > quoted", "blockquote"],
+    ] as const;
+    const app = document.createElement("div");
+    app.dataset["app"] = "";
+    document.body.append(app);
+    const found: Record<string, string> = {};
+    for (const [name, block, selector] of cases) {
+      app.innerHTML = `<div class="kit-markdown">${await renderer.render(`> [!NOTE]\n${block}`)}</div>`;
+      found[name] = getComputedStyle(app.querySelector(`li > ${selector}`)!).marginTop;
+    }
+    app.remove();
+    return found;
+  });
+  for (const [name, margin] of Object.entries(margins)) {
+    expect(margin, name).not.toBe("0px");
+  }
+});
+
+test("a note's title reset holds against an app's deeper paragraph rule", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({ content: ".app .kit-markdown .prose p { margin: 1.5em 0; }" });
+  const gap = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const html = await createMarkdownRenderer().render("> [!NOTE]\n> a");
+    const app = document.createElement("div");
+    app.className = "app";
+    app.innerHTML = `<div class="kit-markdown"><div class="prose">${html}</div></div>`;
+    document.body.append(app);
+    const title = app.querySelector(".kit-markdown-alert__title")!;
+    const top = title.nextElementSibling!.getBoundingClientRect().top;
+    const found = top - title.getBoundingClientRect().bottom;
+    app.remove();
+    return found;
+  });
+  expect(gap).toBeLessThanOrEqual(8);
+});
+
+test("high contrast without a named theme overrides an app's note color", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({
+    content: ":root, :root.dark { --accent-blue: #7a3cc8; --accent-note: #c2185b; }",
+  });
+  const alerts = page.getByTestId("markdown-alerts");
+  for (const dark of [false, true]) {
+    await setTheme(page, { dark, highContrast: true });
+    const colors = await alerts.evaluate((root) => {
+      delete document.documentElement.dataset["kitTheme"];
+      const probe = document.createElement("span");
+      probe.style.color = "var(--accent-blue)";
+      root.append(probe);
+      const blue = getComputedStyle(probe).color;
+      probe.remove();
+      return { blue, note: getComputedStyle(root.querySelector("svg")!).color };
+    });
+    expect(colors.note, dark ? "dark" : "light").toBe(colors.blue);
+  }
+});
+
 test("gallery alerts keep readable text in both themes", async ({ page }) => {
   await gotoPage(page, "markdown");
   const alerts = page.getByTestId("markdown-alerts").locator(".kit-markdown-alert");

@@ -130,6 +130,7 @@
   --text-secondary: var(--kit-brand-hc-light-text-secondary);
   --text-muted: var(--kit-brand-hc-light-text-muted);
   --accent-blue: var(--kit-brand-hc-light-accent-blue);
+  --accent-note: var(--accent-blue);
 }
 
 :root.dark.high-contrast {
@@ -139,4 +140,5 @@
   --text-secondary: var(--kit-brand-hc-dark-text-secondary);
   --text-muted: var(--kit-brand-hc-dark-text-muted);
   --accent-blue: var(--kit-brand-hc-dark-accent-blue);
+  --accent-note: var(--accent-blue);
 }
