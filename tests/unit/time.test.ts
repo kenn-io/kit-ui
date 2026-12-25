@@ -1,12 +1,8 @@
 import { expect, test } from "bun:test";
 import { truncate } from "../../src/lib/utils/time.js";
 
-test("drops an emoji that straddles the cut", () => {
-  expect(truncate("ab📄report", 4)).toBe("ab…");
-});
-
-test("drops a whole grapheme made of several code points", () => {
-  for (const grapheme of ["👨‍👩‍👧", "🇫🇷", "e\u0301"]) {
+test("drops a whole grapheme that straddles the cut", () => {
+  for (const grapheme of ["📄", "👨‍👩‍👧", "🇫🇷", "e\u0301"]) {
     expect(truncate(`ab${grapheme}report`, 4 + grapheme.length - 2)).toBe("ab…");
   }
 });
