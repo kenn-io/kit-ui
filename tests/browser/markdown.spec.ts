@@ -521,13 +521,6 @@ test("gallery alerts keep readable text in both themes", async ({ page }) => {
   }
 });
 
-test("gallery tasks report their source line", async ({ page }) => {
-  await gotoPage(page, "markdown");
-  const tasks = page.getByTestId("markdown-tasks");
-  await tasks.getByRole("checkbox").nth(1).check();
-  await expect(tasks.locator("code")).toHaveText("- [ ] tag the release");
-});
-
 test("gallery markdown switches code colors with the theme", async ({ page }) => {
   await gotoPage(page, "markdown");
   const span = page.locator(".kit-markdown pre.shiki span[style]").first();

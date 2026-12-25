@@ -8,10 +8,8 @@
     createMarkdownRenderer,
     escapeHtml,
     keepLiteralTags,
-    lexMarkdown,
     Markdown,
     markdownAlertRenderer,
-    markdownCheckboxHtml,
   } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
@@ -76,32 +74,6 @@ Deploys freeze Friday 5pm — see the runbook.
 \`\`\`
 `;
 
-  // perRender numbers each document's tasks from zero. Passing the number to
-  // markdownCheckboxHtml makes the box clickable.
-  const taskRenderer = createMarkdownRenderer({
-    perRender: () => {
-      let tasks = 0;
-      return {
-        renderer: { checkbox: ({ checked }) => markdownCheckboxHtml(checked, tasks++) },
-      };
-    },
-  });
-
-  const taskSample = `- [x] write the release notes
-- [ ] tag the release
-`;
-
-  const taskLines = lexMarkdown(taskSample)
-    .filter((token) => token.type === "list_item" && token["task"])
-    .map((token) => token.raw.trim());
-
-  let clickedTask = $state("");
-
-  function reportTask(event: Event): void {
-    const index = (event.target as HTMLInputElement).dataset["taskIndex"];
-    if (index !== undefined) clickedTask = taskLines[Number(index)] ?? "";
-  }
-
   // For an app that runs marked itself.
   const ownMarked = new Marked({ renderer: markdownAlertRenderer() });
   const ownTokens = ownMarked.lexer(`> [!NOTE]
@@ -151,24 +123,6 @@ Deploys freeze Friday 5pm — see the runbook.
 </DemoSection>
 
 <DemoSection
-  title="Clickable tasks"
-  description="perRender starts a new task count for each document. Passing an index to markdownCheckboxHtml enables the box, and lexMarkdown gives the source text shown when you click one."
-  code={`const renderer = createMarkdownRenderer({
-  perRender: () => {
-    let tasks = 0;
-    return {
-      renderer: { checkbox: ({ checked }) => markdownCheckboxHtml(checked, tasks++) },
-    };
-  },
-});`}
->
-  <div data-testid="markdown-tasks" onchange={reportTask}>
-    <Markdown source={taskSample} renderer={taskRenderer} />
-    <p class="demo-clicked">Clicked: <code>{clickedTask}</code></p>
-  </div>
-</DemoSection>
-
-<DemoSection
   title="Your own marked"
   description="An app that runs marked itself can still draw alerts and show tags such as <ref> as typed."
   code={`const marked = new Marked({ renderer: markdownAlertRenderer() });
@@ -184,10 +138,6 @@ const html = DOMPurify.sanitize(marked.parser(tokens), {
 </DemoSection>
 
 <style>
-  .demo-clicked {
-    margin-top: var(--space-4);
-  }
-
   :global(.demo-callout) {
     padding: var(--space-4) var(--space-5) !important;
     border-left-color: var(--accent-amber) !important;
