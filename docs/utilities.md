@@ -156,6 +156,8 @@ truncate("long string", 8); // "long st…"
 
 Both formatters accept `null`/`undefined` and return `"—"`.
 
+`truncate` ends on a whole letter or emoji; its limit counts UTF-16 units, `…` included.
+
 ## Refresh scheduling
 
 ```ts
