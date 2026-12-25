@@ -58,6 +58,8 @@ type ChangedNodeRunItem = { node: Node };
 type TextOp = { kind: "equal"; text: string } | { kind: "del" | "ins"; tokens: string[] };
 
 const MAX_SEQUENCE_CELLS = 20_000;
+/** Tells the diff's own `<del>` / `<ins>` from the author's. */
+const MARK_CLASS = "kit-markdown-diff__mark";
 
 function assertBrowserDOM(): void {
   if (typeof document === "undefined") {
@@ -306,6 +308,17 @@ function markChangedContainer(element: Element): void {
   if (element.matches("li,tr")) element.classList.add("kit-markdown-diff__changed");
 }
 
+function createMark(
+  doc: Document,
+  tagName: "del" | "ins",
+  generatedChanges: WeakSet<Element>,
+): HTMLElement {
+  const mark = doc.createElement(tagName);
+  mark.classList.add(MARK_CLASS);
+  generatedChanges.add(mark);
+  return mark;
+}
+
 function wrapChangedNode(
   doc: Document,
   tagName: "del" | "ins",
@@ -316,11 +329,10 @@ function wrapChangedNode(
     return wrapChangedStructuralElement(doc, tagName, node, generatedChanges);
   }
 
-  const wrapper = doc.createElement(tagName);
+  const wrapper = createMark(doc, tagName, generatedChanges);
   if (isElement(node) && isBlockElement(node)) {
     wrapper.classList.add("kit-markdown-diff__block");
   }
-  generatedChanges.add(wrapper);
   wrapper.append(node.cloneNode(true));
   return wrapper;
 }
@@ -386,8 +398,7 @@ function wrapChangedChildren(
   source: ParentNode,
   generatedChanges: WeakSet<Element>,
 ): HTMLElement {
-  const wrapper = doc.createElement(tagName);
-  generatedChanges.add(wrapper);
+  const wrapper = createMark(doc, tagName, generatedChanges);
   wrapper.append(...Array.from(source.childNodes).map((child) => child.cloneNode(true)));
   return wrapper;
 }
@@ -421,9 +432,8 @@ function diffText(
       output.push(doc.createTextNode(op.text));
     } else {
       const text = op.tokens.join("");
-      const wrapper = doc.createElement(op.kind);
+      const wrapper = createMark(doc, op.kind, generatedChanges);
       wrapper.textContent = text;
-      generatedChanges.add(wrapper);
       output.push(wrapper);
     }
   }

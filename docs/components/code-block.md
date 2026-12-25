@@ -80,6 +80,18 @@ when closed, so an unclosed `<div>` shows as typed even with attributes.
 Both tags must use the same capitalization, so `<Div>` with `</div>`
 shows as typed; `<title>` and the removed blocks pair in any case.
 
+## Section links
+
+A `#` link to a heading, such as `[Setup](#setup)`, scrolls to it within its
+own document and leaves the page address alone, so a table of contents works
+in an app that routes on the hash. Headings match by the anchor GitHub would
+give them, in any language, with `-1`, `-2` for repeats. An `id` or
+`<a name>` written in the source matches first. No IDs are added, so several
+documents on one page don't collide. A link with no match in its document
+behaves as usual. `MarkdownDiff` does the same within the unified view, or
+within one side of the split view. A `MarkdownDiff` built from a patch or
+hunks numbers repeated headings only among those it shows.
+
 ## Alerts
 
 GitHub alert blockquotes render as toned callouts that match

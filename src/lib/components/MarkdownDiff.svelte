@@ -11,6 +11,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { applyShikiStyles } from "../utils/markdown.js";
+  import { sectionLinks, type SectionDocument } from "../utils/markdown-section-links.js";
   import {
     buildMarkdownRichPreview,
     type MarkdownRichPreview,
@@ -118,6 +119,24 @@
     return true;
   }
 
+  // Each split side is one document, and so is the unified view.
+  function documentOf(link: Element, diff: HTMLElement): SectionDocument | null {
+    // Snippet content, such as a review thread, is outside the blocks.
+    if (!link.closest(".kit-markdown-diff__anchored-block")) return null;
+    const surface = ":scope > .kit-markdown-diff__surface";
+    // Found from the diff down, so a side the document writes doesn't count.
+    for (const side of ["before", "after"]) {
+      const parts = diff.querySelectorAll(
+        `${surface} > .kit-markdown-diff__split-rows > * > [data-markdown-rich-side="${side}"] > .kit-markdown-diff__anchored-block`,
+      );
+      if (Array.from(parts).some((part) => part.contains(link))) return { parts };
+    }
+    return {
+      parts: diff.querySelectorAll(`${surface} > .kit-markdown-diff__anchored-block`),
+      omit: link.closest("del.kit-markdown-diff__mark") ? "ins" : "del",
+    };
+  }
+
   function handleBlockClick(entry: MarkdownDiffBlockContext, event: MouseEvent): void {
     if (entry.changeIndex < 0 || !onChangeClick) return;
     onChangeClick(entry, event);
@@ -133,6 +152,7 @@
       : "kit-markdown-diff--stack-medium",
     className,
   ]}
+  {@attach sectionLinks(documentOf)}
 >
   {#if header}
     <div class="kit-markdown-diff__header">

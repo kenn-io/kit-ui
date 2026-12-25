@@ -86,10 +86,10 @@ test.describe("markdown-diff utilities", () => {
           'tbody > tr[data-diff-kind="insert"] > td > ins',
         )?.textContent,
         splitBeforeHasPlaceholder: splitBlock.beforeHtml.includes(
-          'class="kit-markdown-diff__block kit-markdown-diff__placeholder" aria-hidden="true"',
+          'class="kit-markdown-diff__mark kit-markdown-diff__block kit-markdown-diff__placeholder" aria-hidden="true"',
         ),
         splitAfterHasBlock: splitBlock.afterHtml.includes(
-          '<ins class="kit-markdown-diff__block"><p>Added note</p></ins>',
+          '<ins class="kit-markdown-diff__mark kit-markdown-diff__block"><p>Added note</p></ins>',
         ),
         splitListPlaceholderText: splitListBefore.querySelector(
           'ul > li.kit-markdown-diff__placeholder[data-diff-kind="insert"] > ins',
@@ -97,13 +97,23 @@ test.describe("markdown-diff utilities", () => {
       };
     });
 
-    expect(result.prose).toContain("<del>old</del>");
-    expect(result.prose).toContain("<ins>new</ins>");
-    expect(result.block).toContain('<ins class="kit-markdown-diff__block"><p>Added note</p></ins>');
-    expect(result.link).toContain('<del><a href="/old">docs</a></del>');
-    expect(result.link).toContain('<ins><a href="/new">docs</a></ins>');
-    expect(result.paired).toContain("<strong><del>beta</del><ins>two</ins></strong>");
-    expect(result.paired).toContain("<code><del>gamma</del><ins>three</ins></code>");
+    expect(result.prose).toContain('<del class="kit-markdown-diff__mark">old</del>');
+    expect(result.prose).toContain('<ins class="kit-markdown-diff__mark">new</ins>');
+    expect(result.block).toContain(
+      '<ins class="kit-markdown-diff__mark kit-markdown-diff__block"><p>Added note</p></ins>',
+    );
+    expect(result.link).toContain(
+      '<del class="kit-markdown-diff__mark"><a href="/old">docs</a></del>',
+    );
+    expect(result.link).toContain(
+      '<ins class="kit-markdown-diff__mark"><a href="/new">docs</a></ins>',
+    );
+    expect(result.paired).toContain(
+      '<strong><del class="kit-markdown-diff__mark">beta</del><ins class="kit-markdown-diff__mark">two</ins></strong>',
+    );
+    expect(result.paired).toContain(
+      '<code><del class="kit-markdown-diff__mark">gamma</del><ins class="kit-markdown-diff__mark">three</ins></code>',
+    );
     expect(result.listHasDirectDel).toBe(false);
     expect(result.listDeletedText).toBe("Removed");
     expect(result.listInsertedText).toBe("Added");
@@ -434,9 +444,9 @@ test.describe("markdown-diff utilities", () => {
 
     expect(result.slivers).toEqual([]);
     expect(result.listHasDirectDelOrIns).toBe(false);
-    expect(result.nbspDeleted).toContain("<del>&nbsp;</del>");
+    expect(result.nbspDeleted).toContain('<del class="kit-markdown-diff__mark">&nbsp;</del>');
     expect(result.nbspAddedBefore).not.toContain("&nbsp;");
-    expect(result.nbspAddedAfter).toContain("<ins>&nbsp;</ins>");
+    expect(result.nbspAddedAfter).toContain('<ins class="kit-markdown-diff__mark">&nbsp;</ins>');
   });
 
   test("buildMarkdownRichPreview aligns blocks, splits targeted lists, and hides synthetic separators", async ({
@@ -540,8 +550,8 @@ test.describe("markdown-diff utilities", () => {
     expect(result.trailingAfter).toContain('start="3"');
 
     expect(result.patchOnlyHtml).toContain("First hunk");
-    expect(result.patchOnlyHtml).toContain("<del>Old</del>");
-    expect(result.patchOnlyHtml).toContain("<ins>New</ins>");
+    expect(result.patchOnlyHtml).toContain('<del class="kit-markdown-diff__mark">Old</del>');
+    expect(result.patchOnlyHtml).toContain('<ins class="kit-markdown-diff__mark">New</ins>');
     expect(result.patchOnlyHtml).not.toContain("<hr");
     expect(result.patchOnlyChangedFlags).toEqual([false, true]);
     expect(result.pairChangedFlags).toEqual([false, false, true]);
@@ -551,8 +561,8 @@ test.describe("markdown-diff utilities", () => {
 
     expect(result.unnumberedCount).toBe(2);
     expect(result.unnumberedHtml).toContain("Heading");
-    expect(result.unnumberedHtml).toContain("<del>Old</del>");
-    expect(result.unnumberedHtml).toContain("<ins>New</ins>");
+    expect(result.unnumberedHtml).toContain('<del class="kit-markdown-diff__mark">Old</del>');
+    expect(result.unnumberedHtml).toContain('<ins class="kit-markdown-diff__mark">New</ins>');
     expect(result.unnumberedOldLines).toEqual([10, 11]);
     expect(result.unnumberedNewLines).toEqual([10, 11]);
   });
@@ -663,5 +673,131 @@ test.describe("MarkdownDiff component", () => {
     // Dark mode toggle keeps the component rendered without errors.
     await setTheme(page, { dark: true });
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
+  });
+});
+
+test.describe("markdown-diff section links", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown-diff"));
+
+  test("go to the heading in the link's own version", async ({ page }) => {
+    const targets = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const filler = "Text.\n\n".repeat(3);
+      const source = {
+        before: `[Go](#setup-old)\n\n${filler}## Setup old\n`,
+        after: `[Go](#setup-new)\n\n${filler}## Setup new\n`,
+      };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        const side = this.closest("[data-markdown-rich-side]");
+        seen.push(`${side?.getAttribute("data-markdown-rich-side") ?? "unified"}: ${this.tagName}`);
+      };
+      for (const viewMode of ["unified", "split"] as const) {
+        const target = document.body.appendChild(document.createElement("div"));
+        const diff = mount(MarkdownDiff, { target, props: { source, viewMode } });
+        await tick();
+        for (const link of target.querySelectorAll<HTMLAnchorElement>(
+          "a[href]:not(.kit-markdown-diff__placeholder *)",
+        )) {
+          link.click();
+        }
+        await unmount(diff);
+        target.remove();
+      }
+      return { seen, hash: location.hash };
+    });
+    expect(targets).toEqual({
+      seen: ["unified: H2", "unified: H2", "before: H2", "after: H2"],
+      hash: "#markdown-diff",
+    });
+  });
+
+  test("skip a list item or table row only the other version has", async ({ page }) => {
+    const targets = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const list = (items: string[]) => `<ul>\n${items.join("\n")}\n</ul>`;
+      const table = (rows: string[]) => `<table>\n<tbody>\n${rows.join("\n")}\n</tbody>\n</table>`;
+      const item = (text: string) => `<li id="item">${text}</li>`;
+      const row = (text: string) => `<tr id="row"><td>${text}</td></tr>`;
+      const links = "[Item](#item) [Row](#row)";
+      const source = {
+        before: [
+          links,
+          list([item("Old item"), "<li>Kept</li>"]),
+          table([row("Old row"), "<tr><td>Kept</td></tr>"]),
+        ].join("\n\n"),
+        after: [
+          links,
+          list(["<li>Kept</li>", item("New item")]),
+          table(["<tr><td>Kept</td></tr>", row("New row")]),
+        ].join("\n\n"),
+      };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        seen.push(this.textContent!.trim());
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      const diff = mount(MarkdownDiff, { target: host, props: { source } });
+      await tick();
+      for (const link of host.querySelectorAll<HTMLAnchorElement>("a[href]")) link.click();
+      await unmount(diff);
+      host.remove();
+      return seen;
+    });
+    expect(targets).toEqual(["New item", "New row"]);
+  });
+
+  test("treat the author's strikethrough as text, not as a removal", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const link = "~~[Struck](#old-new-guide)~~";
+      const source = {
+        before: `${link}\n\n## ~~Old~~ New\n`,
+        after: `${link}\n\n## ~~Old~~ New guide\n`,
+      };
+      let target = "";
+      Element.prototype.scrollIntoView = function (this: Element) {
+        target = this.tagName;
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      const diff = mount(MarkdownDiff, { target: host, props: { source } });
+      await tick();
+      host.querySelector<HTMLAnchorElement>('a[href="#old-new-guide"]')!.click();
+      await unmount(diff);
+      host.remove();
+      return target;
+    });
+    expect(followed).toBe("H2");
+  });
+
+  test("ignore a split side the document writes itself", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const written = ["other", "before", "&quot;"]
+        .map((side) => `<div data-markdown-rich-side="${side}"><a href="#setup">Go</a></div>`)
+        .join("\n\n");
+      const source = { before: `${written}\n\n## Setup\n`, after: `${written}\n\n## Setup\n` };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        seen.push(this.tagName);
+      };
+      for (const viewMode of ["unified", "split"] as const) {
+        const target = document.body.appendChild(document.createElement("div"));
+        const diff = mount(MarkdownDiff, { target, props: { source, viewMode } });
+        await tick();
+        for (const link of target.querySelectorAll<HTMLAnchorElement>('a[href="#setup"]')) {
+          link.click();
+        }
+        await unmount(diff);
+        target.remove();
+      }
+      return seen;
+    });
+    // Three links in the unified view, then three on each split side.
+    expect(followed).toEqual(Array(9).fill("H2"));
   });
 });

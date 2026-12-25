@@ -21,6 +21,9 @@ consuming apps.
 />
 ```
 
+A `#section` link scrolls within the unified view, or within its own side of
+the split view; see [section links](code-block.md#section-links).
+
 ## Props
 
 | Prop                | Type                                                             | Default                             | Notes                                                                 |

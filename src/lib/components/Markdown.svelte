@@ -1,5 +1,6 @@
 <script lang="ts">
   import { beginCapturePending } from "../utils/capture.js";
+  import { sectionLinks } from "../utils/markdown-section-links.js";
   import { applyShikiStyles, renderMarkdown, type MarkdownRenderer } from "../utils/markdown.js";
 
   interface Props {
@@ -49,7 +50,11 @@
   });
 </script>
 
-<div bind:this={root} class={["kit-markdown", className]}>
+<div
+  bind:this={root}
+  class={["kit-markdown", className]}
+  {@attach sectionLinks((_link, root) => ({ parts: [root] }))}
+>
   {@html html}
 </div>
 

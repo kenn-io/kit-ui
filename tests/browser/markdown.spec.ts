@@ -873,3 +873,135 @@ test.describe("app hooks", () => {
     );
   });
 });
+
+test.describe("section links", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("scroll their own document and keep the page address", async ({ page }) => {
+    const design = page.getByRole("region", { name: "Design handbook" });
+    const support = page.getByRole("region", { name: "Support handbook" });
+    const address = page.url();
+
+    await support.getByRole("link", { name: "Résumé des règles" }).press("Enter");
+    const rules = support.getByRole("heading", { name: "Résumé des règles" });
+    await expect(rules).toBeInViewport();
+    await expect(rules).toBeFocused();
+    expect(await support.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await design.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await design.getByRole("link", { name: "Questions, again" }).click();
+    await expect(rules).not.toHaveAttribute("tabindex");
+    await expect(design.getByRole("heading", { name: "Questions" }).last()).toBeInViewport();
+    await expect(design.getByRole("heading", { name: "Questions" }).first()).not.toBeInViewport();
+    expect(page.url()).toBe(address);
+  });
+
+  test("find written anchors and closed details, and leave other links alone", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { sectionLinks } = await import("/src/lib/utils/markdown-section-links.ts");
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.body.appendChild(document.createElement("div"));
+      root.innerHTML = await renderMarkdown(
+        [
+          "[a](#by-name) [b](#%E6%97%A5%E6%9C%AC-%E8%AA%9E) [c](#old-new) [d](#missing) [e](#)",
+          '<a name="by-name"></a>',
+          "<details><summary>More</summary>\n\n## 日本 `語`\n\n</details>",
+          "## ~~Old~~ New",
+        ].join("\n\n"),
+      );
+      sectionLinks((_link, node) => ({ parts: [node] }))(root);
+      const prevented = Array.from(root.querySelectorAll("a[href]"), (link) => {
+        const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+        let handled = false;
+        window.addEventListener(
+          "click",
+          (event) => {
+            handled = event.defaultPrevented;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        link.dispatchEvent(click);
+        return handled;
+      });
+      const open = root.querySelector("details")!.open;
+      // Cancelled by nobody, so the browser's own Alt action stands.
+      const altClick = new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true });
+      let altTaken = false;
+      window.addEventListener(
+        "click",
+        (event) => {
+          altTaken = event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      root.querySelector("a[href]")!.dispatchEvent(altClick);
+      root.remove();
+      return { prevented, open, altTaken };
+    });
+    expect(followed).toEqual({
+      prevented: [true, true, true, false, false],
+      open: true,
+      altTaken: false,
+    });
+  });
+});
+
+test.describe("section links the browser should follow", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("leave a target, a download, and another mouse button to the browser", async ({ page }) => {
+    const prevented = await page.evaluate(async () => {
+      const { sectionLinks } = await import("/src/lib/utils/markdown-section-links.ts");
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.body.appendChild(document.createElement("div"));
+      root.innerHTML = await renderMarkdown(
+        [
+          '<a href="#setup" target="_blank">a</a> <a href="#setup" target="docs">b</a>',
+          '<a href="#setup" download>c</a> [d](#setup)',
+          "## Setup",
+        ].join("\n\n"),
+      );
+      sectionLinks((_link, node) => ({ parts: [node] }))(root);
+      const links = Array.from(root.querySelectorAll("a[href]"));
+      const taken = links.map((link, index) => {
+        let handled = false;
+        window.addEventListener(
+          "click",
+          (event) => {
+            handled = event.defaultPrevented;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        const button = index === links.length - 1 ? 1 : 0;
+        link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button }));
+        return handled;
+      });
+      root.remove();
+      return taken;
+    });
+    expect(prevented).toEqual([false, false, false, false]);
+  });
+
+  test("open a closed section under a details at the top of a shadow root", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { mount, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Markdown } = await import("/src/lib/components/Markdown.svelte");
+      const host = document.body.appendChild(document.createElement("div"));
+      const shadow = host.attachShadow({ mode: "open" });
+      const outer = shadow.appendChild(document.createElement("details"));
+      outer.open = true;
+      const source = "[Go](#setup)\n\n<details><summary>More</summary>\n\n## Setup\n\n</details>";
+      const markdown = mount(Markdown, { target: outer, props: { source } });
+      while (!outer.querySelector("h2")) await new Promise(requestAnimationFrame);
+      outer.querySelector("a")!.click();
+      const focused = shadow.activeElement?.tagName;
+      await unmount(markdown);
+      host.remove();
+      return focused;
+    });
+    expect(followed).toBe("H2");
+  });
+});
