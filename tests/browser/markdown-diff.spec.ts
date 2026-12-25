@@ -736,4 +736,32 @@ test.describe("markdown-diff section links", () => {
     });
     expect(followed).toBe("H2");
   });
+
+  test("ignore a split side the document writes itself", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const written = ["other", "before", "&quot;"]
+        .map((side) => `<div data-markdown-rich-side="${side}"><a href="#setup">Go</a></div>`)
+        .join("\n\n");
+      const source = { before: `${written}\n\n## Setup\n`, after: `${written}\n\n## Setup\n` };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        seen.push(this.tagName);
+      };
+      for (const viewMode of ["unified", "split"] as const) {
+        const target = document.body.appendChild(document.createElement("div"));
+        const diff = mount(MarkdownDiff, { target, props: { source, viewMode } });
+        await tick();
+        for (const link of target.querySelectorAll<HTMLAnchorElement>('a[href="#setup"]')) {
+          link.click();
+        }
+        await unmount(diff);
+        target.remove();
+      }
+      return seen;
+    });
+    // Three links in the unified view, then three on each split side.
+    expect(followed).toEqual(Array(9).fill("H2"));
+  });
 });

@@ -124,13 +124,12 @@
     // Snippet content, such as a review thread, is outside the blocks.
     if (!link.closest(".kit-markdown-diff__anchored-block")) return null;
     const surface = ":scope > .kit-markdown-diff__surface";
-    const side = link.closest("[data-markdown-rich-side]")?.getAttribute("data-markdown-rich-side");
-    if (side) {
-      return {
-        parts: diff.querySelectorAll(
-          `${surface} > .kit-markdown-diff__split-rows > * > [data-markdown-rich-side="${side}"] > .kit-markdown-diff__anchored-block`,
-        ),
-      };
+    // Found from the diff down, so a side the document writes doesn't count.
+    for (const side of ["before", "after"]) {
+      const parts = diff.querySelectorAll(
+        `${surface} > .kit-markdown-diff__split-rows > * > [data-markdown-rich-side="${side}"] > .kit-markdown-diff__anchored-block`,
+      );
+      if (Array.from(parts).some((part) => part.contains(link))) return { parts };
     }
     return {
       parts: diff.querySelectorAll(`${surface} > .kit-markdown-diff__anchored-block`),

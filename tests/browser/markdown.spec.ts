@@ -947,3 +947,61 @@ test.describe("section links", () => {
     });
   });
 });
+
+test.describe("section links the browser should follow", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("leave a target, a download, and another mouse button to the browser", async ({ page }) => {
+    const prevented = await page.evaluate(async () => {
+      const { sectionLinks } = await import("/src/lib/utils/markdown-section-links.ts");
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.body.appendChild(document.createElement("div"));
+      root.innerHTML = await renderMarkdown(
+        [
+          '<a href="#setup" target="_blank">a</a> <a href="#setup" target="docs">b</a>',
+          '<a href="#setup" download>c</a> [d](#setup)',
+          "## Setup",
+        ].join("\n\n"),
+      );
+      sectionLinks((_link, node) => ({ parts: [node] }))(root);
+      const links = Array.from(root.querySelectorAll("a[href]"));
+      const taken = links.map((link, index) => {
+        let handled = false;
+        window.addEventListener(
+          "click",
+          (event) => {
+            handled = event.defaultPrevented;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        const button = index === links.length - 1 ? 1 : 0;
+        link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button }));
+        return handled;
+      });
+      root.remove();
+      return taken;
+    });
+    expect(prevented).toEqual([false, false, false, false]);
+  });
+
+  test("open a closed section under a details at the top of a shadow root", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { mount, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Markdown } = await import("/src/lib/components/Markdown.svelte");
+      const host = document.body.appendChild(document.createElement("div"));
+      const shadow = host.attachShadow({ mode: "open" });
+      const outer = shadow.appendChild(document.createElement("details"));
+      outer.open = true;
+      const source = "[Go](#setup)\n\n<details><summary>More</summary>\n\n## Setup\n\n</details>";
+      const markdown = mount(Markdown, { target: outer, props: { source } });
+      while (!outer.querySelector("h2")) await new Promise(requestAnimationFrame);
+      outer.querySelector("a")!.click();
+      const focused = shadow.activeElement?.tagName;
+      await unmount(markdown);
+      host.remove();
+      return focused;
+    });
+    expect(followed).toBe("H2");
+  });
+});

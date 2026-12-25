@@ -9,6 +9,9 @@ export interface SectionDocument {
   omit?: "del" | "ins";
 }
 
+// A link with a target or a download is the browser's to follow.
+const SECTION_LINK = 'a[href^="#"]:not([target], [download])';
+
 /** The `id` or `name` written in the document, else the heading GitHub would
  * give that anchor. Matching at click time adds no IDs to the page, so
  * documents sharing a page can't collide. */
@@ -44,18 +47,18 @@ export function sectionLinks(
 ): Attachment<HTMLElement> {
   return (root) => {
     const follow = (event: MouseEvent) => {
-      // A modified click asks for the browser's own action, such as a new tab.
+      // A modified or non-primary click asks for the browser's own action, such as a new tab.
       const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-      if (event.defaultPrevented || modified) return;
-      const link = event.target instanceof Element && event.target.closest('a[href^="#"]');
+      if (event.defaultPrevented || event.button || modified) return;
+      const link = event.target instanceof Element && event.target.closest(SECTION_LINK);
       if (!link) return;
       const anchor = decodeAnchor(link.getAttribute("href")!.slice(1));
       const scope = anchor && documentOf(link, root);
       const section = scope && findSection(anchor, scope);
       if (!section) return;
       event.preventDefault();
-      for (let el = section.closest("details"); el; el = el.parentElement!.closest("details")) {
-        el.open = true;
+      for (let d = section.closest("details"); d; d = d.parentElement?.closest("details") ?? null) {
+        d.open = true;
       }
       section.scrollIntoView({ block: "start" });
       focusSection(section as HTMLElement);
