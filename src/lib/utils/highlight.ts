@@ -57,7 +57,7 @@ export function* findMatches(text: string, query: string): Generator<[start: num
     const start = starts[at]!;
     // A match never overlaps the one before, even inside one expanded letter.
     if (start < marked) continue;
-    marked = ends[at + needle.length - 1]!;
+    marked = ends[(at += needle.length - 1)]!;
     yield [start, marked];
   }
 }
