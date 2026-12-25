@@ -89,7 +89,8 @@ give them, in any language, with `-1`, `-2` for repeats. An `id` or
 `<a name>` written in the source matches first. No IDs are added, so several
 documents on one page don't collide. A link with no match in its document
 behaves as usual. `MarkdownDiff` does the same within the unified view, or
-within one side of the split view.
+within one side of the split view. A `MarkdownDiff` built from a patch or
+hunks numbers repeated headings only among those it shows.
 
 ## Alerts
 
