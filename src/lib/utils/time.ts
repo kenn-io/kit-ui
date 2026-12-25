@@ -42,8 +42,8 @@ export function formatTimestamp(isoString: string | null | undefined): string {
   return timestampFormat.format(new Date(isoString));
 }
 
-/** Truncates a string with an ellipsis, ending on a whole letter or emoji.
- * `maxLen` counts UTF-16 units, the ellipsis included. */
+/** Shortens a string to at most `maxLen` UTF-16 units, including the added "…".
+ * Never splits a letter or emoji. */
 export function truncate(s: string, maxLen: number): string {
   if (s.length <= maxLen) return s;
   graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
