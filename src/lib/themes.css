@@ -1205,6 +1205,7 @@
   --border-default: var(--kit-brand-hc-light-border-default);
   --border-muted: var(--kit-brand-hc-light-border-muted);
   --accent-blue: var(--kit-brand-hc-light-accent-blue);
+  --accent-note: var(--accent-blue);
   --focus-ring: 2px solid var(--accent-blue);
   /* Graphite's 0.5px hairline is the one identity border that can drop
    * below visibility thresholds; high contrast restores full-width edges
@@ -1223,6 +1224,7 @@
   --border-default: var(--kit-brand-hc-dark-border-default);
   --border-muted: var(--kit-brand-hc-dark-border-muted);
   --accent-blue: var(--kit-brand-hc-dark-accent-blue);
+  --accent-note: var(--accent-blue);
 }
 
 :root.high-contrast[data-kit-theme] body {

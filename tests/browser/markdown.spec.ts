@@ -526,29 +526,78 @@ test("gallery alerts show each kind's icon in its accent", async ({ page }) => {
   }
 });
 
-test("a note is blue in every theme", async ({ page }) => {
+test("every kind keeps GitHub's color in every theme", async ({ page }) => {
   await gotoPage(page, "markdown");
-  const icon = page.getByTestId("markdown-alerts").locator("svg").first();
+  const alerts = page.getByTestId("markdown-alerts");
   const themes = await page.evaluate(async () => {
     const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
     return ["", ...KIT_THEMES.map((theme) => theme.name)];
   });
+  // Blue, green, purple, amber, and red; red wraps past 360 degrees.
+  const ranges = [
+    [190, 235],
+    [80, 175],
+    [240, 315],
+    [20, 60],
+    [340, 375],
+  ] as const;
   for (const theme of themes) {
     for (const dark of [false, true]) {
-      await setTheme(page, { dark });
-      const hue = await icon.evaluate((svg, name) => {
-        if (name) document.documentElement.dataset["kitTheme"] = name;
-        else delete document.documentElement.dataset["kitTheme"];
-        const [r = 0, g = 0, b = 0] = getComputedStyle(svg).color.match(/\d+/g)!.map(Number);
-        const max = Math.max(r, g, b);
-        const span = max - Math.min(r, g, b);
-        // Only a color whose strongest channel is blue gets a hue here.
-        return max === b ? 240 + (60 * (r - g)) / span : 0;
-      }, theme);
-      expect(hue, `${theme || "default"} ${dark ? "dark" : "light"}`).toBeGreaterThan(190);
-      expect(hue, `${theme || "default"} ${dark ? "dark" : "light"}`).toBeLessThan(235);
+      for (const highContrast of [false, true]) {
+        await setTheme(page, { dark, highContrast });
+        const colors = await alerts.evaluate((root, name) => {
+          if (name) document.documentElement.dataset["kitTheme"] = name;
+          else delete document.documentElement.dataset["kitTheme"];
+          const probe = document.createElement("span");
+          probe.style.color = "var(--accent-blue)";
+          root.append(probe);
+          const blue = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            blue,
+            icons: [...root.querySelectorAll("svg")].map((svg) => getComputedStyle(svg).color),
+          };
+        }, theme);
+        const label = `${theme || "default"} ${dark ? "dark" : "light"}${highContrast ? " high contrast" : ""}`;
+        expect(colors.icons).toHaveLength(ranges.length);
+        for (const [index, [from, to]] of ranges.entries()) {
+          const [r = 0, g = 0, b = 0] = colors.icons[index]!.match(/\d+/g)!.map(Number);
+          const max = Math.max(r, g, b);
+          const span = max - Math.min(r, g, b);
+          let hue =
+            max === r
+              ? (60 * (g - b)) / span
+              : max === g
+                ? 120 + (60 * (b - r)) / span
+                : 240 + (60 * (r - g)) / span;
+          // Count from just below the range so that red's hues compare.
+          if (hue < from - 20) hue += 360;
+          expect(hue, `${label} kind ${index}`).toBeGreaterThanOrEqual(from);
+          expect(hue, `${label} kind ${index}`).toBeLessThanOrEqual(to);
+        }
+        // High contrast swaps in its own blue, and Note follows it.
+        if (highContrast) expect(colors.icons[0], label).toBe(colors.blue);
+      }
     }
   }
+});
+
+test("a note's text stays under its title among an app's paragraph styles", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  // An app's scoped paragraph rule, stronger than one class and an element.
+  await page.addStyleTag({
+    content: '[data-testid="markdown-alerts"] .kit-markdown p { margin: 2em 0; }',
+  });
+  const gap = await page
+    .getByTestId("markdown-alerts")
+    .locator(".kit-markdown-alert__title")
+    .first()
+    .evaluate(
+      (title) =>
+        title.nextElementSibling!.getBoundingClientRect().top -
+        title.getBoundingClientRect().bottom,
+    );
+  expect(gap).toBeLessThanOrEqual(4);
 });
 
 test("gallery alerts keep readable text in both themes", async ({ page }) => {
@@ -913,7 +962,7 @@ test.describe("app hooks", () => {
     });
     expect(html.replace(/<svg.*?<\/svg>/, "<svg></svg>")).toBe(
       '<div class="kit-markdown-alert kit-markdown-alert--note" role="note">' +
-        '<p class="kit-markdown-alert__title"><svg></svg>Note</p>' +
+        '<p class="kit-markdown-alert__title"><svg></svg>Note</p>\n' +
         "<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n</div>\n",
     );
   });

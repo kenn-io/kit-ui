@@ -667,7 +667,7 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 
 .kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-3);
   margin: 0 0 var(--space-2);
   color: color-mix(in srgb, var(--kit-markdown-alert-accent) 72%, var(--text-primary));
@@ -675,11 +675,20 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   font-weight: var(--font-weight-semibold, 600);
 }
 
+/* The icon's bottom sits on the title's baseline, then drops until its
+ * middle meets the middle of the capital letters, whatever the font. */
 .kit-markdown-alert__icon {
+  position: relative;
+  top: calc((14px - 1cap) / 2);
   flex: none;
   width: 14px;
   height: 14px;
   color: var(--kit-markdown-alert-accent);
+}
+
+/* An app's `p` rules must not push the text away from its title. */
+.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + * {
+  margin-top: 0;
 }
 
 .kit-markdown-alert.kit-markdown-alert > :last-child {
