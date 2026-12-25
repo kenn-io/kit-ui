@@ -117,7 +117,8 @@ const off = appShortcuts.register("mod+k", openPalette, {
   A 32px footer shows ↑↓ navigate, ↵ run, and esc close.
   Assistive technology ignores the footer. Coarse pointers hide it alongside key badges.
 - Filtering ranks label **prefix** over label **substring** over
-  **keyword** matches. Each section then appears **once**, ordered by its
+  **keyword** matches, ignoring case and accents as
+  [`foldText`](../utilities.md#text-matching) does. Each section then appears **once**, ordered by its
   best-ranked match, with ranking preserved within the section — a
   section never repeats across rank buckets.
 - Running a parent opens its children and keeps the palette open without calling `onrun`.

@@ -398,6 +398,30 @@ open. MentionTextarea, SearchInput, and NumberInput pass composing keys to
 your `onkeydown`, so check it there before acting on Enter, such as to send a
 message.
 
+## Text matching
+
+`foldText(text)` prepares text for a search that ignores case and accents, so
+`muller` finds "Müller". It has no granular subpath. Fold both the query and the
+text it searches:
+
+```ts
+import { foldText } from "@kenn-io/kit-ui";
+
+const q = foldText(query.trim());
+const visible = people.filter((person) => foldText(person.name).includes(q));
+```
+
+- Accents are dropped from Latin and Greek letters, and `ø`, `đ`, and `ł` match
+  `o`, `d`, and `l`. `ß` matches `ss`, and full-width letters and digits match
+  their plain forms.
+- In Cyrillic, `ё` matches `е`, but `й` and `и` stay different. Marks in other
+  scripts also count, so `か` doesn't find "が".
+- Folded text can differ in length from the original, so its match positions
+  don't apply to the original text. Never display or store it.
+
+Typeahead (except with `remote`), FilterDropdown, CommandPalette,
+ShortcutSheet, the diff file filter, and typed dates follow the same rule.
+
 ## Formatters
 
 ```ts
