@@ -5,7 +5,7 @@ Three pieces that compose: a **markdown pipeline**
 component for standalone code, and a **Markdown** component that renders
 a whole document. Consolidated from Forge's
 `frontend/src/lib/api/docs/markdown.ts` and agentsview's renderer; the app-specific parts those carried
-(issue/PR reference linking, bash-wrapper tags, interactive task lists)
+(issue/PR reference linking, bash-wrapper tags, task list actions)
 stay app-side, injected through options.
 
 Peer dependencies: `marked@^18`, `shiki@^4`, `dompurify@^3` (the versions
@@ -106,6 +106,24 @@ createMarkdownRenderer({ alertLabels: { tip: "Astuce", warning: "Attention" } })
 
 A missing, undefined, or blank title falls back to the default.
 
+## Task lists
+
+Task list items show a disabled box that looks like
+[Checkbox](checkbox.md). `theme.css` styles task boxes and alerts, so both
+look the same in any container. Screen readers hear each box as "Task" with
+its state. An app can set its own name on the checkbox, such as the item's
+text or a translation, in `afterSanitize`. To make tasks clickable, override
+`checkbox` to return `markdownCheckboxHtml(checked, index)` (see
+[App hooks](#app-hooks)). Passing an index enables the box and sets its
+`data-task-index`; the app handles its events. Sanitization drops any
+other `data-task-index`, so source HTML can't pose as a task. To put the
+number on your own element, such as a drag handle, write it with
+`markdownTaskIndexAttribute(index)`:
+
+```ts
+`<span ${markdownTaskIndexAttribute(index)} draggable="true">⠿</span>`;
+```
+
 ## Pipeline (`utils/markdown`)
 
 ```ts
@@ -181,6 +199,86 @@ ignored with a `console.warn`, since URL-bearing or style attributes
 would reopen the holes sanitization closes (event handlers are stripped
 by DOMPurify regardless).
 
+### App hooks
+
+`perRender` changes how elements are drawn and what stays in the sanitized
+document. It runs once for each document rendered, so variables inside it start fresh
+each time. `render` doesn't run it again for a cached source.
+
+```ts
+const renderer = createMarkdownRenderer({
+  perRender: () => {
+    let tasks = 0;
+    let quoted = 0;
+    return {
+      renderer: {
+        // Tasks in quotes and alerts stay disabled but still count.
+        checkbox({ checked }) {
+          const index = tasks++;
+          return markdownCheckboxHtml(checked, quoted ? undefined : index);
+        },
+        blockquote(token) {
+          quoted++;
+          try {
+            return (
+              markdownAlertRenderer().blockquote!.call(this, token) ||
+              `<blockquote>${this.parser.parse(token.tokens)}</blockquote>`
+            );
+          } finally {
+            quoted--;
+          }
+        },
+      },
+      afterSanitize(root) {
+        for (const image of root.querySelectorAll("img")) image.loading = "lazy";
+      },
+    };
+  },
+});
+```
+
+- `renderer` overrides Marked's `link`, `image`, `heading`, `code`,
+  `checkbox`, `listitem`, `blockquote`, and the rest. Return `false` to keep
+  kit-ui's drawing. A `blockquote` override that tracks depth must draw the
+  quote or alert itself, as above, because after `false` the contents are
+  drawn once the override has finished. If you localize alert titles, pass
+  the same labels to `markdownAlertRenderer`.
+- `extensions` adds Marked extensions for this document.
+- `afterSanitize(root)` edits the sanitized document in place, to remove
+  elements, change attributes, or wrap an element. It runs once per block in
+  `renderBlocks`. What it writes isn't sanitized again, so the app owns any
+  URL or markup it sets.
+
+`draggable`, `role`, `tabindex`, and `data-*` attributes survive without a
+hook. `lexMarkdown(raw)` returns every token in the document, nested ones
+included, in document order. To find the source text for a task index, keep
+the `list_item` tokens with `task` set and take the one at that position.
+
+Two rules:
+
+- Use one renderer per distinct context (such as one per repository). The
+  cache is keyed by source, so what `perRender` draws must depend only on the
+  source and on what is fixed for that renderer.
+- Claim custom code blocks through `codeFence`, not a `code` override. A
+  claimed fence spends none of the highlighting budget.
+
+### An app's own Marked
+
+An app that runs `marked` itself can show `<ref>` or `Vec<String>` as typed
+and draw alerts, which `theme.css` styles:
+
+```ts
+const marked = new Marked({ renderer: markdownAlertRenderer() });
+const tokens = marked.lexer(source);
+applyMarkdownAlerts(tokens);
+keepLiteralTags(marked, tokens);
+// Without these, a document's styles could restyle or hide the whole app.
+const html = DOMPurify.sanitize(marked.parser(tokens), {
+  FORBID_TAGS: ["style"],
+  FORBID_ATTR: ["style"],
+});
+```
+
 ### Security model
 
 - Output is always DOMPurify-sanitized — script/event-handler/URL attacks
@@ -252,8 +350,8 @@ grammar-fetch protection). Constants are exported
 
 - **Forge** `renderMarkdown(raw, repo, opts)` → a
   `createMarkdownRenderer({ extensions: [providerItemRefExtension(repo)] })`
-  per repo context; interactive task lists (checkbox indexes, drag
-  handles) remain a Forge renderer concern layered on top. The block
+  per repo context; task indexes and drag handles go through `perRender`,
+  and their events stay in Forge. The block
   slicer (`renderMarkdownBlocks`) is Forge-specific and stays there.
 - **agentsview** currently uses its own renderer fork with bash-wrapper
   extensions and built-in paragraph/HTML overrides. A migration would

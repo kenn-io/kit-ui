@@ -4,6 +4,27 @@ import { gotoPage, setTheme } from "./helpers.js";
 test.describe("markdown-diff utilities", () => {
   test.beforeEach(async ({ page }) => gotoPage(page, "markdown-diff"));
 
+  test("a toggled task changes its whole box", async ({ page }) => {
+    const boxes = await page.evaluate(async () => {
+      const { renderMarkdownSync } = await import("/src/lib/utils/markdown.ts");
+      const { renderMarkdownDiff } = await import("/src/lib/utils/markdown-diff.ts");
+      const root = document.createElement("div");
+      root.innerHTML = renderMarkdownDiff(
+        renderMarkdownSync("- [ ] ship it"),
+        renderMarkdownSync("- [x] ship it"),
+      );
+      document.body.append(root);
+      return Array.from(root.querySelectorAll("del, ins"), (change) => [
+        change.tagName,
+        getComputedStyle(change.querySelector(".kit-checkbox__glyph")!).opacity,
+      ]);
+    });
+    expect(boxes).toEqual([
+      ["DEL", "0"],
+      ["INS", "1"],
+    ]);
+  });
+
   test("diffs inline prose, block additions, links, lists, and tables while preserving structure", async ({
     page,
   }) => {

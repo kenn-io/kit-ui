@@ -1,5 +1,16 @@
 <script lang="ts">
-  import { createMarkdownRenderer, escapeHtml, Markdown } from "../../lib/index.js";
+  // kit-ui-check-ignore -- shows the helpers for apps that run marked themselves
+  import DOMPurify from "dompurify";
+  // kit-ui-check-ignore -- as above
+  import { Marked } from "marked";
+  import {
+    applyMarkdownAlerts,
+    createMarkdownRenderer,
+    escapeHtml,
+    keepLiteralTags,
+    Markdown,
+    markdownAlertRenderer,
+  } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const sample = `# Release notes
@@ -62,6 +73,18 @@ export function greet(name: string): string {
 Deploys freeze Friday 5pm — see the runbook.
 \`\`\`
 `;
+
+  // For an app that runs marked itself.
+  const ownMarked = new Marked({ renderer: markdownAlertRenderer() });
+  const ownTokens = ownMarked.lexer(`> [!NOTE]
+> Run kata show <ref> to read an issue.
+`);
+  applyMarkdownAlerts(ownTokens);
+  keepLiteralTags(ownMarked, ownTokens);
+  const ownHtml = DOMPurify.sanitize(ownMarked.parser(ownTokens) as string, {
+    FORBID_TAGS: ["style"],
+    FORBID_ATTR: ["style"],
+  });
 </script>
 
 <DemoSection
@@ -97,6 +120,21 @@ Deploys freeze Friday 5pm — see the runbook.
 <Markdown source={text} {renderer} />`}
 >
   <Markdown source={calloutSample} {renderer} />
+</DemoSection>
+
+<DemoSection
+  title="Your own marked"
+  description="An app that runs marked itself can still draw alerts and show tags such as <ref> as typed."
+  code={`const marked = new Marked({ renderer: markdownAlertRenderer() });
+const tokens = marked.lexer(source);
+applyMarkdownAlerts(tokens);
+keepLiteralTags(marked, tokens);
+const html = DOMPurify.sanitize(marked.parser(tokens), {
+  FORBID_TAGS: ["style"],
+  FORBID_ATTR: ["style"],
+});`}
+>
+  <div data-testid="markdown-own">{@html ownHtml}</div>
 </DemoSection>
 
 <style>

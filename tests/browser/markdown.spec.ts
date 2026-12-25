@@ -561,3 +561,315 @@ test.describe("CodeBlock", () => {
     expect(await readClipboard()).toContain("interface Session");
   });
 });
+
+test.describe("app hooks", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("forms whose inputs shadow element methods still render", async ({ page }) => {
+    const output = await page.evaluate(async () => {
+      const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+      const renderer = createMarkdownRenderer();
+      const source = '<form data-task-index="0"><input name="getAttribute"></form>';
+      return [
+        await renderer.render(source),
+        renderer.renderSync(source),
+        ...renderer.renderBlocks(source).map((block) => block.html),
+      ].join("");
+    });
+    expect(output).toContain("<form>");
+    expect(output).not.toContain("data-task-index");
+  });
+
+  test("task overrides number in document order and leave quoted tasks disabled", async ({
+    page,
+  }) => {
+    const boxes = await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const renderer = mod.createMarkdownRenderer({
+        perRender: () => {
+          let tasks = 0;
+          let depth = 0;
+          return {
+            renderer: {
+              checkbox({ checked }) {
+                const index = tasks++;
+                return mod.markdownCheckboxHtml(checked, depth ? undefined : index);
+              },
+              listitem(item) {
+                return `<li draggable="true">${this.parser.parse(item.tokens)}</li>`;
+              },
+              blockquote(token) {
+                depth++;
+                try {
+                  return (
+                    mod.markdownAlertRenderer().blockquote!.call(this, token) ||
+                    `<blockquote>${this.parser.parse(token.tokens)}</blockquote>`
+                  );
+                } finally {
+                  depth--;
+                }
+              },
+            },
+          };
+        },
+      });
+      const root = document.createElement("div");
+      root.innerHTML = await renderer.render(
+        "- [ ] a\n  - [x] b\n\n> - [ ] quoted\n\n> [!NOTE]\n> - [x] noted\n\n- [ ] c",
+      );
+      return {
+        inputs: Array.from(root.querySelectorAll("input"), (input) => ({
+          index: input.dataset["taskIndex"] ?? null,
+          checked: input.checked,
+          disabled: input.disabled,
+        })),
+        draggable: root.querySelectorAll('li[draggable="true"]').length,
+        notes: root.querySelectorAll(".kit-markdown-alert").length,
+      };
+    });
+    expect(boxes).toEqual({
+      inputs: [
+        { index: "0", checked: false, disabled: false },
+        { index: "1", checked: true, disabled: false },
+        { index: null, checked: false, disabled: true },
+        { index: null, checked: true, disabled: true },
+        { index: "4", checked: false, disabled: false },
+      ],
+      draggable: 5,
+      notes: 1,
+    });
+  });
+
+  test("task boxes are named for screen readers", async ({ page }) => {
+    await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const root = document.createElement("div");
+      root.id = "named";
+      root.innerHTML =
+        (await mod.renderMarkdown("- [x] read-only")) + mod.markdownCheckboxHtml(false, 0);
+      document.body.append(root);
+    });
+    const boxes = page.locator("#named").getByRole("checkbox");
+    await expect(boxes).toHaveCount(2);
+    for (const box of await boxes.all()) await expect(box).toHaveAccessibleName("Task");
+  });
+
+  test("source HTML cannot fake a task number", async ({ page }) => {
+    const boxes = await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const renderer = mod.createMarkdownRenderer({
+        perRender: () => ({
+          renderer: {
+            checkbox: ({ checked }) => mod.markdownCheckboxHtml(checked, 0),
+            heading: () => `<h2 ${mod.markdownTaskIndexAttribute(1)}>drag</h2>`,
+          },
+        }),
+      });
+      const root = document.createElement("div");
+      root.innerHTML = await renderer.render(
+        '# x\n\n- [ ] real\n\n<input type="checkbox" data-task-index="0">\n\n' +
+          '<p data-task-index="forged:0">fake</p>',
+      );
+      return Array.from(root.querySelectorAll("[data-task-index]"), (element) => [
+        element.tagName,
+        element.getAttribute("data-task-index"),
+      ]);
+    });
+    expect(boxes).toEqual([
+      ["H2", "1"],
+      ["INPUT", "0"],
+    ]);
+  });
+
+  test("each render starts its own state", async ({ page }) => {
+    const indexes = await page.evaluate(async () => {
+      const mod = await import("/src/lib/utils/markdown.ts");
+      const renderer = mod.createMarkdownRenderer({
+        perRender: () => {
+          let tasks = 0;
+          return {
+            renderer: {
+              checkbox: ({ checked }) => mod.markdownCheckboxHtml(checked, tasks++),
+            },
+          };
+        },
+      });
+      const read = (html: string) =>
+        Array.from(html.matchAll(/data-task-index="(\d+)"/g), (match) => match[1]);
+      // The fence makes each render wait on a grammar before it draws.
+      const source = (name: string) => `- [ ] ${name}\n\n\`\`\`ts\n1\n\`\`\`\n\n- [ ] two`;
+      const [first, second] = await Promise.all([
+        renderer.render(source("first")),
+        renderer.render(source("second")),
+      ]);
+      const blocks = renderer.renderBlocks("- [ ] a\n\ntext\n\n- [ ] b");
+      return [read(first), read(second), read(blocks.map((block) => block.html).join(""))];
+    });
+    expect(indexes).toEqual([
+      ["0", "1"],
+      ["0", "1"],
+      ["0", "1"],
+    ]);
+  });
+
+  test("apps change the sanitized document", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+      const data = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>";
+      const renderer = createMarkdownRenderer({
+        perRender: () => {
+          const token = crypto.randomUUID();
+          return {
+            renderer: {
+              image: ({ text }) =>
+                text === "made" ? `<img alt="made" data-app="${token}" src="${data}">` : false,
+            },
+            afterSanitize(root) {
+              for (const image of root.querySelectorAll('img[src^="data:"]')) {
+                if (image.getAttribute("data-app") !== token) image.remove();
+              }
+            },
+          };
+        },
+      });
+      const failing = createMarkdownRenderer({
+        perRender: () => ({
+          afterSanitize: () => {
+            throw new Error("hook failed");
+          },
+        }),
+      });
+      const root = document.createElement("div");
+      root.innerHTML = await renderer.render(
+        `![made](x)\n\n<img alt="raw" src="${data.replaceAll("<", "%3C")}">`,
+      );
+      return {
+        images: Array.from(root.querySelectorAll("img"), (image) => image.alt),
+        error: await failing.render("text").catch((error: Error) => error.message),
+      };
+    });
+    expect(result).toEqual({ images: ["made"], error: "hook failed" });
+  });
+
+  test("lexMarkdown lists nested task items in document order", async ({ page }) => {
+    const lines = await page.evaluate(async () => {
+      const { lexMarkdown } = await import("/src/lib/utils/markdown.ts");
+      return lexMarkdown("- [ ] a\n  - [x] b\n\n> - [ ] quoted\n\n- [ ] c")
+        .filter((token) => token.type === "list_item" && token["task"])
+        .map((token) => token.raw.split("\n", 1)[0]);
+    });
+    expect(lines).toEqual(["- [ ] a", "- [x] b", "- [ ] quoted", "- [ ] c"]);
+  });
+
+  test("diagrams, reference extensions, and link overrides work together", async ({ page }) => {
+    const html = await page.evaluate(async () => {
+      const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+      const { mermaidCodeFence } = await import("/src/lib/utils/markdown-mermaid.ts");
+      const renderer = createMarkdownRenderer({
+        codeFence: mermaidCodeFence,
+        perRender: () => ({
+          extensions: [
+            {
+              name: "reference",
+              level: "inline",
+              start: (src) => src.indexOf("#"),
+              tokenizer(src) {
+                const match = /^#(\d+)/.exec(src);
+                return match ? { type: "reference", raw: match[0], id: match[1] } : undefined;
+              },
+              renderer: (token) => `<a data-reference="${token["id"]}">${token.raw}</a>`,
+            },
+          ],
+          renderer: {
+            link({ href, tokens }) {
+              return `<a href="/go?to=${href}">${this.parser.parseInline(tokens)}</a>`;
+            },
+          },
+        }),
+      });
+      return renderer.render("```mermaid\ngraph TD; a-->b\n```\n\nSee #12 and [docs](/docs).");
+    });
+    expect(html).toContain('<pre class="mermaid">');
+    expect(html).toContain('<a data-reference="12">#12</a>');
+    expect(html).toContain('<a href="/go?to=/docs">docs</a>');
+  });
+
+  test("notes and task boxes look the same outside Markdown", async ({ page }) => {
+    await page.evaluate(async () => {
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.createElement("div");
+      root.id = "plain";
+      root.innerHTML = await renderMarkdown(
+        '> [!TIP]\n> body\n\n- [x] done\n\n<input type="checkbox">typed',
+      );
+      document.body.append(root);
+      const inside = document.createElement("div");
+      inside.id = "inside";
+      inside.className = "kit-markdown";
+      // Carry the component's scoping class so its rules apply.
+      inside.classList.add(
+        ...Array.from(document.querySelector(".kit-markdown")!.classList).filter((name) =>
+          name.startsWith("svelte-"),
+        ),
+      );
+      inside.innerHTML = root.innerHTML;
+      document.body.append(inside);
+    });
+    const styles = (id: string) =>
+      page.locator(id).evaluate((root) => {
+        const read = (selector: string, properties: string[]) => {
+          const style = getComputedStyle(root.querySelector(selector)!);
+          return properties.map((property) => style.getPropertyValue(property));
+        };
+        return {
+          note: read(".kit-markdown-alert", [
+            "margin-top",
+            "padding",
+            "background-color",
+            "border-top-color",
+          ]),
+          title: read(".kit-markdown-alert__title", ["display", "margin-bottom", "font-weight"]),
+          last: read(".kit-markdown-alert > :last-child", ["margin-bottom"]),
+          box: read(".kit-checkbox__box", ["width", "height", "background-color"]),
+          task: read(".kit-checkbox", ["margin-right", "opacity"]),
+        };
+      });
+    const inside = await styles("#inside");
+    expect(await styles("#plain")).toEqual(inside);
+    expect(inside.note[0]).not.toBe("0px");
+    expect(inside.last).toEqual(["0px"]);
+    expect(inside.box.slice(0, 2)).toEqual(["16px", "16px"]);
+
+    const margins = await page.locator("#inside").evaluate((root) => {
+      const margin = (selector: string) =>
+        getComputedStyle(root.querySelector(selector)!).marginRight;
+      return {
+        bare: margin("input:not([class])"),
+        task: margin(".kit-checkbox__input"),
+        space: getComputedStyle(root).getPropertyValue("--space-2").trim(),
+      };
+    });
+    expect(margins.bare).toBe(margins.space);
+    // The box kit-ui draws keeps its hidden input flush.
+    expect(margins.task).toBe("0px");
+  });
+
+  test("apps with their own marked keep unsupported tags as written", async ({ page }) => {
+    const html = await page.evaluate(async () => {
+      const { applyMarkdownAlerts, keepLiteralTags, markdownAlertRenderer } =
+        await import("/src/lib/utils/markdown.ts");
+      const url = "/node_modules/marked/lib/marked.esm.js";
+      const { Marked } = (await import(/* @vite-ignore */ url)) as typeof import("marked");
+      const marked = new Marked({ renderer: markdownAlertRenderer() });
+      const tokens = marked.lexer("> [!NOTE]\n> run <ref> with Vec<String> and <b>x</b>");
+      applyMarkdownAlerts(tokens);
+      keepLiteralTags(marked, tokens);
+      return marked.parser(tokens) as string;
+    });
+    expect(html).toBe(
+      '<div class="kit-markdown-alert kit-markdown-alert--note" role="note">' +
+        '<p class="kit-markdown-alert__title">Note</p>' +
+        "<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n</div>\n",
+    );
+  });
+});

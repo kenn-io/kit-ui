@@ -629,3 +629,185 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 [data-kit-tone="danger"] {
   --kit-tone: var(--accent-red);
 }
+
+/* GitHub alerts (`> [!NOTE]`) in rendered Markdown, drawn like a Notice
+ * callout with the same tone accents and tint ratios. The repeated classes
+ * keep a container's `p` and `:last-child` rules from moving a note. */
+.kit-markdown-alert.kit-markdown-alert.kit-markdown-alert.kit-markdown-alert {
+  margin: 0.8em 0;
+  padding: var(--space-4) var(--space-5);
+  background: color-mix(in srgb, var(--kit-markdown-alert-accent) 8%, var(--bg-surface));
+  border: var(--border-width) solid
+    color-mix(in srgb, var(--kit-markdown-alert-accent) 32%, var(--border-default));
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+}
+
+.kit-markdown-alert--note {
+  --kit-markdown-alert-accent: var(--text-muted);
+}
+
+.kit-markdown-alert--tip {
+  --kit-markdown-alert-accent: var(--accent-teal);
+}
+
+.kit-markdown-alert--important {
+  --kit-markdown-alert-accent: var(--accent-purple);
+}
+
+.kit-markdown-alert--warning {
+  --kit-markdown-alert-accent: var(--accent-amber);
+}
+
+.kit-markdown-alert--caution {
+  --kit-markdown-alert-accent: var(--accent-red);
+}
+
+.kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.kit-markdown-alert__title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kit-markdown-alert-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kit-markdown-alert-accent) 16%, transparent);
+}
+
+.kit-markdown-alert.kit-markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+/* The checkbox: the Checkbox component and the task boxes in rendered
+ * Markdown (markdownCheckboxHtml) share it. */
+.kit-checkbox.kit-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  cursor: pointer;
+  position: relative;
+}
+
+.kit-checkbox.kit-checkbox--disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+/* The real input is invisible but stretched over the whole label as
+ * the hit target (not pointer-events: none — that would make the drawn
+ * box intercept programmatic clicks and break test drivers' hit-target
+ * checks). The drawn box carries the focus ring. */
+.kit-checkbox .kit-checkbox__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+  z-index: 1;
+}
+
+/* Forge's TreeCheckbox recipe: 16px box, 1.5px edge, 5px corner.
+ * Radius follows the theme but is capped so pebble's 10px --radius-sm
+ * can't turn the box into a blob; the border floor keeps the edge
+ * readable at this size when a theme thins --border-width. */
+.kit-checkbox .kit-checkbox__box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: var(--bg-surface);
+  border: max(1.5px, var(--border-width)) solid var(--edge-field, var(--border-control));
+  border-radius: min(var(--radius-sm), 5px);
+  transition:
+    background-color var(--transition-fast) var(--transition-ease, ease),
+    border-color var(--transition-fast) var(--transition-ease, ease),
+    transform var(--transition-fast) var(--transition-ease, ease);
+}
+
+.kit-checkbox:hover .kit-checkbox__input:not(:disabled) + .kit-checkbox__box {
+  border-color: var(--accent-blue);
+}
+
+.kit-checkbox:active .kit-checkbox__input:not(:disabled) + .kit-checkbox__box {
+  transform: var(--press-transform);
+}
+
+.kit-checkbox__input:checked + .kit-checkbox__box,
+.kit-checkbox__input:indeterminate + .kit-checkbox__box {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+}
+
+.kit-checkbox__input:focus-visible + .kit-checkbox__box {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Delegated-focus exception to the global ring rule: the real input is
+ * invisible (its own outline dies with opacity: 0), so the drawn box
+ * carries the ring — and must also mirror the high-contrast widening
+ * that :root.high-contrast applies to :focus-visible elements. */
+:root.high-contrast .kit-checkbox__input:focus-visible + .kit-checkbox__box {
+  outline-width: 3px;
+  outline-offset: 2px;
+}
+
+/* Glyphs are surface-colored so they contrast against the accent fill
+ * in both modes — the solid-button ink discipline. */
+.kit-checkbox .kit-checkbox__glyph {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  stroke: var(--bg-surface);
+  stroke-width: var(--icon-stroke, 2);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity var(--transition-fast) var(--transition-ease, ease),
+    transform var(--transition-fast) var(--transition-ease, ease);
+}
+
+.kit-checkbox__input:checked + .kit-checkbox__box .kit-checkbox__glyph--check,
+.kit-checkbox__input:indeterminate + .kit-checkbox__box .kit-checkbox__glyph--dash {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-checkbox .kit-checkbox__box,
+  .kit-checkbox .kit-checkbox__glyph {
+    transition: none;
+  }
+}
+
+.kit-checkbox .kit-checkbox__label {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  min-width: 0;
+}
+
+/* A task box sits inline, before its item's text. */
+.kit-checkbox.kit-checkbox--task {
+  margin-right: var(--space-2);
+  vertical-align: text-bottom;
+}
+
+/* The field edge all but vanishes on a dark page, more so once a read-only
+ * box fades, and an unchecked task box is nothing but its edge. */
+.kit-checkbox--task .kit-checkbox__box {
+  border-color: var(--text-muted);
+}
