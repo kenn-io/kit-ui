@@ -632,6 +632,7 @@ test.describe("app hooks", () => {
           index: input.dataset["taskIndex"] ?? null,
           checked: input.checked,
           disabled: input.disabled,
+          label: input.getAttribute("aria-label"),
         })),
         draggable: root.querySelectorAll('li[draggable="true"]').length,
         notes: root.querySelectorAll(".kit-markdown-alert").length,
@@ -639,11 +640,11 @@ test.describe("app hooks", () => {
     });
     expect(boxes).toEqual({
       inputs: [
-        { index: "0", checked: false, disabled: false },
-        { index: "1", checked: true, disabled: false },
-        { index: null, checked: false, disabled: true },
-        { index: null, checked: true, disabled: true },
-        { index: "4", checked: false, disabled: false },
+        { index: "0", checked: false, disabled: false, label: "a" },
+        { index: "1", checked: true, disabled: false, label: "b" },
+        { index: null, checked: false, disabled: true, label: null },
+        { index: null, checked: true, disabled: true, label: null },
+        { index: "4", checked: false, disabled: false, label: "c" },
       ],
       draggable: 5,
       notes: 1,
