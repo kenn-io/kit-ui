@@ -75,6 +75,15 @@ test("typing a capital I jumps to an item in a Turkish browser", async ({ page }
   await expect(page.getByRole("menuitem", { name: "Istanbul" })).toBeFocused();
 });
 
+test("repeating a key that folds to two letters cycles the matches", async ({ page }) => {
+  await openAccentMenu(page);
+  // Playwright's keyboard sends no keydown for ß.
+  await page.locator(":focus").dispatchEvent("keydown", { key: "ß" });
+  await expect(page.getByRole("menuitem", { name: "SS Bremen" })).toBeFocused();
+  await page.locator(":focus").dispatchEvent("keydown", { key: "ß" });
+  await expect(page.getByRole("menuitem", { name: "SS Hamburg" })).toBeFocused();
+});
+
 test("an aria-disabled child trigger does not open its menu", async ({ page }) => {
   await gotoPage(page, "menu");
   const trigger = page.getByRole("button", { name: "Task actions" });
