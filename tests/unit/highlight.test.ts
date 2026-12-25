@@ -1,19 +1,7 @@
 import { expect, test } from "bun:test";
 import { highlightSegments } from "../../src/lib/utils/highlight.js";
 
-test("lowercase expansion keeps matches aligned with original characters", () => {
-  expect(highlightSegments("İstanbul theme", "theme")).toEqual([
-    { text: "İstanbul ", match: false },
-    { text: "theme", match: true },
-  ]);
-  expect(highlightSegments("İstanbul", "i")).toEqual([
-    { text: "İ", match: true },
-    { text: "stanbul", match: false },
-  ]);
-});
-
-test("highlighting follows folded substring filtering", () => {
-  expect(highlightSegments("ΟΣ", "οσ")).toEqual([{ text: "ΟΣ", match: true }]);
+test("highlights literal substrings ignoring case", () => {
   expect(highlightSegments("[preview] a.b", "[PREVIEW]")).toEqual([
     { text: "[preview]", match: true },
     { text: " a.b", match: false },

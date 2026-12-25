@@ -44,25 +44,7 @@ test("action menu manages focus, disabled items, selection, and dismissal", asyn
   await expect(page.locator("summary").first()).toBeFocused();
 });
 
-async function openAccentMenu(page: Page): Promise<void> {
-  await gotoPage(page, "menu");
-  await page.evaluate(async () => {
-    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
-    const { default: AccentMenu } = await import("/tests/browser/fixtures/AccentMenu.svelte");
-    document.body.replaceChildren();
-    mount(AccentMenu, { target: document.body });
-  });
-  await page.getByRole("button", { name: "People" }).click();
-  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
-}
-
-test("typing jumps to an item without its accents", async ({ page }) => {
-  await openAccentMenu(page);
-  await page.keyboard.type("muller");
-  await expect(page.getByRole("menuitem", { name: "Müller" })).toBeFocused();
-});
-
-test("typing a capital I jumps to an item in a Turkish browser", async ({ page }) => {
+test("menu typing ignores accents and locale and cycles repeated keys", async ({ page }) => {
   // Headless Chromium keeps lowercasing the English way under a tr-TR locale,
   // so make the no-argument call behave as it does in a Turkish browser.
   await page.addInitScript(() => {
@@ -70,13 +52,26 @@ test("typing a capital I jumps to an item in a Turkish browser", async ({ page }
       return String(this).replaceAll("I", "ı").toLowerCase();
     };
   });
-  await openAccentMenu(page);
+  await gotoPage(page, "menu");
+  await page.evaluate(async () => {
+    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: AccentMenu } = await import("/tests/browser/fixtures/AccentMenu.svelte");
+    document.body.replaceChildren();
+    mount(AccentMenu, { target: document.body });
+  });
+  const trigger = page.getByRole("button", { name: "People" });
+  await trigger.click();
+  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+  await page.keyboard.type("muller");
+  await expect(page.getByRole("menuitem", { name: "Müller" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await trigger.click();
   await page.keyboard.press("Shift+I");
   await expect(page.getByRole("menuitem", { name: "Istanbul" })).toBeFocused();
-});
 
-test("repeating a key that folds to two letters cycles the matches", async ({ page }) => {
-  await openAccentMenu(page);
+  await page.keyboard.press("Escape");
+  await trigger.click();
   // Playwright's keyboard sends no keydown for ß.
   await page.locator(":focus").dispatchEvent("keydown", { key: "ß" });
   await expect(page.getByRole("menuitem", { name: "SS Bremen" })).toBeFocused();
