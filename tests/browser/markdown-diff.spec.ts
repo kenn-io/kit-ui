@@ -665,3 +665,41 @@ test.describe("MarkdownDiff component", () => {
     await expect(demo.locator(".kit-markdown-diff__surface--split")).toBeVisible();
   });
 });
+
+test.describe("markdown-diff section links", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown-diff"));
+
+  test("go to the heading in the link's own version", async ({ page }) => {
+    const targets = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const filler = "Text.\n\n".repeat(3);
+      const source = {
+        before: `[Go](#setup-old)\n\n${filler}## Setup old\n`,
+        after: `[Go](#setup-new)\n\n${filler}## Setup new\n`,
+      };
+      const seen: string[] = [];
+      Element.prototype.scrollIntoView = function (this: Element) {
+        const side = this.closest("[data-markdown-rich-side]");
+        seen.push(`${side?.getAttribute("data-markdown-rich-side") ?? "unified"}: ${this.tagName}`);
+      };
+      for (const viewMode of ["unified", "split"] as const) {
+        const target = document.body.appendChild(document.createElement("div"));
+        const diff = mount(MarkdownDiff, { target, props: { source, viewMode } });
+        await tick();
+        for (const link of target.querySelectorAll<HTMLAnchorElement>(
+          "a[href]:not(.kit-markdown-diff__placeholder *)",
+        )) {
+          link.click();
+        }
+        await unmount(diff);
+        target.remove();
+      }
+      return { seen, hash: location.hash };
+    });
+    expect(targets).toEqual({
+      seen: ["unified: H2", "unified: H2", "before: H2", "after: H2"],
+      hash: "#markdown-diff",
+    });
+  });
+});

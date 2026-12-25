@@ -873,3 +873,58 @@ test.describe("app hooks", () => {
     );
   });
 });
+
+test.describe("section links", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("scroll their own document and keep the page address", async ({ page }) => {
+    const design = page.getByRole("region", { name: "Design handbook" });
+    const support = page.getByRole("region", { name: "Support handbook" });
+    const address = page.url();
+
+    await support.getByRole("link", { name: "Résumé des règles" }).click();
+    await expect(support.getByRole("heading", { name: "Résumé des règles" })).toBeInViewport();
+    expect(await support.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await design.evaluate((el) => el.scrollTop)).toBe(0);
+
+    await design.getByRole("link", { name: "Questions, again" }).click();
+    await expect(design.getByRole("heading", { name: "Questions" }).last()).toBeInViewport();
+    await expect(design.getByRole("heading", { name: "Questions" }).first()).not.toBeInViewport();
+    expect(page.url()).toBe(address);
+  });
+
+  test("find written anchors and closed details, and leave other links alone", async ({ page }) => {
+    const followed = await page.evaluate(async () => {
+      const { sectionLinks } = await import("/src/lib/utils/markdown-section-links.ts");
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.body.appendChild(document.createElement("div"));
+      root.innerHTML = await renderMarkdown(
+        [
+          "[a](#by-name) [b](#%E6%97%A5%E6%9C%AC-%E8%AA%9E) [c](#old-new) [d](#missing) [e](#)",
+          '<a name="by-name"></a>',
+          "<details><summary>More</summary>\n\n## 日本 `語`\n\n</details>",
+          "## ~~Old~~ New",
+        ].join("\n\n"),
+      );
+      sectionLinks((_link, node) => ({ parts: [node] }))(root);
+      const prevented = Array.from(root.querySelectorAll("a[href]"), (link) => {
+        const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+        let handled = false;
+        window.addEventListener(
+          "click",
+          (event) => {
+            handled = event.defaultPrevented;
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        link.dispatchEvent(click);
+        return handled;
+      });
+      const open = root.querySelector("details")!.open;
+      root.remove();
+      return { prevented, open };
+    });
+    expect(followed).toEqual({ prevented: [true, true, true, false, false], open: true });
+  });
+});
