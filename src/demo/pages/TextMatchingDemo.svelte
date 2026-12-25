@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { foldText, SearchInput } from "../../lib/index.js";
+  import { foldText, highlightSegments, SearchInput } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const people = ["Müller", "Muñoz", "Straße", "Søren", "ОТЧЁТ", "Zoë"];
@@ -19,5 +19,13 @@
 const visible = people.filter((name) => foldText(name).includes(q));`}
 >
   <SearchInput bind:value={query} ariaLabel="Search names" placeholder="Search names" />
-  <span>{visible.join(", ") || "No matches"}</span>
+  <span>
+    {#each visible as name, i (name)}
+      {i > 0 ? ", " : ""}{#each highlightSegments(name, query.trim()) as seg, j (j)}
+        {#if seg.match}<mark>{seg.text}</mark>{:else}{seg.text}{/if}
+      {/each}
+    {:else}
+      No matches
+    {/each}
+  </span>
 </DemoSection>
