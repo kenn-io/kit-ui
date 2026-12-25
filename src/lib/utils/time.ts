@@ -9,6 +9,7 @@ const WEEK = 604800;
  * page load. Lazy so importing this module stays side-effect free. */
 let monthDayFormat: Intl.DateTimeFormat | undefined;
 let timestampFormat: Intl.DateTimeFormat | undefined;
+let graphemes: Intl.Segmenter | undefined;
 
 /** Formats an ISO timestamp as a human-friendly relative time. */
 export function formatRelativeTime(isoString: string | null | undefined): string {
@@ -41,8 +42,11 @@ export function formatTimestamp(isoString: string | null | undefined): string {
   return timestampFormat.format(new Date(isoString));
 }
 
-/** Truncates a string with an ellipsis. */
+/** Shortens a string to at most `maxLen` UTF-16 units, including the added "…".
+ * Never splits a letter or emoji. */
 export function truncate(s: string, maxLen: number): string {
   if (s.length <= maxLen) return s;
-  return s.slice(0, maxLen - 1) + "…";
+  graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const cut = graphemes.segment(s).containing(maxLen - 1);
+  return cut ? s.slice(0, cut.index) + "…" : "";
 }
