@@ -1393,7 +1393,7 @@
   function applyLineTargetAttributes(): void {
     const root = host?.shadowRoot;
     const pre = renderedDiffPre(root);
-    if (!root || !pre || !pierreDiff) return;
+    if (!root || !pre) return;
     for (const target of root.querySelectorAll<HTMLElement>("[data-kit-diff-line-number]")) {
       resetLineNumberKeyboardTarget(target);
     }
@@ -1405,26 +1405,10 @@
 
     const split = pre.getAttribute("data-diff-type") === "split";
     refreshRenderedLineRows(pre, split);
-    const getLineIndex = getPierreLineIndex(pierreDiff);
-    for (const hunk of fileHunks) {
-      for (const line of hunk.lines ?? []) {
-        if (line.old_num != null) {
-          markLineTarget(pre, getLineIndex(line.old_num, "deletions"), split, "deletions", {
-            "data-diff-old-line": String(line.old_num),
-          });
-        }
-        if (line.new_num != null) {
-          markLineTarget(pre, getLineIndex(line.new_num, "additions"), split, "additions", {
-            "data-diff-new-line": String(line.new_num),
-          });
-        }
-      }
-    }
+    // Rendered rows carry their own line numbers. Looking each line of the file
+    // up instead made every scroll of a virtualized diff cost its full length.
     for (const pairs of renderedLineRows.values()) {
-      for (const pair of pairs) {
-        if (pair.content.hasAttribute("data-diff-path")) continue;
-        applyRenderedLineTarget(pair, split);
-      }
+      for (const pair of pairs) applyRenderedLineTarget(pair, split);
     }
   }
 
@@ -1797,28 +1781,6 @@
 
   function annotationSlotName(annotation: DiffLineAnnotation<unknown>): string {
     return `annotation-${annotation.side}-${annotation.lineNumber}`;
-  }
-
-  function markLineTarget(
-    pre: HTMLPreElement,
-    indexes: [number, number] | undefined,
-    split: boolean,
-    side: PierreSide,
-    attributes: Record<string, string>,
-  ): void {
-    if (!indexes) return;
-    const lineIndex = split ? indexes[1] : indexes[0];
-    if (!Number.isFinite(lineIndex)) return;
-    const pair = renderedLinePair(pre, lineIndex, split, side);
-    if (!pair) return;
-    pair.content.tabIndex = -1;
-    configureLineNumberKeyboardTarget(pair.gutter, side, attributes);
-    pair.content.setAttribute("data-diff-path", renderFile.path);
-    pair.gutter.setAttribute("data-diff-path", renderFile.path);
-    for (const [name, value] of Object.entries(attributes)) {
-      pair.content.setAttribute(name, value);
-      pair.gutter.setAttribute(name, value);
-    }
   }
 
   function isHostInScrollViewport(): boolean {
