@@ -686,8 +686,13 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   color: var(--kit-markdown-alert-accent);
 }
 
-/* An app's `p` rules must not push the text away from its title. */
-.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + * {
+/* An app's `p` rules must not push the text away from its title, whether the
+ * margin sits on the first block or on a first element nested inside it. */
+.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + *,
+.kit-markdown-alert.kit-markdown-alert
+  > .kit-markdown-alert__title
+  + *
+  :first-child:not(.kit-markdown-alert__title + * :not(:first-child) *) {
   margin-top: 0;
 }
 

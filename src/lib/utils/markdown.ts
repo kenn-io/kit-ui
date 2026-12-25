@@ -398,7 +398,7 @@ export function markdownAlertRenderer(
       return (
         `<div class="kit-markdown-alert kit-markdown-alert--${kind}" role="note">` +
         `<p class="kit-markdown-alert__title">` +
-        `<svg class="kit-markdown-alert__icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">` +
+        `<svg class="kit-markdown-alert__icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">` +
         `<path d="${MARKDOWN_ALERT_ICONS[kind]}"></path></svg>` +
         `${escapeHtml(alertLabel(labels, kind))}</p>\n` +
         `${this.parser.parse(token.tokens)}</div>\n`

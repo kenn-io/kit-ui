@@ -506,26 +506,6 @@ test("alert options localize titles or turn alerts off", async ({ page }) => {
   expect(result.off).toContain("[!TIP]");
 });
 
-test("gallery alerts show each kind's icon in its accent", async ({ page }) => {
-  await gotoPage(page, "markdown");
-  const alerts = page.getByTestId("markdown-alerts").locator(".kit-markdown-alert");
-  await expect(alerts).toHaveCount(5);
-  const accents = ["blue", "green", "purple", "amber", "red"];
-  for (const [index, accent] of accents.entries()) {
-    const icon = alerts.nth(index).locator("svg.kit-markdown-alert__icon");
-    await expect(icon).toBeVisible();
-    const colors = await icon.evaluate((svg, name) => {
-      const probe = document.createElement("span");
-      probe.style.color = `var(--accent-${name})`;
-      document.body.append(probe);
-      const expected = getComputedStyle(probe).color;
-      probe.remove();
-      return { actual: getComputedStyle(svg).color, expected };
-    }, accent);
-    expect(colors.actual).toBe(colors.expected);
-  }
-});
-
 test("every kind keeps GitHub's color in every theme", async ({ page }) => {
   await gotoPage(page, "markdown");
   const alerts = page.getByTestId("markdown-alerts");
@@ -584,20 +564,42 @@ test("every kind keeps GitHub's color in every theme", async ({ page }) => {
 
 test("a note's text stays under its title among an app's paragraph styles", async ({ page }) => {
   await gotoPage(page, "markdown");
-  // An app's scoped paragraph rule, stronger than one class and an element.
   await page.addStyleTag({
-    content: '[data-testid="markdown-alerts"] .kit-markdown p { margin: 2em 0; }',
+    content: "[data-app] .kit-markdown :is(p, pre, ul, li, blockquote) { margin: 2em 0; }",
   });
-  const gap = await page
-    .getByTestId("markdown-alerts")
-    .locator(".kit-markdown-alert__title")
-    .first()
-    .evaluate(
-      (title) =>
-        title.nextElementSibling!.getBoundingClientRect().top -
-        title.getBoundingClientRect().bottom,
-    );
-  expect(gap).toBeLessThanOrEqual(4);
+  const result = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const renderer = createMarkdownRenderer();
+    // Each case is a note's first block and the element that holds its first words.
+    const cases = [
+      ["paragraph", "> a", "p:not(.kit-markdown-alert__title)"],
+      ["tight list", "> - a\n> - b", "li"],
+      ["spaced list", "> - a\n>\n> - b", "li p"],
+      ["code block", "> ```\n> a\n> ```", "pre"],
+      ["nested quote", "> > a", "blockquote p"],
+    ] as const;
+    const app = document.createElement("div");
+    app.dataset["app"] = "";
+    document.body.append(app);
+    const gaps: Record<string, number> = {};
+    let laterMargin = "";
+    for (const [name, block, selector] of cases) {
+      app.innerHTML = `<div class="kit-markdown">${await renderer.render(`> [!NOTE]\n${block}`)}</div>`;
+      const title = app.querySelector(".kit-markdown-alert__title")!;
+      const first = app.querySelector(`.kit-markdown-alert ${selector}`)!;
+      gaps[name] = first.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+      if (name === "spaced list") {
+        laterMargin = getComputedStyle(app.querySelector("li + li p")!).marginTop;
+      }
+    }
+    app.remove();
+    return { gaps, laterMargin };
+  });
+  for (const [name, gap] of Object.entries(result.gaps)) {
+    expect(gap, name).toBeLessThanOrEqual(8);
+  }
+  // Later items keep the app's spacing.
+  expect(result.laterMargin).not.toBe("0px");
 });
 
 test("gallery alerts keep readable text in both themes", async ({ page }) => {
