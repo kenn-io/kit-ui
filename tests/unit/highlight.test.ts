@@ -41,7 +41,8 @@ test("keeps a CRLF line break whole", () => {
 
 test("never splits a whole large document into letters", () => {
   const segment = spyOn(Intl.Segmenter.prototype, "segment");
-  for (const line of ["Maß für Maß\n", "one for one\n"]) {
+  // With and without places a space or newline could separate.
+  for (const line of ["Maß für Maß\n", "one for one\n", "发票f付款报告。", "Maß\tfür\t"]) {
     expect([...findMatches(line.repeat(500), "f")]).toHaveLength(500);
   }
   expect(segment.mock.calls.filter(([text]) => text.length > 2048)).toEqual([]);
@@ -59,9 +60,26 @@ test("keeps ranges right across a large document", () => {
   expect([...findMatches(text, "muller")]).toEqual(every(7, 13));
   expect([...findMatches(text, "ss")]).toEqual(every(4, 5));
   expect([...findMatches(text, "r\r")]).toEqual(every(12, 15));
-  // Neither an accent nor a Thai vowel may be cut from the space it joins.
-  expect([...findMatches("é".repeat(1024) + " \u0301z", " ")]).toEqual([[1024, 1026]]);
-  expect([...findMatches("é".repeat(1023) + " \u0e33z", " ")]).toEqual([[1023, 1025]]);
+});
+
+test("keeps a letter whole where a large document is divided", () => {
+  // Each letter starts just before, or straddles, the 1024th code unit.
+  for (const letter of [" \u0301", " \u0e33", "\r\n", "🇺🇸", "👩\u200d💻", "한".normalize("NFD")]) {
+    const text = "é".repeat(1023) + letter + "z";
+    expect([...findMatches(text, letter)]).toEqual([[1023, 1023 + letter.length]]);
+    expect([...findMatches(text, "z")]).toEqual([[1023 + letter.length, text.length]]);
+  }
+  // Flags pair up from the start of their run, however far back that is.
+  // "SU" straddles two "US" flags, so each match covers both. Splitting a flag would show.
+  expect([...findMatches("é" + "🇺🇸".repeat(600), "🇸🇺")]).toEqual(
+    Array.from({ length: 300 }, (_, i) => [1 + i * 8, 9 + i * 8]),
+  );
+  // One letter longer than a piece.
+  const stacked = "é" + "a" + "\u0489".repeat(3000);
+  expect([...findMatches(stacked + "z", "z")]).toEqual([[stacked.length, stacked.length + 1]]);
+  // One long chain of joined emoji, with a window ending halfway through one.
+  const joined = "👩\u0301\u0301" + "\u200d👩".repeat(1000);
+  expect([...findMatches(joined, "👩")]).toEqual([[0, joined.length]]);
 });
 
 test("finds every match as ranges in the original text", () => {
