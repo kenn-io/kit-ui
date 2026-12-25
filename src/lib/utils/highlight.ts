@@ -18,6 +18,9 @@ interface Piece {
   letters?: Letters;
 }
 
+// A space or newline that the next character doesn't join into one letter.
+const cut = /[ \n](?![\p{M}\p{Grapheme_Extend}\p{Emoji_Modifier}\u200d\u0e33\u0eb3])/gu;
+
 interface Whole {
   text: string;
   folded: string;
@@ -29,33 +32,15 @@ interface Whole {
 // A find box searches the same document on every keystroke, so keep the last text folded.
 let last: Whole | undefined;
 
-// Where the piece starting at `from` ends: the last letter boundary within 1 KB.
-function pieceEnd(text: string, from: number): number {
-  if (text.length - from <= 1024) return text.length;
-  // Two ASCII characters are always two letters, unless they are CRLF.
-  const pair = text.slice(from + 1023, from + 1025);
-  if (pair !== "\r\n" && !/[\u0080-\uffff]/.test(pair)) return from + 1024;
-  // A piece starts between letters, so a window from there splits as the whole text does.
-  for (let size = 1026; ; size *= 2) {
-    const window = text.slice(from, from + size);
-    const { index, segment } = graphemes.segment(window).containing(1024)!;
-    if (index) return from + index;
-    // A letter over 1 KB, such as one under a pile of accents, stays whole.
-    // The window's last unit may be half a character, so a split there isn't trusted.
-    if (segment.length < window.length - 1 || from + size >= text.length) {
-      return from + segment.length;
-    }
-  }
-}
-
 function foldWhole(text: string) {
   if (last?.text !== text) {
     const parts: string[] = [];
     const pieces: Piece[] = [];
     let at = 0;
     for (let from = 0, to = 0; from < text.length; from = to) {
-      // Small pieces keep the work behind one match small.
-      to = pieceEnd(text, from);
+      // Pieces of about 1 KB keep the work behind one match small.
+      cut.lastIndex = from + 1023;
+      to = cut.test(text) ? cut.lastIndex : text.length;
       const source = text.slice(from, to);
       const ascii = !/[\u0080-\uffff]/.test(source);
       // Folding ASCII only lowercases it.
