@@ -419,7 +419,7 @@ const visible = people.filter((person) => foldText(person.name).includes(q));
 - Folded text can differ in length from the original, so its match positions
   don't apply to the original text. Never display or store it.
 
-To mark a match, `highlightSegments(label, query)` splits the original label
+To mark a match, `highlightSegments(label, query.trim())` splits the original label
 into `{ text, match }` parts under the same rule, marking the first match:
 `strasse` marks "Straße".
 
