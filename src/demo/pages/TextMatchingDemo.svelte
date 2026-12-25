@@ -18,23 +18,6 @@
   code={`const q = foldText(query.trim());
 const visible = people.filter((name) => foldText(name).includes(q));`}
 >
-  <div class="text-matching-demo">
-    <SearchInput bind:value={query} ariaLabel="Search names" placeholder="Search names" />
-    <ul data-testid="text-matching-results">
-      {#each visible as name (name)}
-        <li>{name}</li>
-      {:else}
-        <li>No matches</li>
-      {/each}
-    </ul>
-  </div>
+  <SearchInput bind:value={query} ariaLabel="Search names" placeholder="Search names" />
+  <span>{visible.join(", ") || "No matches"}</span>
 </DemoSection>
-
-<style>
-  .text-matching-demo {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-4);
-  }
-</style>
