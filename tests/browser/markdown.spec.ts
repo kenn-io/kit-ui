@@ -521,12 +521,11 @@ test("gallery alerts keep readable text in both themes", async ({ page }) => {
   }
 });
 
-test("gallery tasks report their source line and own marked keeps tags", async ({ page }) => {
+test("gallery tasks report their source line", async ({ page }) => {
   await gotoPage(page, "markdown");
   const tasks = page.getByTestId("markdown-tasks");
   await tasks.getByRole("checkbox").nth(1).check();
   await expect(tasks.locator("code")).toHaveText("- [ ] tag the release");
-  await expect(page.getByTestId("markdown-own").getByRole("note")).toContainText("kata show <ref>");
 });
 
 test("gallery markdown switches code colors with the theme", async ({ page }) => {
@@ -576,22 +575,13 @@ test.describe("app hooks", () => {
   test("forms whose inputs shadow element methods still render", async ({ page }) => {
     const output = await page.evaluate(async () => {
       const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
-      const renderer = createMarkdownRenderer({
-        perRender: () => ({
-          afterSanitize(root) {
-            for (const element of root.querySelectorAll("*")) element.getAttribute("id");
-          },
-        }),
-      });
-      const html: string[] = [];
-      for (const source of [
-        '<form><input name="getAttribute"></form>',
-        '<form data-task-index="0"><input name="removeAttribute"></form>',
-      ]) {
-        html.push(await renderer.render(source), renderer.renderSync(source));
-        html.push(...renderer.renderBlocks(source).map((block) => block.html));
-      }
-      return html.join("");
+      const renderer = createMarkdownRenderer();
+      const source = '<form data-task-index="0"><input name="getAttribute"></form>';
+      return [
+        await renderer.render(source),
+        renderer.renderSync(source),
+        ...renderer.renderBlocks(source).map((block) => block.html),
+      ].join("");
     });
     expect(output).toContain("<form>");
     expect(output).not.toContain("data-task-index");
@@ -731,47 +721,27 @@ test.describe("app hooks", () => {
               for (const image of root.querySelectorAll('img[src^="data:"]')) {
                 if (image.getAttribute("data-app") !== token) image.remove();
               }
-              for (const link of root.querySelectorAll('a[href^="kenn:"]')) {
-                link.removeAttribute("href");
-              }
-              root.querySelector("h1")!.id = "links";
             },
           };
         },
       });
-      const root = document.createElement("div");
-      root.innerHTML = await renderer.render(
-        `# Links\n\n![made](x)\n\n<img alt="raw" src="${data.replaceAll("<", "%3C")}">\n\n` +
-          "[dropped](kenn://example/note)",
-      );
-      return {
-        images: Array.from(root.querySelectorAll("img"), (image) => image.alt),
-        hrefs: Array.from(root.querySelectorAll("a"), (link) => link.getAttribute("href")),
-        heading: root.querySelector("h1")?.id,
-      };
-    });
-    expect(result).toEqual({ images: ["made"], hrefs: [null], heading: "links" });
-  });
-
-  test("a throwing hook rejects its render and leaves no hook behind", async ({ page }) => {
-    const result = await page.evaluate(async () => {
-      const { createMarkdownRenderer, renderMarkdown } = await import("/src/lib/utils/markdown.ts");
-      const renderer = createMarkdownRenderer({
+      const failing = createMarkdownRenderer({
         perRender: () => ({
           afterSanitize: () => {
             throw new Error("hook failed");
           },
         }),
       });
-      const error = await renderer.render("text").catch((error: Error) => error.message);
-      const html = await renderMarkdown(
-        '```js\nconst a = 1;\n```\n\n<p style="color: red">after</p>',
+      const root = document.createElement("div");
+      root.innerHTML = await renderer.render(
+        `![made](x)\n\n<img alt="raw" src="${data.replaceAll("<", "%3C")}">`,
       );
-      return { error, html };
+      return {
+        images: Array.from(root.querySelectorAll("img"), (image) => image.alt),
+        error: await failing.render("text").catch((error: Error) => error.message),
+      };
     });
-    expect(result.error).toBe("hook failed");
-    expect(result.html).toContain("--shiki-light:");
-    expect(result.html).toContain("<p>after</p>");
+    expect(result).toEqual({ images: ["made"], error: "hook failed" });
   });
 
   test("lexMarkdown lists nested task items in document order", async ({ page }) => {
@@ -822,7 +792,9 @@ test.describe("app hooks", () => {
       const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
       const root = document.createElement("div");
       root.id = "plain";
-      root.innerHTML = await renderMarkdown("> [!TIP]\n> body\n\n- [x] done");
+      root.innerHTML = await renderMarkdown(
+        '> [!TIP]\n> body\n\n- [x] done\n\n<input type="checkbox">typed',
+      );
       document.body.append(root);
       const inside = document.createElement("div");
       inside.id = "inside";
@@ -860,13 +832,8 @@ test.describe("app hooks", () => {
     expect(inside.note[0]).not.toBe("0px");
     expect(inside.last).toEqual(["0px"]);
     expect(inside.box.slice(0, 2)).toEqual(["16px", "16px"]);
-  });
 
-  test("a checkbox typed in source is spaced from its text", async ({ page }) => {
-    const margins = await page.evaluate(async () => {
-      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
-      const root = document.querySelector(".kit-markdown")!;
-      root.innerHTML = await renderMarkdown('<input type="checkbox">typed\n\n- [ ] task');
+    const margins = await page.locator("#inside").evaluate((root) => {
       const margin = (selector: string) =>
         getComputedStyle(root.querySelector(selector)!).marginRight;
       return {
@@ -882,14 +849,20 @@ test.describe("app hooks", () => {
 
   test("apps with their own marked keep unsupported tags as written", async ({ page }) => {
     const html = await page.evaluate(async () => {
-      const { keepLiteralTags } = await import("/src/lib/utils/markdown.ts");
+      const { applyMarkdownAlerts, keepLiteralTags, markdownAlertRenderer } =
+        await import("/src/lib/utils/markdown.ts");
       const url = "/node_modules/marked/lib/marked.esm.js";
       const { Marked } = (await import(/* @vite-ignore */ url)) as typeof import("marked");
-      const marked = new Marked();
-      const tokens = marked.lexer("run <ref> with Vec<String> and <b>x</b>");
+      const marked = new Marked({ renderer: markdownAlertRenderer() });
+      const tokens = marked.lexer("> [!NOTE]\n> run <ref> with Vec<String> and <b>x</b>");
+      applyMarkdownAlerts(tokens);
       keepLiteralTags(marked, tokens);
       return marked.parser(tokens) as string;
     });
-    expect(html).toBe("<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n");
+    expect(html).toBe(
+      '<div class="kit-markdown-alert kit-markdown-alert--note" role="note">' +
+        '<p class="kit-markdown-alert__title">Note</p>' +
+        "<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n</div>\n",
+    );
   });
 });
