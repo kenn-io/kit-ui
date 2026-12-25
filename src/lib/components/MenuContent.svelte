@@ -5,6 +5,7 @@
   import { scrollFade } from "../utils/scroll-fade.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { menuContextKey, type MenuContext } from "./menu.js";
+  import { foldText } from "../utils/text-match.js";
 
   interface Props {
     ariaLabel: string;
@@ -152,7 +153,7 @@
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       if (event.key === " " && typeahead === "") return;
       event.preventDefault();
-      const key = event.key.toLocaleLowerCase();
+      const key = foldText(event.key);
       const repeatedKey =
         typeahead.length > 0 && [...typeahead].every((character) => character === key);
       typeahead = repeatedKey ? key : typeahead + key;

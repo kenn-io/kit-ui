@@ -44,7 +44,7 @@ test("action menu manages focus, disabled items, selection, and dismissal", asyn
   await expect(page.locator("summary").first()).toBeFocused();
 });
 
-test("typing jumps to an item without its accents", async ({ page }) => {
+async function openAccentMenu(page: Page): Promise<void> {
   await gotoPage(page, "menu");
   await page.evaluate(async () => {
     const { mount } = await import("/node_modules/.vite/deps/svelte.js");
@@ -54,8 +54,25 @@ test("typing jumps to an item without its accents", async ({ page }) => {
   });
   await page.getByRole("button", { name: "People" }).click();
   await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+}
+
+test("typing jumps to an item without its accents", async ({ page }) => {
+  await openAccentMenu(page);
   await page.keyboard.type("muller");
   await expect(page.getByRole("menuitem", { name: "Müller" })).toBeFocused();
+});
+
+test("typing a capital I jumps to an item in a Turkish browser", async ({ page }) => {
+  // Headless Chromium keeps lowercasing the English way under a tr-TR locale,
+  // so make the no-argument call behave as it does in a Turkish browser.
+  await page.addInitScript(() => {
+    String.prototype.toLocaleLowerCase = function () {
+      return String(this).replaceAll("I", "ı").toLowerCase();
+    };
+  });
+  await openAccentMenu(page);
+  await page.keyboard.press("Shift+I");
+  await expect(page.getByRole("menuitem", { name: "Istanbul" })).toBeFocused();
 });
 
 test("an aria-disabled child trigger does not open its menu", async ({ page }) => {
