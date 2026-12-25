@@ -111,7 +111,8 @@ A missing, undefined, or blank title falls back to the default.
 Task list items show a disabled box that looks like
 [Checkbox](checkbox.md). `theme.css` styles task boxes and alerts, so both
 look the same in any container. Screen readers hear each box as "Task" with
-its state. To make tasks clickable, override
+its state. An app can set its own name on the checkbox, such as the item's
+text or a translation, in `afterSanitize`. To make tasks clickable, override
 `checkbox` to return `markdownCheckboxHtml(checked, index)` (see
 [App hooks](#app-hooks)). Passing an index enables the box and sets its
 `data-task-index`; the app handles its events. Sanitization drops any
