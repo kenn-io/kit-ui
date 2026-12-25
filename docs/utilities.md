@@ -413,7 +413,8 @@ const visible = people.filter((person) => foldText(person.name).includes(q));
 const parts = highlightSegments("Straße", "strasse"); // [{ text: "Straße", match: true }]
 ```
 
-Import them from the package root; they have no granular subpath.
+Import `foldText`, `highlightSegments`, and `findMatches` from the package root;
+they have no granular subpath.
 
 - Accents are dropped from Latin and Greek letters, and `ø`, `đ`, and `ł` match
   `o`, `d`, and `l`. `ß` matches `ss`, and full-width letters and digits match
@@ -427,9 +428,9 @@ To mark a match, `highlightSegments(label, query.trim())` splits the original la
 into `{ text, match }` parts under the same rule, marking only the first
 match. An empty query returns the whole label as one unmatched part.
 
-To mark every match, `findMatches(text, query.trim())` yields `[start, end]`
-offsets into the original text, in order and without overlaps. It finds them one
-at a time, so you can stop early. An empty query matches nothing.
+To find every match, `findMatches(text, query.trim())` yields `[start, end]`
+offsets for `text.slice(start, end)`, in order and without overlaps. It finds
+matches one at a time, so you can stop early. An empty query matches nothing.
 
 ```ts
 [...findMatches("Maß, MASS", "mass")]; // [[0, 3], [5, 9]]
