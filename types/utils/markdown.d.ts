@@ -85,7 +85,8 @@ export declare function markdownAlertRenderer(labels?: MarkdownRendererOptions["
 export declare function markdownTaskIndexAttribute(taskIndex: number): string;
 /** The `.kit-checkbox` markup rendered for a task list item. With a
  * `taskIndex` the box is clickable and carries it as `data-task-index`, for
- * the app to handle; without one the box is disabled. */
+ * the app to handle; without one the box is disabled. The renderer labels a
+ * clickable box with its list item's text. */
 export declare function markdownCheckboxHtml(checked: boolean, taskIndex?: number): string;
 /** Every token of `raw`, nested ones included, in document order, for reading
  * source text such as task lines. */

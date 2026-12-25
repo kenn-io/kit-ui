@@ -378,7 +378,8 @@ export function markdownTaskIndexAttribute(taskIndex: number): string {
 
 /** The `.kit-checkbox` markup rendered for a task list item. With a
  * `taskIndex` the box is clickable and carries it as `data-task-index`, for
- * the app to handle; without one the box is disabled. */
+ * the app to handle; without one the box is disabled. The renderer labels a
+ * clickable box with its list item's text. */
 export function markdownCheckboxHtml(checked: boolean, taskIndex?: number): string {
   const readOnly = taskIndex === undefined;
   return (
@@ -707,6 +708,11 @@ function sanitizeMarkdownHtml(
   }
   if (!(root instanceof HTMLElement)) {
     throw new Error("DOMPurify returned a non-element document root");
+  }
+  // A screen reader names a clickable task box by its item's text.
+  for (const box of root.querySelectorAll("input.kit-checkbox__input[data-task-index]")) {
+    const text = box.closest("li")?.textContent?.trim();
+    if (text) box.setAttribute("aria-label", text);
   }
   afterSanitize?.(root);
   return root.innerHTML.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");

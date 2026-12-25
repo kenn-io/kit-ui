@@ -524,7 +524,10 @@ test("gallery alerts keep readable text in both themes", async ({ page }) => {
 test("gallery tasks report their source line", async ({ page }) => {
   await gotoPage(page, "markdown");
   const tasks = page.getByTestId("markdown-tasks");
-  await tasks.getByRole("checkbox").nth(1).check();
+  await expect(
+    tasks.getByRole("checkbox", { name: "write the release notes", exact: true }),
+  ).toBeChecked();
+  await tasks.getByRole("checkbox", { name: "tag the release", exact: true }).check();
   await expect(tasks.locator("code")).toHaveText("- [ ] tag the release");
 });
 
