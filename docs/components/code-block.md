@@ -77,8 +77,8 @@ tag, `<br>`, `<hr>`, and `<wbr>` always render; others render only when
 an attribute has a value, so `<img src="a.png">` renders but a bare
 `<source>` or `<input>` shows as typed. Other supported tags render only
 when closed, so an unclosed `<div>` shows as typed even with attributes.
-Both tags must use the same capitalization, so `<Div>` with `</div>`
-shows as typed; `<title>` and the removed blocks pair in any case.
+Tags pair in any case; a closing tag takes an opening tag with the same
+capitalization first, so `<B>` in `<b>Promise<B></b>` shows as typed.
 
 ## Section links
 
