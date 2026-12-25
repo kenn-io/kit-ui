@@ -31,6 +31,13 @@ test("highlights whole graphemes in the original spelling", () => {
   ]);
 });
 
+test("keeps a CRLF line break whole", () => {
+  expect(highlightSegments("one\r\ntwo", "one\r")).toEqual([
+    { text: "one\r\n", match: true },
+    { text: "two", match: false },
+  ]);
+});
+
 test("finds every match as ranges in the original text", () => {
   expect([...findMatches("Ab ab AB", "ab")]).toEqual([
     [0, 2],

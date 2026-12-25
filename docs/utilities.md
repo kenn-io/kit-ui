@@ -429,8 +429,8 @@ into `{ text, match }` parts under the same rule, marking only the first
 match. An empty query returns the whole label as one unmatched part.
 
 To find every match, `findMatches(text, query.trim())` yields `[start, end]`
-offsets for `text.slice(start, end)`, in order and without overlaps. It finds
-matches one at a time, so you can stop early. An empty query matches nothing.
+offsets for `text.slice(start, end)`, in order and without overlaps. An empty
+query matches nothing.
 
 ```ts
 [...findMatches("Maß, MASS", "mass")]; // [[0, 3], [5, 9]]

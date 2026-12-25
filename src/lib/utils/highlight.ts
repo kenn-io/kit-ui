@@ -10,13 +10,13 @@ interface Letters {
 }
 
 // A find box searches the same document on every keystroke, so keep the last text folded.
-let last: { text: string; folded: string; ascii: boolean; letters?: Letters } | undefined;
+let last: { text: string; folded: string; letters?: Letters } | undefined;
 
 function foldWhole(text: string) {
   if (last?.text !== text) {
     const ascii = !/[\u0080-\uffff]/.test(text);
-    // Folding ASCII only lowercases it, which keeps every offset.
-    last = { text, folded: ascii ? text.toLowerCase() : foldText(text), ascii };
+    // Folding ASCII only lowercases it.
+    last = { text, folded: ascii ? text.toLowerCase() : foldText(text) };
   }
   return last;
 }
@@ -41,10 +41,9 @@ function foldLetters(text: string): Letters {
 
 /**
  * Find every match of `query` in `text` by foldText's rules, in order and
- * without overlaps. Yields `[start, end]` offsets for `text.slice(start, end)`,
- * one match at a time, so you can stop early. A match covers whole letters with
- * their accents. Trim `query` first: its spaces must match too. An empty
- * `query` matches nothing.
+ * without overlaps. Yields `[start, end]` offsets for `text.slice(start, end)`.
+ * A match covers whole letters with their accents. Trim `query` first: its
+ * spaces must match too. An empty `query` matches nothing.
  */
 export function* findMatches(text: string, query: string): Generator<[start: number, end: number]> {
   const needle = foldText(query);
@@ -52,13 +51,6 @@ export function* findMatches(text: string, query: string): Generator<[start: num
   const whole = foldWhole(text);
   // Checked on the whole text so text that misses is never segmented.
   if (!whole.folded.includes(needle)) return;
-  if (whole.ascii) {
-    for (let at = whole.folded.indexOf(needle); at >= 0;) {
-      yield [at, at + needle.length];
-      at = whole.folded.indexOf(needle, at + needle.length);
-    }
-    return;
-  }
   const { folded, starts, ends } = (whole.letters ??= foldLetters(text));
   let marked = 0;
   for (let at = folded.indexOf(needle); at >= 0; at = folded.indexOf(needle, at + 1)) {

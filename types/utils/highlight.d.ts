@@ -1,9 +1,8 @@
 /**
  * Find every match of `query` in `text` by foldText's rules, in order and
- * without overlaps. Yields `[start, end]` offsets for `text.slice(start, end)`,
- * one match at a time, so you can stop early. A match covers whole letters with
- * their accents. Trim `query` first: its spaces must match too. An empty
- * `query` matches nothing.
+ * without overlaps. Yields `[start, end]` offsets for `text.slice(start, end)`.
+ * A match covers whole letters with their accents. Trim `query` first: its
+ * spaces must match too. An empty `query` matches nothing.
  */
 export declare function findMatches(text: string, query: string): Generator<[start: number, end: number]>;
 /**
