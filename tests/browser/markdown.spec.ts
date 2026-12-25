@@ -862,6 +862,24 @@ test.describe("app hooks", () => {
     expect(inside.box.slice(0, 2)).toEqual(["16px", "16px"]);
   });
 
+  test("a checkbox typed in source is spaced from its text", async ({ page }) => {
+    const margins = await page.evaluate(async () => {
+      const { renderMarkdown } = await import("/src/lib/utils/markdown.ts");
+      const root = document.querySelector(".kit-markdown")!;
+      root.innerHTML = await renderMarkdown('<input type="checkbox">typed\n\n- [ ] task');
+      const margin = (selector: string) =>
+        getComputedStyle(root.querySelector(selector)!).marginRight;
+      return {
+        bare: margin("input:not([class])"),
+        task: margin(".kit-checkbox__input"),
+        space: getComputedStyle(root).getPropertyValue("--space-2").trim(),
+      };
+    });
+    expect(margins.bare).toBe(margins.space);
+    // The box kit-ui draws keeps its hidden input flush.
+    expect(margins.task).toBe("0px");
+  });
+
   test("apps with their own marked keep unsupported tags as written", async ({ page }) => {
     const html = await page.evaluate(async () => {
       const { keepLiteralTags } = await import("/src/lib/utils/markdown.ts");

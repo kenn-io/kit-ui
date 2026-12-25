@@ -193,4 +193,9 @@
   :global(html.dark) .kit-markdown :global(pre.shiki span) {
     color: var(--shiki-dark);
   }
+
+  /* Checkboxes typed in source; task boxes space themselves. */
+  .kit-markdown :global(input[type="checkbox"]:not(.kit-checkbox__input)) {
+    margin-right: var(--space-2);
+  }
 </style>
