@@ -191,7 +191,7 @@ const html = DOMPurify.sanitize(marked.parser(tokens), {
   }
 
   .demo-handbook {
-    height: 260px;
+    height: 233px;
     overflow-y: auto;
     padding: var(--space-5);
     border: var(--border-width) solid var(--border-muted);
