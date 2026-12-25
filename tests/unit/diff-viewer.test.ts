@@ -51,6 +51,19 @@ describe("diff-viewer helpers", () => {
       { path: "src/app.ts", old_path: "src/main.ts", status: "renamed" },
     ];
 
+    for (const [query, name] of [
+      ["muller", "Müller"],
+      ["Müller", "Muller"],
+    ] as const) {
+      const paths = [
+        { path: `${name}.ts` },
+        { path: "new.ts", old_path: `${name}.md`, status: "renamed" },
+      ];
+      expect(groupDiffFiles(paths, { query }).orderedFiles.map((entry) => entry.file)).toEqual(
+        paths,
+      );
+    }
+
     const grouped = groupDiffFiles(files);
     expect(grouped.counts).toEqual({ total: 9, changed: 3, deleted: 6 });
     expect(grouped.groups.map((g) => g.key)).toEqual([

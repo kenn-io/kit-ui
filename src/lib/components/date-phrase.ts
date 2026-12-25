@@ -19,6 +19,7 @@
  * calendars.
  */
 
+import { foldText } from "../utils/text-match.js";
 import {
   addDays,
   capped,
@@ -118,14 +119,6 @@ interface LocaleWords {
   dayFirst: boolean;
 }
 
-/** Lowercase and strip diacritics, so "Févr." and "fevr." meet. */
-function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
 const WORD = /^[\p{L}\p{M}]+$/u;
 const wordCache = new Map<string, LocaleWords>();
 
@@ -147,7 +140,7 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
   const months = new Map<string, number>();
   const weekdays = new Map<string, number>();
   const add = (map: Map<string, number>, name: string, value: number) => {
-    const k = fold(name).trim().replace(/\.$/, "");
+    const k = foldText(name).trim().replace(/\.$/, "");
     // Only words: a numeric "month name" such as "9月" adds nothing.
     if (WORD.test(k) && !map.has(k)) map.set(k, value);
   };
@@ -266,7 +259,7 @@ function yearNumber(token: string, thisYear: number, bareTwoDigits: boolean): nu
 /** Fold case and diacritics, drop commas, ordinals, filler words and
  * abbreviation periods, and space out dashes. */
 function normalizePhrase(text: string): string {
-  return fold(text)
+  return foldText(text)
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, " - ")
     .replace(/[,?!]/g, " ")

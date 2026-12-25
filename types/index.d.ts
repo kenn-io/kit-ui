@@ -148,6 +148,7 @@ export { createPalette, PALETTES, seriesDashArray, seriesPattern, seriesSwatchBa
 export { debounce, type DebouncedFn } from "./utils/debounce.js";
 export { parseUnifiedDiffHunks, type DiffFileInput, type DiffFileStatus, type DiffHunk, type DiffLine, type DiffViewMode, type NormalizedDiffFile, } from "./utils/diff.js";
 export { trapFocus } from "./utils/focus-trap.js";
+export { foldText } from "./utils/text-match.js";
 export { isComposingKey } from "./utils/ime.js";
 export { autoReposition, dismissable, type DismissableOptions } from "./utils/popover.js";
 export { computeThumbMetrics, computeTrackBounds, denormalizeScrollLeft, normalizeScrollLeft, overlayScrollbars, scrollPosForThumbDelta, scrollPosForTrackClick, wheelDeltaToPixels, type OverlayScrollbarAxis, type OverlayScrollbarInset, type OverlayScrollbarsOptions, type OverlayScrollbarVisibility, type ThumbMetrics, type TrackBounds, } from "./utils/overlay-scrollbars.js";

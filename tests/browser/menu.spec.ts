@@ -44,6 +44,41 @@ test("action menu manages focus, disabled items, selection, and dismissal", asyn
   await expect(page.locator("summary").first()).toBeFocused();
 });
 
+test("menu typing ignores accents and locale and cycles repeated keys", async ({ page }) => {
+  // Headless Chromium keeps lowercasing the English way under a tr-TR locale,
+  // so make the no-argument call behave as it does in a Turkish browser.
+  await page.addInitScript(() => {
+    String.prototype.toLocaleLowerCase = function () {
+      return String(this).replaceAll("I", "ı").toLowerCase();
+    };
+  });
+  await gotoPage(page, "menu");
+  await page.evaluate(async () => {
+    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: AccentMenu } = await import("/tests/browser/fixtures/AccentMenu.svelte");
+    document.body.replaceChildren();
+    mount(AccentMenu, { target: document.body });
+  });
+  const trigger = page.getByRole("button", { name: "People" });
+  await trigger.click();
+  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+  await page.keyboard.type("muller");
+  await expect(page.getByRole("menuitem", { name: "Müller" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  await page.keyboard.press("Shift+I");
+  await expect(page.getByRole("menuitem", { name: "Istanbul" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  // Playwright's keyboard sends no keydown for ß.
+  await page.locator(":focus").dispatchEvent("keydown", { key: "ß" });
+  await expect(page.getByRole("menuitem", { name: "SS Bremen" })).toBeFocused();
+  await page.locator(":focus").dispatchEvent("keydown", { key: "ß" });
+  await expect(page.getByRole("menuitem", { name: "SS Hamburg" })).toBeFocused();
+});
+
 test("an aria-disabled child trigger does not open its menu", async ({ page }) => {
   await gotoPage(page, "menu");
   const trigger = page.getByRole("button", { name: "Task actions" });

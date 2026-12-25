@@ -38,6 +38,7 @@
 </script>
 
 <script lang="ts">
+  import { foldText } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -304,7 +305,7 @@
 
   function matches(option: TypeaheadOption, q: string): boolean {
     return [option.label, option.name, option.meta ?? ""].some((part) =>
-      part.toLowerCase().includes(q),
+      foldText(part).includes(q),
     );
   }
 
@@ -346,7 +347,7 @@
     });
   }
 
-  const filterQuery = $derived(remote ? "" : query.trim().toLowerCase());
+  const filterQuery = $derived(remote ? "" : foldText(query.trim()));
   const rows = $derived(buildRows(options, 0, filterQuery, false));
   const firstOptionIndex = $derived.by(() => {
     if (!highlightFirstOption) return 0;

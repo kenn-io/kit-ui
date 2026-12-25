@@ -152,9 +152,9 @@
     } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       if (event.key === " " && typeahead === "") return;
       event.preventDefault();
-      const key = event.key.toLocaleLowerCase();
-      const repeatedKey =
-        typeahead.length > 0 && [...typeahead].every((character) => character === key);
+      // Compare unfolded keys: ß folds to two letters. İ lowercases to two code points.
+      const key = event.key.toLowerCase();
+      const repeatedKey = typeahead !== "" && typeahead.replaceAll(key, "") === "";
       typeahead = repeatedKey ? key : typeahead + key;
       menu.focusItemByPrefix(typeahead);
       if (typeaheadTimer !== undefined) clearTimeout(typeaheadTimer);

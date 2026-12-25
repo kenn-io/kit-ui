@@ -90,6 +90,7 @@
   import TableDemo from "./pages/TableDemo.svelte";
   import TabsDemo from "./pages/TabsDemo.svelte";
   import TextInputDemo from "./pages/TextInputDemo.svelte";
+  import TextMatchingDemo from "./pages/TextMatchingDemo.svelte";
   import TimelineDemo from "./pages/TimelineDemo.svelte";
   import ThemeDemo from "./pages/ThemeDemo.svelte";
   import ThemeModeDemo from "./pages/ThemeModeDemo.svelte";
@@ -199,6 +200,7 @@
     { id: "table", label: "Table", component: TableDemo },
     { id: "tabs", label: "Tabs", component: TabsDemo },
     { id: "text-input", label: "TextInput", component: TextInputDemo },
+    { id: "text-matching", label: "Text matching", component: TextMatchingDemo },
     { id: "timeline", label: "Timeline", component: TimelineDemo },
     { id: "toggle", label: "Toggle", component: ToggleDemo },
     { id: "theme-mode", label: "Theme mode", component: ThemeModeDemo },

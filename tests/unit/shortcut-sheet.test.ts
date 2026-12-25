@@ -20,6 +20,22 @@ describe("filterShortcutGroups", () => {
     expect(filterShortcutGroups(groups, "PAL")).toEqual([
       { title: "Navigation", items: [groups[0]!.items[0]!] },
     ]);
+    for (const [query, name] of [
+      ["muller", "Müller"],
+      ["Müller", "Muller"],
+    ] as const) {
+      const people = [
+        {
+          title: "People",
+          items: [
+            { label: `Find ${name}`, keys: ["F"] },
+            { label: "Next person", keys: [name] },
+          ],
+        },
+      ];
+      expect(filterShortcutGroups(people, query)).toEqual(people);
+    }
+
     const cpp: ShortcutGroup[] = [
       {
         title: "Help",

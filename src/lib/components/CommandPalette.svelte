@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { foldText } from "../utils/text-match.js";
   import { tick, untrack } from "svelte";
   import { highlightSegments } from "../utils/highlight.js";
   import { isComposingKey } from "../utils/ime.js";
@@ -105,7 +106,7 @@
 
   // Rank: label prefix > label substring > keyword substring.
   const ranked = $derived.by(() => {
-    const q = query.trim().toLowerCase();
+    const q = foldText(query.trim());
     if (!q) {
       if (parent) return parent.children ?? [];
       const rest = tree.filter((c) => !recentIds.includes(c.id));
@@ -115,10 +116,10 @@
     const substring: PaletteCommand[] = [];
     const keyword: PaletteCommand[] = [];
     for (const c of parent ? (parent.children ?? []) : allCommands) {
-      const label = c.label.toLowerCase();
+      const label = foldText(c.label);
       if (label.startsWith(q)) prefix.push(c);
       else if (label.includes(q)) substring.push(c);
-      else if (c.keywords?.toLowerCase().includes(q)) keyword.push(c);
+      else if (c.keywords && foldText(c.keywords).includes(q)) keyword.push(c);
     }
     return [...prefix, ...substring, ...keyword];
   });
