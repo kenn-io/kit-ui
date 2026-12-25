@@ -639,7 +639,7 @@ const hiddenBlocks = new Set([
  * into literal text, so `<ref>` shows as typed. Browser-only. */
 export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
   const kinds = new Map<string, "void" | "paired" | "literal">();
-  const open = new Map<string, number[]>();
+  const open = new Map<string, [spelling: string, index: number][]>();
   const keep = new Set<number>();
   const relevant: Token[] = [];
   void marked.walkTokens(tokens, (token) => {
@@ -675,7 +675,6 @@ export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
         kinds.set(name, kind);
       }
       if (kind === "literal") continue;
-      const pairName = hiddenBlocks.has(name) ? name : rawName;
       if (kind === "void") {
         if (
           name === "br" ||
@@ -683,12 +682,16 @@ export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
         )
           keep.add(index);
       } else if (tag.startsWith("</")) {
-        const start = open.get(pairName)?.pop();
-        if (start !== undefined) keep.add(start).add(index);
+        // Prefer the opener spelled like the closer, so `<b>Promise<B></b>`
+        // leaves `<B>` as text; otherwise take the newest in any case.
+        const stack = open.get(name) ?? [];
+        const same = stack.map(([spelling]) => spelling).lastIndexOf(rawName);
+        const [start] = stack.splice(same, 1);
+        if (start) keep.add(start[1]).add(index);
       } else {
-        const stack = open.get(pairName) ?? [];
-        if (!stack.length || !hiddenBlocks.has(name)) stack.push(index);
-        open.set(pairName, stack);
+        const stack = open.get(name) ?? [];
+        if (!stack.length || !hiddenBlocks.has(name)) stack.push([rawName, index]);
+        open.set(name, stack);
       }
     }
   }
