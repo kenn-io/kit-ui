@@ -685,7 +685,8 @@ export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
         // Prefer the opener spelled like the closer, so `<b>Promise<B></b>`
         // leaves `<B>` as text; otherwise take the newest in any case.
         const stack = open.get(name) ?? [];
-        const same = stack.map(([spelling]) => spelling).lastIndexOf(rawName);
+        let same = stack.length - 1;
+        while (same >= 0 && stack[same]?.[0] !== rawName) same--;
         const [start] = stack.splice(same, 1);
         if (start) keep.add(start[1]).add(index);
       } else {
