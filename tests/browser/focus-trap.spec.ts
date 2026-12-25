@@ -44,6 +44,62 @@ test.describe("Modal focus trap", () => {
   });
 });
 
+test("a dialog opened from the keyboard returns focus past its own autofocus field", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/AutofocusDialog.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.querySelector(".content__heading")!.after(host);
+    mount(Fixture, { target: host });
+  });
+  const trigger = page.getByRole("button", { name: "Go to session" });
+  const field = page.getByRole("textbox", { name: "Session" });
+
+  await trigger.press("Enter");
+  await expect(field).toBeFocused();
+  // Focus that moved around inside before the close does not matter.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("focus that circled inside a surface before the trap falls back to the pressed control", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const { trapFocus } = await import("/src/lib/utils/focus-trap.ts");
+    document.body.innerHTML = `<button>Open</button><button>Other</button>`;
+    document.querySelector("button")!.addEventListener("click", () => {
+      const surface = document.createElement("div");
+      surface.tabIndex = -1;
+      surface.innerHTML = `<input aria-label="First"><input aria-label="Second">`;
+      document.body.append(surface);
+      const [first, second] = surface.querySelectorAll("input");
+      first!.focus();
+      second!.focus();
+      first!.focus();
+      const release = trapFocus(surface);
+      surface.addEventListener("keydown", () => {
+        // Release first, as a surface that fades out does.
+        release();
+        surface.remove();
+      });
+    });
+  });
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByRole("textbox", { name: "First" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open" })).toBeFocused();
+});
+
 test.describe("Focus restore when the trigger is gone", () => {
   // Safari and Firefox on macOS leave focus on nothing when a button is
   // pressed. Reproduce that default action unless the page prevented it.

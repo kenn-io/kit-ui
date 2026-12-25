@@ -36,8 +36,21 @@ export const TABBABLE_SELECTOR = [
 // it, since a keyboard-opened surface has a focused trigger (or none).
 let lastPressed: WeakRef<HTMLElement> | null = null;
 
+// Where focus came from when it moved onto each element, so a surface whose
+// own field took focus while it mounted still finds the trigger.
+const focusedFrom = new WeakMap<EventTarget, EventTarget>();
+
 // Kept at startup by "sideEffects" in package.json, so a lazy dialog still sees its opening press.
 if (typeof document !== "undefined") {
+  document.addEventListener(
+    "focusin",
+    ({ target, relatedTarget }) => {
+      if (!target) return;
+      if (relatedTarget) focusedFrom.set(target, relatedTarget);
+      else focusedFrom.delete(target);
+    },
+    true,
+  );
   document.addEventListener(
     "pointerdown",
     (event) => {
@@ -56,12 +69,20 @@ if (typeof document !== "undefined") {
   );
 }
 
-// Focus already inside the surface is not the trigger: Svelte applies
-// autofocus before attachments run when focus was on the page.
+// Focus already inside the surface is not the trigger: a field can take focus
+// while it mounts, before the surface's attachment runs. Follow focus back to
+// where it was before it entered the surface.
 function focusTrigger(surface: HTMLElement): HTMLElement | null {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && active !== document.body && !surface.contains(active)) {
-    return active;
+  let origin: EventTarget | null | undefined = document.activeElement;
+  const inside = new Set<EventTarget>();
+  while (origin instanceof Element && surface.contains(origin)) {
+    inside.add(origin);
+    origin = focusedFrom.get(origin);
+    // Focus went round in a circle inside the surface, which hides its start.
+    if (origin && inside.has(origin)) origin = null;
+  }
+  if (origin instanceof HTMLElement && origin !== document.body && origin.isConnected) {
+    return origin;
   }
   const pressed = lastPressed?.deref();
   return pressed?.isConnected && !surface.contains(pressed) ? pressed : null;
