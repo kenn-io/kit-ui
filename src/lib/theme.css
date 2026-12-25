@@ -805,3 +805,9 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   margin-right: var(--space-2);
   vertical-align: text-bottom;
 }
+
+/* The field edge all but vanishes on a dark page, more so once a read-only
+ * box fades, and an unchecked task box is nothing but its edge. */
+.kit-checkbox--task .kit-checkbox__box {
+  border-color: var(--text-muted);
+}
