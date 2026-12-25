@@ -401,15 +401,17 @@ message.
 ## Text matching
 
 `foldText(text)` prepares text for a search that ignores case and accents, so
-`muller` finds "Müller". It has no granular subpath. Fold both the query and the
-text it searches:
+`muller` finds "Müller". Fold both the query and the text it searches:
 
 ```ts
-import { foldText } from "@kenn-io/kit-ui";
+import { foldText, highlightSegments } from "@kenn-io/kit-ui";
 
 const q = foldText(query.trim());
 const visible = people.filter((person) => foldText(person.name).includes(q));
+const parts = highlightSegments("Straße", "strasse"); // [{ text: "Straße", match: true }]
 ```
+
+Import both from the package root; neither has a granular subpath.
 
 - Accents are dropped from Latin and Greek letters, and `ø`, `đ`, and `ł` match
   `o`, `d`, and `l`. `ß` matches `ss`, and full-width letters and digits match
@@ -420,8 +422,8 @@ const visible = people.filter((person) => foldText(person.name).includes(q));
   don't apply to the original text. Never display or store it.
 
 To mark a match, `highlightSegments(label, query.trim())` splits the original label
-into `{ text, match }` parts under the same rule, marking the first match:
-`strasse` marks "Straße".
+into `{ text, match }` parts under the same rule, marking only the first
+match. An empty query returns the whole label as one unmatched part.
 
 Typeahead (except with `remote`), FilterDropdown, CommandPalette,
 ShortcutSheet, the diff file filter, Menu's jump-to-item typing, and typed
