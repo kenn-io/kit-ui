@@ -3,8 +3,8 @@
  * fences → DOMPurify sanitization. Consolidated from Forge's
  * frontend/src/lib/api/docs/markdown.ts and agentsview's renderer; the app-specific
  * pieces those carried (issue/PR reference linking, bash-wrapper tags,
- * interactive task lists) stay app-side, injected through the
- * `extensions`, `tokenizer`, and `codeFence` options.
+ * task list actions) stay app-side, injected through the
+ * `extensions`, `tokenizer`, `codeFence`, and `perRender` options.
  *
  * Highlighting is dual-theme: shiki emits `--shiki-light`/`--shiki-dark`
  * per-token CSS variables (no baked colors) and the component styles
@@ -24,7 +24,8 @@
  * because such a policy ignores `style` attributes parsed from markup.
  */
 import type { UponSanitizeAttributeHook } from "dompurify";
-import { Marked, type Tokens, type TokenizerAndRendererExtension, type TokenizerObject } from "marked";
+import { Marked, type RendererObject, type Token, type Tokens, type TokenizerAndRendererExtension, type TokenizerObject } from "marked";
+export type { RendererObject, TokenizerAndRendererExtension, Tokens };
 export declare const SHIKI_MAX_HIGHLIGHTED_FENCES = 20;
 export declare const SHIKI_MAX_DISTINCT_LANGUAGES = 8;
 export declare const SHIKI_MAX_HIGHLIGHTED_BYTES = 100000;
@@ -73,7 +74,33 @@ export declare const DEFAULT_MARKDOWN_ALERT_LABELS: Record<MarkdownAlertKind, st
  * the already-lexed inline tokens rather than re-lexing the paragraph, so
  * reference links resolved against the whole document keep working.
  * Exported for tests. */
-export declare function applyMarkdownAlerts(tokens: Tokens.Generic[]): void;
+export declare function applyMarkdownAlerts(tokens: Token[]): void;
+/** The `blockquote` renderer that draws tokens `applyMarkdownAlerts` marked
+ * as alerts. It returns false for any other quote. */
+export declare function markdownAlertRenderer(labels?: MarkdownRendererOptions["alertLabels"]): RendererObject;
+/** The `data-task-index` attribute for an element an app draws itself, such
+ * as a drag handle. Call it from a `perRender` renderer override.
+ * Sanitization drops any `data-task-index` not written by this or
+ * `markdownCheckboxHtml`, so source HTML can't pose as a task. */
+export declare function markdownTaskIndexAttribute(taskIndex: number): string;
+/** The `.kit-checkbox` markup rendered for a task list item. With a
+ * `taskIndex` the box is clickable and carries it as `data-task-index`, for
+ * the app to handle; without one the box is disabled. */
+export declare function markdownCheckboxHtml(checked: boolean, taskIndex?: number): string;
+/** Every token of `raw`, nested ones included, in document order, for reading
+ * source text such as task lines. */
+export declare function lexMarkdown(raw: string): Tokens.Generic[];
+/** Overrides and state for one rendered document. */
+export interface MarkdownPerRender {
+    /** Marked renderer overrides, applied over kit-ui's own; return false to
+     * fall back to them. Output is still sanitized. */
+    renderer?: RendererObject;
+    extensions?: TokenizerAndRendererExtension[];
+    /** Change the sanitized document in place; `renderBlocks` calls it once per
+     * block. What it writes isn't sanitized again, so the app owns any URL or
+     * markup it sets. */
+    afterSanitize?: (root: HTMLElement) => void;
+}
 export interface MarkdownRendererOptions {
     /** Turn source newlines into hard breaks (default true). Set false
      * for standard Markdown soft breaks in prose. */
@@ -105,6 +132,10 @@ export interface MarkdownRendererOptions {
     /** Visible alert titles, for localization. Missing kinds keep the
      * English default. */
     alertLabels?: Partial<Record<MarkdownAlertKind, string>>;
+    /** Called once per rendered document, so the overrides it returns can keep
+     * state such as a task counter. Renders are cached by source, so the result
+     * must depend only on the source and on what is fixed for this renderer. */
+    perRender?: () => MarkdownPerRender;
 }
 export interface RenderedMarkdownBlock {
     key: string;
@@ -135,6 +166,9 @@ export declare const allowKennLinkAttribute: UponSanitizeAttributeHook;
  * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
  * never diverge. */
 export declare function filterAllowedDataAttributes(names: readonly string[] | undefined, logPrefix?: string): string[];
+/** Turn unsupported and unmatched HTML tags in `tokens`, lexed by `marked`,
+ * into literal text, so `<ref>` shows as typed. Browser-only. */
+export declare function keepLiteralTags(marked: Marked, tokens: Token[]): void;
 /** Build a renderer with app-specific options. Create one per app (or
  * per distinct option set) and reuse it — each instance owns a Marked
  * instance and an LRU render cache bounded by 8 * 1024 * 1024 source
@@ -150,4 +184,3 @@ export declare function renderMarkdownSync(raw: string): string;
 export declare function renderMarkdownBlocks(raw: string): RenderedMarkdownBlock[];
 /** Extract reference link definition lines using the default renderer. */
 export declare function extractMarkdownDefinitionLines(raw: string): string[];
-export {};

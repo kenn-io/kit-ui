@@ -3,8 +3,8 @@
  * fences → DOMPurify sanitization. Consolidated from Forge's
  * frontend/src/lib/api/docs/markdown.ts and agentsview's renderer; the app-specific
  * pieces those carried (issue/PR reference linking, bash-wrapper tags,
- * interactive task lists) stay app-side, injected through the
- * `extensions`, `tokenizer`, and `codeFence` options.
+ * task list actions) stay app-side, injected through the
+ * `extensions`, `tokenizer`, `codeFence`, and `perRender` options.
  *
  * Highlighting is dual-theme: shiki emits `--shiki-light`/`--shiki-dark`
  * per-token CSS variables (no baked colors) and the component styles
@@ -42,6 +42,8 @@ import {
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { bundledLanguages, type BundledLanguage } from "shiki/langs";
 import { bundledThemes, type BundledTheme } from "shiki/themes";
+
+export type { RendererObject, TokenizerAndRendererExtension, Tokens };
 
 const SHIKI_LIGHT_THEME = "github-light-default";
 const SHIKI_DARK_THEME = "github-dark-default";
@@ -305,7 +307,7 @@ type AlertBlockquote = Tokens.Blockquote & { kitAlert?: MarkdownAlertKind };
  * the already-lexed inline tokens rather than re-lexing the paragraph, so
  * reference links resolved against the whole document keep working.
  * Exported for tests. */
-export function applyMarkdownAlerts(tokens: Tokens.Generic[]): void {
+export function applyMarkdownAlerts(tokens: Token[]): void {
   for (const token of tokens) {
     if (token.type !== "blockquote") continue;
     const quote = token as AlertBlockquote;
@@ -348,7 +350,11 @@ function alertLabel(
   return labels?.[kind]?.trim() || DEFAULT_MARKDOWN_ALERT_LABELS[kind];
 }
 
-function alertRenderer(labels: MarkdownRendererOptions["alertLabels"]): RendererObject {
+/** The `blockquote` renderer that draws tokens `applyMarkdownAlerts` marked
+ * as alerts. It returns false for any other quote. */
+export function markdownAlertRenderer(
+  labels?: MarkdownRendererOptions["alertLabels"],
+): RendererObject {
   return {
     blockquote(token) {
       const kind = (token as AlertBlockquote).kitAlert;
@@ -360,6 +366,52 @@ function alertRenderer(labels: MarkdownRendererOptions["alertLabels"]): Renderer
       );
     },
   };
+}
+
+/** The `data-task-index` attribute for an element an app draws itself, such
+ * as a drag handle. Call it from a `perRender` renderer override.
+ * Sanitization drops any `data-task-index` not written by this or
+ * `markdownCheckboxHtml`, so source HTML can't pose as a task. */
+export function markdownTaskIndexAttribute(taskIndex: number): string {
+  return `data-task-index="${renderState.nonce}:${taskIndex}"`;
+}
+
+/** The `.kit-checkbox` markup rendered for a task list item. With a
+ * `taskIndex` the box is clickable and carries it as `data-task-index`, for
+ * the app to handle; without one the box is disabled. */
+export function markdownCheckboxHtml(checked: boolean, taskIndex?: number): string {
+  const readOnly = taskIndex === undefined;
+  return (
+    `<label class="kit-checkbox kit-checkbox--task${readOnly ? " kit-checkbox--disabled" : ""}">` +
+    `<input class="kit-checkbox__input" type="checkbox"${checked ? " checked" : ""}` +
+    `${readOnly ? " disabled" : ` ${markdownTaskIndexAttribute(taskIndex)}`}>` +
+    `<span class="kit-checkbox__box" aria-hidden="true">` +
+    `<svg class="kit-checkbox__glyph kit-checkbox__glyph--check" viewBox="0 0 16 16" fill="none">` +
+    `<path d="M4 8.5l2.6 2.6L12 5.4"></path></svg></span></label>`
+  );
+}
+
+/** Every token of `raw`, nested ones included, in document order, for reading
+ * source text such as task lines. */
+export function lexMarkdown(raw: string): Tokens.Generic[] {
+  const marked = new Marked({ gfm: true });
+  const tokens: Tokens.Generic[] = [];
+  void marked.walkTokens(marked.lexer(raw), (token) => {
+    tokens.push(token as Tokens.Generic);
+  });
+  return tokens;
+}
+
+/** Overrides and state for one rendered document. */
+export interface MarkdownPerRender {
+  /** Marked renderer overrides, applied over kit-ui's own; return false to
+   * fall back to them. Output is still sanitized. */
+  renderer?: RendererObject;
+  extensions?: TokenizerAndRendererExtension[];
+  /** Change the sanitized document in place; `renderBlocks` calls it once per
+   * block. What it writes isn't sanitized again, so the app owns any URL or
+   * markup it sets. */
+  afterSanitize?: (root: HTMLElement) => void;
 }
 
 export interface MarkdownRendererOptions {
@@ -393,6 +445,10 @@ export interface MarkdownRendererOptions {
   /** Visible alert titles, for localization. Missing kinds keep the
    * English default. */
   alertLabels?: Partial<Record<MarkdownAlertKind, string>>;
+  /** Called once per rendered document, so the overrides it returns can keep
+   * state such as a task counter. Renders are cached by source, so the result
+   * must depend only on the source and on what is fixed for this renderer. */
+  perRender?: () => MarkdownPerRender;
 }
 
 export interface RenderedMarkdownBlock {
@@ -435,6 +491,9 @@ function markTrustedShikiHtml(html: string): string {
 }
 
 const codeRenderer: RendererObject = {
+  checkbox(token: Tokens.Checkbox): string {
+    return markdownCheckboxHtml(token.checked);
+  },
   code(token: Tokens.Code): string {
     const lang = codeFenceLanguage(token.lang);
     const intercepted = renderState.codeFence?.(token.text, lang);
@@ -466,6 +525,15 @@ const shikiStyleSanitizer: UponSanitizeAttributeHook = (node, data) => {
       (tagName === "span" && node.closest("pre.shiki")));
   const allowed = isStyledShikiNode ? allowedShikiStyle(data.attrValue) : "";
   if (allowed) data.attrValue = allowed;
+  else data.keepAttr = false;
+};
+
+// Only task numbers written during this render carry its nonce. This reads
+// nothing from the element, whose methods a form's inputs can shadow.
+const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
+  if (data.attrName !== "data-task-index") return;
+  const prefix = `${renderState.nonce}:`;
+  if (data.attrValue.startsWith(prefix)) data.attrValue = data.attrValue.slice(prefix.length);
   else data.keepAttr = false;
 };
 
@@ -528,7 +596,9 @@ const hiddenBlocks = new Set([
   "xmp",
 ]);
 
-function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
+/** Turn unsupported and unmatched HTML tags in `tokens`, lexed by `marked`,
+ * into literal text, so `<ref>` shows as typed. Browser-only. */
+export function keepLiteralTags(marked: Marked, tokens: Token[]): void {
   const kinds = new Map<string, "void" | "paired" | "literal">();
   const open = new Map<string, number[]>();
   const keep = new Set<number>();
@@ -610,24 +680,36 @@ function keepLiteralTags(marked: Marked, tokens: Tokens.Generic[]): void {
   }
 }
 
-function sanitizeMarkdownHtml(html: string, allowedAttributes: string[]): string {
+function sanitizeMarkdownHtml(
+  html: string,
+  allowedAttributes: string[],
+  { afterSanitize }: MarkdownPerRender = {},
+): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
+  DOMPurify.addHook("uponSanitizeAttribute", taskIndexSanitizer);
   DOMPurify.addHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
+  let root: Element | null;
   try {
-    const sanitized = DOMPurify.sanitize(html, {
+    root = DOMPurify.sanitize(html, {
       // <style> elements pass DOMPurify defaults but would let untrusted
       // markdown inject document-wide CSS; the only sanctioned style
       // channel is the nonce-gated --shiki-* attribute allowlist.
       ...markdownPolicy,
       ADD_ATTR: ["target", "rel", SHIKI_GENERATED_ATTR, ...allowedAttributes],
+      RETURN_DOM: true,
     });
-    return sanitized.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
     DOMPurify.removeHook("uponSanitizeAttribute", allowKennLinkAttribute);
+    DOMPurify.removeHook("uponSanitizeAttribute", taskIndexSanitizer);
     DOMPurify.removeHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   }
+  if (!(root instanceof HTMLElement)) {
+    throw new Error("DOMPurify returned a non-element document root");
+  }
+  afterSanitize?.(root);
+  return root.innerHTML.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
 }
 
 function visibleTokenLineCount(raw: string): number {
@@ -706,22 +788,30 @@ const kennAddressLink: TokenizerAndRendererExtension = {
 export function createMarkdownRenderer(
   options: MarkdownRendererOptions = {},
 ): MarkdownRenderer & MarkdownBlockRenderer {
-  const marked = new Marked({ gfm: true, breaks: options.breaks ?? true });
-  marked.use({ extensions: [kennAddressLink] });
-  if (options.extensions?.length) {
-    marked.use({ extensions: options.extensions });
-  }
-  if (options.tokenizer === undefined) {
-    marked.use({ renderer: codeRenderer });
-  } else {
-    marked.use({ tokenizer: options.tokenizer, renderer: codeRenderer });
-  }
   const alerts = options.alerts ?? true;
-  if (alerts) {
-    marked.use({
-      renderer: alertRenderer(options.alertLabels),
-    });
+
+  function buildMarked({ renderer, extensions }: MarkdownPerRender = {}): Marked {
+    const marked = new Marked({ gfm: true, breaks: options.breaks ?? true });
+    marked.use({ extensions: [kennAddressLink] });
+    if (options.extensions?.length) {
+      marked.use({ extensions: options.extensions });
+    }
+    if (options.tokenizer === undefined) {
+      marked.use({ renderer: codeRenderer });
+    } else {
+      marked.use({ tokenizer: options.tokenizer, renderer: codeRenderer });
+    }
+    if (alerts) {
+      marked.use({
+        renderer: markdownAlertRenderer(options.alertLabels),
+      });
+    }
+    if (extensions?.length) marked.use({ extensions });
+    if (renderer) marked.use({ renderer });
+    return marked;
   }
+
+  const sharedMarked = buildMarked();
   // Enforce the documented constraint: only inert data-* attributes may
   // widen the sanitizer. URL-bearing or style attributes here would
   // reopen exactly the holes sanitization exists to close.
@@ -737,13 +827,17 @@ export function createMarkdownRenderer(
         "kit-ui markdown rendering is browser-only (DOMPurify needs a DOM); render on the client",
       );
     }
+    const perRender = options.perRender?.();
+    const marked =
+      perRender?.renderer || perRender?.extensions ? buildMarked(perRender) : sharedMarked;
     const tokens = marked.lexer(raw) as Tokens.Generic[];
     if (alerts) applyMarkdownAlerts(tokens);
     keepLiteralTags(marked, tokens);
-    return tokens;
+    return { marked, perRender, tokens };
   }
 
   function renderTokens(
+    { marked, perRender }: ReturnType<typeof lexDocument>,
     tokens: Tokens.Generic[],
     highlightedCodeTokens?: WeakSet<Tokens.Code>,
   ): string {
@@ -752,7 +846,7 @@ export function createMarkdownRenderer(
       nonce: shikiNonce(),
       codeFence: options.codeFence,
     };
-    return sanitizeMarkdownHtml(marked.parser(tokens) as string, allowedAttributes);
+    return sanitizeMarkdownHtml(marked.parser(tokens) as string, allowedAttributes, perRender);
   }
 
   return {
@@ -765,13 +859,13 @@ export function createMarkdownRenderer(
         return cached;
       }
       const html = (async () => {
-        const tokens = lexDocument(raw);
+        const doc = lexDocument(raw);
         const skip = options.codeFence
           ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
           : undefined;
-        const plan = codeHighlightPlan(marked, tokens, skip);
+        const plan = codeHighlightPlan(doc.marked, doc.tokens, skip);
         await loadCodeFenceLanguages(plan.languages);
-        return renderTokens(tokens, plan.tokens);
+        return renderTokens(doc, doc.tokens, plan.tokens);
       })();
       // Count source characters using string.length, in UTF-16 code units.
       // Oversized sources still render, but leave the working set intact.
@@ -797,17 +891,18 @@ export function createMarkdownRenderer(
 
     renderSync(raw: string): string {
       if (!raw) return "";
-      const tokens = lexDocument(raw);
+      const doc = lexDocument(raw);
       const skip = options.codeFence
         ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
         : undefined;
-      const plan = shikiHighlighter ? codeHighlightPlan(marked, tokens, skip) : undefined;
-      return renderTokens(tokens, plan?.tokens);
+      const plan = shikiHighlighter ? codeHighlightPlan(doc.marked, doc.tokens, skip) : undefined;
+      return renderTokens(doc, doc.tokens, plan?.tokens);
     },
 
     renderBlocks(raw: string): RenderedMarkdownBlock[] {
       if (!raw) return [];
-      const tokens = lexDocument(raw);
+      const doc = lexDocument(raw);
+      const { tokens } = doc;
       const blocks: RenderedMarkdownBlock[] = [];
       let line = 1;
       for (let i = 0; i < tokens.length; i++) {
@@ -828,7 +923,7 @@ export function createMarkdownRenderer(
               key: `${blocks.length}:details:${startLine}`,
               startLine,
               endLine: startLine + lineCount - 1,
-              html: renderTokens(groupedTokens),
+              html: renderTokens(doc, groupedTokens),
             });
           }
           line += tokenLineBreakCount(combinedRaw);
@@ -840,7 +935,7 @@ export function createMarkdownRenderer(
             key: `${blocks.length}:${token.type}:${startLine}`,
             startLine,
             endLine: startLine + lineCount - 1,
-            html: renderTokens([token]),
+            html: renderTokens(doc, [token]),
           });
         }
         line += tokenLineBreakCount(token.raw);
@@ -850,7 +945,7 @@ export function createMarkdownRenderer(
 
     extractDefinitionLines(raw: string): string[] {
       if (!raw) return [];
-      const tokens = marked.lexer(raw) as Tokens.Generic[];
+      const tokens = sharedMarked.lexer(raw) as Tokens.Generic[];
       const lines: string[] = [];
       for (const token of tokens) {
         if (token.type !== "def" || !token.raw) continue;

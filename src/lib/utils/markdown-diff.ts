@@ -90,6 +90,8 @@ function nodesEqual(left: Node, right: Node): boolean {
 function nodesCompatible(left: Node, right: Node): boolean {
   if (left.nodeType === Node.TEXT_NODE && right.nodeType === Node.TEXT_NODE) return true;
   if (!isElement(left) || !isElement(right)) return false;
+  // A task box draws its state from the input beside the mark, so it changes as a whole.
+  if (left.classList.contains("kit-checkbox")) return false;
   return left.tagName === right.tagName && compatibleAttributes(left, right);
 }
 
