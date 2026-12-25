@@ -134,7 +134,7 @@
     }
     return {
       parts: diff.querySelectorAll(`${surface} > .kit-markdown-diff__anchored-block`),
-      omit: link.closest("del") ? "ins" : "del",
+      omit: link.closest("del.kit-markdown-diff__mark") ? "ins" : "del",
     };
   }
 

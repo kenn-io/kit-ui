@@ -882,12 +882,15 @@ test.describe("section links", () => {
     const support = page.getByRole("region", { name: "Support handbook" });
     const address = page.url();
 
-    await support.getByRole("link", { name: "Résumé des règles" }).click();
-    await expect(support.getByRole("heading", { name: "Résumé des règles" })).toBeInViewport();
+    await support.getByRole("link", { name: "Résumé des règles" }).press("Enter");
+    const rules = support.getByRole("heading", { name: "Résumé des règles" });
+    await expect(rules).toBeInViewport();
+    await expect(rules).toBeFocused();
     expect(await support.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     expect(await design.evaluate((el) => el.scrollTop)).toBe(0);
 
     await design.getByRole("link", { name: "Questions, again" }).click();
+    await expect(rules).not.toHaveAttribute("tabindex");
     await expect(design.getByRole("heading", { name: "Questions" }).last()).toBeInViewport();
     await expect(design.getByRole("heading", { name: "Questions" }).first()).not.toBeInViewport();
     expect(page.url()).toBe(address);
@@ -922,9 +925,25 @@ test.describe("section links", () => {
         return handled;
       });
       const open = root.querySelector("details")!.open;
+      // Cancelled by nobody, so the browser's own Alt action stands.
+      const altClick = new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true });
+      let altTaken = false;
+      window.addEventListener(
+        "click",
+        (event) => {
+          altTaken = event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      root.querySelector("a[href]")!.dispatchEvent(altClick);
       root.remove();
-      return { prevented, open };
+      return { prevented, open, altTaken };
     });
-    expect(followed).toEqual({ prevented: [true, true, true, false, false], open: true });
+    expect(followed).toEqual({
+      prevented: [true, true, true, false, false],
+      open: true,
+      altTaken: false,
+    });
   });
 });

@@ -13,12 +13,14 @@ export interface SectionDocument {
  * give that anchor. Matching at click time adds no IDs to the page, so
  * documents sharing a page can't collide. */
 function findSection(anchor: string, { parts, omit }: SectionDocument): Element | undefined {
+  // The diff's marks only: the author's own `<del>` is part of the text.
+  const other = omit && `${omit}.kit-markdown-diff__mark`;
   const all = (selector: string) =>
     Array.from(parts)
       .flatMap((part) => Array.from(part.querySelectorAll(selector)))
       .filter(
         (element) =>
-          !element.closest(".kit-markdown-diff__placeholder") && !(omit && element.closest(omit)),
+          !element.closest(".kit-markdown-diff__placeholder") && !(other && element.closest(other)),
       );
   const escaped = CSS.escape(anchor);
   const written = all(`[id="${escaped}"], a[name="${escaped}"]`)[0];
@@ -26,11 +28,9 @@ function findSection(anchor: string, { parts, omit }: SectionDocument): Element 
   const slugger = new GithubSlugger();
   return all("h1, h2, h3, h4, h5, h6").find((heading) => {
     let text = heading;
-    // Only changed blocks hold the other version's words; elsewhere `<del>`
-    // is the author's own strikethrough.
-    if (omit && heading.closest("[data-kit-diff-changed]")) {
+    if (other) {
       text = heading.cloneNode(true) as Element;
-      for (const other of text.querySelectorAll(omit)) other.remove();
+      for (const mark of text.querySelectorAll(other)) mark.remove();
     }
     return slugger.slug(text.textContent ?? "") === anchor;
   });
@@ -44,8 +44,9 @@ export function sectionLinks(
 ): Attachment<HTMLElement> {
   return (root) => {
     const follow = (event: MouseEvent) => {
-      // A modified click asks the browser for a new tab or window.
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      // A modified click asks for the browser's own action, such as a new tab.
+      const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+      if (event.defaultPrevented || modified) return;
       const link = event.target instanceof Element && event.target.closest('a[href^="#"]');
       if (!link) return;
       const anchor = decodeAnchor(link.getAttribute("href")!.slice(1));
@@ -57,10 +58,20 @@ export function sectionLinks(
         el.open = true;
       }
       section.scrollIntoView({ block: "start" });
+      focusSection(section as HTMLElement);
     };
     root.addEventListener("click", follow);
     return () => root.removeEventListener("click", follow);
   };
+}
+
+/** As a native anchor does, so the next Tab continues from the section. */
+function focusSection(section: HTMLElement): void {
+  if (!section.hasAttribute("tabindex")) {
+    section.setAttribute("tabindex", "-1");
+    section.addEventListener("blur", () => section.removeAttribute("tabindex"), { once: true });
+  }
+  section.focus({ preventScroll: true });
 }
 
 function decodeAnchor(anchor: string): string {
