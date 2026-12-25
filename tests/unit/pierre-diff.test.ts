@@ -177,6 +177,36 @@ describe("Pierre diff parsing", () => {
     expect(parsed?.isPartial).toBe(true);
   });
 
+  test("a blank context line without its leading space keeps later lines in place", () => {
+    const path = "src/app.ts";
+    const patch = (blank: string) =>
+      [
+        `diff --git a/${path} b/${path}`,
+        `--- a/${path}`,
+        `+++ b/${path}`,
+        "@@ -1,3 +1,3 @@",
+        " first",
+        blank,
+        "-old",
+        "+new",
+        "@@ -9,2 +9,3 @@",
+        blank,
+        "+added",
+        " last",
+        "",
+      ].join("\n");
+    for (const file of [
+      { path, patch: patch("") },
+      { path, patch: patch("").split("+++ b/src/app.ts\n")[1]! },
+    ]) {
+      const parsed = parsePierreFileDiff(file);
+      expect(parsed?.additionLines).toEqual(["first\n", "\n", "new\n", "\n", "added\n", "last\n"]);
+      expect(parsed?.deletionLines).toEqual(["first\n", "\n", "old\n", "\n", "last\n"]);
+    }
+    // The empty string after the last newline is not a context line.
+    expect(diffFileWithPatch({ path, patch: patch("") }).patch).toBe(patch(" "));
+  });
+
   test("keeps a blank last hunk line when building sparse context", () => {
     const path = "config/settings.yml";
     const parsed = parsePierreFileDiff(
