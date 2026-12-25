@@ -498,12 +498,177 @@ test("alert options localize titles or turn alerts off", async ({ page }) => {
       off: await createMarkdownRenderer({ alerts: false }).render(source),
     };
   });
-  expect(result.localized).toContain('<p class="kit-markdown-alert__title">Astuce</p>');
+  expect(result.localized).toContain("</svg>Astuce</p>");
   // Undefined or blank overrides keep the default titles instead of failing.
-  expect(result.fallback).toContain('<p class="kit-markdown-alert__title">Tip</p>');
-  expect(result.fallback).toContain('<p class="kit-markdown-alert__title">Warning</p>');
+  expect(result.fallback).toContain("</svg>Tip</p>");
+  expect(result.fallback).toContain("</svg>Warning</p>");
   expect(result.off).toContain("<blockquote>");
   expect(result.off).toContain("[!TIP]");
+});
+
+test("every kind keeps GitHub's color in every theme", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  const alerts = page.getByTestId("markdown-alerts");
+  const themes = await page.evaluate(async () => {
+    const { KIT_THEMES } = await import("/src/lib/stores/theme.svelte.ts");
+    return ["", ...KIT_THEMES.map((theme) => theme.name)];
+  });
+  // Blue, green, purple, amber, and red; red wraps past 360 degrees.
+  const ranges = [
+    [190, 235],
+    [80, 175],
+    [240, 315],
+    [20, 60],
+    [340, 375],
+  ] as const;
+  for (const theme of themes) {
+    for (const dark of [false, true]) {
+      for (const highContrast of [false, true]) {
+        await setTheme(page, { dark, highContrast });
+        const colors = await alerts.evaluate((root, name) => {
+          if (name) document.documentElement.dataset["kitTheme"] = name;
+          else delete document.documentElement.dataset["kitTheme"];
+          const probe = document.createElement("span");
+          probe.style.color = "var(--accent-blue)";
+          root.append(probe);
+          const blue = getComputedStyle(probe).color;
+          probe.remove();
+          return {
+            blue,
+            icons: [...root.querySelectorAll("svg")].map((svg) => getComputedStyle(svg).color),
+          };
+        }, theme);
+        const label = `${theme || "default"} ${dark ? "dark" : "light"}${highContrast ? " high contrast" : ""}`;
+        expect(colors.icons).toHaveLength(ranges.length);
+        for (const [index, [from, to]] of ranges.entries()) {
+          const [r = 0, g = 0, b = 0] = colors.icons[index]!.match(/\d+/g)!.map(Number);
+          const max = Math.max(r, g, b);
+          const span = max - Math.min(r, g, b);
+          let hue =
+            max === r
+              ? (60 * (g - b)) / span
+              : max === g
+                ? 120 + (60 * (b - r)) / span
+                : 240 + (60 * (r - g)) / span;
+          // Count from just below the range so that red's hues compare.
+          if (hue < from - 20) hue += 360;
+          expect(hue, `${label} kind ${index}`).toBeGreaterThanOrEqual(from);
+          expect(hue, `${label} kind ${index}`).toBeLessThanOrEqual(to);
+        }
+        // High contrast swaps in its own blue, and Note follows it.
+        if (highContrast) expect(colors.icons[0], label).toBe(colors.blue);
+      }
+    }
+  }
+});
+
+test("a note's text stays under its title among an app's paragraph styles", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({
+    content: "[data-app] .kit-markdown :is(p, pre, ul, li, blockquote) { margin: 2em 0; }",
+  });
+  const result = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const renderer = createMarkdownRenderer();
+    // Each case is a note's first block and the element that holds its first words.
+    const cases = [
+      ["paragraph", "> a", "p:not(.kit-markdown-alert__title)"],
+      ["tight list", "> - a\n> - b", "li"],
+      ["spaced list", "> - a\n>\n> - b", "li p"],
+      ["code block", "> ```\n> a\n> ```", "pre"],
+      ["nested quote", "> > a", "blockquote p"],
+    ] as const;
+    const app = document.createElement("div");
+    app.dataset["app"] = "";
+    document.body.append(app);
+    const gaps: Record<string, number> = {};
+    let laterMargin = "";
+    for (const [name, block, selector] of cases) {
+      app.innerHTML = `<div class="kit-markdown">${await renderer.render(`> [!NOTE]\n${block}`)}</div>`;
+      const title = app.querySelector(".kit-markdown-alert__title")!;
+      const first = app.querySelector(`.kit-markdown-alert ${selector}`)!;
+      gaps[name] = first.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+      if (name === "spaced list") {
+        laterMargin = getComputedStyle(app.querySelector("li + li p")!).marginTop;
+      }
+    }
+    app.remove();
+    return { gaps, laterMargin };
+  });
+  for (const [name, gap] of Object.entries(result.gaps)) {
+    expect(gap, name).toBeLessThanOrEqual(8);
+  }
+  // Later items keep the app's spacing.
+  expect(result.laterMargin).not.toBe("0px");
+});
+
+test("a block after a list item's text keeps the app's space above it", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({
+    content: "[data-app] .kit-markdown :is(p, pre, ul, li, blockquote) { margin: 2em 0; }",
+  });
+  const margins = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const renderer = createMarkdownRenderer();
+    const cases = [
+      ["code block", "> - First line\n>   ```\n>   code\n>   ```", "pre"],
+      ["nested list", "> - First line\n>   - nested", "ul"],
+      ["nested quote", "> - First line\n>   > quoted", "blockquote"],
+    ] as const;
+    const app = document.createElement("div");
+    app.dataset["app"] = "";
+    document.body.append(app);
+    const found: Record<string, string> = {};
+    for (const [name, block, selector] of cases) {
+      app.innerHTML = `<div class="kit-markdown">${await renderer.render(`> [!NOTE]\n${block}`)}</div>`;
+      found[name] = getComputedStyle(app.querySelector(`li > ${selector}`)!).marginTop;
+    }
+    app.remove();
+    return found;
+  });
+  for (const [name, margin] of Object.entries(margins)) {
+    expect(margin, name).not.toBe("0px");
+  }
+});
+
+test("a note's title reset holds against an app's deeper paragraph rule", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({ content: ".app .kit-markdown .prose p { margin: 1.5em 0; }" });
+  const gap = await page.evaluate(async () => {
+    const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const html = await createMarkdownRenderer().render("> [!NOTE]\n> a");
+    const app = document.createElement("div");
+    app.className = "app";
+    app.innerHTML = `<div class="kit-markdown"><div class="prose">${html}</div></div>`;
+    document.body.append(app);
+    const title = app.querySelector(".kit-markdown-alert__title")!;
+    const top = title.nextElementSibling!.getBoundingClientRect().top;
+    const found = top - title.getBoundingClientRect().bottom;
+    app.remove();
+    return found;
+  });
+  expect(gap).toBeLessThanOrEqual(8);
+});
+
+test("high contrast without a named theme overrides an app's note color", async ({ page }) => {
+  await gotoPage(page, "markdown");
+  await page.addStyleTag({
+    content: ":root, :root.dark { --accent-blue: #7a3cc8; --accent-note: #c2185b; }",
+  });
+  const alerts = page.getByTestId("markdown-alerts");
+  for (const dark of [false, true]) {
+    await setTheme(page, { dark, highContrast: true });
+    const colors = await alerts.evaluate((root) => {
+      delete document.documentElement.dataset["kitTheme"];
+      const probe = document.createElement("span");
+      probe.style.color = "var(--accent-blue)";
+      root.append(probe);
+      const blue = getComputedStyle(probe).color;
+      probe.remove();
+      return { blue, note: getComputedStyle(root.querySelector("svg")!).color };
+    });
+    expect(colors.note, dark ? "dark" : "light").toBe(colors.blue);
+  }
 });
 
 test("gallery alerts keep readable text in both themes", async ({ page }) => {
@@ -866,9 +1031,9 @@ test.describe("app hooks", () => {
       keepLiteralTags(marked, tokens);
       return marked.parser(tokens) as string;
     });
-    expect(html).toBe(
+    expect(html.replace(/<svg.*?<\/svg>/, "<svg></svg>")).toBe(
       '<div class="kit-markdown-alert kit-markdown-alert--note" role="note">' +
-        '<p class="kit-markdown-alert__title">Note</p>' +
+        '<p class="kit-markdown-alert__title"><svg></svg>Note</p>\n' +
         "<p>run &lt;ref&gt; with Vec&lt;String&gt; and <b>x</b></p>\n</div>\n",
     );
   });

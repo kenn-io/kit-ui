@@ -94,8 +94,8 @@ hunks numbers repeated headings only among those it shows.
 
 ## Alerts
 
-GitHub alert blockquotes render as toned callouts that match
-[Notice](auth-surfaces.md#notice):
+GitHub alert blockquotes render as tinted boxes like a
+[Notice](auth-surfaces.md#notice) card:
 
 ```markdown
 > [!TIP]
@@ -107,6 +107,16 @@ case. As on GitHub, the marker must be alone on the quote's first line,
 and only top-level quotes become alerts. A quote inside a list stays a
 quote. The output is a `div.kit-markdown-alert.kit-markdown-alert--<kind>`
 with `role="note"` and a visible title.
+
+Each kind shows GitHub's icon, colored by a theme accent:
+
+| Kind      | Accent                                           |
+| --------- | ------------------------------------------------ |
+| Note      | `--accent-note`, or `--accent-blue` when not set |
+| Tip       | `--accent-green`                                 |
+| Important | `--accent-purple`                                |
+| Warning   | `--accent-amber`                                 |
+| Caution   | `--accent-red`                                   |
 
 `createMarkdownRenderer({ alerts: false })` keeps alerts as plain quotes.
 `alertLabels` localizes the titles; missing kinds keep the English

@@ -631,7 +631,9 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 }
 
 /* GitHub alerts (`> [!NOTE]`) in rendered Markdown, drawn like a Notice
- * callout with the same tone accents and tint ratios. The repeated classes
+ * callout with the same tint ratios. Each kind takes GitHub's color for it
+ * from the theme's accents; a theme whose --accent-blue is not a blue sets
+ * --accent-note for Note. The repeated classes
  * keep a container's `p` and `:last-child` rules from moving a note. */
 .kit-markdown-alert.kit-markdown-alert.kit-markdown-alert.kit-markdown-alert {
   margin: 0.8em 0;
@@ -644,11 +646,11 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 }
 
 .kit-markdown-alert--note {
-  --kit-markdown-alert-accent: var(--text-muted);
+  --kit-markdown-alert-accent: var(--accent-note, var(--accent-blue));
 }
 
 .kit-markdown-alert--tip {
-  --kit-markdown-alert-accent: var(--accent-teal);
+  --kit-markdown-alert-accent: var(--accent-green);
 }
 
 .kit-markdown-alert--important {
@@ -663,23 +665,35 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   --kit-markdown-alert-accent: var(--accent-red);
 }
 
-.kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
+.kit-markdown-alert.kit-markdown-alert .kit-markdown-alert__title.kit-markdown-alert__title {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-3);
   margin: 0 0 var(--space-2);
-  color: var(--text-primary);
+  color: color-mix(in srgb, var(--kit-markdown-alert-accent) 72%, var(--text-primary));
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold, 600);
 }
 
-.kit-markdown-alert__title::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--kit-markdown-alert-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kit-markdown-alert-accent) 16%, transparent);
+/* The icon's bottom sits on the title's baseline, then drops until its
+ * middle meets the middle of the capital letters, whatever the font. */
+.kit-markdown-alert__icon {
+  position: relative;
+  top: calc((14px - 1cap) / 2);
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--kit-markdown-alert-accent);
+}
+
+/* An app's `p` rules must not push the text away from its title, whether the
+ * margin sits on the first block or on a first element nested inside it. */
+.kit-markdown-alert.kit-markdown-alert.kit-markdown-alert > .kit-markdown-alert__title + *,
+.kit-markdown-alert.kit-markdown-alert
+  > .kit-markdown-alert__title
+  + *
+  :is(p, li, blockquote > *):first-child:not(.kit-markdown-alert__title + * :not(:first-child) *) {
+  margin-top: 0;
 }
 
 .kit-markdown-alert.kit-markdown-alert > :last-child {

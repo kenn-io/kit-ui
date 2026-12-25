@@ -153,6 +153,7 @@
   --accent-green: #4d7c0f;
   --accent-red: #b42318;
   --accent-teal: #12689c;
+  --accent-note: var(--accent-teal);
   --status-waiting: #9c8a3a;
 
   --shadow-sm: none;
@@ -179,6 +180,7 @@
   --accent-green: #a3e635;
   --accent-red: #ff7b72;
   --accent-teal: #59c2e8;
+  --accent-note: var(--accent-teal);
   --status-waiting: #d9c76a;
 
   --shadow-sm: none;
@@ -319,6 +321,7 @@
   --accent-green: #3a7d5f;
   --accent-red: #b3423e;
   --accent-teal: #35818c;
+  --accent-note: #3a6ea8;
   --status-waiting: #a08a58;
 
   --shadow-sm: 0 2px 6px rgba(43, 41, 37, 0.05);
@@ -345,6 +348,7 @@
   --accent-green: #7cc4a4;
   --accent-red: #e79088;
   --accent-teal: #7fc4cc;
+  --accent-note: #8fbdea;
   --status-waiting: #cfb583;
 
   --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.25);
@@ -542,6 +546,7 @@
   --accent-green: #2f7d4f;
   --accent-red: #c22f3e;
   --accent-teal: #0e7f86;
+  --accent-note: #2a62b0;
   --status-waiting: #a5731f;
 
   --shadow-sm: 0 1px 3px rgba(90, 45, 10, 0.08);
@@ -568,6 +573,7 @@
   --accent-green: #66c586;
   --accent-red: #ff5d7d;
   --accent-teal: #4ecbd4;
+  --accent-note: #6aa9f5;
   --status-waiting: #d1a05a;
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -619,6 +625,7 @@
   --accent-green: #26743e;
   --accent-red: #b3261e;
   --accent-teal: #0e7086;
+  --accent-note: #1e62b0;
   --status-waiting: #8c7625;
 
   --shadow-sm: 0 1px 2px rgba(22, 24, 27, 0.14);
@@ -645,6 +652,7 @@
   --accent-green: #46b96a;
   --accent-red: #f0655c;
   --accent-teal: #43bfd8;
+  --accent-note: #5aa2f0;
   --status-waiting: #cfb14a;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -908,6 +916,7 @@
   --accent-green: #1c6a2c;
   --accent-red: #b0251c;
   --accent-teal: #1c6388;
+  --accent-note: var(--accent-teal);
   --status-waiting: #766327;
 
   --shadow-sm: 0 1px 2px rgba(40, 44, 20, 0.12);
@@ -934,6 +943,7 @@
   --accent-green: #7ddc6b;
   --accent-red: #ff8a7a;
   --accent-teal: #6cc4ea;
+  --accent-note: var(--accent-teal);
   --status-waiting: #d2b96e;
 
   --shadow-sm: 0 1px 2px rgba(4, 8, 5, 0.4);
@@ -1195,6 +1205,7 @@
   --border-default: var(--kit-brand-hc-light-border-default);
   --border-muted: var(--kit-brand-hc-light-border-muted);
   --accent-blue: var(--kit-brand-hc-light-accent-blue);
+  --accent-note: var(--accent-blue);
   --focus-ring: 2px solid var(--accent-blue);
   /* Graphite's 0.5px hairline is the one identity border that can drop
    * below visibility thresholds; high contrast restores full-width edges
@@ -1213,6 +1224,7 @@
   --border-default: var(--kit-brand-hc-dark-border-default);
   --border-muted: var(--kit-brand-hc-dark-border-muted);
   --accent-blue: var(--kit-brand-hc-dark-accent-blue);
+  --accent-note: var(--accent-blue);
 }
 
 :root.high-contrast[data-kit-theme] body {

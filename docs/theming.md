@@ -23,7 +23,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Backgrounds | `--bg-primary`, `--bg-surface`, `--bg-surface-hover`, `--bg-inset`                                                                                                                                                                         |
 | Borders     | `--border-default`, `--border-muted`                                                                                                                                                                                                       |
 | Text        | `--text-primary`, `--text-secondary`, `--text-muted`                                                                                                                                                                                       |
-| Accents     | `--accent-blue`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`                                                                                                                 |
+| Accents     | `--accent-blue`, `--accent-amber`, `--accent-purple`, `--accent-green`, `--accent-red`, `--accent-teal`, `--accent-orange`, `--accent-note`                                                                                                |
 | Status      | `--status-waiting` (StatusDot "your turn" bubble)                                                                                                                                                                                          |
 | Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                |
 | Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
@@ -42,6 +42,9 @@ Semantic accent usage: blue = info/primary, green = success, red = danger,
 amber = warning, orange = a warning that is not a failure (StatusDot
 `unclean`), purple = merged/workflow, teal = workspace. `--accent-orange`
 defaults to a mix of the theme's amber and red; set it to pin a color.
+`--accent-note` colors Markdown `[!NOTE]` alerts and defaults to
+`--accent-blue`. Set it to a blue if your theme's `--accent-blue` is another
+color. High contrast ignores it and uses its own `--accent-blue`.
 
 Disabled controls read `--disabled-ink` and `--disabled-edge`. A disabled
 solid button keeps a faint fill and edge in its tone at full opacity, with
