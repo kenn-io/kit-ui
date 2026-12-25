@@ -80,20 +80,21 @@
   const restingLabel = $derived(ariaLabel ?? (label && shortLabel ? label : undefined));
   const busyName = $derived(busyLabel ?? ariaLabel ?? label);
 
-  // Stop focusable disabled clicks before they reach a clickable parent.
+  // Runs in the capture phase: a parent's DOM listener can stop the click
+  // before Svelte's delegated onclick sees it, and the button's own submit or
+  // reset would still happen. A busy click still reaches a clickable parent; a
+  // focusable disabled one does not.
   function guardClick(event: MouseEvent) {
-    if (!busy && disabled && focusableWhenDisabled) {
+    if (busy) {
+      event.preventDefault();
+    } else if (disabled && focusableWhenDisabled) {
       event.preventDefault();
       event.stopPropagation();
     }
   }
 
   function handleClick(event: MouseEvent) {
-    if (busy) {
-      event.preventDefault();
-      return;
-    }
-    onclick?.(event);
+    if (!busy) onclick?.(event);
   }
 
   // Publishes the pointer's element-relative position as --kit-pointer-x/y
