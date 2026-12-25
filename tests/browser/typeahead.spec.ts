@@ -184,6 +184,24 @@ test("filters, highlights matches, and selects", async ({ page }) => {
   await expect(page.locator('[data-demo="repo-value"]')).toHaveText("kenn-io/agentsview");
 });
 
+test("a right click leaves the list open, and a click with no press selects", async ({ page }) => {
+  await gotoPage(page, "typeahead");
+  await page.getByRole("button", { name: "Filter repositories…" }).click();
+  const value = page.locator('[data-demo="repo-value"]');
+  const before = await value.textContent();
+  const option = page.getByRole("option", { name: /agentsview/ });
+
+  await option.click({ button: "right" });
+  await expect(page.getByRole("combobox", { name: "Filter repositories…" })).toBeFocused();
+  await expect(option).toBeVisible();
+  await expect(value).toHaveText(before!);
+
+  // Assistive tools activate an element with a click and no mouse press.
+  await option.evaluate((el) => (el as HTMLElement).click());
+  await expect(value).toHaveText("kenn-io/agentsview");
+  await expect(option).toHaveCount(0);
+});
+
 test("forwards consumer attributes to the search input", async ({ page }) => {
   await gotoPage(page, "typeahead");
   await page.getByRole("button", { name: "Filter repositories…" }).click();

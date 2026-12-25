@@ -8,6 +8,7 @@
   import { tick, type Snippet } from "svelte";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { isComposingKey } from "../utils/ime.js";
+  import { choosesOption } from "../utils/option-press.js";
   import { autoReposition } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -369,10 +370,8 @@
             id={`${listId}-opt-${index}`}
             role="option"
             aria-selected={index === highlight}
-            onmousedown={(event) => {
-              event.preventDefault();
-              void selectOption(item);
-            }}
+            onmousedown={(event) => choosesOption(event) && void selectOption(item)}
+            onclick={(event) => choosesOption(event) && void selectOption(item)}
             onmouseenter={() => (highlight = index)}
           >
             {#if option}

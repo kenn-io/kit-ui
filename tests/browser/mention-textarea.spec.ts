@@ -185,6 +185,23 @@ test("a pending search cannot insert a stale option", async ({ page }) => {
   await expect(value).not.toContainText("j9cr");
 });
 
+test("a right click inserts nothing, and a click with no press inserts", async ({ page }) => {
+  await gotoPage(page, "mention-textarea");
+  const textarea = page.getByRole("textbox", { name: "Task description" });
+  const option = page.locator(".kit-mention__option");
+
+  await textarea.pressSequentially("#ry");
+  await option.click({ button: "right" });
+  await expect(textarea).toBeFocused();
+  await expect(option).toBeVisible();
+  await expect(textarea).toHaveValue("#ry");
+
+  // Assistive tools activate an element with a click and no mouse press.
+  await option.evaluate((el) => (el as HTMLElement).click());
+  await expect(textarea).toHaveValue("#ry18 ");
+  await expect(textarea).toBeFocused();
+});
+
 test("custom trigger and row snippet", async ({ page }) => {
   await gotoPage(page, "mention-textarea");
   const textarea = page.getByRole("textbox", { name: "Comment" });
