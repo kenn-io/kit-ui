@@ -8,6 +8,7 @@
     type MenuInitialFocus,
     type MenuItemRegistration,
   } from "./menu.js";
+  import { foldText } from "../utils/text-match.js";
 
   interface Props {
     open?: boolean;
@@ -125,9 +126,10 @@
       const ordered = orderedItems();
       if (ordered.length === 0) return;
       const current = ordered.findIndex((item) => item.element() === document.activeElement);
+      const needle = foldText(prefix);
       for (let offset = 1; offset <= ordered.length; offset += 1) {
         const item = ordered[(Math.max(current, -1) + offset) % ordered.length];
-        if (item?.textValue().trim().toLocaleLowerCase().startsWith(prefix.toLocaleLowerCase())) {
+        if (item && foldText(item.textValue().trim()).startsWith(needle)) {
           focusItem(item);
           return;
         }

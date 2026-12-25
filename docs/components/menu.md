@@ -3,7 +3,8 @@
 Compositional action and single-choice menus. `Menu` keeps open state and the
 item registry behind one interface. The parts own button and menu semantics,
 fixed positioning, outside dismissal, focus restoration, roving DOM focus,
-Home/End, wrapping arrow navigation, and prefix typeahead.
+Home/End, wrapping arrow navigation, and prefix typeahead that ignores case and
+accents.
 
 ```svelte
 <script lang="ts">

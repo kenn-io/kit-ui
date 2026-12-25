@@ -44,6 +44,20 @@ test("action menu manages focus, disabled items, selection, and dismissal", asyn
   await expect(page.locator("summary").first()).toBeFocused();
 });
 
+test("typing jumps to an item without its accents", async ({ page }) => {
+  await gotoPage(page, "menu");
+  await page.evaluate(async () => {
+    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: AccentMenu } = await import("/tests/browser/fixtures/AccentMenu.svelte");
+    document.body.replaceChildren();
+    mount(AccentMenu, { target: document.body });
+  });
+  await page.getByRole("button", { name: "People" }).click();
+  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+  await page.keyboard.type("muller");
+  await expect(page.getByRole("menuitem", { name: "Müller" })).toBeFocused();
+});
+
 test("an aria-disabled child trigger does not open its menu", async ({ page }) => {
   await gotoPage(page, "menu");
   const trigger = page.getByRole("button", { name: "Task actions" });

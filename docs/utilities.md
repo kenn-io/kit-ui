@@ -420,7 +420,8 @@ const visible = people.filter((person) => foldText(person.name).includes(q));
   don't apply to the original text. Never display or store it.
 
 Typeahead (except with `remote`), FilterDropdown, CommandPalette,
-ShortcutSheet, the diff file filter, and typed dates follow the same rule.
+ShortcutSheet, the diff file filter, Menu's jump-to-item typing, and typed
+dates follow the same rule.
 
 ## Formatters
 
