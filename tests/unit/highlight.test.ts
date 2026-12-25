@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { findMatches, highlightSegments } from "../../src/lib/utils/highlight.js";
 
 test("highlights literal substrings ignoring case", () => {
@@ -36,6 +36,32 @@ test("keeps a CRLF line break whole", () => {
     { text: "one\r\n", match: true },
     { text: "two", match: false },
   ]);
+  expect([...findMatches("one\r\ntwo", "\ntwo")]).toEqual([[3, 8]]);
+});
+
+test("never splits a whole large document into letters", () => {
+  const segment = spyOn(Intl.Segmenter.prototype, "segment");
+  for (const line of ["Maß für Maß\n", "one for one\n"]) {
+    expect([...findMatches(line.repeat(500), "f")]).toHaveLength(500);
+  }
+  expect(segment.mock.calls.filter(([text]) => text.length > 2048)).toEqual([]);
+  segment.mockRestore();
+});
+
+test("keeps ranges right across a large document", () => {
+  const line = "Straße Müller\r\n";
+  const text = line.repeat(300);
+  const every = (start: number, end: number) =>
+    Array.from({ length: 300 }, (_, i): [number, number] => [
+      i * line.length + start,
+      i * line.length + end,
+    ]);
+  expect([...findMatches(text, "muller")]).toEqual(every(7, 13));
+  expect([...findMatches(text, "ss")]).toEqual(every(4, 5));
+  expect([...findMatches(text, "r\r")]).toEqual(every(12, 15));
+  // Neither an accent nor a Thai vowel may be cut from the space it joins.
+  expect([...findMatches("é".repeat(1024) + " \u0301z", " ")]).toEqual([[1024, 1026]]);
+  expect([...findMatches("é".repeat(1023) + " \u0e33z", " ")]).toEqual([[1023, 1025]]);
 });
 
 test("finds every match as ranges in the original text", () => {
