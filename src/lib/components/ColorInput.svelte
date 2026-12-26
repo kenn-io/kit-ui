@@ -113,7 +113,7 @@
   />
   {#if swatches.length > 0}
     <div class="kit-color-input__swatches">
-      {#each swatches as swatch (swatch.value)}
+      {#each swatches as swatch, index (index)}
         {@const swatchColor = parseHexColor(swatch.value)}
         {#if swatchColor}
           <button

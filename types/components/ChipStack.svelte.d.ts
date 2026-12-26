@@ -10,7 +10,8 @@ declare function $$render<T>(): {
         maxVisible?: number;
         /** Bindable. Expansion state; parents can control or observe it. */
         expanded?: boolean;
-        /** Stable key per item for keyed rendering; defaults to item identity. */
+        /** Stable key per item for keyed rendering; defaults to item identity,
+         * where a repeated item is keyed by its position. */
         key?: (item: T) => unknown;
         /** Gap between items as a spacing-scale step (--space-N). */
         gap?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
