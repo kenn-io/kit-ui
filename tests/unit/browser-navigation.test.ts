@@ -12,9 +12,11 @@ type Attempt =
   | Error;
 
 // Model only the Playwright boundary used while loading or reloading the gallery.
-function galleryPage(attempts: Attempt[], initialUrl?: string) {
+function galleryPage(attempts: Attempt[], initialUrl?: string, deferErrorPage = false) {
   const events = new EventEmitter();
   const urls: string[] = [];
+  const mainFrame = {};
+  const commitErrorPage = () => events.emit("framenavigated", mainFrame);
   let currentUrl = initialUrl;
   let rendered = false;
   let pendingLateAbort = false;
@@ -31,11 +33,17 @@ function galleryPage(attempts: Attempt[], initialUrl?: string) {
         }),
       });
     }
-    if (result instanceof Error) throw result;
+    if (result instanceof Error) {
+      if (result.message.includes("net::ERR_NETWORK_CHANGED") && !deferErrorPage) {
+        queueMicrotask(commitErrorPage);
+      }
+      throw result;
+    }
     currentUrl = url;
   };
 
   const page = Object.assign(events, {
+    mainFrame: () => mainFrame,
     async goto(url: string) {
       runAttempt(url);
     },
@@ -64,7 +72,7 @@ function galleryPage(attempts: Attempt[], initialUrl?: string) {
       };
     },
   });
-  return { page: page as unknown as Page, events, urls };
+  return { page: page as unknown as Page, events, urls, commitErrorPage };
 }
 
 test("gallery navigation loads once when requests succeed", async () => {
@@ -186,3 +194,25 @@ test("gallery reload bounds network-change retries", async () => {
   expect(urls).toHaveLength(4);
   expect(events.listenerCount("requestfailed")).toBe(0);
 });
+
+for (const reload of [false, true]) {
+  test(`gallery ${reload ? "reload" : "navigation"} waits for the failed document before recovering`, async () => {
+    const { page, events, urls, commitErrorPage } = galleryPage(
+      [new Error("net::ERR_NETWORK_CHANGED"), "loaded"],
+      reload ? "/#mermaid" : undefined,
+      true,
+    );
+    const loading = reload ? reloadPage(page) : gotoPage(page, "mermaid");
+    // Allow the rejected navigation to reach the recovery code.
+    await Promise.resolve();
+    expect(urls).toHaveLength(1);
+    events.emit("framenavigated", {}); // A subframe cannot settle the document.
+    await Promise.resolve();
+    expect(urls).toHaveLength(1);
+    commitErrorPage();
+    await loading;
+    expect(urls).toEqual(["/#mermaid", "/#mermaid"]);
+    expect(events.listenerCount("framenavigated")).toBe(0);
+    expect(events.listenerCount("requestfailed")).toBe(0);
+  });
+}

@@ -1,4 +1,4 @@
-import type { BrowserContext, Locator, Page, Request } from "@playwright/test";
+import type { BrowserContext, Frame, Locator, Page, Request } from "@playwright/test";
 
 // A host network event on Linux can emit several netlink notifications in a
 // short burst, aborting consecutive loads before the interface settles.
@@ -25,6 +25,14 @@ async function loadGallery(
         onNetworkChange?.();
       }
     };
+    let finishNavigation: () => void = () => {};
+    const navigationCommitted = new Promise<void>((resolve) => {
+      finishNavigation = resolve;
+    });
+    const onFrameNavigated = (frame: Frame) => {
+      if (frame === page.mainFrame()) finishNavigation();
+    };
+    page.on("framenavigated", onFrameNavigated);
     page.on("requestfailed", onRequestFailed);
     try {
       try {
@@ -35,6 +43,9 @@ async function loadGallery(
         }
       } catch (error) {
         if (!canRetry || !isNetworkChanged(error)) throw error;
+        // Chromium rejects the request before committing its error document.
+        // Let that navigation finish so it cannot interrupt the recovery load.
+        await navigationCommitted;
         navigationInterrupted = true;
       }
 
@@ -53,6 +64,7 @@ async function loadGallery(
       }
     } finally {
       page.off("requestfailed", onRequestFailed);
+      page.off("framenavigated", onFrameNavigated);
     }
 
     if (!canRetry) break;
