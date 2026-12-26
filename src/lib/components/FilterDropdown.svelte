@@ -14,6 +14,7 @@
   import FunnelIcon from "@lucide/svelte/icons/funnel";
   import { flushSync, onDestroy, tick, untrack } from "svelte";
   import { TABBABLE_SELECTOR } from "../utils/focus-trap.js";
+  import { uniqueKeys } from "../utils/each-keys.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -109,6 +110,8 @@
       }))
       .filter((section) => section.items.length > 0);
   });
+
+  const sectionKeys = $derived(uniqueKeys(visibleSections.map((section) => section.title)));
 
   const submenuItem = $derived(
     submenuId === null
@@ -415,7 +418,7 @@
           {/if}
         </div>
       {/if}
-      {#each visibleSections as section, index (section.title ?? `section-${index}`)}
+      {#each visibleSections as section, index (sectionKeys[index])}
         {#if index > 0}
           <div class="kit-filter-dropdown__divider"></div>
         {/if}
