@@ -50,6 +50,12 @@
      * number yet, such as a lone "-". An empty required field uses the
      * browser's own message. */
     requiredMessage?: string;
+    /** Validation message while the typed number is below `min`; `{min}` is
+     * replaced. Leaving the field still moves the number into the range. */
+    minMessage?: string;
+    /** Validation message while the typed number is above `max`; `{max}` is
+     * replaced. */
+    maxMessage?: string;
     ariaDescribedby?: string;
     /** Focus the input when it mounts. */
     autofocus?: boolean;
@@ -85,7 +91,9 @@
     id = undefined,
     name = undefined,
     ariaLabel = undefined,
-    requiredMessage = "Enter a number.",
+    requiredMessage = undefined,
+    minMessage = undefined,
+    maxMessage = undefined,
     ariaDescribedby = undefined,
     autofocus = false,
     oninput = undefined,
@@ -122,24 +130,49 @@
   });
   const text = $derived(draft ?? formatNumber(value, separator));
 
-  // A required field must not submit a draft like "-": the browser sees
-  // non-empty text and its own required check passes.
+  // What a form must not submit yet. A shortcut can submit the form while
+  // the field has focus, before a commit clamps the number. An empty message
+  // would tell the browser the field is valid, so it falls back too.
+  const problem = $derived.by(() => {
+    if (value === null) {
+      // The browser's own required check passes for non-empty text like "-".
+      return required && text !== "" ? requiredMessage || "Enter a number." : "";
+    }
+    // A value the app supplied is the app's to submit, as it is on blur.
+    if (draft === null) return "";
+    if (min !== undefined && value < min) {
+      return (minMessage || "Enter {min} or more.").replace("{min}", formatNumber(min, separator));
+    }
+    if (max !== undefined && value > max) {
+      return (maxMessage || "Enter {max} or less.").replace("{max}", formatNumber(max, separator));
+    }
+    return "";
+  });
+
   $effect(() => {
-    inputEl?.setCustomValidity(required && value === null && text !== "" ? requiredMessage : "");
+    inputEl?.setCustomValidity(problem);
   });
 
   // The value when the field was entered or last committed, so onchange
   // fires only for real changes.
   let committed: number | null = null;
+  // The value this field last had or wrote, to notice when the app sets
+  // another one during an edit, and that newer value.
+  let known: number | null = null;
+  let supplied: number | null | undefined;
 
-  function handleFocus(): void {
+  function markCommitted(): void {
     committed = value;
+    known = value;
+    supplied = undefined;
   }
 
   function setValue(next: number | null): void {
     if (next === value) return;
+    if (value !== known) supplied = value;
     value = next;
     oninput?.(next);
+    known = value;
   }
 
   function commit(): void {
@@ -151,8 +184,9 @@
   /** Drop in-progress text and report a change from `previous`. */
   function settle(previous: number | null): void {
     draft = null;
-    if (value === previous) return;
-    committed = value;
+    // An edit back to `previous` is still a change from what the app set.
+    if (value === previous && (supplied === undefined || value === supplied)) return;
+    markCommitted();
     onchange?.(value);
   }
 
@@ -271,7 +305,7 @@
   {suffix}
   onbeforeinput={handleBeforeInput}
   onkeydown={handleKeydown}
-  onfocus={handleFocus}
+  onfocus={markCommitted}
   onblur={handleBlur}
   class={["kit-number-input", className].filter(Boolean).join(" ")}
 />
