@@ -1,6 +1,8 @@
 // Deterministic screenshots for Playwright suites. Node-side only: import it
 // from tests as `@kenn-io/kit-ui/playwright`, never from app code. Playwright
 // is referenced by type alone, so loading this module needs no Playwright.
+// Node refuses to strip TypeScript under node_modules, so the export points at
+// types/playwright/capture.mjs, which `bun run generate:types` compiles from this file.
 import type {
   Locator,
   LocatorScreenshotOptions,
