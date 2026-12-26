@@ -32,6 +32,12 @@ interface Props {
      * number yet, such as a lone "-". An empty required field uses the
      * browser's own message. */
     requiredMessage?: string;
+    /** Validation message while the typed number is below `min`; `{min}` is
+     * replaced. Leaving the field still moves the number into the range. */
+    minMessage?: string;
+    /** Validation message while the typed number is above `max`; `{max}` is
+     * replaced. */
+    maxMessage?: string;
     ariaDescribedby?: string;
     /** Focus the input when it mounts. */
     autofocus?: boolean;
