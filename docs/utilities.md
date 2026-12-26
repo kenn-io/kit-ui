@@ -173,6 +173,8 @@ formatRefreshAge(lastUpdatedAt, Date.now()); // "Updated 3m ago" / "—"
 
 `refreshNow(reason)` forwards its required reason; the timer passes `"auto"`.
 Pass `"auto"` for immediate refreshes triggered by focus, reconnect, or new data.
+Pass `null` for `intervalMs` to disable automatic ticks while keeping `refreshNow`
+working for manual refreshes.
 This is what `RefreshControl` uses internally.
 
 ## Floating positioning
