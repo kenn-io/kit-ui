@@ -51,6 +51,7 @@
   import ImageDiffDemo from "./pages/ImageDiffDemo.svelte";
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
+  import LayoutDemo from "./pages/LayoutDemo.svelte";
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
   import MarkdownDemo from "./pages/MarkdownDemo.svelte";
@@ -163,6 +164,7 @@
     { id: "image-diff", label: "ImageDiff", component: ImageDiffDemo },
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
+    { id: "layout", label: "Layout", component: LayoutDemo },
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },
     { id: "markdown", label: "Markdown", component: MarkdownDemo },
