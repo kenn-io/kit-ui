@@ -21,6 +21,11 @@
       : undefined,
   });
 
+  let branch = $state("feat/layout");
+  const branchError = $derived(
+    branch.includes(" ") ? "Branch names cannot contain spaces." : undefined,
+  );
+
   function updateEmail(value: string) {
     inputCallbacks += 1;
     email = { ...email, value, error: undefined };
@@ -45,6 +50,29 @@
       <span data-testid="auth-field-value">{email.value}</span>
       <span data-testid="auth-input-callbacks">{inputCallbacks}</span>
       <span data-testid="auth-blur-callbacks">{blurCallbacks}</span>
+    </div>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Scalar props and hint"
+  description="Pass label, bind:value, hint, and error directly without constructing a FieldState object. Scalar fields default to the dense md input size and generate a stable id automatically."
+  code={`<FormField
+  label="Branch"
+  bind:value={branch}
+  hint="Lowercase letters, digits, and slashes."
+  error={branchError}
+/>`}
+>
+  <div class="form-field-demo" data-testid="form-field-scalar-demo">
+    <FormField
+      label="Branch"
+      bind:value={branch}
+      hint="Lowercase letters, digits, and slashes."
+      error={branchError}
+    />
+    <div class="form-field-demo__readout" aria-live="polite">
+      <span data-testid="scalar-field-value">{branch}</span>
     </div>
   </div>
 </DemoSection>
