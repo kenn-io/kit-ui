@@ -80,6 +80,7 @@ export {
   type GroupDiffFilesOptions,
 } from "./components/diff-viewer.js";
 export { default as EmptyState } from "./components/EmptyState.svelte";
+export { default as ListEditor } from "./components/ListEditor.svelte";
 export { default as LoadError } from "./components/LoadError.svelte";
 export { default as FilterDropdown } from "./components/FilterDropdown.svelte";
 export type { FilterDropdownItem, FilterDropdownSection } from "./components/filter-dropdown.js";
@@ -238,6 +239,7 @@ export type {
 } from "./components/select-dropdown.js";
 export { default as SettingsLayout } from "./components/SettingsLayout.svelte";
 export type { SettingsCategory } from "./components/settings-layout.js";
+export { default as SettingsRow } from "./components/SettingsRow.svelte";
 export { default as SettingsSection } from "./components/SettingsSection.svelte";
 export { default as SidebarToggle } from "./components/SidebarToggle.svelte";
 export type { SidebarToggleState } from "./components/sidebar-toggle.js";

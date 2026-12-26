@@ -53,6 +53,7 @@
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
   import LayoutDemo from "./pages/LayoutDemo.svelte";
+  import ListEditorDemo from "./pages/ListEditorDemo.svelte";
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
   import MarkdownDemo from "./pages/MarkdownDemo.svelte";
@@ -83,6 +84,7 @@
   import SegmentedControlDemo from "./pages/SegmentedControlDemo.svelte";
   import SelectDropdownDemo from "./pages/SelectDropdownDemo.svelte";
   import SettingsLayoutDemo from "./pages/SettingsLayoutDemo.svelte";
+  import SettingsRowDemo from "./pages/SettingsRowDemo.svelte";
   import SidebarDemo from "./pages/SidebarDemo.svelte";
   import SpinnerDemo from "./pages/SpinnerDemo.svelte";
   import SplitResizeHandleDemo from "./pages/SplitResizeHandleDemo.svelte";
@@ -171,6 +173,7 @@
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
     { id: "layout", label: "Layout", component: LayoutDemo },
+    { id: "list-editor", label: "ListEditor", component: ListEditorDemo },
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },
     { id: "markdown", label: "Markdown", component: MarkdownDemo },
@@ -199,6 +202,7 @@
     { id: "segmented-control", label: "SegmentedControl", component: SegmentedControlDemo },
     { id: "select-dropdown", label: "SelectDropdown", component: SelectDropdownDemo },
     { id: "settings-layout", label: "SettingsLayout", component: SettingsLayoutDemo },
+    { id: "settings-row", label: "SettingsRow", component: SettingsRowDemo },
     { id: "sidebar", label: "CollapsibleSidebar", component: SidebarDemo },
     { id: "spinner", label: "Spinner", component: SpinnerDemo },
     { id: "split-resize", label: "SplitResizeHandle", component: SplitResizeHandleDemo },
