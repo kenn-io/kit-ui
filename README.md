@@ -168,3 +168,10 @@ bun run svelte-mcp list-sections   # Svelte 5 docs lookup (see skills/)
 Conventions live in [CLAUDE.md](CLAUDE.md); Svelte 5 guidance lives in
 [skills/svelte-core-bestpractices](skills/svelte-core-bestpractices/SKILL.md)
 and [skills/svelte-code-writer](skills/svelte-code-writer/SKILL.md).
+
+## Contributing
+
+We welcome bug reports and feature requests from everyone. To protect our users'
+security, we accept pull requests only from trusted collaborators, so please do
+not send unsolicited ones. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to
+report a problem, request a feature, or become a collaborator.
