@@ -101,6 +101,7 @@
 
 <style>
   .kit-icon-button {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -194,5 +195,29 @@
 
   .kit-icon-button--workflow[aria-pressed="true"] {
     color: var(--accent-purple);
+  }
+
+  /* Keep the 24px/28px visual chrome compact in dense toolbars and rows while
+   * expanding the tap target to 44px on touch/coarse-pointer devices. */
+  @media (hover: none), (pointer: coarse) {
+    .kit-icon-button::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(var(--kit-icon-button-touch-target, 44px), 100%);
+      height: max(var(--kit-icon-button-touch-target, 44px), 100%);
+      transform: translate(-50%, -50%);
+    }
+  }
+
+  :global(.kit-type-touch) .kit-icon-button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(var(--kit-icon-button-touch-target, 44px), 100%);
+    height: max(var(--kit-icon-button-touch-target, 44px), 100%);
+    transform: translate(-50%, -50%);
   }
 </style>
