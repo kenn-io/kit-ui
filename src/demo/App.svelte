@@ -34,6 +34,7 @@
   import ColorLabelDemo from "./pages/ColorLabelDemo.svelte";
   import PaletteDemo from "./pages/PaletteDemo.svelte";
   import CommandPaletteDemo from "./pages/CommandPaletteDemo.svelte";
+  import ConfirmDialogDemo from "./pages/ConfirmDialogDemo.svelte";
   import CopyCommandDemo from "./pages/CopyCommandDemo.svelte";
   import CopyValueDemo from "./pages/CopyValueDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
@@ -74,13 +75,16 @@
   import PageHeaderDemo from "./pages/PageHeaderDemo.svelte";
   import PanZoomDemo from "./pages/PanZoomDemo.svelte";
   import PierreFileDiffDemo from "./pages/PierreFileDiffDemo.svelte";
+  import PopoverDemo from "./pages/PopoverDemo.svelte";
   import ProviderBrandDemo from "./pages/ProviderBrandDemo.svelte";
   import DatePickerDemo from "./pages/DatePickerDemo.svelte";
   import DateRangePickerDemo from "./pages/DateRangePickerDemo.svelte";
   import RadioGroupDemo from "./pages/RadioGroupDemo.svelte";
   import RefreshControlDemo from "./pages/RefreshControlDemo.svelte";
+  import ResourceStateDemo from "./pages/ResourceStateDemo.svelte";
   import SavedSettingsDemo from "./pages/SavedSettingsDemo.svelte";
   import ScrollBoxDemo from "./pages/ScrollBoxDemo.svelte";
+  import SectionHeadingDemo from "./pages/SectionHeadingDemo.svelte";
   import SegmentedControlDemo from "./pages/SegmentedControlDemo.svelte";
   import SelectDropdownDemo from "./pages/SelectDropdownDemo.svelte";
   import SettingsLayoutDemo from "./pages/SettingsLayoutDemo.svelte";
@@ -154,6 +158,7 @@
     { id: "color-input", label: "ColorInput", component: ColorInputDemo },
     { id: "color-label", label: "ColorLabel", component: ColorLabelDemo },
     { id: "command-palette", label: "CommandPalette", component: CommandPaletteDemo },
+    { id: "confirm-dialog", label: "ConfirmDialog", component: ConfirmDialogDemo },
     { id: "copy-command", label: "CopyCommand", component: CopyCommandDemo },
     { id: "copy-value", label: "CopyValue", component: CopyValueDemo },
     { id: "copy-button", label: "CopyButton", component: CopyButtonDemo },
@@ -192,13 +197,16 @@
     { id: "palette", label: "Palette", component: PaletteDemo },
     { id: "pan-zoom", label: "Pan and zoom", component: PanZoomDemo },
     { id: "pierre-file-diff", label: "PierreFileDiff", component: PierreFileDiffDemo },
+    { id: "popover", label: "Popover", component: PopoverDemo },
     { id: "provider-brand", label: "Provider brand", component: ProviderBrandDemo },
     { id: "date-picker", label: "DatePicker", component: DatePickerDemo },
     { id: "date-range-picker", label: "DateRangePicker", component: DateRangePickerDemo },
     { id: "radio-group", label: "RadioGroup", component: RadioGroupDemo },
     { id: "refresh-control", label: "RefreshControl", component: RefreshControlDemo },
+    { id: "resource-state", label: "ResourceState", component: ResourceStateDemo },
     { id: "saved-settings", label: "Saved settings", component: SavedSettingsDemo },
     { id: "scroll-box", label: "ScrollBox", component: ScrollBoxDemo },
+    { id: "section-heading", label: "SectionHeading", component: SectionHeadingDemo },
     { id: "segmented-control", label: "SegmentedControl", component: SegmentedControlDemo },
     { id: "select-dropdown", label: "SelectDropdown", component: SelectDropdownDemo },
     { id: "settings-layout", label: "SettingsLayout", component: SettingsLayoutDemo },

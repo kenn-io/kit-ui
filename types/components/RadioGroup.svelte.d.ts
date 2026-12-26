@@ -1,5 +1,6 @@
-import type { RadioGroupOption } from "./radio-group.js";
-export type { RadioGroupOption };
+import type { RadioGroupOption, RadioGroupOptionIcon } from "./radio-group.js";
+export type { RadioGroupOption, RadioGroupOptionIcon };
+import { type Snippet } from "svelte";
 interface Props {
     options: RadioGroupOption[];
     /** Chosen option value (bindable); undefined leaves every option unchosen. */
@@ -20,6 +21,8 @@ interface Props {
     /** Called with the newly chosen value. A form reset also calls it, with
      * undefined when the reset leaves no option chosen. */
     onchange?: (value: string | undefined) => void;
+    /** Optional snippet for custom metadata badges rendered at the end of each option row. */
+    optionMeta?: Snippet<[RadioGroupOption]>;
     class?: string;
 }
 declare const RadioGroup: import("svelte").Component<Props, {}, "value">;
