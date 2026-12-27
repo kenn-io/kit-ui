@@ -66,6 +66,8 @@
     return false;
   });
 
+  let pickerEl = $state<HTMLInputElement>();
+
   function commit(next: string): void {
     const parsed = parseHexColor(next);
     if (parsed === null) {
@@ -73,16 +75,21 @@
       return;
     }
     draftRejected = false;
-    draft = parsed;
-    if (parsed === normalized) return;
-    value = parsed;
-    onchange?.(parsed);
+    if (parsed !== normalized) {
+      value = parsed;
+      onchange?.(parsed);
+    }
+    // The app's binding may have refused the color.
+    draft = normalized;
   }
 
   // A hex code typed into a server-rendered field may never get its change
   // event, so take it now.
   onMount(() => {
     if (draft !== normalized) commit(draft);
+    // Svelte leaves a focused input alone while hydrating, even when the app
+    // refused the color picked before.
+    if (pickerEl) pickerEl.value = normalized;
   });
 </script>
 
@@ -94,6 +101,7 @@
 >
   <label class="kit-color-input__well" style:--kit-color-input-value={normalized}>
     <input
+      bind:this={pickerEl}
       class="kit-color-input__picker"
       type="color"
       bind:value={() => normalized, commit}

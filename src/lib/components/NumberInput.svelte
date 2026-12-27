@@ -244,7 +244,7 @@
     // so it need not be one that the user could type.
     if (raw === initialText) {
       setValue(initialValue);
-      draft = null;
+      if (value === initialValue) draft = raw;
       return;
     }
     const cleaned = normalizeNumberDraft(raw, separator);

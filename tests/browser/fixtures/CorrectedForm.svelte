@@ -1,5 +1,6 @@
 <script lang="ts">
   // An app that corrects what the user enters, for hydration.spec.ts.
+  import ColorInput from "../../../src/lib/components/ColorInput.svelte";
   import NumberInput from "../../../src/lib/components/NumberInput.svelte";
   import RadioGroup from "../../../src/lib/components/RadioGroup.svelte";
   import CappedTextInput from "./CappedTextInput.svelte";
@@ -16,6 +17,7 @@
   let amount = $state<number | null>(25);
   let seat = $state<string | undefined>("aisle");
   let gift = $state<string | undefined>("no");
+  let color = $state("#222222");
 </script>
 
 <CappedTextInput oninput={(value) => report("capped", value)} />
@@ -31,6 +33,7 @@
       shipping = value === "express" ? "courier" : value;
     }}
   />
+  <ColorInput bind:value={() => color, () => {}} onchange={(value) => report("color", value)} />
   <RadioGroup
     legend="Gift"
     name="gift"

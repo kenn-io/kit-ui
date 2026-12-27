@@ -174,6 +174,24 @@ test("a choice the app refuses goes back, early or late", async ({ page }) => {
   ]);
 });
 
+test("a color the app refuses goes back, early or late", async ({ page }) => {
+  await showServerPage(page, "CorrectedForm");
+  const picker = page.getByLabel("Open color picker");
+  await picker.focus();
+  await picker.fill("#ffffff");
+  await hydrate(page, "CorrectedForm");
+  await expect(picker).toHaveValue("#222222");
+  await expect(box(page, "Hex color")).toHaveValue("#222222");
+  expect((await seen(page)).reports).toEqual([["color", "#ffffff"]]);
+
+  await box(page, "Hex color").fill("#0072b2");
+  await page.keyboard.press("Enter");
+  await expect(box(page, "Hex color")).toHaveValue("#222222");
+  await picker.fill("#ffffff");
+  await expect(picker).toHaveValue("#222222");
+  await expect(box(page, "Hex color")).toHaveValue("#222222");
+});
+
 test("a reset after hydration restores the values from the server", async ({ page }) => {
   await showServerPage(page);
   const original = {

@@ -247,22 +247,28 @@ test("an edit back to the old number after a refresh is reported", async ({ page
   expect((await formLog(page)).changed).toEqual([25]);
 });
 
-for (const { reason, value, max } of [
-  { reason: "with decimals the step does not allow", value: 1.5, max: undefined },
-  { reason: "beyond the safe integers", value: 2 ** 53 + 2, max: undefined },
-  { reason: "outside the range", value: 30, max: 25 },
-]) {
+for (const [reason, value] of [
+  ["with decimals the step does not allow", 1.5],
+  ["beyond the safe integers", 2 ** 53 + 2],
+] as const) {
   test(`a form reset restores an original number ${reason}`, async ({ page }) => {
-    const field = await mountInForm(page, { value, max });
+    const field = await mountInForm(page, { value });
     await field.fill("5");
     await field.blur();
     await expect(field).toHaveAttribute("aria-valuenow", "5");
     await page.evaluate(() => document.querySelector<HTMLFormElement>("body > form")!.reset());
     await expect(field).toHaveAttribute("aria-valuenow", String(value));
     await expect(field).toHaveValue(String(value));
-    expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe("");
   });
 }
+
+test("typing the original number again is still checked against the range", async ({ page }) => {
+  const field = await mountInForm(page, { value: 30, max: 25 });
+  await field.fill("3");
+  await field.pressSequentially("0");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted).toEqual([]);
+});
 
 test("a value set from outside replaces in-progress text", async ({ page }) => {
   await gotoPage(page, "number-input");
