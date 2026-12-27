@@ -330,3 +330,24 @@ test.describe("categories across the top", () => {
       .toBe(true);
   });
 });
+
+test("honors --kit-settings-sidebar-width and --kit-settings-panel-max-width custom properties", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoPage(page, "settings-layout");
+  const layout = page.locator(".kit-settings:not(.kit-settings--top)").first();
+  const sidebar = layout.locator(".kit-settings__sidebar");
+  const panel = layout.locator(".kit-settings__panel");
+
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBe(200);
+
+  await layout.evaluate((el) => {
+    const node = el as HTMLElement;
+    node.style.setProperty("--kit-settings-sidebar-width", "240px");
+    node.style.setProperty("--kit-settings-panel-max-width", "520px");
+  });
+
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBe(240);
+  expect(Math.round((await panel.boundingBox())!.width)).toBeLessThanOrEqual(520);
+});

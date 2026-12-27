@@ -178,3 +178,30 @@ test("FormField puts its action on the label's line and labels its own controls"
   // With its own controls, the field's error describes the group.
   await expect(group).toHaveAccessibleDescription("Fill in or remove empty arguments.");
 });
+
+test("FormField supports scalar props, dense md sizing, bind:value, and hint + error descriptions", async ({
+  page,
+}) => {
+  await gotoPage(page, "form-field");
+  const demo = page.getByTestId("form-field-scalar-demo");
+  const branch = demo.getByLabel("Branch");
+  const email = page.getByLabel("Work email");
+
+  await expect(branch).toHaveValue("feat/layout");
+  await expect(branch).toHaveAccessibleDescription("Lowercase letters, digits, and slashes.");
+
+  // Scalar fields default to md (shorter than the lg FieldState auth default).
+  const [branchBox, emailBox] = await Promise.all([
+    branch.locator("xpath=..").boundingBox(),
+    email.locator("xpath=..").boundingBox(),
+  ]);
+  expect(branchBox!.height).toBeLessThan(emailBox!.height);
+
+  // Typing updates the bound scalar value and appends the error to aria-describedby.
+  await branch.fill("bad branch");
+  await expect(demo.getByTestId("scalar-field-value")).toHaveText("bad branch");
+  await expect(branch).toHaveAttribute("aria-invalid", "true");
+  await expect(branch).toHaveAccessibleDescription(
+    "Lowercase letters, digits, and slashes. Branch names cannot contain spaces.",
+  );
+});

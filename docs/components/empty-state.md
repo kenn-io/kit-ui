@@ -66,15 +66,15 @@ no `action` snippet.
 
 ## Props
 
-| Prop          | Type                 | Default    | Notes                                                                                    |
-| ------------- | -------------------- | ---------- | ---------------------------------------------------------------------------------------- |
-| `title`       | `string`             | —          | What is missing, as a short phrase ("No pinned messages"). Primary ink, semibold, 13px   |
-| `description` | `string`             | —          | Why it is missing or how to fill it, in one or two sentences. Muted ink, 12px, max 380px |
-| `icon`        | `Snippet`            | —          | A neutral glyph, typically a lucide icon at 24px. Muted ink; not resized                 |
-| `align`       | `"top" \| "center"`  | `"center"` | `center` centers in a pane; `top` sits 48px below the container's top                    |
-| `role`        | `"status" \| "note"` | —          | `status` when the state replaces content that was loading, so screen readers announce it |
-| `class`       | `string`             | `""`       |                                                                                          |
-| `children`    | `Snippet`            | —          | Action row under the text                                                                |
+| Prop          | Type                 | Default    | Notes                                                                                                                       |
+| ------------- | -------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | `string`             | —          | What is missing, as a short phrase ("No pinned messages"). Primary ink, semibold, 13px                                      |
+| `description` | `string`             | —          | Optional short fact or recovery hint when the title alone is not enough; omit when self-evident. Muted ink, 12px, max 380px |
+| `icon`        | `Snippet`            | —          | A neutral glyph, typically a lucide icon at 24px. Muted ink; not resized                                                    |
+| `align`       | `"top" \| "center"`  | `"center"` | `center` centers in a pane; `top` sits 48px below the container's top                                                       |
+| `role`        | `"status" \| "note"` | —          | `status` when the state replaces content that was loading, so screen readers announce it                                    |
+| `class`       | `string`             | `""`       |                                                                                                                             |
+| `children`    | `Snippet`            | —          | Action row under the text                                                                                                   |
 
 ## Migrating from MissingData
 
