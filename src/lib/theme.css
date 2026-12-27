@@ -447,7 +447,7 @@
   --border-choice: color-mix(in srgb, var(--text-primary) 58%, var(--bg-popover));
 }
 
-/* High contrast borders are stronger than the mix. */
+/* High contrast has strong borders of its own, except in a dark popover. */
 :root.high-contrast {
   --border-choice: var(--border-control);
 }
