@@ -103,8 +103,19 @@ with two checked-in JSON files in the app root:
      baseline key or increases any count.
 
 When `strict` mode is active (`--strict` or `kit-ui-check.json` present), inline
-`kit-ui-check-ignore` comments do not suppress findings and emit
-`inline-ignore-forbidden`.
+`kit-ui-check-ignore` comments do not suppress findings, emit
+`inline-ignore-forbidden`, and activate the AST lockdown rule set (`--lockdown`):
+
+- **Upstreamed structural rules:** `native-select`, `raw-button`, `heading-look`,
+  `table-look`, `side-stripe` (unsuppressible), `undefined-css-token`.
+- **Layout & token lockdown:** `no-layout-css`, `no-component-margin`,
+  `no-raw-px`, `no-inline-layout-style`, `no-layout-div`,
+  `no-global-kit-override`, `no-custom-scrollbar`, `no-font-display-swap`.
+- **Container & control invariants:** `no-nested-card`, `locked-slot-children`,
+  `no-ascii-bracket-controls`, `icon-button-requires-label`,
+  `no-single-option-dropdown`, `no-uppercase-literal`.
+- **Copy & anti-narration:** `button-label-max-words`, `no-unexempted-subtitle`,
+  `redundant-button-title`, `banned-narration-boilerplate`.
 
 ## Suppressing a finding (legacy mode)
 

@@ -36,11 +36,13 @@ import {
   reconcileBaseline,
   writeBaseline,
 } from "../checks/baseline.mjs";
-import { discoverConfigPath, loadConfig, matchExemption } from "../checks/config.mjs";
+import { discoverConfigPath, isThemeFile, loadConfig, matchExemption } from "../checks/config.mjs";
 import {
+  ALL_AVAILABLE_RULES,
   ALL_RULES,
   checkSource,
-  STRICT_ONLY_RULES,
+  collectCssTokenDefinitions,
+  LOCKDOWN_RULES,
   UNSUPPRESSIBLE_RULES,
 } from "../checks/rules.mjs";
 
@@ -66,6 +68,7 @@ function parseArgs(argv) {
     warn: false,
     json: false,
     strict: /** @type {boolean | null} */ (null),
+    lockdown: /** @type {boolean | null} */ (null),
     configPath: /** @type {string | null} */ (null),
     noConfig: false,
     baselinePath: /** @type {string | null} */ (null),
@@ -81,6 +84,8 @@ function parseArgs(argv) {
       opts.json = true;
     } else if (arg === "--strict") {
       opts.strict = true;
+    } else if (arg === "--lockdown") {
+      opts.lockdown = true;
     } else if (arg === "--no-config") {
       opts.noConfig = true;
     } else if (arg === "--no-baseline") {
@@ -94,7 +99,7 @@ function parseArgs(argv) {
     } else if (arg === "--check-ratchet") {
       opts.checkRatchetRef = argv[++i] ?? null;
     } else if (arg === "--list-rules") {
-      for (const name of [...Object.keys(ALL_RULES), ...Object.keys(STRICT_ONLY_RULES)]) {
+      for (const name of Object.keys(ALL_AVAILABLE_RULES)) {
         console.log(name);
       }
       process.exit(0);
@@ -176,9 +181,14 @@ function main() {
   }
 
   const strict = opts.strict ?? config?.strict ?? false;
-  const knownRules = new Set([...Object.keys(ALL_RULES), ...Object.keys(STRICT_ONLY_RULES)]);
+  const lockdown = opts.lockdown ?? strict;
+  const knownRules = new Set(Object.keys(ALL_AVAILABLE_RULES));
 
-  let ruleNames = opts.rules ?? Object.keys(ALL_RULES);
+  let ruleNames =
+    opts.rules ??
+    (lockdown
+      ? [...Object.keys(ALL_RULES), ...Object.keys(LOCKDOWN_RULES)]
+      : Object.keys(ALL_RULES));
   const allDisabled = new Set([...(config?.disable ?? []), ...opts.disable]);
   const lockedDisabled = [...allDisabled].filter((r) => UNSUPPRESSIBLE_RULES.has(r));
   if (lockedDisabled.length > 0) {
@@ -194,29 +204,44 @@ function main() {
   }
 
   const scanPaths = opts.paths.length > 0 ? opts.paths : (config?.paths ?? ["src"]);
-  const rawFindings = [];
-  let scanned = 0;
+  const fileEntries = [];
+  /** @type {Set<string>} */
+  const definedTokens = new Set();
 
   for (const root of scanPaths) {
     for (const file of walk(root)) {
-      scanned += 1;
       const relFile = normalizePath(relative(cwd, file));
       const source = readFileSync(file, "utf8");
-      const parsed = parseFile(source, relFile);
-      for (const finding of checkSource(source, relFile, ruleNames, { strict, parsed })) {
-        const lineText = parsed.lines[finding.line - 1] ?? "";
-        if (
-          !UNSUPPRESSIBLE_RULES.has(finding.rule) &&
-          matchExemption(config, relFile, finding.rule, lineText)
-        ) {
-          continue;
-        }
-        rawFindings.push({
-          file: relFile,
-          ...finding,
-          fingerprint: findingFingerprint(finding, parsed.lines),
-        });
+      fileEntries.push({ relFile, source });
+      for (const token of collectCssTokenDefinitions(source)) definedTokens.add(token);
+    }
+  }
+
+  const rawFindings = [];
+  const scanned = fileEntries.length;
+
+  for (const { relFile, source } of fileEntries) {
+    const parsed = parseFile(source, relFile);
+    const themeFile = isThemeFile(config, relFile);
+    for (const finding of checkSource(source, relFile, ruleNames, {
+      strict,
+      lockdown,
+      parsed,
+      definedTokens,
+      isThemeFile: themeFile,
+    })) {
+      const lineText = parsed.lines[finding.line - 1] ?? "";
+      if (
+        !UNSUPPRESSIBLE_RULES.has(finding.rule) &&
+        matchExemption(config, relFile, finding.rule, lineText)
+      ) {
+        continue;
       }
+      rawFindings.push({
+        file: relFile,
+        ...finding,
+        fingerprint: findingFingerprint(finding, parsed.lines),
+      });
     }
   }
 
@@ -252,7 +277,8 @@ function main() {
         ),
       );
     }
-    process.exit(lockedFindings.length > 0 && !opts.warn ? 1 : 0);
+    process.exitCode = lockedFindings.length > 0 && !opts.warn ? 1 : 0;
+    return;
   }
 
   let activeFindings = rawFindings;
@@ -336,7 +362,7 @@ function main() {
     console.log(`\nkit-ui-check: ${summaryParts.join(", ")} in ${scanned} file(s)`);
   }
 
-  process.exit(totalProblems > 0 && !opts.warn ? 1 : 0);
+  process.exitCode = totalProblems > 0 && !opts.warn ? 1 : 0;
 }
 
 main();
