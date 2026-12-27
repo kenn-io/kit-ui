@@ -223,9 +223,9 @@ export interface ShortcutOptions {
    * root scope — pushing any scope (a modal, a palette) suspends it. */
   scope?: string;
   /** Fire even when the focused control has its own use for the key: any
-   * key in a text field or select, Enter and Space on a button, link or
-   * checkbox, and the arrows too on a radio or slider. Modifier combos
-   * (mod/ctrl/alt/meta) always fire. */
+   * key in a text field or select, Enter and Space on a button or
+   * checkbox, Enter on a link, and the arrows too on a radio or slider.
+   * Combos with mod/ctrl/alt/meta always fire; Shift alone is not enough. */
   allowInInput?: boolean;
   /** Human-readable action, e.g. for a shortcut-help dialog. `| undefined`
    * so exactOptionalPropertyTypes consumers can forward a possibly-undefined
@@ -415,7 +415,10 @@ export function createShortcutManager(isMac: boolean = isMacPlatform()): Shortcu
       // a key an input method consumed.
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return false;
       const active = this.activeScope();
-      const keyTaken = targetUsesKey(event.target, event.key.toLowerCase());
+      // At the window, `target` is the host of a shadow root, not the focused
+      // control inside it.
+      const focused = event.composedPath?.()[0] ?? event.target;
+      const keyTaken = targetUsesKey(focused, event.key.toLowerCase());
       for (const entry of entries) {
         if (entry.scope !== active) continue;
         if (!shortcutMatches(entry.parsed, event, isMac)) continue;

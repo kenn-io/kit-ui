@@ -44,6 +44,28 @@ test("Enter and Space press a focused button and link, not the app's shortcut", 
   expect((await log(page))!.slice(3)).toEqual(["open row", "select row"]);
 });
 
+test("a control inside a shadow root keeps its keys", async ({ page }) => {
+  await gotoPage(page, "command-palette");
+  await page.evaluate(async () => {
+    const { appShortcuts } = await import("/src/lib/utils/shortcuts.ts");
+    const log: string[] = (window.__log = []);
+    appShortcuts.register("enter", () => void log.push("open row"));
+    appShortcuts.register("j", () => void log.push("next row"));
+    const host = document.createElement("div");
+    document.body.prepend(host);
+    host.attachShadow({ mode: "open" }).innerHTML =
+      '<button type="button">Add comment</button><input aria-label="Comment">';
+    host.shadowRoot!.querySelector("button")!.onclick = () => void log.push("button");
+  });
+  await page.getByRole("button", { name: "Add comment" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("j");
+  await page.getByRole("textbox", { name: "Comment" }).focus();
+  await page.keyboard.press("j");
+  await expect(page.getByRole("textbox", { name: "Comment" })).toHaveValue("j");
+  expect(await log(page)).toEqual(["button", "next row"]);
+});
+
 test("the diff shortcuts work after a click on Viewed", async ({ page }) => {
   await gotoPage(page, "diff-viewer");
   const demo = page.getByTestId("diff-viewer-demo");
@@ -104,6 +126,25 @@ test("Escape closes FindBar from its buttons and stops there", async ({ page }) 
   await page.getByRole("textbox", { name: "Search query" }).focus();
   await page.keyboard.press("Escape");
   expect(await log(page)).toEqual(["next", "close", "close"]);
+});
+
+test("Escape closes FindBar and leaves the dialog around it open", async ({ page }) => {
+  await mountIn(page, "FindBar");
+  await page.evaluate(() => {
+    const dialog = document.createElement("dialog");
+    dialog.append(...document.body.children);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  for (const control of [
+    page.getByRole("button", { name: "Next match" }),
+    page.getByRole("textbox", { name: "Search query" }),
+  ]) {
+    await control.focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeVisible();
+  }
+  expect(await log(page)).toEqual(["close", "close"]);
 });
 
 test("FindBar leaves an Enter the app has handled", async ({ page }) => {

@@ -46,8 +46,9 @@ const off = appShortcuts.register("mod+k", openPalette, {
   control uses that key itself. A text field, select or contenteditable uses
   every key. A button, checkbox or `<summary>` uses Enter and Space, a link
   Enter, and a radio or slider the arrows, Home, End and Page Up/Down as well.
-  Modifier combos always fire. Opt a plain key back in with
-  `allowInInput: true` (e.g. `escape`).
+  Controls inside an open shadow root count too. Combos with Ctrl, Cmd or Alt
+  always fire; Shift alone, as in `shift+enter`, is treated like the plain key.
+  Opt a key back in with `allowInInput: true` (e.g. `escape`).
 - **Skipped events**: the manager ignores a keydown whose default is
   already prevented, so a key a component handled (Escape closing a Menu,
   ArrowDown moving through it) doesn't also fire an app shortcut. It also

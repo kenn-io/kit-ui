@@ -96,7 +96,10 @@
   function handleEscape(e: KeyboardEvent): void {
     if (e.key !== "Escape" || e.defaultPrevented) return;
     e.stopPropagation();
-    if (!isComposingKey(e)) onclose?.();
+    if (isComposingKey(e) || !onclose) return;
+    // The browser closes a native <dialog> on an Escape nobody canceled.
+    e.preventDefault();
+    onclose();
   }
 </script>
 

@@ -48,9 +48,9 @@ export interface ShortcutOptions {
      * root scope — pushing any scope (a modal, a palette) suspends it. */
     scope?: string;
     /** Fire even when the focused control has its own use for the key: any
-     * key in a text field or select, Enter and Space on a button, link or
-     * checkbox, and the arrows too on a radio or slider. Modifier combos
-     * (mod/ctrl/alt/meta) always fire. */
+     * key in a text field or select, Enter and Space on a button or
+     * checkbox, Enter on a link, and the arrows too on a radio or slider.
+     * Combos with mod/ctrl/alt/meta always fire; Shift alone is not enough. */
     allowInInput?: boolean;
     /** Human-readable action, e.g. for a shortcut-help dialog. `| undefined`
      * so exactOptionalPropertyTypes consumers can forward a possibly-undefined
