@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { parseDatePhrase } from "../../src/lib/components/date-phrase.js";
 import {
+  DEFAULT_RANGE_PRESETS,
   dayGridKeyTarget,
   formatDayCellLabel,
   activityStep,
@@ -9,6 +11,7 @@ import {
   formatWeekOfLabel,
   monthLabels,
   periodBounds,
+  presetRange,
   resolveRange,
   monthGridDates,
   shiftMonths,
@@ -195,4 +198,15 @@ test("activityStep uses quarters of the busiest day, with any activity at least 
   expect(activityStep(Number.NaN, 10)).toBe(0);
   // A count above the maximum stays at step 4.
   expect(activityStep(20, 10)).toBe(4);
+});
+
+// The picker shows these names, and its text field reads the same words.
+describe("DEFAULT_RANGE_PRESETS", () => {
+  for (const { longLabel, days } of DEFAULT_RANGE_PRESETS.filter((preset) => preset.days > 0)) {
+    test(`typing "${longLabel}" gives the range of that preset`, () => {
+      const range = presetRange(days);
+      const typed = parseDatePhrase(longLabel, { today: range.to, locale: "en-US" });
+      expect(typed).toMatchObject({ kind: "range", ...range });
+    });
+  }
 });
