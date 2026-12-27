@@ -697,6 +697,11 @@
     applySelectedRanges();
   });
 
+  // A field cannot take focus back while the diff is hidden for loading.
+  $effect(() => {
+    if (rendered) restoreAnnotationFocus();
+  });
+
   function installDemandContextHandler(): void {
     const root = host?.shadowRoot;
     if (!root || root === demandContextHandlerRoot) return;
@@ -968,10 +973,11 @@
     selectedRangeElements.clear();
   }
 
+  // Before the same file renders again. The annotations' own elements stay, so
+  // text typed into one survives, and get a new slot from the render.
   function clearRenderedDomState(): void {
     clearSelectedRangeElements();
-    clearTransientLineAnnotation();
-    clearLineAnnotationWrappers();
+    removeTransientAnnotationRows();
     renderedLineRows = new Map();
   }
 
@@ -1192,6 +1198,8 @@
     if (!rendered) return false;
 
     installDemandContextHandler();
+    // Put the composer back before the browser notices that it had no place.
+    if (transientAnnotationRow) applyTransientLineAnnotation();
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
     if (fullContextRendered) {
@@ -1589,11 +1597,17 @@
   }
 
   function clearTransientLineAnnotation(): void {
+    removeTransientAnnotationRows();
+    transientAnnotationRow?.wrapper.remove();
+    transientAnnotationRow = undefined;
+  }
+
+  function removeTransientAnnotationRows(): void {
     const row = transientAnnotationRow;
-    row?.wrapper.remove();
+    if (!row) return;
     const insertedRows =
-      row?.insertedRows ??
-      (row?.content && row.gutter ? [{ content: row.content, gutter: row.gutter }] : []);
+      row.insertedRows ??
+      (row.content && row.gutter ? [{ content: row.content, gutter: row.gutter }] : []);
     const adjustedColumns = new Map<HTMLElement, number>();
     for (const insertedRow of insertedRows) {
       queueColumnSpanAdjustment(adjustedColumns, insertedRow.content.parentElement, -1);
@@ -1602,7 +1616,7 @@
       insertedRow.gutter.remove();
     }
     applyColumnSpanAdjustments(adjustedColumns);
-    transientAnnotationRow = undefined;
+    transientAnnotationRow = { key: row.key, wrapper: row.wrapper };
   }
 
   function syncLineAnnotationWrappers(): void {
@@ -1614,8 +1628,10 @@
     for (const annotation of lineAnnotations) {
       const slotName = annotationSlotName(annotation);
       const key = `${slotName}:${stableAnnotationKey(annotation)}`;
-      activeKeys.add(key);
-      if (lineAnnotationWrappers.has(key)) continue;
+      if (lineAnnotationWrappers.has(key)) {
+        activeKeys.add(key);
+        continue;
+      }
 
       const content = renderAnnotation(annotation);
       if (!content) continue;
@@ -1625,14 +1641,26 @@
       wrapper.slot = slotName;
       wrapper.style.whiteSpace = "normal";
       wrapper.appendChild(content);
-      host.appendChild(wrapper);
       lineAnnotationWrappers.set(key, wrapper);
+      activeKeys.add(key);
     }
 
     for (const [key, wrapper] of lineAnnotationWrappers) {
       if (activeKeys.has(key)) continue;
       lineAnnotationWrappers.delete(key);
       wrapper.remove();
+    }
+
+    // Wrappers that share a line show in this order, the composer last. Moving
+    // one takes its focus, so move only those out of place.
+    let next: Node | null = transientAnnotationRow?.wrapper ?? null;
+    for (const key of [...activeKeys].reverse()) {
+      const wrapper = lineAnnotationWrappers.get(key)!;
+      const inPlace =
+        wrapper.parentNode === host &&
+        (!next || (wrapper.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      if (!inPlace) host.insertBefore(wrapper, next);
+      next = wrapper;
     }
   }
 
