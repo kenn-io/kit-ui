@@ -20,6 +20,8 @@
     trailing?: Snippet;
     /** Trailing controls or status, aligned with the bottom of the title block. */
     actions?: Snippet;
+    /** Full-width sub-navigation row beneath the title and actions, such as page tabs. */
+    nav?: Snippet;
   }
 
   let {
@@ -32,6 +34,7 @@
     before = undefined,
     trailing = undefined,
     actions = undefined,
+    nav = undefined,
   }: Props = $props();
 </script>
 
@@ -65,6 +68,9 @@
   {#if actions}
     <div class="kit-page-header__actions">{@render actions()}</div>
   {/if}
+  {#if nav}
+    <div class="kit-page-header__nav">{@render nav()}</div>
+  {/if}
 </header>
 
 <style>
@@ -73,7 +79,7 @@
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: var(--space-4) var(--space-6);
+    gap: var(--kit-page-header-nav-gap, var(--space-4)) var(--space-6);
     min-width: 0;
   }
 
@@ -150,5 +156,10 @@
     min-width: 0;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
+  }
+
+  .kit-page-header__nav {
+    flex: 1 0 100%;
+    min-width: 0;
   }
 </style>

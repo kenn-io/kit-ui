@@ -1,6 +1,6 @@
 <script lang="ts">
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-  import { Button, Chip, Table, TableHeaderCell, showFlash } from "../../lib/index.js";
+  import { Button, Chip, Table, TableHeaderCell, Tabs, showFlash } from "../../lib/index.js";
   import PageHeader from "../../lib/components/PageHeader.svelte";
   import DemoSection from "../DemoSection.svelte";
 
@@ -9,6 +9,13 @@
     { version: "2.5.0-rc.1", channel: "Preview", published: "Mar 9" },
   ];
 
+  const workTabs = [
+    { id: "changes", label: "Changes" },
+    { id: "trends", label: "Trends" },
+    { id: "report", label: "Report" },
+  ];
+
+  let activeWorkTab = $state("changes");
   let stepTitle = $state<HTMLHeadingElement>();
 </script>
 
@@ -136,6 +143,31 @@
     <div>
       <Button label="Next step" surface="soft" onclick={() => stepTitle?.focus()} />
     </div>
+  </div>
+</DemoSection>
+
+<DemoSection
+  title="Page with navigation"
+  description="Pass sub-navigation such as page tabs in the nav snippet so sibling pages share one title-to-tabs gap."
+  code={`<PageHeader title="Work">
+  {#snippet actions()}<Button label="Export" size="sm" surface="soft" />{/snippet}
+  {#snippet nav()}<Tabs tabs={workTabs} bind:value={activeWorkTab} />{/snippet}
+</PageHeader>`}
+>
+  <div class="page-host" data-testid="page-with-nav">
+    <PageHeader title="Work">
+      {#snippet actions()}
+        <Button
+          label="Export"
+          size="sm"
+          surface="soft"
+          onclick={() => showFlash("Would export report")}
+        />
+      {/snippet}
+      {#snippet nav()}
+        <Tabs tabs={workTabs} bind:value={activeWorkTab} />
+      {/snippet}
+    </PageHeader>
   </div>
 </DemoSection>
 

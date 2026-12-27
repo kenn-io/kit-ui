@@ -40,7 +40,7 @@ Import `RefreshReason` to annotate handlers with the shared reason type.
 | `busy`            | `boolean`                                                | `false`            | Spins the icon, disables the button                                                    |
 | `label`           | `string`                                                 | `"Refresh"`        | aria-label                                                                             |
 | `title`           | `string`                                                 | `label`            | Tooltip                                                                                |
-| `intervalMs`      | `number`                                                 | `300000` (5 min)   | Read once at mount                                                                     |
+| `intervalMs`      | `number \| null`                                         | `300000` (5 min)   | Read once at mount; pass `null` for manual refresh only                                |
 | `formatAge`       | `(lastUpdatedAt: number \| null, now: number) => string` | `formatRefreshAge` | Renders the age label; see below                                                       |
 | `locale`          | `string`                                                 | browser locale     | BCP 47 tag for the timestamp tooltip on the age label                                  |
 | `ageWidthSamples` | `readonly string[]`                                      | content width      | Reserves the age box width; see below                                                  |

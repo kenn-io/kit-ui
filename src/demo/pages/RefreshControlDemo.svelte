@@ -6,6 +6,10 @@
   let busy = $state(false);
   let lastReason = $state<RefreshReason | null>(null);
 
+  let manualUpdatedAt = $state<number | null>(Date.now());
+  let manualCount = $state(0);
+  let manualLastReason = $state<RefreshReason | null>(null);
+
   function refresh(reason: RefreshReason) {
     lastReason = reason;
     busy = true;
@@ -13,6 +17,12 @@
       lastUpdatedAt = Date.now();
       busy = false;
     }, 800);
+  }
+
+  function refreshManual(reason: RefreshReason) {
+    manualCount += 1;
+    manualLastReason = reason;
+    manualUpdatedAt = Date.now();
   }
 
   // Fixed-width section: the box reserves the widest sample so cycling
@@ -66,6 +76,27 @@
 >
   <RefreshControl {lastUpdatedAt} {busy} onRefresh={refresh} label="Refresh usage data" />
   <output data-testid="refresh-reason">{lastReason ?? "No refresh yet"}</output>
+</DemoSection>
+
+<DemoSection
+  title="Manual refresh only"
+  description={'Pass intervalMs={null} on pages where an automatic reload would discard active search or pagination state. Clicks still call onRefresh with "manual" and the relative age label still ticks every minute.'}
+  code={`<RefreshControl
+  lastUpdatedAt={manualUpdatedAt}
+  intervalMs={null}
+  onRefresh={refreshManual}
+  label="Refresh search results"
+/>`}
+>
+  <div class="refresh-demo__row" data-testid="manual-only-row">
+    <RefreshControl
+      lastUpdatedAt={manualUpdatedAt}
+      intervalMs={null}
+      onRefresh={refreshManual}
+      label="Refresh search results"
+    />
+    <output data-testid="manual-only-status">{manualCount} ({manualLastReason ?? "idle"})</output>
+  </div>
 </DemoSection>
 
 <DemoSection
