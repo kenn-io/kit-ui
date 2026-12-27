@@ -66,7 +66,10 @@ const hydrate = (page: Page) =>
     ]);
     hydrate(Form, {
       target: document.getElementById("server-page")!,
-      props: { report: (name, value) => void window.__hydrated!.reports.push([name, value]) },
+      props: {
+        report: (name: string, value: unknown) =>
+          void window.__hydrated!.reports.push([name, value]),
+      },
     });
     flushSync();
   });
