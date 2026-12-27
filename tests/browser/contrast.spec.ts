@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { contrastOf, gotoPage, setTheme } from "./helpers.js";
+import { colorContrast, contrastOf, gotoPage, setTheme } from "./helpers.js";
 
 // WCAG AA contrast for the tone system, computed from real rendered
 // colors (alpha-composited over the actual page background) — the tone
@@ -302,4 +302,40 @@ test("dark neutral surfaces, inset wells, and hairlines stay distinct", async ({
     );
     expect(await contrastOf(probe), `${fg} vs ${bg}`).toBeGreaterThanOrEqual(min);
   }
+});
+
+test("the edge of an unchecked checkbox and radio reaches 3:1 in every theme", async ({ page }) => {
+  await gotoPage(page, "checkbox");
+  const measured = await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Checkbox }, { default: RadioGroup }, { KIT_THEMES }] =
+      await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/Checkbox.svelte"),
+        import("/src/lib/components/RadioGroup.svelte"),
+        import("/src/lib/stores/theme.svelte.ts"),
+      ]);
+    const host = document.createElement("div");
+    host.style.background = "var(--bg-surface)";
+    document.body.replaceChildren(host);
+    mountReactive(Checkbox, host, { label: "Box" });
+    mountReactive(RadioGroup, host, { legend: "Choice", options: [{ value: "a", label: "A" }] });
+    const marks = [...host.querySelectorAll(".kit-checkbox__box, .kit-radio-group__mark")];
+    const root = document.documentElement;
+    root.style.setProperty("--transition-fast", "0s");
+    return ["", ...KIT_THEMES.map((theme) => theme.name)].flatMap((theme) =>
+      ["", "dark", "high-contrast", "dark high-contrast"].flatMap((mode) => {
+        root.className = mode;
+        root.dataset["kitTheme"] = theme;
+        const surface = getComputedStyle(host).backgroundColor;
+        return marks.map((mark) => ({
+          at: `${theme || "default"} ${mode || "light"} ${mark.className.split(" ")[0]}`,
+          edge: getComputedStyle(mark).borderTopColor,
+          surface,
+        }));
+      }),
+    );
+  });
+  expect(measured.length).toBeGreaterThan(100);
+  const faint = measured.filter(({ edge, surface }) => colorContrast(edge, surface) < 3);
+  expect(faint.map(({ at }) => at)).toEqual([]);
 });
