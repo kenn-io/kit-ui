@@ -454,23 +454,32 @@ export function checkRoundedSideStripe(source: any, filename: any): {
 /** Flag sticky or low-z positioned wrappers that trap Kit UI floating overlays
  * behind overlay scrollbars (`z-index: 3`). */
 export function checkStickyPopoverTrap(source: any, filename: any): any[];
-/** @typedef {{ rule: string, line: number, message: string }} Finding */
+/** Flag inline `kit-ui-check-ignore` suppressions when strict two-tier
+ * governance is active. Move permanent exceptions to `kit-ui-check.json` with a
+ * reviewed `reason`, or track legacy debt in `kit-ui-baseline.json`. */
+export function checkInlineIgnore(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+    fingerprint: any;
+}[];
+/** Report CSS syntax errors that prevented compiler-backed AST analysis. */
+export function checkCssParseError(source: any, filename: any, parsed: any): {
+    rule: string;
+    line: any;
+    message: string;
+    fingerprint: string;
+}[];
+/** @typedef {{ rule: string, line: number, message: string, fingerprint?: string }} Finding */
+/** @typedef {{ lines: string[], source: string, filename: string, ext: string, lineOf: (offset: number) => number, svelteAst: unknown, cssAst: unknown, svelteParseError: { message: string, line: number } | null, cssParseError: { message: string, line: number } | null }} ParsedCheckFile */
+/** @typedef {{ strict?: boolean, parsed?: ParsedCheckFile }} CheckSourceOptions */
 /** Run all (or the selected) rules on one file's source.
  * @param {string} source
  * @param {string} filename
  * @param {string[]} [ruleNames]
+ * @param {CheckSourceOptions} [options]
  * @returns {Finding[]} */
-export function checkSource(source: string, filename: string, ruleNames?: string[]): Finding[];
-/**
- * Rules for kit-ui-check: scan Svelte/CSS sources in a consuming project for
- * hand-rolled equivalents of kit-ui components and design-token violations.
- *
- * Each rule is a pure function of (source, filename) returning findings:
- *   { rule, line, message }
- *
- * Suppress a finding by putting `kit-ui-check-ignore` in a comment on the
- * offending line or the line above it.
- */
+export function checkSource(source: string, filename: string, ruleNames?: string[], options?: CheckSourceOptions): Finding[];
 export const STANDARD_BREAKPOINTS: number[];
 export const SPACING_LADDER: number[];
 /** Rules a kit-ui-check-ignore marker or --disable cannot turn off. */
@@ -538,9 +547,36 @@ export const ALL_RULES: {
     "chip-label-override": typeof checkChipLabelOverride;
     "split-handle-override": typeof checkSplitHandleOverride;
     "rounded-side-stripe": typeof checkRoundedSideStripe;
+    "css-parse-error": typeof checkCssParseError;
+};
+/** Governance rules active automatically when `strict` mode is enabled. */
+export const STRICT_ONLY_RULES: {
+    "inline-ignore-forbidden": typeof checkInlineIgnore;
 };
 export type Finding = {
     rule: string;
     line: number;
     message: string;
+    fingerprint?: string;
+};
+export type ParsedCheckFile = {
+    lines: string[];
+    source: string;
+    filename: string;
+    ext: string;
+    lineOf: (offset: number) => number;
+    svelteAst: unknown;
+    cssAst: unknown;
+    svelteParseError: {
+        message: string;
+        line: number;
+    } | null;
+    cssParseError: {
+        message: string;
+        line: number;
+    } | null;
+};
+export type CheckSourceOptions = {
+    strict?: boolean;
+    parsed?: ParsedCheckFile;
 };
