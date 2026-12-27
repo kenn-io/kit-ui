@@ -65,7 +65,8 @@ owns those elements.
 The value at mount is the field's default, as the `value` attribute is for a
 native input. Resetting the surrounding form returns the field to it, updates
 the bound `value` and calls `oninput`. This also holds for `SearchInput`,
-[`NumberInput`](number-input.md) and [`ColorInput`](color-input.md).
+[`NumberInput`](number-input.md) and [`ColorInput`](color-input.md), which
+calls `onchange` instead.
 
 Text typed into a server-rendered field before the page's code has loaded stays
 in the field, updates the bound `value` and calls `oninput` on hydration. If
