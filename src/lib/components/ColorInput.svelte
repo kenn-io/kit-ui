@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
 
@@ -78,6 +78,12 @@
     value = parsed;
     onchange?.(parsed);
   }
+
+  // A hex code typed into a server-rendered field may never get its change
+  // event, so take it now.
+  onMount(() => {
+    if (draft !== normalized) commit(draft);
+  });
 </script>
 
 <div

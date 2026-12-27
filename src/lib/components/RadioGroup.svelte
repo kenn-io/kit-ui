@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   interface Props {
     options: RadioGroupOption[];
@@ -67,8 +67,20 @@
       queueMicrotask(() => (justChosen = undefined));
       value = next;
       onchange?.(value);
+      void tick().then(showChoice);
     },
   };
+
+  // The browser has already moved the choice. When the app's binding refuses
+  // it, the value stays the same and nothing else would put the radios back.
+  let fieldsetEl = $state<HTMLFieldSetElement>();
+  function showChoice(): void {
+    const radios = fieldsetEl?.querySelectorAll<HTMLInputElement>(".kit-radio-group__input") ?? [];
+    for (const radio of radios) {
+      const checked = radio.value === value;
+      if (radio.checked !== checked) radio.checked = checked;
+    }
+  }
 
   // A form reset restores the radios without a change event, so read the
   // restored choice back. The reset event fires before the inputs change,
@@ -101,6 +113,7 @@
 </script>
 
 <fieldset
+  bind:this={fieldsetEl}
   class={["kit-radio-group", className]}
   {id}
   {disabled}

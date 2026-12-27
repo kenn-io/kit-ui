@@ -153,6 +153,10 @@
     inputEl?.setCustomValidity(problem);
   });
 
+  // What a form reset returns to.
+  const initialValue = untrack(() => value);
+  const initialText = untrack(() => text);
+
   // The value when the field was entered or last committed, so onchange
   // fires only for real changes.
   let committed = untrack(() => value);
@@ -236,6 +240,13 @@
   // beyond the safe-integer limit may still be shortened, so Backspace can
   // bring it back into range.
   function handleText(raw: string): void {
+    // A form reset writes the original text back. The app chose that number,
+    // so it need not be one that the user could type.
+    if (raw === initialText) {
+      setValue(initialValue);
+      draft = null;
+      return;
+    }
     const cleaned = normalizeNumberDraft(raw, separator);
     const shortensUnsafe =
       value !== null &&
@@ -307,6 +318,5 @@
   onkeydown={handleKeydown}
   onfocus={markCommitted}
   onblur={handleBlur}
-  onchange={commit}
   class={["kit-number-input", className].filter(Boolean).join(" ")}
 />

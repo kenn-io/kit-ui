@@ -15,6 +15,7 @@
   let shipping = $state<string | undefined>("ground");
   let amount = $state<number | null>(25);
   let seat = $state<string | undefined>("aisle");
+  let gift = $state<string | undefined>("no");
 </script>
 
 <CappedTextInput oninput={(value) => report("capped", value)} />
@@ -29,6 +30,13 @@
       report("shipping", value);
       shipping = value === "express" ? "courier" : value;
     }}
+  />
+  <RadioGroup
+    legend="Gift"
+    name="gift"
+    bind:value={() => gift, () => {}}
+    options={["no", "yes"].map((value) => ({ value, label: `gift ${value}` }))}
+    onchange={(value) => report("gift", value)}
   />
   <!-- One choice shown as two groups. -->
   <RadioGroup

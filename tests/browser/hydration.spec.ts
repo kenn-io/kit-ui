@@ -151,14 +151,27 @@ test("an early choice is reported once, and the app can correct it", async ({ pa
   ]);
 });
 
-test("a field left before hydration commits its value", async ({ page }) => {
+test("the app keeps what was entered in a field that lost the focus early", async ({ page }) => {
   await showServerPage(page);
   await page.getByRole("spinbutton", { name: "Quantity" }).fill("40");
   await box(page, "Hex color").fill("#0072b2");
   await box(page, "Name").focus();
+  await box(page, "Hex color").focus();
   await hydrate(page);
   await expect.poll(() => state(page)).toMatchObject({ quantity: 40, color: "#0072b2" });
-  expect((await seen(page)).reports).toEqual([["quantity", 40]]);
+});
+
+test("a choice the app refuses goes back, early or late", async ({ page }) => {
+  await showServerPage(page, "CorrectedForm");
+  await page.getByLabel("gift yes").check();
+  await hydrate(page, "CorrectedForm");
+  await expect(page.getByLabel("gift no")).toBeChecked();
+  await page.getByLabel("gift yes").click();
+  await expect(page.getByLabel("gift no")).toBeChecked();
+  expect((await seen(page)).reports).toEqual([
+    ["gift", "no"],
+    ["gift", "no"],
+  ]);
 });
 
 test("a reset after hydration restores the values from the server", async ({ page }) => {

@@ -69,7 +69,7 @@ the bound `value` and calls `oninput`. This also holds for `SearchInput`,
 
 Text typed into a server-rendered field before the page's code has loaded stays
 in the field, updates the bound `value` and calls `oninput` on hydration. If
-the user has already left the field, `onchange` is called as well.
+the user has already left the field, `onchange` is not called for that edit.
 
 ## SearchInput props
 

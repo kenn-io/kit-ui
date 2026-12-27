@@ -111,22 +111,15 @@
   // attribute is for a native input.
   const initialValue = untrack(() => value);
 
-  let edited = false;
-
   function handleInput(next: string): void {
-    edited = true;
     value = next;
     oninput?.(value);
   }
 
   onMount(() => {
-    // An edit before mount is text typed into a server-rendered field.
-    if (!edited || !inputEl) return;
     // Svelte leaves a focused input alone while hydrating, even when the app
-    // corrected the text.
-    if (inputEl.value !== value) inputEl.value = value;
-    // Nothing heard the change event of a field the user has already left.
-    if (!inputEl.matches(":focus")) onchange?.(value);
+    // corrected the text typed before.
+    if (inputEl && inputEl.value !== value) inputEl.value = value;
   });
 </script>
 
