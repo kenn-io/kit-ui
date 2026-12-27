@@ -9,7 +9,13 @@ type Options = ComponentProps<typeof Typeahead>["options"];
 type Settings = Partial<
   Pick<
     ComponentProps<typeof Typeahead>,
-    "options" | "value" | "remote" | "allowCustom" | "allowClear" | "highlightFirstOption"
+    | "options"
+    | "value"
+    | "remote"
+    | "loading"
+    | "allowCustom"
+    | "allowClear"
+    | "highlightFirstOption"
   >
 >;
 
@@ -157,17 +163,46 @@ test("Enter takes nothing when a remote refresh drops the current choice", async
   expect(await marked(page)).toBeNull();
   await page.keyboard.press("Enter");
   expect(await chosen(page)).toEqual([]);
+});
 
-  // The same goes for a choice that arrived after opening.
-  await page.keyboard.press("Escape");
-  await update(page, { options: named("docs") });
+test("Enter never replaces a choice that the list does not show", async ({ page }) => {
+  // The choice was never listed, then arrives from the app, and leaves again.
+  await mountTypeahead(page, { remote: true, options: named("docs", "server") });
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => marked(page)).toBe("docs");
-  await update(page, { options: named("docs", "server") });
+  await update(page, { value: "server" });
   await expect.poll(() => marked(page)).toBe("server");
   await update(page, { options: named("docs", "web") });
+  await expect.poll(() => marked(page)).toBeNull();
+  await page.keyboard.press("Enter");
+
+  // Results replace the list before it was drawn.
+  await page.keyboard.press("Escape");
+  await update(page, { options: named("docs", "server"), loading: true });
+  await page.keyboard.press("ArrowDown");
+  await expect(field(page)).toBeFocused();
+  await update(page, { options: named("docs", "web"), loading: false });
   await expect(option(page, "web")).toBeVisible();
   expect(await marked(page)).toBeNull();
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual([]);
+
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual(["docs"]);
+});
+
+test("a marked option that leaves and returns is in view again", async ({ page }) => {
+  const zones = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
+  await mountTypeahead(page, { allowClear: true, options: named(...zones), value: "Zone 45" });
+  await page.keyboard.press("ArrowDown");
+  await expect(option(page, "Zone 45")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("ArrowDown");
+  await update(page, { options: [] });
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await update(page, { options: named(...zones) });
+  await expect.poll(() => marked(page)).toBe("Zone 46");
+  await expect(option(page, "Zone 46")).toBeInViewport({ ratio: 1 });
 });
 
 test("a search typed and cleared again still protects the current choice", async ({ page }) => {

@@ -306,24 +306,18 @@
     positionPanel();
   });
 
-  // After the list or the query changes, keep the marked row in view and
-  // remember where it is. The current choice becomes the user's mark: if it
-  // leaves the list, Enter must not take another option in its place.
-  let wasShown = false;
+  // When a change draws the marked row or moves it, bring it into view and
+  // remember where it is.
+  let markDrawn = false;
   $effect(() => {
-    void [rows, query];
-    const shown = open && listShown;
-    const appeared = shown && !wasShown;
-    wasShown = shown;
-    if (!shown) return;
+    void [rows, query, value];
+    const listed = open && listShown;
     untrack(() => {
-      if (activeIndex === -1) return;
-      const moved = activeIndex !== markedAt;
-      if (markedKey === undefined && query.trim() === "" && choiceIndex() !== -1) {
-        markRow(activeIndex);
-      }
-      markedAt = activeIndex;
-      if (appeared || moved) scrollToMarked();
+      const drawn = listed && activeIndex !== -1;
+      const scroll = drawn && (!markDrawn || activeIndex !== markedAt);
+      markDrawn = drawn;
+      if (drawn) markedAt = activeIndex;
+      if (scroll) scrollToMarked();
     });
   });
 
@@ -422,13 +416,14 @@
   }
 
   // The row Enter takes when the user has not moved to one. Before typing, that
-  // is the current choice, or the collapsed group that holds it. After, it is
-  // the option the query names in full, the query as a custom value, or the
-  // first match.
+  // is the current choice, or the collapsed group that holds it. If the list
+  // has neither, Enter must not replace the choice, so no row is marked. After
+  // typing, it is the option the query names in full, the query as a custom
+  // value, or the first match.
   function defaultIndex(): number {
     if (query.trim() === "") {
-      const chosen = choiceIndex();
-      if (chosen !== -1) return chosen;
+      const chosen = multiple ? -1 : indexOfOption(value);
+      if (chosen !== -1 || (!multiple && value !== "")) return chosen;
     } else if (exactOption) {
       const exact = indexOfOption(exactOption.name);
       if (exact !== -1) return exact;
@@ -438,10 +433,6 @@
     const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
     if (first === -1 && customValue !== "") return customOffset;
     return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
-  }
-
-  function choiceIndex(): number {
-    return multiple ? -1 : indexOfOption(value);
   }
 
   // The row of an option, or of the collapsed group that holds it.
