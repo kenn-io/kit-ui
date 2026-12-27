@@ -166,7 +166,7 @@ test("a required field holding only a minus sign blocks form submission", async 
 
 type FieldProps = Pick<
   ComponentProps<typeof NumberInput>,
-  "value" | "min" | "max" | "required" | "requiredMessage"
+  "value" | "min" | "max" | "step" | "required" | "requiredMessage"
 >;
 
 /** Mounts a NumberInput in a form that Ctrl+S saves with requestSubmit(),
