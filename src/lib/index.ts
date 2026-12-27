@@ -99,6 +99,30 @@ export type {
 } from "./components/image-diff.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
+export { default as VStack } from "./components/VStack.svelte";
+export { default as HStack } from "./components/HStack.svelte";
+export { default as Spread } from "./components/Spread.svelte";
+export { default as AutoGrid } from "./components/AutoGrid.svelte";
+export { default as SplitPane } from "./components/SplitPane.svelte";
+export {
+  resolveFlexAlign,
+  resolveFlexJustify,
+  resolveGridMinWidth,
+  resolveLayoutGap,
+  resolveSplitSideWidth,
+  type GridMinWidth,
+  type InlineAlign,
+  type InlineJustify,
+  type LayoutGap,
+  type SemanticGap,
+  type SpaceStep,
+  type SplitMobileMode,
+  type SplitResizeConfig,
+  type SplitSidePosition,
+  type SplitSideWidth,
+  type StackAlign,
+  type StackTag,
+} from "./components/layout.js";
 export { default as Markdown } from "./components/Markdown.svelte";
 export { default as MarkdownDiff } from "./components/MarkdownDiff.svelte";
 export type {
