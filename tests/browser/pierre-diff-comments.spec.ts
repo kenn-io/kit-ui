@@ -111,6 +111,51 @@ test("a reply being typed in a comment survives other comments that come and go"
   await expect(box(page, "mine")).toBeFocused();
 });
 
+for (const lines of [
+  [2, 2, 2],
+  [1, 2, 4],
+] as const) {
+  test(`a reply keeps the focus when comments on lines ${lines.join(", ")} change order`, async ({
+    page,
+  }) => {
+    const [first, mine, last] = [at("first", lines[0]), at("mine", lines[1]), at("last", lines[2])];
+    await mountDiff(page, { lineAnnotations: [first, mine, last] });
+    await box(page, "mine").click();
+    await page.keyboard.type("I ");
+    for (const order of [
+      [mine, last, first],
+      [last, first, mine],
+      [last, mine, first],
+    ]) {
+      await setComments(page, order);
+      const names = page.locator("diffs-container textarea");
+      await expect
+        .poll(() => names.evaluateAll((all) => all.map((el) => el.getAttribute("aria-label"))))
+        .toEqual(order.map(({ metadata }) => metadata.id));
+      await page.keyboard.type("a");
+    }
+    await expect(box(page, "mine")).toHaveValue("I aaa");
+  });
+}
+
+test("closing the diff builds no comment again", async ({ page }) => {
+  await mountDiff(page, { lineAnnotations: [at("mine", 2)] });
+  await expect(box(page, "mine")).toBeVisible();
+  const built = await page.evaluate(async () => {
+    let built = 0;
+    window.__comments!.update({
+      renderAnnotation: () => {
+        built += 1;
+        return document.createElement("p");
+      },
+    });
+    window.__comments!.update({ file: { path: "a.txt", patch: "" } });
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return built;
+  });
+  expect(built).toBe(0);
+});
+
 test("text in a comment survives a change of layout", async ({ page }) => {
   await mountDiff(page, { viewMode: "unified", lineAnnotations: [at("mine", 2)] });
   await box(page, "mine").fill("Draft");

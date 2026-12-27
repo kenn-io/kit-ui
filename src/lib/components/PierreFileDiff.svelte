@@ -391,8 +391,8 @@
     // contents load, that line is a blank sparse placeholder, so keep it hidden.
     ...(!fullContext && { collapsedContextThreshold: 0 }),
     tokenizeMaxLineLength: diffTokenizeMaxLineLength,
-    onPostRender: () => {
-      finalizeRenderedDom();
+    onPostRender: (_node, _instance, phase) => {
+      if (phase !== "unmount") finalizeRenderedDom();
     },
     unsafeCSS: `
       :host {
@@ -757,6 +757,8 @@
     const attempt = (): void => {
       if (annotationFocusTarget !== target) return;
       if (!target.isConnected || host?.contains(target) !== true) return;
+      // Firefox sends keys to the page until a field in a new slot has a layout.
+      target.getClientRects();
       const activeEl = document.activeElement;
       if (activeEl === target) return;
       if (
@@ -1655,16 +1657,25 @@
     }
 
     // Wrappers that share a line show in this order, the composer last. Moving
-    // one takes its focus, so move only those out of place.
-    let next: Node | null = transientAnnotationRow?.wrapper ?? null;
-    for (const key of [...activeKeys].reverse()) {
-      const wrapper = lineAnnotationWrappers.get(key)!;
-      const inPlace =
-        wrapper.parentNode === host &&
-        (!next || (wrapper.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
-      if (!inPlace) host.insertBefore(wrapper, next);
-      next = wrapper;
+    // one takes its focus, so the others move around the one that has it.
+    const order = [...activeKeys].map((key) => lineAnnotationWrappers.get(key)!);
+    if (transientAnnotationRow) order.push(transientAnnotationRow.wrapper);
+    const focused = order.findIndex((wrapper) => wrapper.contains(document.activeElement));
+    const fixed = focused === -1 ? order.length - 1 : focused;
+    if (order[fixed]?.isConnected === false) host.append(order[fixed]);
+    for (let index = fixed - 1; index >= 0; index -= 1) {
+      if (!precedes(order[index]!, order[index + 1]!)) order[index + 1]!.before(order[index]!);
     }
+    for (let index = fixed + 1; index < order.length; index += 1) {
+      if (!precedes(order[index - 1]!, order[index]!)) order[index - 1]!.after(order[index]!);
+    }
+  }
+
+  function precedes(a: Node, b: Node): boolean {
+    return (
+      a.parentNode === b.parentNode &&
+      (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    );
   }
 
   function clearLineAnnotationWrappers(): void {
