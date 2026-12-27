@@ -170,6 +170,17 @@ test("Enter takes nothing when a remote refresh drops the current choice", async
   expect(await marked(page)).toBeNull();
 });
 
+test("a search typed and cleared again still protects the current choice", async ({ page }) => {
+  await mountTypeahead(page, { remote: true, options: named("docs", "server"), value: "server" });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("w");
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => marked(page)).toBe("server");
+  await update(page, { options: named("docs", "web") });
+  await expect(option(page, "web")).toBeVisible();
+  expect(await marked(page)).toBeNull();
+});
+
 test("the marked option stays in view when the list changes", async ({ page }) => {
   const zones = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
   await mountTypeahead(page, { remote: true, options: named(...zones), value: "Zone 45" });

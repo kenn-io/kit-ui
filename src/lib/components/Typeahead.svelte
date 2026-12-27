@@ -306,12 +306,12 @@
     positionPanel();
   });
 
-  // After the list changes, keep the marked row in view and remember where it
-  // is. The current choice becomes the user's mark: if it leaves the list,
-  // Enter must not take another option in its place.
+  // After the list or the query changes, keep the marked row in view and
+  // remember where it is. The current choice becomes the user's mark: if it
+  // leaves the list, Enter must not take another option in its place.
   let wasShown = false;
   $effect(() => {
-    void rows;
+    void [rows, query];
     const shown = open && listShown;
     const appeared = shown && !wasShown;
     wasShown = shown;
@@ -993,10 +993,7 @@
     type="text"
     role="combobox"
     value={query}
-    oninput={(event) => {
-      search(event.currentTarget.value);
-      void tick().then(scrollToMarked);
-    }}
+    oninput={(event) => search(event.currentTarget.value)}
     onkeydown={handleKeydown}
     {placeholder}
     {disabled}
