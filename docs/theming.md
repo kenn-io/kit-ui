@@ -379,16 +379,19 @@ a different muted ink in popovers sets `--text-muted-popover` in its
 `:root.dark` block.
 
 An unchecked checkbox or radio is nothing but its outline, so its edge has a
-token of its own. `--border-choice` mixes `--text-primary` 52% over
-`--bg-surface`, at least 3:1 in every built-in theme. In zine, in high contrast
-and in the dark card it is `--border-control`, which is as strong or stronger
-there. A theme can set it in its `:root` block.
+token of its own. `--border-choice` mixes `--text-primary` 58% over
+`--bg-surface`, or over `--bg-popover` in the dark card. That is at least 3:1 in
+every built-in theme on a card, the page, an inset area and a hovered row. In
+zine and in high contrast it is `--border-control`, which is stronger there. A
+theme can set it in its `:root` block. A theme or popover that sets
+`--border-control` to change these edges must now set `--border-choice` too.
 
 The dark card redefines `--border-control` as well, the edge of a text field
 and the calendar's today ring: `--text-primary` mixed
 50% over `--bg-popover`. The
 default border sits at about 1.1:1 on the popover and its hover fill, under
-the 3:1 a control's edge needs; the mix clears 3:1 on both.
+the 3:1 a control's edge needs; the mix clears 3:1 on the popover and comes
+within 0.1 of it on the hover fill.
 
 Outside high contrast, the dark card also redefines `--border-muted` and
 `--border-default`, to `--border-muted-popover` and

@@ -430,22 +430,21 @@
 
 /* Control edges: the outline of a text field, and the calendar's today ring.
  * On the page they use the default border. An unchecked checkbox or radio is
- * nothing but its outline, so --border-choice gives it at least 3:1 on
- * --bg-surface in every theme. A dark popover is lighter than the page
- * and its hovered row lighter again, which left that border at about 1.1:1
- * there, under the 3:1 a control's edge needs. Inside a dark popover the
- * edge mixes halfway to the primary ink: above 3:1 on the popover and on a
- * hovered row. */
+ * nothing but its outline, so --border-choice gives it at least 3:1 on every
+ * neutral fill in every theme, hovered rows included. A dark popover is
+ * lighter than the page, which left the default border at about 1.1:1 there,
+ * under the 3:1 a control's edge needs. Inside one, both edges mix toward the
+ * popover's fill instead: above 3:1 there too. */
 @layer kit.tokens {
   :root {
     --border-control: var(--border-default);
-    --border-choice: color-mix(in srgb, var(--text-primary) 52%, var(--bg-surface));
+    --border-choice: color-mix(in srgb, var(--text-primary) 58%, var(--bg-surface));
   }
 }
 
 :root.dark .kit-popover-card {
   --border-control: color-mix(in srgb, var(--text-primary) 50%, var(--bg-popover));
-  --border-choice: var(--border-control);
+  --border-choice: color-mix(in srgb, var(--text-primary) 58%, var(--bg-popover));
 }
 
 /* High contrast borders are stronger than the mix. */
