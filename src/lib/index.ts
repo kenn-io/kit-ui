@@ -52,6 +52,7 @@ export { default as ColorLabel } from "./components/ColorLabel.svelte";
 export type { ColorLabelSize } from "./components/color-label.js";
 export { default as CommandPalette } from "./components/CommandPalette.svelte";
 export { default as CommentCard } from "./components/CommentCard.svelte";
+export { default as ConfirmDialog } from "./components/ConfirmDialog.svelte";
 export type { PaletteCommand, PaletteLeaf } from "./components/command-palette.js";
 export { default as CopyCommand } from "./components/CopyCommand.svelte";
 export { default as CopyValue } from "./components/CopyValue.svelte";
@@ -159,6 +160,8 @@ export { default as ShortcutSheet } from "./components/ShortcutSheet.svelte";
 export type { ShortcutGroup, ShortcutItem } from "./components/shortcut-sheet.js";
 export { default as NumberInput } from "./components/NumberInput.svelte";
 export { default as PageHeader } from "./components/PageHeader.svelte";
+export { default as Popover } from "./components/Popover.svelte";
+export type { PopoverAlign, PopoverPlacement, PopoverTriggerProps } from "./components/popover.js";
 export { default as ProviderBrandMark } from "./components/ProviderBrandMark.svelte";
 export { default as ProviderButton } from "./components/ProviderButton.svelte";
 export type { ProviderBrand } from "./components/provider-brand.js";
@@ -214,8 +217,15 @@ export {
   type DayLaneTick,
 } from "./components/day-lane.js";
 export { default as RadioGroup } from "./components/RadioGroup.svelte";
-export type { RadioGroupOption } from "./components/radio-group.js";
+export type { RadioGroupOption, RadioGroupOptionIcon } from "./components/radio-group.js";
 export { default as RefreshControl } from "./components/RefreshControl.svelte";
+export { default as ResourceState } from "./components/ResourceState.svelte";
+export {
+  resolveResourcePresentation,
+  type ResourcePresentation,
+  type ResourcePresentationInput,
+  type ResourceProblem,
+} from "./components/resource-state.js";
 export { default as ScrollBox } from "./components/ScrollBox.svelte";
 export { default as SearchByMeaningRow } from "./components/SearchByMeaningRow.svelte";
 export { default as SearchByMeaningHint } from "./components/SearchByMeaningHint.svelte";
@@ -226,6 +236,7 @@ export type {
 } from "./components/search-by-meaning.js";
 
 export { default as SearchInput } from "./components/SearchInput.svelte";
+export { default as SectionHeading } from "./components/SectionHeading.svelte";
 export { default as SegmentedControl } from "./components/SegmentedControl.svelte";
 export type {
   SegmentedControlOption,
