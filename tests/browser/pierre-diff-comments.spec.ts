@@ -13,10 +13,10 @@ const patch = [
   "--- a/a.txt",
   "+++ b/a.txt",
   "@@ -1,6 +1,7 @@",
-  " one",
-  " two",
-  "-three",
-  `+${"long ".repeat(60)}`,
+  " const one = 1;",
+  " const two = 2;",
+  "-const three = 3;",
+  "+const third = 3;",
   "+extra",
   " four",
   " five",
@@ -40,6 +40,10 @@ async function mountDiff(
   },
   highlight = false,
 ): Promise<void> {
+  // Automated browsers get plain text unless the page asks for colors.
+  if (highlight) {
+    await page.addInitScript(() => Reflect.set(globalThis, "__kitUiForceSyntaxHighlight", true));
+  }
   await gotoPage(page, "pierre-file-diff");
   await page.evaluate(
     async ({ props, patch, highlight }) => {
@@ -51,8 +55,11 @@ async function mountDiff(
         ...props,
       });
     },
-    { props, patch, highlight },
+    { props, patch: highlight ? patch.replaceAll("a.txt", "a.ts") : patch, highlight },
   );
+  const colors = page.locator("diffs-container [data-line] span[style]");
+  if (highlight) await expect(colors.first()).toBeVisible();
+  else await expect(colors).toHaveCount(0);
 }
 
 const setComments = (page: Page, lineAnnotations: Annotation[]) =>
