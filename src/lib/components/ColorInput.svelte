@@ -87,12 +87,11 @@
     <input
       class="kit-color-input__picker"
       type="color"
-      value={normalized}
+      bind:value={() => normalized, commit}
       {disabled}
       aria-label={pickerLabel}
       aria-invalid={invalid ? "true" : undefined}
       aria-describedby={ariaDescribedby}
-      oninput={(event) => commit(event.currentTarget.value)}
     />
   </label>
   <TextInput

@@ -49,10 +49,20 @@
   // `checked` attribute is for native radios.
   const initialValue = untrack(() => value);
 
-  function choose(event: Event & { currentTarget: HTMLInputElement }): void {
-    value = event.currentTarget.value;
-    onchange?.(value);
-  }
+  // What bind:group reads and writes. It also takes over a choice made in
+  // server-rendered markup before hydration.
+  const chosen = {
+    get value(): string | null {
+      return value ?? null;
+    },
+    set value(next) {
+      // A form reset writes null; syncOnReset reads the restored choice. An
+      // early choice is written once by each radio that it changed.
+      if (next === null || next === value) return;
+      value = next;
+      onchange?.(next);
+    },
+  };
 
   // A form reset restores the radios without a change event, so read the
   // restored choice back. The reset event fires before the inputs change,
@@ -102,11 +112,10 @@
         type="radio"
         name={groupName}
         value={option.value}
-        checked={option.value === value}
+        bind:group={chosen.value}
         defaultChecked={option.value === initialValue}
         disabled={option.disabled}
         {required}
-        onchange={choose}
       />
       <span class="kit-radio-group__mark" aria-hidden="true"></span>
       <span class="kit-radio-group__label">{option.label}</span>

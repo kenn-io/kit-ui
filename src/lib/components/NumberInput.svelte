@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { isComposingKey } from "../utils/ime.js";
   import TextInput from "./TextInput.svelte";
   import type { TextInputSize } from "./text-input.js";
@@ -155,10 +155,10 @@
 
   // The value when the field was entered or last committed, so onchange
   // fires only for real changes.
-  let committed: number | null = null;
+  let committed = untrack(() => value);
   // The value this field last had or wrote, to notice when the app sets
   // another one during an edit, and that newer value.
-  let known: number | null = null;
+  let known = untrack(() => value);
   let supplied: number | null | undefined;
 
   function markCommitted(): void {

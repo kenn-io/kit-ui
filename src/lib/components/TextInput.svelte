@@ -107,16 +107,16 @@
     if (autofocus) node.focus();
   }
 
-  function handleInput(event: Event): void {
-    value = (event.currentTarget as HTMLInputElement).value;
-    oninput?.(value);
+  function handleInput(next: string): void {
+    value = next;
+    oninput?.(next);
   }
 </script>
 
 <!-- The wrapper carries all the chrome (border, focus, invalid) so prefix/
      suffix adornments sit inside the field; the input itself is chromeless.
-     `type` stays dynamic, so value syncs via the input handler instead of
-     bind:value (Svelte requires a static type for two-way binding). -->
+     bind:value also takes over text typed into a server-rendered field before
+     hydration, and puts back a value that the app's binding corrected. -->
 <div
   class={["kit-text-input", `kit-text-input--${size}`, className]}
   class:kit-text-input--invalid={invalid}
@@ -130,7 +130,7 @@
     bind:this={inputEl}
     class="kit-text-input__control"
     {type}
-    {value}
+    bind:value={() => value, handleInput}
     {placeholder}
     {disabled}
     {readonly}
@@ -152,7 +152,6 @@
     aria-valuemin={ariaValuemin}
     aria-valuemax={ariaValuemax}
     {onbeforeinput}
-    oninput={handleInput}
     onchange={(event) => onchange?.((event.currentTarget as HTMLInputElement).value)}
     {onkeydown}
     {onfocus}

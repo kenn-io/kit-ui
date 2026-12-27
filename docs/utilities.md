@@ -874,6 +874,12 @@ const drafts = new Drafts<Chat>("chat", {
 });
 ```
 
+Connect a text field with a function binding. It also keeps text that somebody typed into a server-rendered page before its code had loaded, which `value` with `oninput` overwrites:
+
+```svelte
+<textarea bind:value={() => drafts.get(item) ?? "", (text) => drafts.set(item, text)}></textarea>
+```
+
 For forms with multiple fields, use a separate key for each field, built with `draftKey(item, field)`. Whitespace is preserved; check `trim()` before sending if needed. By default, tabs use last-writer-wins on each keystroke, and other tabs see the new text on their next read. Pass `{ storage: "session" }` to keep drafts in the current tab through reloads until it closes. A duplicated tab starts with a copy and keeps its own edits. If storage is blocked, drafts last only for the current page. Never store passwords, tokens, or keys.
 
 Changing the storage area leaves existing drafts in their original area; it does not move them.

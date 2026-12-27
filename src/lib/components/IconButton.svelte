@@ -64,6 +64,10 @@
     ...attachments
   }: Props = $props();
 
+  // Until the page's code runs, nothing can stop the click on an unavailable
+  // button that stays focusable, so the server sends one that does nothing.
+  const inertOnServer = $derived(typeof window === "undefined" && ariaDisabled);
+
   // Runs in the capture phase, so no listener on this button or on a parent
   // sees the click of an unavailable button.
   function guardClick(event: MouseEvent) {
@@ -75,7 +79,7 @@
 
 <button
   {...attachments}
-  {type}
+  type={inertOnServer ? "button" : type}
   class={[
     "kit-icon-button",
     "kit-control-states",
