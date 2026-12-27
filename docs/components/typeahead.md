@@ -225,9 +225,9 @@ stops at the input, so a parent overlay stays open
 The list opens on the current choice, or on the collapsed group that holds it,
 so Enter keeps it. While the reader types, the row whose name or label is
 exactly the query is marked, or else the custom value or the first match. A row
-the reader moves to stays marked when `options` change; if it is no longer
-listed, no row is marked and Enter does nothing. The marked row scrolls into
-view. Switching to another window or tab leaves the list open with its query.
+the reader moves to stays marked when `options` change, and so does the current
+choice; if it is no longer listed, no row is marked and Enter does nothing. The
+marked row scrolls into view, also when a changed list moves it. Switching to another window or tab leaves the list open with its query.
 
 Enter always commits exactly the row `aria-activedescendant` names — the
 clear row clears even while filtering, and a custom value (`allowCustom`)

@@ -43,7 +43,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { floatingPopoverPosition } from "../utils/floating-position.js";
   import { highlightSegments } from "../utils/highlight.js";
@@ -86,8 +86,8 @@
     clearLabel?: string;
     /** Start on the first visible choice instead of a group row. */
     highlightFirstOption?: boolean;
-    /** Offer any non-empty trimmed query that is not an exact option name as
-     * a row that selects the query verbatim. */
+    /** Offer any non-empty trimmed query as a row that selects it verbatim,
+     * unless it is exactly the name or label of an option. */
     allowCustom?: boolean;
     /** Label of the custom-value row; `{query}` is replaced with the trimmed
      * query. */
@@ -306,6 +306,27 @@
     positionPanel();
   });
 
+  // After the list changes, keep the marked row in view and remember where it
+  // is. The current choice becomes the user's mark: if it leaves the list,
+  // Enter must not take another option in its place.
+  let wasShown = false;
+  $effect(() => {
+    void rows;
+    const shown = open && listShown;
+    const appeared = shown && !wasShown;
+    wasShown = shown;
+    if (!shown) return;
+    untrack(() => {
+      if (activeIndex === -1) return;
+      const moved = activeIndex !== markedAt;
+      if (markedKey === undefined && query.trim() === "" && choiceIndex() !== -1) {
+        markRow(activeIndex);
+      }
+      markedAt = activeIndex;
+      if (appeared || moved) scrollToMarked();
+    });
+  });
+
   // Filtering/expansion changes the panel's height — keep the flip/clamp
   // current. No dismissable() here: the typeahead closes on blur instead.
   $effect(() => {
@@ -408,9 +429,9 @@
     if (query.trim() === "") {
       const chosen = choiceIndex();
       if (chosen !== -1) return chosen;
-    } else {
-      const exact = rows.findIndex((row) => !row.group && row.option === exactOption);
-      if (exact !== -1) return exact + clearOffset;
+    } else if (exactOption) {
+      const exact = indexOfOption(exactOption.name);
+      if (exact !== -1) return exact;
     }
     if (staleRows === rows) return -1;
     if (!remote && customValue !== "") return customOffset;
@@ -419,11 +440,14 @@
     return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
   }
 
-  // The row of the current choice, or of the collapsed group that holds it.
   function choiceIndex(): number {
-    if (multiple) return -1;
+    return multiple ? -1 : indexOfOption(value);
+  }
+
+  // The row of an option, or of the collapsed group that holds it.
+  function indexOfOption(name: string): number {
     const index = rows.findIndex(({ option, group, expanded }) =>
-      group ? !expanded && findByName(option.children!, value) : option.name === value,
+      group ? !expanded && findByName(option.children!, name) : option.name === name,
     );
     return index === -1 ? -1 : index + clearOffset;
   }
@@ -663,6 +687,7 @@
   // Typing starts over from the default row.
   function search(text: string): void {
     markedKey = undefined;
+    markedAt = -1;
     if (remote && text.trim() !== query.trim()) {
       if (staleRows !== rows) answeredQuery = query.trim();
       staleRows = text.trim() === answeredQuery ? undefined : rows;
@@ -684,12 +709,6 @@
     positionPanel();
     inputEl?.focus();
     opening = false;
-    // If the choice leaves the list, Enter must not take another in its place.
-    // A `remote` list is often fetched again on opening, so there the mark
-    // moves on to the first result.
-    if (!remote && markedKey === undefined && query.trim() === "" && choiceIndex() !== -1) {
-      markRow(activeIndex);
-    }
     scrollToMarked();
   }
 

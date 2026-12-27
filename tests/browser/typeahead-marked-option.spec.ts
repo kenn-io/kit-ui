@@ -148,6 +148,79 @@ test("Enter takes nothing in place of a current choice that left the list", asyn
   expect(await chosen(page)).toEqual([]);
 });
 
+test("Enter takes nothing when a remote refresh drops the current choice", async ({ page }) => {
+  await mountTypeahead(page, { remote: true, options: named("docs", "server"), value: "server" });
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => marked(page)).toBe("server");
+  await update(page, { options: named("docs", "web") });
+  await expect(option(page, "web")).toBeVisible();
+  expect(await marked(page)).toBeNull();
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual([]);
+
+  // The same goes for a choice that arrived after opening.
+  await page.keyboard.press("Escape");
+  await update(page, { options: named("docs") });
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => marked(page)).toBe("docs");
+  await update(page, { options: named("docs", "server") });
+  await expect.poll(() => marked(page)).toBe("server");
+  await update(page, { options: named("docs", "web") });
+  await expect(option(page, "web")).toBeVisible();
+  expect(await marked(page)).toBeNull();
+});
+
+test("the marked option stays in view when the list changes", async ({ page }) => {
+  const zones = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
+  await mountTypeahead(page, { remote: true, options: named(...zones), value: "Zone 45" });
+  await page.keyboard.press("ArrowDown");
+  await expect(option(page, "Zone 45")).toBeInViewport({ ratio: 1 });
+  await page.keyboard.type("city");
+  const cities = zones.map((name) => name.replace("Zone", "City"));
+  await update(page, { options: named(...cities) });
+  await expect.poll(() => marked(page)).toBe("City 0");
+  await expect(option(page, "City 0")).toBeInViewport({ ratio: 1 });
+
+  await page.keyboard.press("ArrowDown");
+  const more = Array.from({ length: 30 }, (_, index) => `Annex ${index}`);
+  await update(page, { options: named(...more, ...cities) });
+  await expect(option(page, "City 1")).toBeInViewport({ ratio: 1 });
+
+  // The arrows carry on from where the option last was.
+  await update(page, { options: named(...more, "City 0", "City 2") });
+  await expect.poll(() => marked(page)).toBeNull();
+  await page.keyboard.press("ArrowDown");
+  expect(await marked(page)).toBe("City 2");
+});
+
+test("a refresh that moves nothing leaves the scroll position alone", async ({ page }) => {
+  const names = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
+  await mountTypeahead(page, { options: named(...names) });
+  await page.keyboard.press("ArrowDown");
+  await expect(option(page, "Zone 0")).toBeInViewport({ ratio: 1 });
+  await option(page, "Zone 50").evaluate((row) => row.scrollIntoView());
+  await update(page, { options: named(...names, "Zone 60") });
+  await expect(option(page, "Zone 60")).toBeAttached();
+  await expect(option(page, "Zone 50")).toBeInViewport();
+});
+
+test("a remote option named in full marks the collapsed group that holds it", async ({ page }) => {
+  await mountTypeahead(page, {
+    remote: true,
+    options: [
+      { name: "id-1", label: "Summer trip 2025" },
+      {
+        name: "past",
+        label: "Past",
+        expanded: false,
+        children: [{ name: "id-2", label: "Summer trip" }],
+      },
+    ],
+  });
+  await page.keyboard.type("Summer trip");
+  await expect.poll(() => marked(page)).toBe("Past");
+});
+
 test("with no match, the mark is on the clear row, the only one left", async ({ page }) => {
   await mountTypeahead(page, {
     options: named("docs"),
