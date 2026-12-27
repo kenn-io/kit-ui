@@ -406,10 +406,8 @@
   // first match.
   function defaultIndex(): number {
     if (query.trim() === "") {
-      const holds = ({ option, group, expanded }: Row) =>
-        group ? !expanded && findByName(option.children!, value) : option.name === value;
-      const chosen = multiple ? -1 : rows.findIndex(holds);
-      if (chosen !== -1) return chosen + clearOffset;
+      const chosen = choiceIndex();
+      if (chosen !== -1) return chosen;
     } else {
       const exact = rows.findIndex((row) => !row.group && row.option === exactOption);
       if (exact !== -1) return exact + clearOffset;
@@ -417,8 +415,17 @@
     if (staleRows === rows) return -1;
     if (!remote && customValue !== "") return customOffset;
     const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
-    if (first === -1) return customValue !== "" ? customOffset : clearOffset;
-    return Math.min(clearOffset + first, rowCount - 1);
+    if (first === -1 && customValue !== "") return customOffset;
+    return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
+  }
+
+  // The row of the current choice, or of the collapsed group that holds it.
+  function choiceIndex(): number {
+    if (multiple) return -1;
+    const index = rows.findIndex(({ option, group, expanded }) =>
+      group ? !expanded && findByName(option.children!, value) : option.name === value,
+    );
+    return index === -1 ? -1 : index + clearOffset;
   }
 
   function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
@@ -677,6 +684,12 @@
     positionPanel();
     inputEl?.focus();
     opening = false;
+    // If the choice leaves the list, Enter must not take another in its place.
+    // A `remote` list is often fetched again on opening, so there the mark
+    // moves on to the first result.
+    if (!remote && markedKey === undefined && query.trim() === "" && choiceIndex() !== -1) {
+      markRow(activeIndex);
+    }
     scrollToMarked();
   }
 

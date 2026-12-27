@@ -9,7 +9,7 @@ type Options = ComponentProps<typeof Typeahead>["options"];
 type Settings = Partial<
   Pick<
     ComponentProps<typeof Typeahead>,
-    "options" | "value" | "remote" | "allowCustom" | "allowClear" | "multiple"
+    "options" | "value" | "remote" | "allowCustom" | "allowClear" | "highlightFirstOption"
   >
 >;
 
@@ -135,6 +135,28 @@ test("opening marks the current choice and shows it, so Enter keeps it", async (
   await expect(option(page, "Zone 45")).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Enter");
   expect(await chosen(page)).toEqual(["Zone 45"]);
+});
+
+test("Enter takes nothing in place of a current choice that left the list", async ({ page }) => {
+  await mountTypeahead(page, { options: named("docs", "server"), value: "server" });
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => marked(page)).toBe("server");
+  await update(page, { options: named("docs", "web") });
+  await expect(option(page, "web")).toBeVisible();
+  expect(await marked(page)).toBeNull();
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual([]);
+});
+
+test("with no match, the mark is on the clear row, the only one left", async ({ page }) => {
+  await mountTypeahead(page, {
+    options: named("docs"),
+    allowClear: true,
+    highlightFirstOption: true,
+  });
+  await page.keyboard.type("zzz");
+  await expect(page.getByRole("option")).toHaveText(["None"]);
+  expect(await marked(page)).toBe("None");
 });
 
 test("a current choice inside a collapsed group marks the group", async ({ page }) => {
