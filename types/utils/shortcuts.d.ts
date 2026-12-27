@@ -47,8 +47,10 @@ export interface ShortcutOptions {
     /** The shortcut fires only while this scope is topmost. Omit for the
      * root scope — pushing any scope (a modal, a palette) suspends it. */
     scope?: string;
-    /** Fire even when a text input/textarea/contenteditable has focus.
-     * Modifier combos (mod/ctrl/alt/meta) always fire in inputs. */
+    /** Fire even when the focused control has its own use for the key: any
+     * key in a text field or select, Enter and Space on a button, link or
+     * checkbox, and the arrows too on a radio or slider. Modifier combos
+     * (mod/ctrl/alt/meta) always fire. */
     allowInInput?: boolean;
     /** Human-readable action, e.g. for a shortcut-help dialog. `| undefined`
      * so exactOptionalPropertyTypes consumers can forward a possibly-undefined

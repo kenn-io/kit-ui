@@ -141,6 +141,7 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       menu.focusRelativeItem(event.key === "ArrowDown" ? 1 : -1);

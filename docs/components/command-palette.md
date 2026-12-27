@@ -42,9 +42,12 @@ const off = appShortcuts.register("mod+k", openPalette, {
   shifted-symbol resolution, so `cmd+k` vs `meta+k`, `option+up` vs
   `alt+arrowup`, `mod+k` vs `ctrl+k`-on-PC, and `shift+/` vs `?` are all
   caught.
-- **Inputs**: plain-key shortcuts don't fire while an
-  input/textarea/select/contenteditable has focus; modifier combos do.
-  Opt a plain key back in with `allowInInput: true` (e.g. `escape`).
+- **Focused controls**: a plain-key shortcut doesn't fire while the focused
+  control uses that key itself. A text field, select or contenteditable uses
+  every key. A button, checkbox or `<summary>` uses Enter and Space, a link
+  Enter, and a radio or slider the arrows, Home, End and Page Up/Down as well.
+  Modifier combos always fire. Opt a plain key back in with
+  `allowInInput: true` (e.g. `escape`).
 - **Skipped events**: the manager ignores a keydown whose default is
   already prevented, so a key a component handled (Escape closing a Menu,
   ArrowDown moving through it) doesn't also fire an app shortcut. It also

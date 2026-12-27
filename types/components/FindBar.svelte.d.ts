@@ -11,7 +11,7 @@ interface Props {
     onnext?: () => void;
     /** Go to the previous match (Shift+Enter, up button). */
     onprev?: () => void;
-    /** Dismiss the bar (Escape, close button). */
+    /** Dismiss the bar (Escape anywhere in the bar, close button). */
     onclose?: () => void;
     /** Called with the new query on every keystroke. */
     oninput?: (query: string) => void;

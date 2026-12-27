@@ -222,8 +222,10 @@ export interface ShortcutOptions {
   /** The shortcut fires only while this scope is topmost. Omit for the
    * root scope — pushing any scope (a modal, a palette) suspends it. */
   scope?: string;
-  /** Fire even when a text input/textarea/contenteditable has focus.
-   * Modifier combos (mod/ctrl/alt/meta) always fire in inputs. */
+  /** Fire even when the focused control has its own use for the key: any
+   * key in a text field or select, Enter and Space on a button, link or
+   * checkbox, and the arrows too on a radio or slider. Modifier combos
+   * (mod/ctrl/alt/meta) always fire. */
   allowInInput?: boolean;
   /** Human-readable action, e.g. for a shortcut-help dialog. `| undefined`
    * so exactOptionalPropertyTypes consumers can forward a possibly-undefined
@@ -282,11 +284,35 @@ interface Entry {
   description?: string | undefined;
 }
 
-// Duck-typed (no HTMLElement reference) so the manager stays SSR-safe and
-// testable without a DOM.
-function isEditableTarget(target: EventTarget | null): boolean {
+const PRESS_KEYS = new Set(["enter", " "]);
+const STEP_KEYS = new Set([
+  ...PRESS_KEYS,
+  "arrowup",
+  "arrowdown",
+  "arrowleft",
+  "arrowright",
+  "home",
+  "end",
+  "pageup",
+  "pagedown",
+]);
+/** Inputs that take no text, and the keys the browser gives each of them. */
+const INPUT_KEYS = new Map([
+  ...["button", "checkbox", "color", "file", "image", "reset", "submit"].map(
+    (type) => [type, PRESS_KEYS] as const,
+  ),
+  ["radio", STEP_KEYS],
+  ["range", STEP_KEYS],
+]);
+
+/** Whether the browser uses this unmodified key on the focused element.
+ * Duck-typed (no HTMLElement reference) so the manager stays SSR-safe and
+ * testable without a DOM. */
+function targetUsesKey(target: EventTarget | null, key: string): boolean {
   const el = target as {
     tagName?: unknown;
+    type?: unknown;
+    href?: unknown;
     isContentEditable?: unknown;
     closest?: (selector: string) => unknown;
   } | null;
@@ -295,7 +321,20 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (typeof el.closest === "function" && el.closest("[contenteditable='true']") !== null) {
     return true;
   }
-  return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
+  switch (el.tagName) {
+    case "TEXTAREA":
+    case "SELECT":
+      return true;
+    case "INPUT":
+      return INPUT_KEYS.get(String(el.type))?.has(key) ?? true;
+    case "BUTTON":
+    case "SUMMARY":
+      return PRESS_KEYS.has(key);
+    case "A":
+      return Boolean(el.href) && key === "enter";
+    default:
+      return false;
+  }
 }
 
 /** Platform-resolved identity of a combo — what actually has to be
@@ -376,13 +415,13 @@ export function createShortcutManager(isMac: boolean = isMacPlatform()): Shortcu
       // a key an input method consumed.
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return false;
       const active = this.activeScope();
-      const inInput = isEditableTarget(event.target);
+      const keyTaken = targetUsesKey(event.target, event.key.toLowerCase());
       for (const entry of entries) {
         if (entry.scope !== active) continue;
         if (!shortcutMatches(entry.parsed, event, isMac)) continue;
         const { parsed } = entry;
         const hasModifier = parsed.mod || parsed.ctrl || parsed.alt || parsed.meta;
-        if (inInput && !entry.allowInInput && !hasModifier) continue;
+        if (keyTaken && !entry.allowInInput && !hasModifier) continue;
         if (entry.enabled && !entry.enabled()) continue;
         event.preventDefault();
         if (event.repeat && !entry.repeat) return true;
