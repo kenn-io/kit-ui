@@ -59,7 +59,6 @@
 
   const uid = $props.id();
   let query = $state("");
-  let highlighted = $state(0);
   let parentId = $state<string>();
   let inputEl = $state<HTMLInputElement>();
   let listEl = $state<HTMLDivElement>();
@@ -84,7 +83,7 @@
       return copy;
     });
     const allCommands = tree.flatMap((c) => [c, ...(c.children ?? [])]);
-    const recent = recentIds
+    const recent = [...new Set(recentIds)]
       .map((id) => allCommands.find((c) => c.id === id))
       .filter((c): c is PaletteCommand => c !== undefined)
       .map((c) => {
@@ -178,12 +177,18 @@
     };
   });
 
-  // Re-highlight on open and whenever results change; skip disabled leading
-  // results so Enter always has a runnable target (−1 when nothing is).
-  $effect(() => {
-    if (!open) return;
-    highlighted = firstEnabled();
+  // The command the user moved to, by id, so that commands that change while
+  // the palette is open cannot slide another one under the highlight. Opening,
+  // typing, and entering or leaving a child list start over.
+  let markedId = $derived.by((): string | undefined => {
+    void [open, query, parentId];
+    return undefined;
   });
+  // Without one, skip disabled leading results so Enter has a runnable target.
+  // −1 when there is none, or when the command the user moved to is gone.
+  const highlighted = $derived(
+    markedId === undefined ? firstEnabled() : flat.findIndex((c) => c.id === markedId),
+  );
 
   $effect(() => {
     if (parentId !== undefined && !parent) setParent(undefined);
@@ -221,7 +226,7 @@
       next = (next + delta + flat.length) % flat.length;
       if (!flat[next]?.disabled) break;
     }
-    highlighted = next;
+    markedId = flat[next]!.id;
     document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
   }
 
@@ -257,6 +262,12 @@
     }
   }
 
+  // A press beside the search field, such as on a heading or the footer,
+  // leaves the cursor in the field.
+  function keepFocus(event: MouseEvent): void {
+    if (event.target !== inputEl) event.preventDefault();
+  }
+
   let paletteEl = $state<HTMLDivElement>();
 </script>
 
@@ -270,6 +281,7 @@
       aria-label={ariaLabel}
       tabindex="-1"
       onkeydown={handleKeydown}
+      onmousedown={keepFocus}
       {@attach trapFocus}
     >
       <!-- Focus stays in the field; combobox wiring announces the
@@ -334,7 +346,7 @@
               tabindex="-1"
               onpointerdown={(event) => event.preventDefault()}
               onpointermove={() => {
-                if (!command.disabled) highlighted = index;
+                if (!command.disabled) markedId = command.id;
               }}
               onclick={() => run(command)}
             >
