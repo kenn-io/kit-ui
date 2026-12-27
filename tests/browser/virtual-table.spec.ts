@@ -788,6 +788,38 @@ test("without a fill column the last column takes the width a narrowed column gi
 
 const filesTable = (page: Page) => page.locator('table[aria-label="Files"]');
 
+const filesLayout = (table: Locator) =>
+  table.evaluate((el: HTMLTableElement) => {
+    const wrapper = el.parentElement!;
+    const style = getComputedStyle(wrapper);
+    const inner =
+      wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const widths = [...el.tHead!.rows[0]!.cells].map((c) => c.getBoundingClientRect().width);
+    const rows = [...el.tBodies[0]!.rows].filter(
+      (row) => !row.classList.contains("kit-virtual-table__spacer"),
+    );
+    // A column's widest rendered value plus its cells' padding.
+    const content = (column: number) =>
+      Math.max(
+        ...rows.map((row) => {
+          const td = row.cells[column]!;
+          const range = document.createRange();
+          range.selectNodeContents(td);
+          const pad = getComputedStyle(td);
+          return (
+            range.getBoundingClientRect().width +
+            parseFloat(pad.paddingLeft) +
+            parseFloat(pad.paddingRight)
+          );
+        }),
+      );
+    return {
+      fillsBox: Math.abs(el.getBoundingClientRect().width - inner) < 1,
+      othersAtContent: [1, 2, 3].every((i) => Math.abs(widths[i]! - content(i)) < 2),
+      nameTakesRest: widths[0]! > inner / 2,
+    };
+  });
+
 test("a fill column takes the width the others leave at their content's width", async ({
   page,
 }) => {
@@ -796,39 +828,42 @@ test("a fill column takes the width the others leave at their content's width", 
   await table.scrollIntoViewIfNeeded();
   await expect(dataRows(table).first()).toContainText("docs/guides/");
   await expect
-    .poll(() =>
-      table.evaluate((el: HTMLTableElement) => {
-        const wrapper = el.parentElement!;
-        const style = getComputedStyle(wrapper);
-        const inner =
-          wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        const widths = [...el.tHead!.rows[0]!.cells].map((c) => c.getBoundingClientRect().width);
-        const rows = [...el.tBodies[0]!.rows].filter(
-          (row) => !row.classList.contains("kit-virtual-table__spacer"),
-        );
-        // A column's widest rendered value plus its cells' padding.
-        const content = (column: number) =>
-          Math.max(
-            ...rows.map((row) => {
-              const td = row.cells[column]!;
-              const range = document.createRange();
-              range.selectNodeContents(td);
-              const pad = getComputedStyle(td);
-              return (
-                range.getBoundingClientRect().width +
-                parseFloat(pad.paddingLeft) +
-                parseFloat(pad.paddingRight)
-              );
-            }),
-          );
-        return {
-          fillsBox: Math.abs(el.getBoundingClientRect().width - inner) < 1,
-          othersAtContent: [1, 2, 3].every((i) => Math.abs(widths[i]! - content(i)) < 2),
-          nameTakesRest: widths[0]! > inner / 2,
-        };
-      }),
-    )
+    .poll(() => filesLayout(table))
     .toEqual({ fillsBox: true, othersAtContent: true, nameTakesRest: true });
+});
+
+test("loaded fonts resize automatic columns and preserve a width the reader chose", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  const reviews = bounded(page);
+  await expect(dataRows(reviews).first()).toContainText("#0");
+  await reviews.getByRole("separator", { name: "Resize the Project column" }).focus();
+  await page.keyboard.press("ArrowRight");
+  const chosenWidth = (await columnWidths(reviews))[2];
+
+  const table = filesTable(page);
+  await table.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => filesLayout(table))
+    .toEqual({ fillsBox: true, othersAtContent: true, nameTakesRest: true });
+
+  await page.evaluate(async () => {
+    // A new family makes a real font load happen after column widths were set.
+    const font = new FontFace(
+      "Table test mono",
+      'url("/src/lib/fonts/jetbrains-mono-var.woff2?table-test")',
+    );
+    document.fonts.add(font);
+    document.body.style.fontFamily = '"Table test mono"';
+    await document.fonts.load('12px "Table test mono"');
+    await document.fonts.ready;
+  });
+
+  await expect
+    .poll(() => filesLayout(table))
+    .toEqual({ fillsBox: true, othersAtContent: true, nameTakesRest: true });
+  expect((await columnWidths(reviews))[2]).toBe(chosenWidth);
 });
 
 test("narrowing a column widens the fill column, which has no resize handle", async ({ page }) => {
