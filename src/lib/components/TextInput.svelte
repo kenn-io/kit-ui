@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
 
   interface Props {
@@ -107,10 +107,27 @@
     if (autofocus) node.focus();
   }
 
+  // The value at mount is the default a form reset returns to, as the `value`
+  // attribute is for a native input.
+  const initialValue = untrack(() => value);
+
+  let edited = false;
+
   function handleInput(next: string): void {
+    edited = true;
     value = next;
-    oninput?.(next);
+    oninput?.(value);
   }
+
+  onMount(() => {
+    // An edit before mount is text typed into a server-rendered field.
+    if (!edited || !inputEl) return;
+    // Svelte leaves a focused input alone while hydrating, even when the app
+    // corrected the text.
+    if (inputEl.value !== value) inputEl.value = value;
+    // Nothing heard the change event of a field the user has already left.
+    if (!inputEl.matches(":focus")) onchange?.(value);
+  });
 </script>
 
 <!-- The wrapper carries all the chrome (border, focus, invalid) so prefix/
@@ -131,6 +148,7 @@
     class="kit-text-input__control"
     {type}
     bind:value={() => value, handleInput}
+    defaultValue={initialValue}
     {placeholder}
     {disabled}
     {readonly}

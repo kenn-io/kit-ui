@@ -307,5 +307,6 @@
   onkeydown={handleKeydown}
   onfocus={markCommitted}
   onblur={handleBlur}
+  onchange={commit}
   class={["kit-number-input", className].filter(Boolean).join(" ")}
 />

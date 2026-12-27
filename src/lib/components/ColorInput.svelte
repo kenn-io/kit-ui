@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
 
@@ -54,6 +55,8 @@
   }: Props = $props();
 
   const normalized = $derived(parseHexColor(value) ?? "#000000");
+  // What a form reset returns to; the hex field keeps its own default.
+  const initialColor = untrack(() => normalized);
   // The field shows the committed color until the user types; a new value
   // from the parent (a reset, a swatch) replaces any draft.
   let draft = $derived(normalized);
@@ -88,6 +91,7 @@
       class="kit-color-input__picker"
       type="color"
       bind:value={() => normalized, commit}
+      defaultValue={initialColor}
       {disabled}
       aria-label={pickerLabel}
       aria-invalid={invalid ? "true" : undefined}

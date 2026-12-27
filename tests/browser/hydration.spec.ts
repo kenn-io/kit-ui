@@ -13,7 +13,9 @@ declare global {
   }
 }
 
-let html: string;
+type Fixture = "HydratedForm" | "CorrectedForm";
+
+const html = {} as Record<Fixture, string>;
 
 // Playwright wants the first argument destructured, even with no fixture in it.
 // eslint-disable-next-line no-empty-pattern
@@ -30,15 +32,17 @@ test.beforeAll(async ({}, testInfo) => {
   });
   try {
     const { render } = (await vite.ssrLoadModule("svelte/server")) as typeof SvelteServer;
-    const fixture = await vite.ssrLoadModule("/tests/browser/fixtures/HydratedForm.svelte");
-    html = render(fixture["default"] as Component).body;
+    for (const name of ["HydratedForm", "CorrectedForm"] as const) {
+      const fixture = await vite.ssrLoadModule(`/tests/browser/fixtures/${name}.svelte`);
+      html[name] = render(fixture["default"] as Component).body;
+    }
   } finally {
     await vite.close();
   }
 });
 
 /** Shows the server's HTML, with no code attached to it yet. */
-async function showServerPage(page: Page): Promise<string[]> {
+async function showServerPage(page: Page, name: Fixture = "HydratedForm"): Promise<string[]> {
   const warnings: string[] = [];
   page.on("console", (message) => {
     if (/hydration/i.test(message.text())) warnings.push(message.text());
@@ -54,15 +58,17 @@ async function showServerPage(page: Page): Promise<string[]> {
       event.preventDefault();
       seen.submits += 1;
     });
-  }, html);
+  }, html[name]);
   return warnings;
 }
 
-const hydrate = (page: Page) =>
-  page.evaluate(async () => {
+const hydrate = (page: Page, name: Fixture = "HydratedForm") =>
+  page.evaluate(async (name) => {
     const [{ hydrate, flushSync }, { default: Form }] = await Promise.all([
       import("/node_modules/.vite/deps/svelte.js"),
-      import("/tests/browser/fixtures/HydratedForm.svelte"),
+      name === "HydratedForm"
+        ? import("/tests/browser/fixtures/HydratedForm.svelte")
+        : import("/tests/browser/fixtures/CorrectedForm.svelte"),
     ]);
     hydrate(Form, {
       target: document.getElementById("server-page")!,
@@ -72,7 +78,7 @@ const hydrate = (page: Page) =>
       },
     });
     flushSync();
-  });
+  }, name);
 
 const state = async (page: Page) =>
   JSON.parse((await page.getByTestId("state").textContent())!) as Record<string, unknown>;
@@ -112,6 +118,72 @@ test("values entered before hydration stay and reach the app", async ({ page }) 
   expect(warnings).toEqual([]);
 });
 
+test("a field shows the app's correction of early text, even while it has the focus", async ({
+  page,
+}) => {
+  await showServerPage(page, "CorrectedForm");
+  await box(page, "Quantity").fill("280");
+  await hydrate(page, "CorrectedForm");
+  await expect(box(page, "Quantity")).toBeFocused();
+  await expect(box(page, "Quantity")).toHaveValue("25");
+  expect((await seen(page)).reports).toEqual([["capped", "25"]]);
+});
+
+test("a number field drops early text that is no number", async ({ page }) => {
+  await showServerPage(page, "CorrectedForm");
+  await page.getByRole("spinbutton", { name: "Amount" }).fill("abc");
+  await hydrate(page, "CorrectedForm");
+  await expect(page.getByRole("spinbutton", { name: "Amount" })).toHaveValue("25");
+  expect(await state(page)).toMatchObject({ amount: 25 });
+});
+
+test("an early choice is reported once, and the app can correct it", async ({ page }) => {
+  await showServerPage(page, "CorrectedForm");
+  await page.getByLabel("express").check();
+  await page.getByLabel("window").check();
+  await hydrate(page, "CorrectedForm");
+  await expect(page.getByLabel("courier")).toBeChecked();
+  await expect(page.getByLabel("window")).toBeChecked();
+  expect(await state(page)).toMatchObject({ shipping: "courier", seat: "window" });
+  expect((await seen(page)).reports).toEqual([
+    ["shipping", "express"],
+    ["seat", "window"],
+  ]);
+});
+
+test("a field left before hydration commits its value", async ({ page }) => {
+  await showServerPage(page);
+  await page.getByRole("spinbutton", { name: "Quantity" }).fill("40");
+  await box(page, "Hex color").fill("#0072b2");
+  await box(page, "Name").focus();
+  await hydrate(page);
+  await expect.poll(() => state(page)).toMatchObject({ quantity: 40, color: "#0072b2" });
+  expect((await seen(page)).reports).toEqual([["quantity", 40]]);
+});
+
+test("a reset after hydration restores the values from the server", async ({ page }) => {
+  await showServerPage(page);
+  const original = {
+    name: "Ada",
+    search: "",
+    quantity: 25,
+    shipping: "ground",
+    color: "#222222",
+  };
+  await box(page, "Name").fill("Grace");
+  await hydrate(page);
+  await page.getByRole("spinbutton", { name: "Quantity" }).fill("40");
+  await page.getByLabel("Express").check();
+  await page.getByLabel("Open color picker").fill("#0072b2");
+  await expect.poll(() => state(page)).toMatchObject({ name: "Grace", color: "#0072b2" });
+  await page.evaluate(() => document.querySelector("form")!.reset());
+  await expect.poll(() => state(page)).toEqual(original);
+  await expect(box(page, "Name")).toHaveValue("Ada");
+  await expect(page.getByRole("spinbutton", { name: "Quantity" })).toHaveValue("25");
+  await expect(box(page, "Hex color")).toHaveValue("#222222");
+  await expect(page.getByLabel("Open color picker")).toHaveValue("#222222");
+});
+
 test("a page nobody touched reports nothing", async ({ page }) => {
   const warnings = await showServerPage(page);
   await page.getByRole("spinbutton", { name: "Quantity" }).focus();
@@ -126,15 +198,6 @@ test("a page nobody touched reports nothing", async ({ page }) => {
     shipping: "ground",
     color: "#222222",
   });
-});
-
-test("a number field focused before hydration reports that it was cleared", async ({ page }) => {
-  await showServerPage(page);
-  await page.getByRole("spinbutton", { name: "Quantity" }).focus();
-  await hydrate(page);
-  await page.getByRole("spinbutton", { name: "Quantity" }).fill("");
-  await box(page, "Name").focus();
-  expect((await seen(page)).reports).toEqual([["quantity", null]]);
 });
 
 test("unavailable buttons do nothing before or after hydration", async ({ page }) => {

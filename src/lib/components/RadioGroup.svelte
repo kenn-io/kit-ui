@@ -51,16 +51,22 @@
 
   // What bind:group reads and writes. It also takes over a choice made in
   // server-rendered markup before hydration.
+  let justChosen: string | undefined;
   const chosen = {
-    get value(): string | null {
-      return value ?? null;
+    get value(): string | null | undefined {
+      return value;
     },
     set value(next) {
       // A form reset writes null; syncOnReset reads the restored choice. An
-      // early choice is written once by each radio that it changed.
-      if (next === null || next === value) return;
+      // early choice in another group of the same name writes undefined.
+      if (next === null || next === undefined || next === value) return;
+      // Each radio that an early choice changed writes it, one right after the
+      // other, and the app may have corrected the first.
+      if (next === justChosen) return;
+      justChosen = next;
+      queueMicrotask(() => (justChosen = undefined));
       value = next;
-      onchange?.(next);
+      onchange?.(value);
     },
   };
 

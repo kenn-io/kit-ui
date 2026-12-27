@@ -93,8 +93,6 @@ test("a form reset reaches the bound value", async ({ page }) => {
   await field.fill("7");
   await expect(page.getByTestId("quantity")).toHaveText("7");
   await page.evaluate(() => document.querySelector("form")!.reset());
-  await expect
-    .poll(async () => page.getByTestId("quantity").textContent())
-    .toBe(await field.inputValue());
-  await expect(page.getByTestId("quantity")).not.toHaveText("7");
+  await expect(page.getByTestId("quantity")).toHaveText("2");
+  await expect(field).toHaveValue("2");
 });
