@@ -834,6 +834,7 @@
   function markRow(index: number): void {
     markedKey = keyAt(index);
     markedAt = index;
+    markDrawn = true;
   }
 
   function scrollToMarked(): void {

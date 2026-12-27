@@ -250,6 +250,19 @@ test("a refresh that moves nothing leaves the scroll position alone", async ({ p
   await expect(option(page, "Zone 50")).toBeInViewport();
 });
 
+test("a refresh does not scroll back to a row the pointer passed", async ({ page }) => {
+  const names = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
+  await mountTypeahead(page, { remote: true, options: named(...names), value: "elsewhere" });
+  await page.keyboard.press("ArrowDown");
+  await expect(option(page, "Zone 2")).toBeVisible();
+  await option(page, "Zone 2").hover();
+  await expect.poll(() => marked(page)).toBe("Zone 2");
+  await option(page, "Zone 50").evaluate((row) => row.scrollIntoView());
+  await update(page, { options: named(...names, "Zone 60") });
+  await expect(option(page, "Zone 60")).toBeAttached();
+  await expect(option(page, "Zone 50")).toBeInViewport();
+});
+
 test("a remote option named in full marks the collapsed group that holds it", async ({ page }) => {
   await mountTypeahead(page, {
     remote: true,
