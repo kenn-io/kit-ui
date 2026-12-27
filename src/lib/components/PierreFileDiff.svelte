@@ -29,6 +29,7 @@
     FileDiffMetadata,
     FileDiffOptions,
     GetLineIndexUtility,
+    ResizeManager,
     SelectedLineRange,
     ThemeTypes,
     Virtualizer,
@@ -323,6 +324,7 @@
   });
   const reviewRangeScheduler = createAnimationFrameScheduler(() => {
     applyTransientLineAnnotation();
+    sizeTransientAnnotationRows();
     applySelectedRanges();
   });
   const annotationFocusScheduler = createMicrotaskScheduler(() => {
@@ -694,6 +696,7 @@
     if (!rendered || !host?.shadowRoot) return;
     cancelSelectedRangesApplication();
     applyTransientLineAnnotation();
+    sizeTransientAnnotationRows();
     applySelectedRanges();
   });
 
@@ -1705,7 +1708,9 @@
     const insertedRows: TransientInsertedAnnotationRow[] = [];
     const adjustedColumns = new Map<HTMLElement, number>();
     const targets = transientAnnotationInsertionTargets(pre, target, split);
-    const annotationLine = `0,${lineIndex}`;
+    // Pierre pairs the two columns' rows by this value. A hunk number past the
+    // last one keeps the composer apart from a saved comment beside it.
+    const annotationLine = `${fileHunks.length},${lineIndex}`;
     const slotName = annotationSlotName(annotation);
     let primaryRow: TransientInsertedAnnotationRow | undefined;
     for (const insertionTarget of targets) {
@@ -1755,6 +1760,24 @@
       });
     }
     return targets.length > 0 ? targets : [target];
+  }
+
+  let transientRowsSized = false;
+
+  /** Pierre fits its own annotation rows to the visible width and keeps the
+   * split columns level, but only once it drew one itself. Ask it to do so for
+   * the composer's rows as well. */
+  function sizeTransientAnnotationRows(): void {
+    const inserted = Boolean(transientAnnotationRow?.insertedRows?.length);
+    if (wordWrap || (!inserted && !transientRowsSized)) return;
+    transientRowsSized = inserted;
+    const pre = renderedDiffPre();
+    const { resizeManager } = (pierreDiff ?? {}) as unknown as { resizeManager?: ResizeManager };
+    if (!pre || !resizeManager) return;
+    resizeManager.setup(pre, {
+      disableAnnotations: false,
+      columnVariables: inserted || lineAnnotations.length > 0 ? "apply" : "measure",
+    });
   }
 
   function insertAnnotationRowAfter(

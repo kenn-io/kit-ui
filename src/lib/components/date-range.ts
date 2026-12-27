@@ -78,7 +78,7 @@ export const DEFAULT_RANGE_PRESETS: RangePreset[] = [
   { label: "7d", longLabel: "Last 7 days", days: 7 },
   { label: "30d", longLabel: "Last 30 days", days: 30 },
   { label: "90d", longLabel: "Last 90 days", days: 90 },
-  { label: "1y", longLabel: "Last year", days: 365 },
+  { label: "1y", longLabel: "Last 365 days", days: 365 },
   { label: "All", longLabel: "All time", days: 0 },
 ];
 
