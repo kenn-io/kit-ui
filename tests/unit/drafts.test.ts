@@ -487,6 +487,8 @@ test("send refuses text that this editor has not shown", async () => {
   const sent: string[] = [];
   const save = (text: string) => void sent.push(text);
   expect(await editor.send("a", save)).toBe(false);
+  // Pressing Send again does not count as having seen the other text.
+  expect(await editor.send("a", save)).toBe(false);
   expect(sent).toEqual([]);
   expect(editor.get("a")).toBe("Revised note");
   expect(await editor.send("a", save)).toBe(true);
@@ -554,6 +556,16 @@ test("a move and a failed send leave a draft that the codec cannot read", async 
   expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
   expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
   expect(drafts.inMemoryOnly("a")).toBe(true);
+
+  // Nor does moving the recovered draft, moving onto it, or sending it again.
+  drafts.set("c", { text: "another", images: [] });
+  expect(drafts.move("a", "d")).toBe(false);
+  expect(drafts.move("c", "a")).toBe(false);
+  expect(drafts.get("c")).toEqual({ text: "another", images: [] });
+  expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
+  expect(await drafts.send("a", () => {})).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
 });
 
 function checkDraftTypes() {

@@ -25,13 +25,13 @@ export declare class Drafts<T = string> {
     set(key: string, value: T): void;
     discard(key: string): void;
     /** Returns false, and moves nothing, if both keys have pending sends, if
-     * storage has no room for the moved draft, or if the codec cannot read the
-     * draft that `to` already has. */
+     * storage has no room for the moved draft, or if storage has a draft under
+     * either key that the codec cannot read. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
     /** Resolves to false without calling `save` if there is nothing to send,
      * a send is pending, or another editor or tab has changed the draft since
      * this store last returned it. In the last case `get` now returns the new
-     * text, so the user sees it before sending again. */
+     * text, and `send` accepts it once `get` or `set` has been called. */
     send(key: string, save: (value: T) => unknown): Promise<boolean>;
 }

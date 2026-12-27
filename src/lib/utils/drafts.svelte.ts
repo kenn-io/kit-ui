@@ -116,13 +116,20 @@ export class Drafts<T = string> {
     return false;
   }
 
+  /** Whether storage has a draft here that this codec cannot read, such as
+   * one from a newer version of the app. Nothing but `set` replaces it. */
+  #storedUnreadable(key: string): boolean {
+    const stored = readStored(this.#key(key), this.#area);
+    return stored !== null && this.#codec.parse(stored) === undefined;
+  }
+
   /** Clear the text being sent, but leave text another tab stored while
    * this tab showed its own from memory: nobody has sent that text. */
   #clearSent(key: string): void {
     const storageKey = this.#key(key);
     const held = this.#memory.get(storageKey);
     const stored = held ? readStored(storageKey, this.#area) : null;
-    if (held && stored !== null && stored !== held.stored) {
+    if (held && stored !== null && (stored !== held.stored || this.#storedUnreadable(key))) {
       this.#memory.delete(storageKey);
       this.#tick++;
     } else {
@@ -139,8 +146,8 @@ export class Drafts<T = string> {
   }
 
   /** Returns false, and moves nothing, if both keys have pending sends, if
-   * storage has no room for the moved draft, or if the codec cannot read the
-   * draft that `to` already has. */
+   * storage has no room for the moved draft, or if storage has a draft under
+   * either key that the codec cannot read. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     const pending = this.#sending.get(from);
@@ -150,7 +157,7 @@ export class Drafts<T = string> {
     if (moved !== undefined) {
       const rawTo = this.#read(to);
       const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
-      if (rawTo !== undefined && existing === undefined) return false;
+      if (this.#storedUnreadable(from) || this.#storedUnreadable(to)) return false;
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
       const text = this.#codec.isEmpty(value) ? null : this.#codec.format(value);
       if (text !== null && !this.#storeMoved(from, to, text)) return false;
@@ -172,13 +179,12 @@ export class Drafts<T = string> {
   /** Resolves to false without calling `save` if there is nothing to send,
    * a send is pending, or another editor or tab has changed the draft since
    * this store last returned it. In the last case `get` now returns the new
-   * text, so the user sees it before sending again. */
+   * text, and `send` accepts it once `get` or `set` has been called. */
   async send(key: string, save: (value: T) => unknown): Promise<boolean> {
     const sent = this.#read(key);
     if (this.#sending.has(key)) return false;
     const shown = this.#shown.get(key);
     if (shown !== undefined && shown !== (sent ?? null)) {
-      this.#shown.set(key, sent ?? null);
       this.#tick++;
       return false;
     }
