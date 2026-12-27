@@ -160,8 +160,17 @@
 
   let query = $state("");
   let open = $state(false);
-  // -1 follows the default row as options change.
-  let highlightIndex = $state(-1);
+  // The row the user moved to, by key, so that a list that changes while open
+  // cannot slide another choice under the mark. Without one, the mark follows
+  // the default row. A row that is gone leaves nothing marked, and Enter does
+  // nothing.
+  let markedKey = $state<string>();
+  // Where that row was, so the arrow keys carry on from there once it is gone.
+  let markedAt = 0;
+  // The rows a `remote` picker showed when the user last typed. Until they
+  // change, they answer `answeredQuery`.
+  let staleRows = $state.raw<Row[]>();
+  let answeredQuery = "";
   let inputEl = $state<HTMLInputElement>();
   // The built-in trigger, or the caller's button when `trigger` is set.
   let triggerEl = $state<HTMLButtonElement>();
@@ -350,14 +359,13 @@
 
   const filterQuery = $derived(remote ? "" : foldText(query.trim()));
   const rows = $derived(buildRows(options, 0, filterQuery, false));
-  const firstOptionIndex = $derived.by(() => {
-    if (!highlightFirstOption) return 0;
-    const index = rows.findIndex((row) => !row.group);
-    return index === -1 ? (customValue !== "" ? rows.length : 0) : index;
-  });
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
-  const exactOption = $derived(findByName(options, query.trim()));
+  const exactOption = $derived(
+    query.trim() === ""
+      ? undefined
+      : (findByName(options, query.trim()) ?? findByLabel(options, query.trim())),
+  );
   const customValue = $derived(
     allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
   );
@@ -371,22 +379,63 @@
     rows.filter((row) => row.depth === 0).length + clearOffset + (customValue !== "" ? 1 : 0),
   );
 
-  // Async option/header swaps can shrink the list under the highlight, so
-  // rendering, aria-activedescendant, and selection all read this clamped
-  // view — it always names a rendered row (with zero rows the descendant is
-  // dropped instead).
-  const activeIndex = $derived(
-    Math.min(
-      highlightIndex < 0 ? clearOffset + firstOptionIndex : highlightIndex,
-      Math.max(rowCount - 1, 0),
-    ),
-  );
+  // Rendering, aria-activedescendant, and selection all read this one index,
+  // or -1 with no row marked.
+  const activeIndex = $derived(markedKey === undefined ? defaultIndex() : indexOfKey(markedKey));
+
+  const CLEAR_KEY = "clear";
+  const CUSTOM_KEY = "custom";
+  const optionKey = (name: string) => `option:${name}`;
+
+  function indexOfKey(key: string): number {
+    if (key === CLEAR_KEY) return allowClear ? 0 : -1;
+    if (key === CUSTOM_KEY && customValue !== "") return customOffset;
+    const index = rows.findIndex((row) => optionKey(row.option.name) === key);
+    return index === -1 ? -1 : index + clearOffset;
+  }
+
+  function keyAt(index: number): string {
+    if (allowClear && index === 0) return CLEAR_KEY;
+    const row = rows[index - clearOffset];
+    return row ? optionKey(row.option.name) : CUSTOM_KEY;
+  }
+
+  // The row Enter takes when the user has not moved to one. Before typing, that
+  // is the current choice, or the collapsed group that holds it. After, it is
+  // the option the query names in full, the query as a custom value, or the
+  // first match.
+  function defaultIndex(): number {
+    if (query.trim() === "") {
+      const holds = ({ option, group, expanded }: Row) =>
+        group ? !expanded && findByName(option.children!, value) : option.name === value;
+      const chosen = multiple ? -1 : rows.findIndex(holds);
+      if (chosen !== -1) return chosen + clearOffset;
+    } else {
+      const exact = rows.findIndex((row) => !row.group && row.option === exactOption);
+      if (exact !== -1) return exact + clearOffset;
+    }
+    if (staleRows === rows) return -1;
+    if (!remote && customValue !== "") return customOffset;
+    const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
+    if (first === -1) return customValue !== "" ? customOffset : clearOffset;
+    return Math.min(clearOffset + first, rowCount - 1);
+  }
 
   function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
     for (const option of opts) {
       if (option.name === name) return option;
       const child = option.children && findByName(option.children, name);
       if (child) return child;
+    }
+    return undefined;
+  }
+
+  function findByLabel(opts: TypeaheadOption[], label: string): TypeaheadOption | undefined {
+    for (const option of opts) {
+      const found = option.children
+        ? findByLabel(option.children, label)
+        : option.label === label && option;
+      if (found) return found;
     }
     return undefined;
   }
@@ -604,9 +653,19 @@
     onquery?.(nextQuery);
   }
 
+  // Typing starts over from the default row.
+  function search(text: string): void {
+    markedKey = undefined;
+    if (remote && text.trim() !== query.trim()) {
+      if (staleRows !== rows) answeredQuery = query.trim();
+      staleRows = text.trim() === answeredQuery ? undefined : rows;
+    }
+    updateQuery(text);
+  }
+
   async function openDropdown(initialQuery = "") {
     if (disabled) return;
-    updateQuery(initialQuery);
+    search(initialQuery);
     openLabel = shownText;
     openWasCustom = isCustom;
     open = true;
@@ -614,11 +673,11 @@
     // lands on <body> and would fire focusout on the container. Suppress
     // dismissal until we've handed focus to the input.
     opening = true;
-    highlightIndex = !remote && customValue !== "" ? customOffset : -1;
     await tick();
     positionPanel();
     inputEl?.focus();
     opening = false;
+    scrollToMarked();
   }
 
   // `refocus` moves focus back to the (re-shown) trigger — pass it whenever
@@ -631,6 +690,7 @@
     openWasCustom = undefined;
     inputStyle = "";
     rowsWidth = 0;
+    staleRows = undefined;
     updateQuery("");
     // Invalidate in-flight selections: a slow onselect from this (or an
     // earlier) open instance must not close a menu the user reopens later.
@@ -746,8 +806,26 @@
     }
   }
 
+  // The pointer marks a row when it moves, not when it enters one: rows that
+  // appear or scroll under a resting pointer are not pointed at.
+  function markRow(index: number): void {
+    markedKey = keyAt(index);
+    markedAt = index;
+  }
+
+  function scrollToMarked(): void {
+    document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  }
+
+  function moveMark(index: number): void {
+    if (rowCount === 0) return;
+    markRow(Math.max(0, Math.min(index, rowCount - 1)));
+    scrollToMarked();
+  }
+
   function toggleExpand(option: TypeaheadOption) {
     expansionOverrides[option.name] = !isExpanded(option);
+    markRow(indexOfKey(optionKey(option.name)));
   }
 
   function activateRow(row: Row) {
@@ -758,6 +836,7 @@
   // Enter commits exactly the row aria-activedescendant names — never a
   // different value than what a screen reader announced as active.
   function selectHighlighted() {
+    if (activeIndex === -1) return;
     if (allowClear && activeIndex === 0) {
       void select("");
       return;
@@ -802,10 +881,10 @@
     }
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      highlightIndex = Math.min(activeIndex + 1, Math.max(rowCount - 1, 0));
+      moveMark(activeIndex !== -1 ? activeIndex + 1 : markedKey === undefined ? 0 : markedAt);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      highlightIndex = Math.max(activeIndex - 1, 0);
+      moveMark((activeIndex !== -1 ? activeIndex : markedKey === undefined ? 1 : markedAt) - 1);
     } else if (e.key === "ArrowRight" && grouped && filterQuery === "") {
       const row = rows[activeIndex - clearOffset];
       if (row?.group && !row.expanded) {
@@ -825,7 +904,7 @@
         e.preventDefault();
         for (let i = idx - 1; i >= 0; i -= 1) {
           if (rows[i]!.depth < row.depth) {
-            highlightIndex = i + clearOffset;
+            moveMark(i + clearOffset);
             break;
           }
         }
@@ -844,6 +923,8 @@
     if (!open || opening) return;
     const related = e.relatedTarget as Node | null;
     if (containerEl && related && containerEl.contains(related)) return;
+    // Switching to another window or tab leaves the search as it was.
+    if (!document.hasFocus()) return;
     closeDropdown();
   }
 
@@ -881,8 +962,8 @@
     role="combobox"
     value={query}
     oninput={(event) => {
-      updateQuery(event.currentTarget.value);
-      highlightIndex = !remote && customValue !== "" ? customOffset : -1;
+      search(event.currentTarget.value);
+      void tick().then(scrollToMarked);
     }}
     onkeydown={handleKeydown}
     {placeholder}
@@ -892,7 +973,9 @@
     aria-controls={listShown ? listId : undefined}
     aria-haspopup={grouped ? "tree" : "listbox"}
     aria-autocomplete="list"
-    aria-activedescendant={listShown ? `${listId}-row-${activeIndex}` : undefined}
+    aria-activedescendant={listShown && activeIndex !== -1
+      ? `${listId}-row-${activeIndex}`
+      : undefined}
     aria-describedby={ariaDescribedby ?? inputAttributes["aria-describedby"]}
     autocomplete="off"
     data-1p-ignore="true"
@@ -1031,7 +1114,7 @@
                 aria-setsize={grouped ? rootTreeSize : undefined}
                 onmousedown={(event) => choosesOption(event) && void select("")}
                 onclick={(event) => choosesOption(event) && void select("")}
-                onmouseenter={() => (highlightIndex = 0)}
+                onpointermove={() => markRow(0)}
               >
                 {#if multiple}{@render check(nothingChosen)}{/if}
                 {#if icon}<span class="kit-typeahead__icon" aria-hidden="true"></span>{/if}
@@ -1058,7 +1141,7 @@
                 style:--typeahead-depth={row.depth}
                 onmousedown={(event) => choosesOption(event) && activateRow(row)}
                 onclick={(event) => choosesOption(event) && activateRow(row)}
-                onmouseenter={() => (highlightIndex = i + clearOffset)}
+                onpointermove={() => markRow(i + clearOffset)}
               >
                 {#if row.group}
                   <ChevronRightIcon
@@ -1099,7 +1182,7 @@
                 aria-setsize={grouped ? rootTreeSize : undefined}
                 onmousedown={(event) => choosesOption(event) && void select(customValue)}
                 onclick={(event) => choosesOption(event) && void select(customValue)}
-                onmouseenter={() => (highlightIndex = customOffset)}
+                onpointermove={() => markRow(customOffset)}
               >
                 {#if multiple}{@render check(isChosen(customValue))}{/if}
                 {#if icon}<span class="kit-typeahead__icon" aria-hidden="true"></span>{/if}
