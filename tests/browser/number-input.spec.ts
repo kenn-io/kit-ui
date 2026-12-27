@@ -387,3 +387,12 @@ test.describe("in a browser set to de-DE", () => {
     await expect(ratio).toHaveValue("0,6");
   });
 });
+
+test("a decimal digit the number cannot hold is refused as it is typed", async ({ page }) => {
+  const field = await mountInForm(page, { step: 0.00000001 });
+  await field.pressSequentially("100000000.00000002");
+  await expect(field).toHaveValue("100000000.0000000");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("100000000");
+  expect((await formLog(page)).submitted).toEqual(["100000000"]);
+});

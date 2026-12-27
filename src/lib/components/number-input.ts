@@ -53,9 +53,10 @@ export function allowsNegative({ min }: NumberBounds): boolean {
  * allowed), digits, and one decimal separator (when the precision allows
  * decimals). The separator is `separator` or ".", which is accepted in
  * every locale so a number copied from elsewhere still pastes. "-", the
- * separator alone and "" are accepted as in-progress text. Numbers beyond
- * Number.MAX_SAFE_INTEGER are refused, since past it the parsed value
- * would no longer match the digits typed. */
+ * separator alone and "" are accepted as in-progress text. Digits that a
+ * JavaScript number cannot hold are refused, since the parsed value would no
+ * longer match them: numbers beyond Number.MAX_SAFE_INTEGER, and decimals
+ * with too many digits, about 16 in all. */
 export function isNumberDraft(text: string, bounds: NumberBounds, separator = "."): boolean {
   if (!isNumberText(text, bounds, separator)) return false;
   // Compare the digits themselves: Number() rounds "9007199254740991.1"
@@ -63,7 +64,11 @@ export function isNumberDraft(text: string, bounds: NumberBounds, separator = ".
   const [whole = "", fraction = ""] = text.replace("-", "").replace(separator, ".").split(".");
   const size = BigInt(whole || "0");
   const limit = BigInt(Number.MAX_SAFE_INTEGER);
-  return size < limit || (size === limit && !/[1-9]/.test(fraction));
+  if (size > limit || (size === limit && /[1-9]/.test(fraction))) return false;
+  const [keptWhole = "", keptFraction = ""] = formatNumber(
+    Number(`${whole || "0"}.${fraction}`),
+  ).split(".");
+  return BigInt(keptWhole) === size && keptFraction === fraction.replace(/0+$/, "");
 }
 
 /** Whether `text` has the shape of a number draft, whatever its size:
