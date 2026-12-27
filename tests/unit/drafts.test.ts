@@ -471,6 +471,91 @@ test("frees the source to persist a move that exceeds storage quota", () => {
   expect(reloaded.get("b")).toBe("text");
 });
 
+test("an empty list and a list with one empty id get different keys", () => {
+  expect(draftKey()).toBe("");
+  expect(draftKey("")).not.toBe(draftKey());
+  expect(draftKey("")).not.toBe(draftKey("%"));
+  expect(draftKey("", "")).toBe(":");
+});
+
+test("send refuses text that this editor has not shown", async () => {
+  const editor = new Drafts("comments");
+  const other = new Drafts("comments");
+  editor.set("a", "First note");
+  other.set("a", "Revised note");
+
+  const sent: string[] = [];
+  const save = (text: string) => void sent.push(text);
+  expect(await editor.send("a", save)).toBe(false);
+  expect(sent).toEqual([]);
+  expect(editor.get("a")).toBe("Revised note");
+  expect(await editor.send("a", save)).toBe(true);
+  expect(sent).toEqual(["Revised note"]);
+
+  // An editor that showed no draft does not send one either.
+  expect(editor.get("b")).toBeUndefined();
+  other.set("b", "Written elsewhere");
+  expect(await editor.send("b", save)).toBe(false);
+  expect(editor.get("b")).toBe("Written elsewhere");
+});
+
+/** Lets storage hold this many characters of drafts in all. */
+function limitStorage(characters: number): void {
+  storage.setItem = (key, value) => {
+    const others = [...values].filter(([name]) => name !== key).map(([, text]) => text);
+    if ([...others, value].join("").length > characters) throw new Error("quota");
+    values.set(key, value);
+  };
+}
+
+test("a move that storage has no room for keeps both drafts", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "moved");
+  drafts.set("b", "there");
+  limitStorage(10);
+  expect(drafts.move("a", "b")).toBe(false);
+  for (const store of [drafts, new Drafts("comments")]) {
+    expect(store.get("a")).toBe("moved");
+    expect(store.get("b")).toBe("there");
+  }
+});
+
+test("inMemoryOnly tells that a reload would lose the draft", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent text");
+  expect(drafts.inMemoryOnly("a")).toBe(false);
+  limitStorage(10);
+  const send = drafts.send("a", async () => {
+    drafts.set("a", "newer");
+    throw new Error("offline");
+  });
+  await expect(send).rejects.toThrow("offline");
+  expect(drafts.get("a")).toBe("sent text\nnewer");
+  expect(drafts.inMemoryOnly("a")).toBe(true);
+  drafts.set("a", "short");
+  expect(drafts.inMemoryOnly("a")).toBe(false);
+  expect(drafts.inMemoryOnly("missing")).toBe(false);
+});
+
+test("a move and a failed send leave a draft that the codec cannot read", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const newerFormat = '{"version":2,"body":"from a newer app"}';
+  drafts.set("a", { text: "old app", images: [] });
+  storage.setItem("kit-ui:draft:chat:b", newerFormat);
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
+  expect(values.get("kit-ui:draft:chat:b")).toBe(newerFormat);
+
+  const send = drafts.send("a", async () => {
+    storage.setItem("kit-ui:draft:chat:a", newerFormat);
+    throw new Error("offline");
+  });
+  await expect(send).rejects.toThrow("offline");
+  expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
+  expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
+  expect(drafts.inMemoryOnly("a")).toBe(true);
+});
+
 function checkDraftTypes() {
   // @ts-expect-error Structured drafts require a codec.
   new Drafts<Chat>("chat");

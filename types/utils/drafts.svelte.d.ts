@@ -1,5 +1,6 @@
 import type { SettingCodec } from "./settings.svelte";
 import { type StorageArea } from "./storage";
+/** Builds one key from a list of ids. Different lists give different keys. */
 export declare function draftKey(...parts: string[]): string;
 /** Parses must return an independent value on each call. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
@@ -18,10 +19,19 @@ export declare class Drafts<T = string> {
         codec: DraftCodec<T>;
     }]);
     get(key: string): T | undefined;
+    /** Whether storage did not take this draft, because it is full or blocked.
+     * The draft then lasts only until the page is closed or reloaded. */
+    inMemoryOnly(key: string): boolean;
     set(key: string, value: T): void;
     discard(key: string): void;
-    /** Returns false only if both keys have pending sends. */
+    /** Returns false, and moves nothing, if both keys have pending sends, if
+     * storage has no room for the moved draft, or if the codec cannot read the
+     * draft that `to` already has. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
+    /** Resolves to false without calling `save` if there is nothing to send,
+     * a send is pending, or another editor or tab has changed the draft since
+     * this store last returned it. In the last case `get` now returns the new
+     * text, so the user sees it before sending again. */
     send(key: string, save: (value: T) => unknown): Promise<boolean>;
 }

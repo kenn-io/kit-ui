@@ -2,7 +2,10 @@ import type { SettingCodec } from "./settings.svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
+/** Builds one key from a list of ids. Different lists give different keys. */
 export function draftKey(...parts: string[]): string {
+  // Encoding gives "" here too, the key of an empty list. No encoded part is "%".
+  if (parts.length === 1 && parts[0] === "") return "%";
   return parts.map(encodeURIComponent).join(":");
 }
 
@@ -28,6 +31,9 @@ export class Drafts<T = string> {
   /** Text that storage did not take, with what storage held at that time.
    * Different text there now came from another tab. */
   #memory = new Map<string, { text: string | null; stored: string | null }>();
+  /** The text this store last returned or wrote for each key, which is what
+   * its editor shows. */
+  #shown = new Map<string, string | null>();
   #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
 
@@ -62,22 +68,52 @@ export class Drafts<T = string> {
 
   get(key: string): T | undefined {
     const text = this.#read(key);
+    this.#shown.set(key, text ?? null);
     return text === undefined ? undefined : this.#codec.parse(text);
+  }
+
+  /** Whether storage did not take this draft, because it is full or blocked.
+   * The draft then lasts only until the page is closed or reloaded. */
+  inMemoryOnly(key: string): boolean {
+    void this.#tick;
+    return typeof this.#memory.get(this.#key(key))?.text === "string";
   }
 
   #write(key: string, text: string | null): void {
     const storageKey = this.#key(key);
+    this.#shown.set(key, text);
     const saved =
       text === null
         ? removeStored(storageKey, this.#area)
         : writeStored(storageKey, text, this.#area);
-    if (saved) this.#memory.delete(storageKey);
-    else {
-      const held = this.#memory.get(storageKey);
-      const stored = held ? held.stored : readStored(storageKey, this.#area);
-      this.#memory.set(storageKey, { text, stored });
-    }
+    if (saved) {
+      this.#memory.delete(storageKey);
+      this.#tick++;
+    } else this.#hold(key, text);
+  }
+
+  /** Shows this text for the visit without touching what storage has. */
+  #hold(key: string, text: string | null): void {
+    const storageKey = this.#key(key);
+    const held = this.#memory.get(storageKey);
+    const stored = held ? held.stored : readStored(storageKey, this.#area);
+    this.#memory.set(storageKey, { text, stored });
     this.#tick++;
+  }
+
+  /** Whether storage took a moved draft. Its old copy makes room if needed,
+   * and comes back if that was not enough. */
+  #storeMoved(from: string, to: string, text: string): boolean {
+    const fromKey = this.#key(from);
+    const toKey = this.#key(to);
+    if (writeStored(toKey, text, this.#area)) return true;
+    const stored = readStored(fromKey, this.#area);
+    // With no stored copy to lose, the move can go on in memory.
+    if (stored === null) return true;
+    removeStored(fromKey, this.#area);
+    if (writeStored(toKey, text, this.#area)) return true;
+    writeStored(fromKey, stored, this.#area);
+    return false;
   }
 
   /** Clear the text being sent, but leave text another tab stored while
@@ -102,7 +138,9 @@ export class Drafts<T = string> {
     this.#write(key, null);
   }
 
-  /** Returns false only if both keys have pending sends. */
+  /** Returns false, and moves nothing, if both keys have pending sends, if
+   * storage has no room for the moved draft, or if the codec cannot read the
+   * draft that `to` already has. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     const pending = this.#sending.get(from);
@@ -112,9 +150,12 @@ export class Drafts<T = string> {
     if (moved !== undefined) {
       const rawTo = this.#read(to);
       const existing = rawTo === undefined ? undefined : this.#codec.parse(rawTo);
+      if (rawTo !== undefined && existing === undefined) return false;
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
+      const text = this.#codec.isEmpty(value) ? null : this.#codec.format(value);
+      if (text !== null && !this.#storeMoved(from, to, text)) return false;
       this.discard(from);
-      this.set(to, value);
+      this.#write(to, text);
     }
     if (pending) {
       this.#sending.delete(from);
@@ -128,9 +169,20 @@ export class Drafts<T = string> {
     return this.#sending.has(key);
   }
 
+  /** Resolves to false without calling `save` if there is nothing to send,
+   * a send is pending, or another editor or tab has changed the draft since
+   * this store last returned it. In the last case `get` now returns the new
+   * text, so the user sees it before sending again. */
   async send(key: string, save: (value: T) => unknown): Promise<boolean> {
     const sent = this.#read(key);
-    if (sent === undefined || this.#sending.has(key)) return false;
+    if (this.#sending.has(key)) return false;
+    const shown = this.#shown.get(key);
+    if (shown !== undefined && shown !== (sent ?? null)) {
+      this.#shown.set(key, sent ?? null);
+      this.#tick++;
+      return false;
+    }
+    if (sent === undefined) return false;
     const value = this.#codec.parse(sent);
     const kept = this.#codec.parse(sent);
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
@@ -142,8 +194,14 @@ export class Drafts<T = string> {
       return true;
     } catch (error) {
       const targetKey = pending.key;
-      const typed = this.get(targetKey);
-      this.set(targetKey, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      const stored = this.#read(targetKey);
+      const typed = stored === undefined ? undefined : this.#codec.parse(stored);
+      // A draft that this codec cannot read is not this tab's to replace.
+      if (stored !== undefined && typed === undefined) {
+        this.#hold(targetKey, this.#codec.format(kept));
+      } else {
+        this.set(targetKey, typed === undefined ? kept : this.#codec.merge(kept, typed));
+      }
       throw error;
     } finally {
       this.#sending.delete(pending.key);
