@@ -125,9 +125,9 @@
   }
 
   function handleCompositionEnd(): void {
-    composing = undefined;
     // Some browsers send a final input after compositionend. Let it report instead.
-    acceptTimer = setTimeout((text: string) => text === value && onaccept?.(text), 0, value);
+    acceptTimer = setTimeout((text?: string) => text === value && onaccept?.(text), 0, composing);
+    composing = undefined;
   }
 
   function handleReset(event: Event): void {

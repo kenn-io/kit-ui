@@ -353,18 +353,27 @@ test("clearing and closing a search together discards the unfinished word", asyn
   expect(await page.locator("output").textContent()).toBe("");
 });
 
-test("a replacement during compositionend isn't accepted", async ({ page }) => {
-  const { input, calls, fixture } = await mountInput(page, true);
-  const session = await page.context().newCDPSession(page);
-  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
-  expect(await calls()).toEqual(["input:あ"]);
-  await input.evaluate((field, { model }) => {
-    field.addEventListener("compositionend", () => model.set("query", "other"));
-  }, fixture);
-  await session.send("Input.insertText", { text: "青空" });
-  await expect(input).toHaveValue("other");
-  expect(await calls()).toEqual(["input:青空"]);
-});
+for (const event of ["input", "compositionend"]) {
+  test(`a replacement during the final ${event} isn't accepted`, async ({ page }) => {
+    const { input, calls, fixture } = await mountInput(page, true);
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.imeSetComposition", {
+      text: "あ",
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+    expect(await calls()).toEqual(["input:あ"]);
+    await input.evaluate(
+      (field, { fixture, event }) => {
+        field.addEventListener(event, () => fixture.model.set("query", "other"));
+      },
+      { fixture, event },
+    );
+    await session.send("Input.insertText", { text: "青空" });
+    await expect(input).toHaveValue("other");
+    expect(await calls()).toEqual(["input:青空"]);
+  });
+}
 
 test("SearchInput doesn't accept an app replacement on removal", async ({ page }) => {
   const { input, calls, fixture } = await mountInput(page, true);
