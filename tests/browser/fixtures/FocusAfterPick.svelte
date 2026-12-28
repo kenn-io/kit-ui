@@ -14,9 +14,9 @@
   let note = $state<HTMLInputElement>();
   const next = () => note?.focus();
 
-  let items = $state(["Assign", "Label", "Archive"]);
-  export function removeItem(name: string): void {
-    items = items.filter((item) => item !== name);
+  let items = $state(["Open", "Assign", "Label", "Move", "Archive"]);
+  export function setItems(next: string[]): void {
+    items = next;
   }
 
   let rowMenuOpen = $state(false);

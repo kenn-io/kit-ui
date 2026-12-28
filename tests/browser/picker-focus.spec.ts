@@ -3,7 +3,7 @@ import { gotoPage } from "./helpers.js";
 
 declare global {
   interface Window {
-    __removeItem?: (name: string) => void;
+    __setItems?: (names: string[]) => void;
   }
 }
 
@@ -13,16 +13,16 @@ test.beforeEach(async ({ page }) => {
     const { mount } = await import("/node_modules/.vite/deps/svelte.js");
     const { default: Fixture } = await import("/tests/browser/fixtures/FocusAfterPick.svelte");
     document.body.replaceChildren();
-    const { removeItem } = mount(Fixture, { target: document.body }) as {
-      removeItem: (name: string) => void;
+    const { setItems } = mount(Fixture, { target: document.body }) as {
+      setItems: (names: string[]) => void;
     };
-    window.__removeItem = removeItem;
+    window.__setItems = setItems;
   });
 });
 
 const item = (page: Page, name: string) => page.getByRole("menuitem", { name });
-const removeItem = (page: Page, name: string) =>
-  page.evaluate((name) => window.__removeItem!(name), name);
+const setItems = (page: Page, names: string[]) =>
+  page.evaluate((names) => window.__setItems!(names), names);
 
 for (const { name, open } of [
   {
@@ -47,13 +47,19 @@ test("removing the focused menu item moves focus to the item in its place", asyn
   await page.getByRole("button", { name: "Actions" }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await expect(item(page, "Label")).toBeFocused();
-  await removeItem(page, "Label");
-  await expect(item(page, "Archive")).toBeFocused();
-  await removeItem(page, "Archive");
+  // An item before it goes first, which moves the others up.
+  await setItems(page, ["Assign", "Label", "Move", "Archive"]);
+  await expect(item(page, "Label")).toBeFocused();
+  await setItems(page, ["Assign", "Move", "Archive"]);
+  await expect(item(page, "Move")).toBeFocused();
+  await setItems(page, ["Assign"]);
   await expect(item(page, "Assign")).toBeFocused();
+  await setItems(page, ["Copy", "Paste"]);
+  await expect(item(page, "Copy")).toBeFocused();
   // The menu's own keys still work with nothing left in it.
-  await removeItem(page, "Assign");
+  await setItems(page, []);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(page.getByRole("button", { name: "After the menu" })).toBeFocused();
@@ -62,7 +68,7 @@ test("removing the focused menu item moves focus to the item in its place", asyn
 test("Tab out of a menu skips a button in a disabled fieldset", async ({ page }) => {
   await page.getByRole("button", { name: "Actions" }).focus();
   await page.keyboard.press("Enter");
-  await expect(item(page, "Assign")).toBeFocused();
+  await expect(item(page, "Open")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "After the menu" })).toBeFocused();
 });

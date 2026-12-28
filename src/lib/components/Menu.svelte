@@ -77,16 +77,27 @@
     else if (box.right > view.right) list.scrollLeft += (box.right - view.right) / zoom;
   }
 
-  // The item with focus and its place in the menu, for when it is removed.
-  let focused: { item: MenuItemRegistration; index: number } | undefined;
+  // The item with focus and the items around it, for when it is removed.
+  let focused: { item: MenuItemRegistration; ordered: MenuItemRegistration[] } | undefined;
 
   // An update that removes the focused item drops focus to the page, where the
-  // menu's keys do nothing. The item now in its place takes it.
-  async function focusReplacement(index: number): Promise<void> {
+  // menu's keys do nothing. The item after it takes it, else the one before.
+  // When the update replaced them all, the new item in its place does.
+  async function focusReplacement(
+    removed: MenuItemRegistration,
+    before: MenuItemRegistration[],
+  ): Promise<void> {
     await tick();
     if (!open || !contentElement || document.activeElement !== document.body) return;
     const ordered = orderedItems();
-    const item = ordered[Math.min(index, ordered.length - 1)];
+    const index = before.indexOf(removed);
+    const item =
+      before.slice(index + 1).find((other) => ordered.includes(other)) ??
+      before
+        .slice(0, index)
+        .reverse()
+        .find((other) => ordered.includes(other)) ??
+      ordered[Math.min(index, ordered.length - 1)];
     if (item) focusItem(item);
     else contentElement.focus({ preventScroll: true });
   }
@@ -121,14 +132,13 @@
       items.add(item);
       return () => {
         items.delete(item);
-        if (open && focused?.item === item) void focusReplacement(focused.index);
+        if (open && focused?.item === item) void focusReplacement(item, focused.ordered);
       };
     },
     noteFocus(element) {
       const ordered = orderedItems();
-      const index = ordered.findIndex((item) => item.element() === element);
-      const item = ordered[index];
-      focused = item && { item, index };
+      const item = ordered.find((other) => other.element() === element);
+      focused = item && { item, ordered };
     },
     focusInitialItem() {
       const ordered = orderedItems();
