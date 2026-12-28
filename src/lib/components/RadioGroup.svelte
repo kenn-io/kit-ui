@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   interface Props {
     options: RadioGroupOption[];
@@ -49,9 +49,37 @@
   // `checked` attribute is for native radios.
   const initialValue = untrack(() => value);
 
-  function choose(event: Event & { currentTarget: HTMLInputElement }): void {
-    value = event.currentTarget.value;
-    onchange?.(value);
+  // What bind:group reads and writes. It also takes over a choice made in
+  // server-rendered markup before hydration.
+  let justChosen: string | undefined;
+  const chosen = {
+    get value(): string | null | undefined {
+      return value;
+    },
+    set value(next) {
+      // A form reset writes null; syncOnReset reads the restored choice. An
+      // early choice in another group of the same name writes undefined.
+      if (next === null || next === undefined || next === value) return;
+      // Each radio that an early choice changed writes it, one right after the
+      // other, and the app may have corrected the first.
+      if (next === justChosen) return;
+      justChosen = next;
+      queueMicrotask(() => (justChosen = undefined));
+      value = next;
+      onchange?.(value);
+      void tick().then(showChoice);
+    },
+  };
+
+  // The browser has already moved the choice. When the app's binding refuses
+  // it, the value stays the same and nothing else would put the radios back.
+  let fieldsetEl = $state<HTMLFieldSetElement>();
+  function showChoice(): void {
+    const radios = fieldsetEl?.querySelectorAll<HTMLInputElement>(".kit-radio-group__input") ?? [];
+    for (const radio of radios) {
+      const checked = radio.value === value;
+      if (radio.checked !== checked) radio.checked = checked;
+    }
   }
 
   // A form reset restores the radios without a change event, so read the
@@ -85,6 +113,7 @@
 </script>
 
 <fieldset
+  bind:this={fieldsetEl}
   class={["kit-radio-group", className]}
   {id}
   {disabled}
@@ -102,11 +131,10 @@
         type="radio"
         name={groupName}
         value={option.value}
-        checked={option.value === value}
+        bind:group={chosen.value}
         defaultChecked={option.value === initialValue}
         disabled={option.disabled}
         {required}
-        onchange={choose}
       />
       <span class="kit-radio-group__mark" aria-hidden="true"></span>
       <span class="kit-radio-group__label">{option.label}</span>

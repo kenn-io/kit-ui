@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { onMount, untrack } from "svelte";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
 
@@ -54,6 +55,8 @@
   }: Props = $props();
 
   const normalized = $derived(parseHexColor(value) ?? "#000000");
+  // What a form reset returns to; the hex field keeps its own default.
+  const initialColor = untrack(() => normalized);
   // The field shows the committed color until the user types; a new value
   // from the parent (a reset, a swatch) replaces any draft.
   let draft = $derived(normalized);
@@ -63,6 +66,8 @@
     return false;
   });
 
+  let pickerEl = $state<HTMLInputElement>();
+
   function commit(next: string): void {
     const parsed = parseHexColor(next);
     if (parsed === null) {
@@ -70,11 +75,22 @@
       return;
     }
     draftRejected = false;
-    draft = parsed;
-    if (parsed === normalized) return;
-    value = parsed;
-    onchange?.(parsed);
+    if (parsed !== normalized) {
+      value = parsed;
+      onchange?.(parsed);
+    }
+    // The app's binding may have refused the color.
+    draft = normalized;
   }
+
+  // A hex code typed into a server-rendered field may never get its change
+  // event, so take it now.
+  onMount(() => {
+    if (draft !== normalized) commit(draft);
+    // Svelte leaves a focused input alone while hydrating, even when the app
+    // refused the color picked before.
+    if (pickerEl) pickerEl.value = normalized;
+  });
 </script>
 
 <div
@@ -85,14 +101,15 @@
 >
   <label class="kit-color-input__well" style:--kit-color-input-value={normalized}>
     <input
+      bind:this={pickerEl}
       class="kit-color-input__picker"
       type="color"
-      value={normalized}
+      bind:value={() => normalized, commit}
+      defaultValue={initialColor}
       {disabled}
       aria-label={pickerLabel}
       aria-invalid={invalid ? "true" : undefined}
       aria-describedby={ariaDescribedby}
-      oninput={(event) => commit(event.currentTarget.value)}
     />
   </label>
   <TextInput

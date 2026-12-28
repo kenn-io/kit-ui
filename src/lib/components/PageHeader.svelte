@@ -57,9 +57,15 @@
       {/if}
     </div>
     {#if description}
-      <p class="kit-page-header__description">
+      <!-- A paragraph cannot hold the block elements that a snippet may render,
+           such as a field's wrapper. A browser that parses the server's HTML
+           would end it early, and hydration would rebuild the page. -->
+      <svelte:element
+        this={typeof description === "string" ? "p" : "div"}
+        class="kit-page-header__description"
+      >
         {#if typeof description === "string"}{description}{:else}{@render description()}{/if}
-      </p>
+      </svelte:element>
     {/if}
   </div>
   {#if actions}

@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoPage, setTheme } from "./helpers.js";
 
 // Keyboard focus on a TextInput must read as one line: the ring sits on the
@@ -61,3 +61,38 @@ for (const dark of [false, true]) {
     expect(ring.borderColor).toBe(resting.borderColor);
   });
 }
+
+async function mountCapped(page: Page) {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Capped }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/CappedTextInput.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.body.replaceChildren(host);
+    mount(Capped, { target: host });
+  });
+  return page.getByRole("textbox", { name: "Quantity" });
+}
+
+test("the field shows what the app's binding made of each edit", async ({ page }) => {
+  const field = await mountCapped(page);
+  await field.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type("8");
+  await expect(field).toHaveValue("25");
+  // This correction gives the value the app already had.
+  await page.keyboard.type("0");
+  await expect(field).toHaveValue("25");
+  await expect(page.getByTestId("quantity")).toHaveText("25");
+});
+
+test("a form reset reaches the bound value", async ({ page }) => {
+  const field = await mountCapped(page);
+  await field.fill("7");
+  await expect(page.getByTestId("quantity")).toHaveText("7");
+  await page.evaluate(() => document.querySelector("form")!.reset());
+  await expect(page.getByTestId("quantity")).toHaveText("2");
+  await expect(field).toHaveValue("2");
+});

@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
   import type { HTMLInputAttributes } from "svelte/elements";
 
   interface Props {
@@ -107,16 +107,26 @@
     if (autofocus) node.focus();
   }
 
-  function handleInput(event: Event): void {
-    value = (event.currentTarget as HTMLInputElement).value;
+  // The value at mount is the default a form reset returns to, as the `value`
+  // attribute is for a native input.
+  const initialValue = untrack(() => value);
+
+  function handleInput(next: string): void {
+    value = next;
     oninput?.(value);
   }
+
+  onMount(() => {
+    // Svelte leaves a focused input alone while hydrating, even when the app
+    // corrected the text typed before.
+    if (inputEl && inputEl.value !== value) inputEl.value = value;
+  });
 </script>
 
 <!-- The wrapper carries all the chrome (border, focus, invalid) so prefix/
      suffix adornments sit inside the field; the input itself is chromeless.
-     `type` stays dynamic, so value syncs via the input handler instead of
-     bind:value (Svelte requires a static type for two-way binding). -->
+     bind:value also takes over text typed into a server-rendered field before
+     hydration, and puts back a value that the app's binding corrected. -->
 <div
   class={["kit-text-input", `kit-text-input--${size}`, className]}
   class:kit-text-input--invalid={invalid}
@@ -130,7 +140,8 @@
     bind:this={inputEl}
     class="kit-text-input__control"
     {type}
-    {value}
+    bind:value={() => value, handleInput}
+    defaultValue={initialValue}
     {placeholder}
     {disabled}
     {readonly}
@@ -152,7 +163,6 @@
     aria-valuemin={ariaValuemin}
     aria-valuemax={ariaValuemax}
     {onbeforeinput}
-    oninput={handleInput}
     onchange={(event) => onchange?.((event.currentTarget as HTMLInputElement).value)}
     {onkeydown}
     {onfocus}
