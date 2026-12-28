@@ -2,6 +2,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import { getContext, type Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
+  import { endKeyPress } from "../utils/held-key.js";
   import {
     menuContextKey,
     menuRadioGroupContextKey,
@@ -60,6 +61,7 @@
       event.preventDefault();
       return;
     }
+    endKeyPress();
     select();
   }}
   onpointermove={() => element?.focus({ preventScroll: true })}

@@ -3,6 +3,7 @@
 Accessible single-select combobox (ARIA `combobox` + `listbox`) with full
 keyboard navigation: arrows move the highlight, Enter/Space selects, Escape
 closes and refocuses the trigger. Extracted from Forge.
+A closed dropdown leaves Ctrl+Enter and Cmd+Enter to the app.
 
 Like a native select, the trigger reserves room for its longest option label,
 counted in M's (the widest letter) plus a little padding, so choosing an

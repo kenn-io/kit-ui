@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getContext, type Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
+  import { endKeyPress } from "../utils/held-key.js";
   import { menuContextKey, type MenuContext, type MenuItemRegistration } from "./menu.js";
 
   interface Props {
@@ -74,6 +75,7 @@
       event.preventDefault();
       return;
     }
+    endKeyPress();
     select();
   }}
   onpointermove={() => element?.focus({ preventScroll: true })}

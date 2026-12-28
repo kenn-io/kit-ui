@@ -2,6 +2,7 @@
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
+  import { endKeyPress } from "../utils/held-key.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
@@ -120,6 +121,7 @@
 
   async function toggleOpen(): Promise<void> {
     if (disabled) return;
+    endKeyPress();
     open = !open;
     phrase = "";
     noMatch = false;
@@ -135,6 +137,7 @@
   }
 
   function pick(date: string): void {
+    endKeyPress();
     open = false;
     onchange(date);
     triggerEl?.focus();

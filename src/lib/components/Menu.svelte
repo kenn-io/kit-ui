@@ -8,6 +8,7 @@
     type MenuInitialFocus,
     type MenuItemRegistration,
   } from "./menu.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
 
   interface Props {
@@ -40,6 +41,7 @@
 
   function setOpen(next: boolean): void {
     if (open === next) return;
+    endKeyPress();
     open = next;
     onopenchange?.(next);
   }

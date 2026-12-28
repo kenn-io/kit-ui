@@ -38,6 +38,7 @@
 </script>
 
 <script lang="ts">
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -691,6 +692,7 @@
 
   async function openDropdown(initialQuery = "") {
     if (disabled) return;
+    endKeyPress();
     search(initialQuery);
     openLabel = shownText;
     openWasCustom = isCustom;
@@ -864,6 +866,7 @@
   // different value than what a screen reader announced as active.
   function selectHighlighted() {
     if (activeIndex === -1) return;
+    endKeyPress();
     if (allowClear && activeIndex === 0) {
       void select("");
       return;

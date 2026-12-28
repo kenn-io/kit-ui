@@ -28,6 +28,9 @@ move to an edge, printable characters search item `textValue`, Escape closes
 and restores trigger focus, and Tab closes without trapping focus. Selecting an
 item also restores trigger focus before its `onselect` runs, so an action that
 opens a dialog or focuses a field keeps that focus.
+A held Enter counts as one press: the press that opens the menu does not go on
+to run its first item, and the one that chooses an item does not go on in the
+field that `onselect` moves to.
 
 `MenuContent` grows to 80% of the viewport height, then scrolls. A host that
 sizes its own container, such as a separate menu window, can lift the cap with a

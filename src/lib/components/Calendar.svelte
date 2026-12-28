@@ -3,6 +3,7 @@
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { tick, untrack } from "svelte";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import {
     dayGridKeyTarget,
     formatDayCellLabel,
@@ -403,7 +404,10 @@
         type="button"
         aria-live="polite"
         aria-label="{nav.headerLabel}. {nav.headerHint}"
-        onclick={headerZoomOut}
+        onclick={() => {
+          endKeyPress();
+          headerZoomOut();
+        }}
       >
         {nav.headerLabel}
       </button>
@@ -437,7 +441,10 @@
         aria-label={dayLabel(date, index, count, matched)}
         aria-pressed={selectedDay}
         aria-current={date === today ? "date" : undefined}
-        onclick={() => onpick?.(date)}
+        onclick={() => {
+          endKeyPress();
+          onpick?.(date);
+        }}
       >
         <span class="kit-calendar__day-weekday">{narrowWeekdays[index % 7]}</span>
         <span class="kit-calendar__day-number">{dayNumber}</span>
@@ -497,6 +504,7 @@
               aria-current={date === today ? "date" : undefined}
               aria-disabled={disabledDay ? "true" : undefined}
               onclick={() => {
+                endKeyPress();
                 if (!disabledDay) onpick?.(date);
               }}
               onfocus={() => (focusedDate = date)}
@@ -520,7 +528,10 @@
           type="button"
           disabled={cell.disabled}
           aria-label={cell.aria}
-          onclick={() => pickUnit(cell.value)}
+          onclick={() => {
+            endKeyPress();
+            pickUnit(cell.value);
+          }}
         >
           {cell.label}
         </button>

@@ -12,6 +12,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick, untrack } from "svelte";
+  import { endKeyPress } from "../utils/held-key.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -202,7 +203,10 @@
         moveHighlight(-1);
       }
     } else if (event.key === "Enter" || event.key === " ") {
+      // With Ctrl or Cmd it is a shortcut of the app, such as "send".
+      if (!open && (event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
+      endKeyPress();
       if (!open) {
         openDropdown();
         return;
