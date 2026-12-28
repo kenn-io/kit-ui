@@ -35,8 +35,9 @@
 
   function select(): void {
     if (disabled) return;
-    group.select(value);
+    // Closed first, so focus that onchange moves elsewhere stays there.
     if (closeOnSelect) menu.closeMenu(true);
+    group.select(value);
   }
 
   const registration: MenuItemRegistration = {

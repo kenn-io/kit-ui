@@ -27,7 +27,9 @@ and at the last item with Arrow Up. While open, Arrow Up/Down wrap, Home/End
 move to an edge, printable characters search item `textValue`, Escape closes
 and restores trigger focus, and Tab closes without trapping focus. Selecting an
 item also restores trigger focus before its `onselect` runs, so an action that
-opens a dialog or focuses a field keeps that focus.
+opens a dialog or focuses a field keeps that focus. The same goes for
+`onchange` of a radio group whose item closes the menu. When the focused item is
+removed while the menu is open, the item now in its place takes focus.
 
 `MenuContent` grows to 80% of the viewport height, then scrolls. A host that
 sizes its own container, such as a separate menu window, can lift the cap with a

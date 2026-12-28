@@ -23,6 +23,8 @@ export interface MenuContext {
     openMenu: (focus: MenuInitialFocus) => void;
     closeMenu: (restoreFocus: boolean) => void;
     registerItem: (item: MenuItemRegistration) => () => void;
+    /** Remembers which item has focus, in case it is removed. */
+    noteFocus: (element: EventTarget | null) => void;
     focusInitialItem: () => void;
     focusRelativeItem: (direction: 1 | -1) => void;
     focusEdgeItem: (edge: MenuInitialFocus) => void;

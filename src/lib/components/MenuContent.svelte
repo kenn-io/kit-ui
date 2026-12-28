@@ -59,7 +59,8 @@
   function dismissOnOutsideScroll(): () => void {
     function handleScroll(event: Event): void {
       if (event.target instanceof Node && element?.contains(event.target)) return;
-      menu.closeMenu(false);
+      // Focus elsewhere already, such as in a field the user clicked, stays there.
+      menu.closeMenu(element?.contains(document.activeElement) ?? false);
     }
     window.addEventListener("scroll", handleScroll, true);
     return () => window.removeEventListener("scroll", handleScroll, true);
@@ -128,6 +129,8 @@
     ).filter(
       (candidate) =>
         candidate.tabIndex >= 0 &&
+        // Also catches controls inside a disabled fieldset.
+        !candidate.matches(":disabled") &&
         candidate.getClientRects().length > 0 &&
         getComputedStyle(candidate).visibility !== "hidden",
     );
@@ -175,6 +178,7 @@
     tabindex="-1"
     aria-label={ariaLabel}
     onkeydown={handleKeydown}
+    onfocusin={(event) => menu.noteFocus(event.target)}
     oncontextmenu={menu.anchor ? (event) => event.preventDefault() : undefined}
     {@attach scrollFade}
     {@attach overlayScrollbars({ axis: "both" })}

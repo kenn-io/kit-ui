@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
+  import { setContext, tick, type Snippet } from "svelte";
   import {
     menuContextKey,
     type MenuAlign,
@@ -77,6 +77,20 @@
     else if (box.right > view.right) list.scrollLeft += (box.right - view.right) / zoom;
   }
 
+  // The item with focus and its place in the menu, for when it is removed.
+  let focused: { item: MenuItemRegistration; index: number } | undefined;
+
+  // An update that removes the focused item drops focus to the page, where the
+  // menu's keys do nothing. The item now in its place takes it.
+  async function focusReplacement(index: number): Promise<void> {
+    await tick();
+    if (!open || !contentElement || document.activeElement !== document.body) return;
+    const ordered = orderedItems();
+    const item = ordered[Math.min(index, ordered.length - 1)];
+    if (item) focusItem(item);
+    else contentElement.focus({ preventScroll: true });
+  }
+
   const context: MenuContext = {
     id,
     get open() {
@@ -105,7 +119,16 @@
     },
     registerItem(item) {
       items.add(item);
-      return () => items.delete(item);
+      return () => {
+        items.delete(item);
+        if (open && focused?.item === item) void focusReplacement(focused.index);
+      };
+    },
+    noteFocus(element) {
+      const ordered = orderedItems();
+      const index = ordered.findIndex((item) => item.element() === element);
+      const item = ordered[index];
+      focused = item && { item, index };
     },
     focusInitialItem() {
       const ordered = orderedItems();
