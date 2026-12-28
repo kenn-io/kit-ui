@@ -1,0 +1,69 @@
+<script lang="ts">
+  import {
+    CommandPalette,
+    DatePicker,
+    DateRangePicker,
+    FilterDropdown,
+    Menu,
+    MenuContent,
+    MenuItem,
+    MenuTrigger,
+    SelectDropdown,
+    Typeahead,
+  } from "../../../src/lib/index.js";
+
+  // Every control whose list or panel opens on Enter. `picked` logs each choice.
+  let picked = $state<string[]>([]);
+  let sent = $state(0);
+  let paletteOpen = $state(false);
+  const pick = (what: string) => void picked.push(what);
+</script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Enter" && event.ctrlKey && !event.defaultPrevented) {
+      event.preventDefault();
+      sent += 1;
+    }
+  }}
+/>
+<div data-testid="lists">
+  <Menu>
+    <MenuTrigger>Actions</MenuTrigger>
+    <MenuContent ariaLabel="Actions">
+      <MenuItem onselect={() => pick("archive")}>Archive</MenuItem>
+    </MenuContent>
+  </Menu>
+  <SelectDropdown
+    title="Priority"
+    options={[
+      { value: "low", label: "Low" },
+      { value: "high", label: "High" },
+    ]}
+    value="low"
+    onchange={pick}
+  />
+  <Typeahead
+    placeholder="Assignee"
+    fallbackLabel="Nobody"
+    options={[{ name: "ada", label: "Ada" }]}
+    value=""
+    onselect={pick}
+  />
+  <DatePicker ariaLabel="Due date" value={null} onchange={pick} textEntry={false} />
+  <DateRangePicker selection={{ mode: "relative", days: 7 }} onSelect={() => pick("range")} />
+  <FilterDropdown
+    label="Filters"
+    sections={[
+      { items: [{ id: "open", label: "Open", active: false, onSelect: () => pick("open") }] },
+    ]}
+  />
+  <button onclick={() => (paletteOpen = true)}>Commands</button>
+</div>
+<CommandPalette
+  bind:open={paletteOpen}
+  commands={[{ id: "reload", label: "Reload" }]}
+  onrun={(command) => pick(command.id)}
+/>
+<output data-testid="picked">{picked.join(", ")}</output>
+<output data-testid="sent">{sent}</output>

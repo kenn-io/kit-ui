@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { ignoreHeldEnter } from "../utils/held-enter.js";
   import { foldText } from "../utils/text-match.js";
   import ArrowUpDownIcon from "@lucide/svelte/icons/arrow-up-down";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -345,6 +346,7 @@
 
 <div
   class="kit-filter-dropdown"
+  {@attach ignoreHeldEnter}
   style:--kit-filter-dropdown-max-width={viewportLimits ? `${viewportLimits.width}px` : undefined}
   style:--kit-filter-dropdown-max-height={viewportLimits ? `${viewportLimits.height}px` : undefined}
 >

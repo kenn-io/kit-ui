@@ -202,7 +202,11 @@
         moveHighlight(-1);
       }
     } else if (event.key === "Enter" || event.key === " ") {
+      // With Ctrl or Cmd it is a shortcut of the app, such as "send".
+      if (!open && (event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
+      // A held key is one press: the one that opened the list chooses nothing.
+      if (event.repeat) return;
       if (!open) {
         openDropdown();
         return;

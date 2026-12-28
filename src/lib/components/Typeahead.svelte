@@ -38,6 +38,7 @@
 </script>
 
 <script lang="ts">
+  import { ignoreHeldEnter } from "../utils/held-enter.js";
   import { foldText } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -1010,6 +1011,7 @@
   class="kit-typeahead"
   class:kit-typeahead--custom-trigger={trigger !== undefined}
   bind:this={containerEl}
+  {@attach ignoreHeldEnter}
   onfocusout={handleFocusOut}
 >
   {#if trigger}

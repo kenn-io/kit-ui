@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { ignoreHeldEnter } from "../utils/held-enter.js";
   import { foldText } from "../utils/text-match.js";
   import { tick, untrack } from "svelte";
   import { highlightSegments } from "../utils/highlight.js";
@@ -283,6 +284,7 @@
       onkeydown={handleKeydown}
       onmousedown={keepFocus}
       {@attach trapFocus}
+      {@attach ignoreHeldEnter}
     >
       <!-- Focus stays in the field; combobox wiring announces the
            highlighted option to assistive tech as arrows move it. -->

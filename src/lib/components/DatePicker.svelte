@@ -2,6 +2,7 @@
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
+  import { ignoreHeldEnter } from "../utils/held-enter.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
@@ -155,7 +156,12 @@
   });
 </script>
 
-<div class="kit-date-picker" class:kit-date-picker--block={block} bind:this={containerEl}>
+<div
+  class="kit-date-picker"
+  class:kit-date-picker--block={block}
+  bind:this={containerEl}
+  {@attach ignoreHeldEnter}
+>
   <button
     class="kit-date-picker__trigger kit-control-states"
     class:open

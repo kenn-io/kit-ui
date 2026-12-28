@@ -2,6 +2,7 @@
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
+  import { ignoreHeldEnter } from "../utils/held-enter.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import Calendar from "./Calendar.svelte";
@@ -473,6 +474,7 @@
   class:kit-date-range-picker--busy={busy}
   class:kit-date-range-picker--block={block}
   bind:this={containerEl}
+  {@attach ignoreHeldEnter}
   aria-busy={busy}
 >
   <button
