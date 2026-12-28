@@ -2,8 +2,8 @@
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { tick } from "svelte";
-  import { endKeyPress } from "../utils/held-key.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import {
     dayGridKeyTarget,
     formatDayCellLabel,
