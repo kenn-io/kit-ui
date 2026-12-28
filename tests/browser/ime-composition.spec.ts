@@ -267,7 +267,7 @@ async function mountInput(page: Page, search = false) {
         ? import("/src/lib/components/SearchInput.svelte")
         : import("/src/lib/components/TextInput.svelte"),
     ]);
-    const target = document.createElement("div");
+    const target = document.createElement("form");
     document.body.replaceChildren(target);
     const model = new SvelteMap([["query", ""]]);
     const calls: string[] = [];
@@ -330,6 +330,29 @@ test("TextInput reports each edit but accepts only finished words", async ({ pag
   await compose("あ");
   await fixture.evaluate(({ remove }) => remove());
   expect(await calls()).toEqual(["input:青空あ", "accept:青空あ"]);
+});
+
+test("SearchInput accepts a form reset during composition", async ({ page }) => {
+  const { input, calls, fixture } = await mountInput(page, true);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
+  await input.evaluate((field: HTMLInputElement) => field.form!.reset());
+  expect(await calls()).toEqual(["input:あ", "input:", "accept:"]);
+  await fixture.evaluate(({ remove }) => remove());
+  expect(await calls()).toEqual([]);
+});
+
+test("a canceled reset leaves the unfinished word for unmount", async ({ page }) => {
+  const { input, calls, fixture } = await mountInput(page, true);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
+  await input.evaluate((field: HTMLInputElement) => {
+    field.form!.onreset = (event) => event.preventDefault();
+    field.form!.reset();
+  });
+  expect(await calls()).toEqual(["input:あ"]);
+  await fixture.evaluate(({ remove }) => remove());
+  expect(await calls()).toEqual(["accept:あ"]);
 });
 
 test("SearchInput accepts ordinary typing and clear", async ({ page }) => {

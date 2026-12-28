@@ -130,6 +130,15 @@
     acceptTimer = setTimeout(() => onaccept?.(value), 0);
   }
 
+  function handleReset(event: Event): void {
+    // Queue before Svelte's document listener restores the binding, but let the form cancel.
+    if (event.target === inputEl?.form) {
+      queueMicrotask(() => {
+        if (!event.defaultPrevented) composing = false;
+      });
+    }
+  }
+
   onMount(() => {
     // Svelte leaves a focused input alone while hydrating, even when the app
     // corrected the text typed before.
@@ -140,6 +149,8 @@
     };
   });
 </script>
+
+<svelte:window onresetcapture={handleReset} />
 
 <!-- The wrapper carries all the chrome (border, focus, invalid) so prefix/
      suffix adornments sit inside the field; the input itself is chromeless.
