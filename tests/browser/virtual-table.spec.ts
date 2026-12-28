@@ -832,6 +832,19 @@ test("a fill column takes the width the others leave at their content's width", 
     .toEqual({ fillsBox: true, othersAtContent: true, nameTakesRest: true });
 });
 
+test("the table renders where the browser reports no font events", async ({ page }) => {
+  // Component tests of apps often run in jsdom, which has no document.fonts.
+  await page.addInitScript(() => {
+    Object.defineProperty(Document.prototype, "fonts", { value: undefined });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "virtual-table");
+  await expect(dataRows(bounded(page)).first()).toContainText("#0");
+  // The demo page itself waits for its fonts and may complain about that.
+  expect(errors.join()).not.toContain("addEventListener");
+});
+
 test("loaded fonts resize automatic columns and preserve a width the reader chose", async ({
   page,
 }) => {
