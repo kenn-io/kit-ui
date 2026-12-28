@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { ignoreHeldEnter } from "../utils/held-enter.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
   import ArrowUpDownIcon from "@lucide/svelte/icons/arrow-up-down";
   import CheckIcon from "@lucide/svelte/icons/check";
@@ -251,6 +251,7 @@
   }
 
   async function openSubmenu(item: FilterDropdownItem): Promise<void> {
+    endKeyPress();
     submenuId = item.id;
     await tick();
     positionSubmenu();
@@ -303,6 +304,7 @@
   }
 
   async function toggleOpen(): Promise<void> {
+    endKeyPress();
     if (disabled) return;
     if (isOpen) {
       closeDropdown();
@@ -312,6 +314,7 @@
   }
 
   async function handleSelect(item: FilterDropdownItem): Promise<void> {
+    endKeyPress();
     if (disabled || item.disabled) return;
     if (item.submenu) {
       if (submenuId === item.id) closeSubmenu();
@@ -346,7 +349,6 @@
 
 <div
   class="kit-filter-dropdown"
-  {@attach ignoreHeldEnter}
   style:--kit-filter-dropdown-max-width={viewportLimits ? `${viewportLimits.width}px` : undefined}
   style:--kit-filter-dropdown-max-height={viewportLimits ? `${viewportLimits.height}px` : undefined}
 >

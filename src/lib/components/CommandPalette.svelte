@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { ignoreHeldEnter } from "../utils/held-enter.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
   import { tick, untrack } from "svelte";
   import { highlightSegments } from "../utils/highlight.js";
@@ -170,6 +170,7 @@
   // shortcuts are suspended while the palette is up.
   $effect(() => {
     if (!open) return;
+    endKeyPress();
     query = untrack(() => initialQuery);
     const pop = appShortcuts.pushScope(`kit-command-palette-${uid}`);
     return () => {
@@ -210,6 +211,7 @@
 
   function run(command: PaletteCommand): void {
     if (command.disabled) return;
+    endKeyPress();
     if (!parent && command.children) {
       setParent(command.id);
       return;
@@ -284,7 +286,6 @@
       onkeydown={handleKeydown}
       onmousedown={keepFocus}
       {@attach trapFocus}
-      {@attach ignoreHeldEnter}
     >
       <!-- Focus stays in the field; combobox wiring announces the
            highlighted option to assistive tech as arrows move it. -->

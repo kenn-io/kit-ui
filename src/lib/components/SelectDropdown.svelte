@@ -12,6 +12,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick, untrack } from "svelte";
+  import { endKeyPress } from "../utils/held-key.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -143,6 +144,7 @@
 
   async function openDropdown(): Promise<void> {
     if (disabled) return;
+    endKeyPress();
     open = !open;
     highlightedValue = selectedOption?.value ?? value;
     if (open) {
@@ -155,6 +157,7 @@
 
   function selectOption(option: SelectDropdownOption): void {
     if (disabled || option.disabled) return;
+    endKeyPress();
     onchange(option.value);
     open = false;
     buttonEl?.focus();
@@ -205,8 +208,6 @@
       // With Ctrl or Cmd it is a shortcut of the app, such as "send".
       if (!open && (event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
-      // A held key is one press: the one that opened the list chooses nothing.
-      if (event.repeat) return;
       if (!open) {
         openDropdown();
         return;

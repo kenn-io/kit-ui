@@ -26,7 +26,7 @@ async function hold(page: Page, key: string) {
 for (const { name, trigger, popup, picks } of [
   { name: "Menu", trigger: /Actions/, popup: "menu", picks: "archive" },
   { name: "Typeahead", trigger: /Assignee/, popup: "listbox", picks: "ada" },
-  { name: "DatePicker", trigger: /Due date/, popup: "dialog", picks: /^\d{4}-\d\d-\d\d$/ },
+  { name: "DatePicker", trigger: /Due date/, popup: "dialog", picks: "2026-07-14" },
   { name: "CommandPalette", trigger: /Commands/, popup: "dialog", picks: "reload" },
 ] as const) {
   test(`holding Enter opens ${name} and picks nothing until the next press`, async ({ page }) => {
@@ -64,6 +64,25 @@ for (const key of ["Enter", "Space"]) {
     await expect(page.getByTestId("picked")).toHaveText("high");
   });
 }
+
+test("holding Enter on a menu item does not go on in the field it leads to", async ({ page }) => {
+  await mountLists(page);
+  await page.getByRole("button", { name: /Actions/ }).press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Reply" })).toBeFocused();
+  await hold(page, "Enter");
+  await expect(page.getByRole("textbox", { name: "Reply" })).toBeFocused();
+  await expect(page.getByTestId("picked")).toHaveText("");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("picked")).toHaveText("reply");
+});
+
+test("holding Enter on a calendar's next-month button keeps paging", async ({ page }) => {
+  await mountLists(page);
+  await page.getByRole("button", { name: /Due date/ }).click();
+  await page.getByRole("button", { name: "Next month" }).focus();
+  await hold(page, "Enter");
+  await expect(page.getByRole("grid", { name: "November 2026" })).toBeVisible();
+});
 
 test("holding Enter in a text area inside a panel adds lines", async ({ page }) => {
   await mountLists(page);

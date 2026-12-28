@@ -8,7 +8,7 @@
     type MenuInitialFocus,
     type MenuItemRegistration,
   } from "./menu.js";
-  import { ignoreHeldEnter } from "../utils/held-enter.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
 
   interface Props {
@@ -41,6 +41,7 @@
 
   function setOpen(next: boolean): void {
     if (open === next) return;
+    endKeyPress();
     open = next;
     onopenchange?.(next);
   }
@@ -141,7 +142,7 @@
   setContext(menuContextKey, context);
 </script>
 
-<div class={["kit-menu", className]} {@attach ignoreHeldEnter}>
+<div class={["kit-menu", className]}>
   {@render children()}
 </div>
 

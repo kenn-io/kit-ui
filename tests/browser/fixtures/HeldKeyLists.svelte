@@ -16,6 +16,7 @@
   let picked = $state<string[]>([]);
   let sent = $state(0);
   let paletteOpen = $state(false);
+  let reply = $state<HTMLInputElement>();
   const pick = (what: string) => void picked.push(what);
 </script>
 
@@ -33,6 +34,7 @@
     <MenuTrigger>Actions</MenuTrigger>
     <MenuContent ariaLabel="Actions">
       <MenuItem onselect={() => pick("archive")}>Archive</MenuItem>
+      <MenuItem onselect={() => reply?.focus()}>Reply</MenuItem>
     </MenuContent>
   </Menu>
   <SelectDropdown
@@ -51,7 +53,13 @@
     value=""
     onselect={pick}
   />
-  <DatePicker ariaLabel="Due date" value={null} onchange={pick} textEntry={false} />
+  <DatePicker
+    ariaLabel="Due date"
+    locale="en-US"
+    value="2026-07-14"
+    onchange={pick}
+    textEntry={false}
+  />
   <DateRangePicker selection={{ mode: "relative", days: 7 }} onSelect={() => pick("range")} />
   <FilterDropdown
     label="Filters"
@@ -65,6 +73,14 @@
     ]}
   />
   <button onclick={() => (paletteOpen = true)}>Commands</button>
+  <form
+    onsubmit={(event) => {
+      event.preventDefault();
+      pick("reply");
+    }}
+  >
+    <input aria-label="Reply" bind:this={reply} />
+  </form>
 </div>
 <CommandPalette
   bind:open={paletteOpen}
