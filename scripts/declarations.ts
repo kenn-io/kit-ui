@@ -1,4 +1,5 @@
-// Generate and verify the committed type declarations in `types/`.
+// Generate and verify the committed files in `types/`: type declarations, and
+// JavaScript compiled from the TypeScript entries that Node loads directly.
 //
 // kit-ui is consumed as source, but consumers that type-check with tsgo
 // (`svelte-check --tsgo`) only transpile `.svelte` files inside their own
@@ -10,7 +11,7 @@
 //   bun scripts/declarations.ts generate   rewrite types/
 //   bun scripts/declarations.ts check      fail on missing, stale, or
 //                                            untyped public entries
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -25,6 +26,11 @@ const LIB_DIR = "src/lib";
 const TYPES_DIR = "types";
 // Plain-JS public entries that live outside src/lib: source -> declaration.
 const JS_ENTRIES: Record<string, string> = { "checks/rules.mjs": "types/check/rules.d.mts" };
+// TypeScript entries that Node loads from consumers' node_modules, where it
+// refuses to strip types: source -> committed JavaScript.
+const COMPILED: Record<string, string> = {
+  "src/lib/playwright/capture.ts": "types/playwright/capture.mjs",
+};
 const CODE_TARGET = /\.(ts|mts|js|mjs|svelte)$/;
 
 async function emit(outDir: string): Promise<void> {
@@ -50,6 +56,27 @@ async function emit(outDir: string): Promise<void> {
     if (result.emitSkipped) {
       throw new Error(`failed to emit declarations for ${source}`);
     }
+  }
+  for (const [source, compiled] of Object.entries(COMPILED)) {
+    const result = ts.transpileModule(await readFile(path.join(ROOT, source), "utf8"), {
+      fileName: source,
+      reportDiagnostics: true,
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    });
+    if (result.diagnostics?.length) {
+      throw new Error(
+        `failed to compile ${source}: ${ts.flattenDiagnosticMessageText(
+          result.diagnostics[0]?.messageText ?? "",
+          "\n",
+        )}`,
+      );
+    }
+    const out = path.join(outDir, path.relative(TYPES_DIR, compiled));
+    await mkdir(path.dirname(out), { recursive: true });
+    await writeFile(
+      out,
+      `// Generated from ${source} by \`bun run generate:types\`.\n${result.outputText}`,
+    );
   }
 }
 
@@ -110,7 +137,9 @@ async function checkExports(problems: string[]): Promise<void> {
     const conditions: ExportConditions = typeof value === "string" ? { default: value } : value;
     const target = conditions.default ?? conditions.svelte;
     if (typeof target !== "string" || !CODE_TARGET.test(target)) continue;
-    const expected = declarationFor(target.replace(/^\.\//, ""));
+    const file = target.replace(/^\.\//, "");
+    const source = Object.keys(COMPILED).find((key) => COMPILED[key] === file) ?? file;
+    const expected = declarationFor(source);
     const keys = Object.keys(conditions);
     if (keys[0] !== "types") {
       problems.push(`exports["${subpath}"] must list a "types" condition first`);

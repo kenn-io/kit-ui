@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CAPTURE_STYLE, settleForCapture } from "../../src/lib/playwright/capture.js";
+import { CAPTURE_STYLE, settleForCapture } from "@kenn-io/kit-ui/playwright";
 import { gotoPage } from "./helpers.js";
 
 test("settleForCapture waits for a CodeBlock to finish highlighting", async ({ page }) => {

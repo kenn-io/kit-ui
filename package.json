@@ -42,7 +42,7 @@
     },
     "./playwright": {
       "types": "./types/playwright/capture.d.ts",
-      "default": "./src/lib/playwright/capture.ts"
+      "default": "./types/playwright/capture.mjs"
     },
     "./utils/browser-telemetry": {
       "types": "./types/utils/browser-telemetry.d.ts",
