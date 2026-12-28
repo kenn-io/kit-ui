@@ -76,6 +76,18 @@ test("holding Enter on a menu item does not go on in the field it leads to", asy
   await expect(page.getByTestId("picked")).toHaveText("reply");
 });
 
+test("holding Enter toggles a menu item that stays open once", async ({ page }) => {
+  await mountLists(page);
+  await page.getByRole("button", { name: /Actions/ }).press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  const mute = page.getByRole("menuitemcheckbox", { name: "Mute" });
+  await expect(mute).toBeFocused();
+  await hold(page, "Enter");
+  await expect(mute).toBeChecked();
+  await page.keyboard.press("Enter");
+  await expect(mute).not.toBeChecked();
+});
+
 test("holding Enter on a calendar's next-month button keeps paging", async ({ page }) => {
   await mountLists(page);
   await page.getByRole("button", { name: /Due date/ }).click();

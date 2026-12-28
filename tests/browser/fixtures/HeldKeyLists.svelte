@@ -16,6 +16,7 @@
   let picked = $state<string[]>([]);
   let sent = $state(0);
   let paletteOpen = $state(false);
+  let muted = $state(false);
   let reply = $state<HTMLInputElement>();
   const pick = (what: string) => void picked.push(what);
 </script>
@@ -34,6 +35,9 @@
     <MenuTrigger>Actions</MenuTrigger>
     <MenuContent ariaLabel="Actions">
       <MenuItem onselect={() => pick("archive")}>Archive</MenuItem>
+      <MenuItem closeOnSelect={false} checked={muted} onselect={() => (muted = !muted)}>
+        Mute
+      </MenuItem>
       <MenuItem onselect={() => reply?.focus()}>Reply</MenuItem>
     </MenuContent>
   </Menu>
