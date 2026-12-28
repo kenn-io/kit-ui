@@ -25,6 +25,8 @@ test("the hidden stages of a form take no part in it", async ({ page }) => {
 
 test("Enter sends a form whose hidden stage has another submit button", async ({ page }) => {
   await mountForms(page);
+  // An app can limit every form, which must not change the measured widths.
+  await page.addStyleTag({ content: "form { max-width: 100% }" });
   await page.getByRole("button", { name: "Narrow" }).click();
   const form = page.getByRole("form", { name: "Stages" });
   await expect(form.getByRole("button")).toHaveText(["Apply"]);

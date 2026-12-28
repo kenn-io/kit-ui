@@ -108,6 +108,8 @@
     display: block;
     width: max-content;
     /* An app can style every form. */
+    min-width: 0;
+    max-width: none;
     margin: 0;
     padding: 0;
     border: 0;
