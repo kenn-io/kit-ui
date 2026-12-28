@@ -89,8 +89,7 @@ SearchInput.) Plus:
 
 While an input method composes a word, the field shows the candidate but
 keeps the bound `value` and `oninput` at the last accepted query. Cancelling leaves
-the query alone. During composition, key presses stay in the field and
-don't reach `onkeydown`.
+the query alone.
 
 Some phone keyboards also compose English and other Latin text. On those,
 the query updates as each word is accepted, not on every letter.

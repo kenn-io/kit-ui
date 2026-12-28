@@ -278,7 +278,6 @@ test("SearchInput keeps candidates local until accepted", async ({ page }) => {
           query = next;
         },
         oninput: (next: string) => calls.push(next),
-        onkeydown: (event: KeyboardEvent) => calls.push(event.key),
       },
     });
     await tick();
@@ -292,17 +291,15 @@ test("SearchInput keeps candidates local until accepted", async ({ page }) => {
     edit("に", true);
     await tick();
     const draft = { query, displayed: input.value, calls: [...calls] };
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     edit("日", true);
     input.dispatchEvent(new CompositionEvent("compositionend"));
+    edit("日", false);
     const accepted = { query, calls: [...calls] };
-    input.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true }),
-    );
     input.dispatchEvent(new CompositionEvent("compositionstart"));
     edit("日ほ", true);
     input.value = "日";
     input.dispatchEvent(new CompositionEvent("compositionend"));
+    edit("日", false);
     edit("日!", false);
     return { draft, accepted, query, calls };
   });
@@ -311,51 +308,5 @@ test("SearchInput keeps candidates local until accepted", async ({ page }) => {
     accepted: { query: "日", calls: ["日"] },
     query: "日!",
     calls: ["日", "日!"],
-  });
-});
-
-test("SearchInput lets app changes and form resets replace a candidate", async ({ page }) => {
-  await gotoPage(page, "text-input");
-  const result = await page.evaluate(async () => {
-    const [{ mount, tick }, { default: SearchForm }] = await Promise.all([
-      import("/node_modules/.vite/deps/svelte.js"),
-      import("/tests/browser/fixtures/SearchForm.svelte"),
-    ]);
-    const target = document.createElement("div");
-    document.body.append(target);
-    mount(SearchForm, { target });
-    await tick();
-    const input = target.querySelector("input")!;
-    const form = input.form!;
-    const state = () => [input.value, form.querySelector("output")!.textContent];
-    async function compose() {
-      input.value = "ab";
-      input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      await tick();
-      input.dispatchEvent(new CompositionEvent("compositionstart"));
-      input.value = "abに";
-      input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
-      await tick();
-    }
-    await compose();
-    form.querySelector<HTMLButtonElement>(":scope > button")!.click();
-    await tick();
-    input.dispatchEvent(new CompositionEvent("compositionend"));
-    await tick();
-    const cleared = state();
-    await compose();
-    form.addEventListener("reset", (event) => event.preventDefault(), { once: true });
-    form.reset();
-    await tick();
-    const canceled = state();
-    form.reset();
-    await tick();
-    await tick();
-    return { cleared, canceled, reset: state() };
-  });
-  expect(result).toEqual({
-    cleared: ["", ":ab"],
-    canceled: ["abに", "ab:ab"],
-    reset: ["a", "a:a"],
   });
 });

@@ -69,21 +69,15 @@
     class: className = "",
   }: Props = $props();
 
-  // Keep the candidate visible to TextInput without publishing it to the app.
-  // A new query from the app supersedes an unfinished edit.
-  const query = $derived(value);
-  let candidate = $derived.by((): string | undefined => {
-    void query;
-    return undefined;
-  });
+  let candidate = $state<string | undefined>();
 
   function handleInput(next: string): void {
     if (candidate !== undefined) {
       candidate = next;
-      return;
+    } else if (next !== value) {
+      value = next;
+      oninput?.(value);
     }
-    value = next;
-    oninput?.(value);
   }
 
   $effect(() => {
@@ -94,36 +88,20 @@
       candidate = input.value;
     };
     const end = () => {
-      if (candidate === undefined) return;
       candidate = undefined;
-      if (input.value !== value) handleInput(input.value);
-    };
-    const capture = (event: Event) => {
-      if ((event as InputEvent).isComposing && candidate === undefined) start();
-    };
-    // Queue before Svelte's document capture listener, but wait for cancellation.
-    const reset = (event: Event) => {
-      if (event.target !== input.form) return;
-      queueMicrotask(() => {
-        if (!event.defaultPrevented) candidate = undefined;
-      });
+      handleInput(input.value);
     };
 
-    window.addEventListener("reset", reset, true);
     input.addEventListener("compositionstart", start);
     input.addEventListener("compositionend", end);
-    input.addEventListener("input", capture, true);
     return () => {
-      window.removeEventListener("reset", reset, true);
       input.removeEventListener("compositionstart", start);
       input.removeEventListener("compositionend", end);
-      input.removeEventListener("input", capture, true);
     };
   });
 
   function clear(): void {
     if (disabled || readonly) return;
-    candidate = undefined;
     value = "";
     oninput?.("");
     onclear?.();
@@ -137,10 +115,6 @@
   let pressCleared = false;
 
   function handleKeydown(event: KeyboardEvent): void {
-    if (candidate !== undefined || isComposingKey(event)) {
-      event.stopPropagation();
-      return;
-    }
     if (event.key === "Escape") {
       if (!event.repeat) pressCleared = false;
       else if (pressCleared) {
@@ -151,8 +125,10 @@
     }
     // Only swallow Escape when a clear will actually happen — a readonly/
     // disabled field passes Escape through to its owner (modal, popover).
-    if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
+    if (event.key === "Escape" && (candidate ?? value) !== "" && !disabled && !readonly) {
       event.stopPropagation();
+      // This Escape cancels an input method's composition, not the text.
+      if (isComposingKey(event)) return;
       // The browser closes a native <dialog> on an Escape nobody canceled.
       event.preventDefault();
       pressCleared = true;
@@ -182,9 +158,7 @@
   {ariaControls}
   {ariaActivedescendant}
   {ariaAutocomplete}
-  onchange={(next) => {
-    if (candidate === undefined) onchange?.(next);
-  }}
+  {onchange}
   onkeydown={handleKeydown}
   class={["kit-search-input", className].filter(Boolean).join(" ")}
 >
@@ -192,7 +166,7 @@
     <SearchIcon size={size === "sm" ? 12 : 13} strokeWidth="2" aria-hidden="true" />
   {/snippet}
   {#snippet suffix()}
-    {#if (candidate ?? value) !== "" && !disabled && !readonly}
+    {#if value !== "" && !disabled && !readonly}
       <button
         class="kit-search-input__clear kit-control-states"
         type="button"
