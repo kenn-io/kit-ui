@@ -73,10 +73,9 @@
   }: Props = $props();
 
   function clear(): void {
-    if (disabled || readonly) return;
-    value = "";
-    oninput?.("");
-    onaccept?.("");
+    if (disabled || readonly || !inputEl) return;
+    inputEl.value = "";
+    inputEl.dispatchEvent(new Event("input"));
     onclear?.();
     // The clear button unmounts once the value empties — return focus to
     // the field so keyboard users don't get dropped.

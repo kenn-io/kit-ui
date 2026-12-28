@@ -332,6 +332,18 @@ test("TextInput reports each edit but accepts only finished words", async ({ pag
   expect(await calls()).toEqual(["input:青空あ", "accept:青空あ"]);
 });
 
+test("SearchInput doesn't accept an app replacement on removal", async ({ page }) => {
+  const { input, calls, fixture } = await mountInput(page, true);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
+  await fixture.evaluate(({ model }) => {
+    model.set("query", "東京");
+  });
+  await expect(input).toHaveValue("東京");
+  await fixture.evaluate(({ remove }) => remove());
+  expect(await calls()).toEqual(["input:あ"]);
+});
+
 test("SearchInput accepts a form reset during composition", async ({ page }) => {
   const { input, calls, fixture } = await mountInput(page, true);
   const session = await page.context().newCDPSession(page);
@@ -371,7 +383,5 @@ test("SearchInput stays cleared when acceptance is pending", async ({ page }) =>
     field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
     document.querySelector("button")!.click();
   });
-  const events = await calls();
-  expect(events.slice(0, 3)).toEqual(["input:青空", "input:", "accept:"]);
-  for (const event of events.slice(3)) expect(event).toBe("accept:");
+  expect(await calls()).toEqual(["input:青空", "input:", "accept:"]);
 });

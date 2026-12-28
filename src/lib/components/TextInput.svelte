@@ -114,18 +114,18 @@
   // attribute is for a native input.
   const initialValue = untrack(() => value);
 
-  let composing = false;
+  let composing: string | undefined;
   let acceptTimer: ReturnType<typeof setTimeout> | undefined;
 
   function handleInput(next: string): void {
     value = next;
     oninput?.(value);
     clearTimeout(acceptTimer);
-    if (!composing) onaccept?.(value);
+    if (composing === undefined) onaccept?.(value);
   }
 
   function handleCompositionEnd(): void {
-    composing = false;
+    composing = undefined;
     // Some browsers send a final input after compositionend. Let it report instead.
     acceptTimer = setTimeout(() => onaccept?.(value), 0);
   }
@@ -134,7 +134,7 @@
     // Queue before Svelte's document listener restores the binding, but let the form cancel.
     if (event.target === inputEl?.form) {
       queueMicrotask(() => {
-        if (!event.defaultPrevented) composing = false;
+        if (!event.defaultPrevented) composing = undefined;
       });
     }
   }
@@ -145,7 +145,7 @@
     if (inputEl && inputEl.value !== value) inputEl.value = value;
     return () => {
       // Removing the field mid-word skips compositionend.
-      if (composing) onaccept?.(value);
+      if (composing === value) onaccept?.(value);
     };
   });
 </script>
@@ -192,8 +192,8 @@
     aria-valuemin={ariaValuemin}
     aria-valuemax={ariaValuemax}
     {onbeforeinput}
-    oninputcapture={(event) => {
-      composing = event instanceof InputEvent && event.isComposing;
+    oninputcapture={(e) => {
+      composing = e instanceof InputEvent && e.isComposing ? e.currentTarget.value : undefined;
     }}
     oncompositionend={handleCompositionEnd}
     onchange={(event) => onchange?.((event.currentTarget as HTMLInputElement).value)}
