@@ -92,7 +92,7 @@ Set `triggerPrefix` to make the built-in trigger a filter chip, such as
 | `allowClear`           | `boolean`                                                       | `false`              | Prepends a row that selects `""`                                                                                                           |
 | `clearLabel`           | `string`                                                        | `"None"`             | Label of the clear row                                                                                                                     |
 | `highlightFirstOption` | `boolean`                                                       | `false`              | Start on the first visible choice instead of a group row                                                                                   |
-| `allowCustom`          | `boolean`                                                       | `false`              | Offers a trimmed non-empty query that is not exactly an option's name or label, including when partial matches exist                       |
+| `allowCustom`          | `boolean`                                                       | `false`              | Offers a trimmed non-empty query that is not exactly an option's name, including when partial matches exist                                |
 | `customLabel`          | `string`                                                        | `Use "{query}"`      | Label of the custom-value row; `{query}` is replaced with the trimmed query                                                                |
 | `placement`            | `"auto" \| "top" \| "bottom"`                                   | `"auto"`             | Force the list above/below; auto flips near the viewport bottom                                                                            |
 | `panelAnchor`          | `HTMLElement`                                                   | —                    | Element whose left edge and width align the panel                                                                                          |
@@ -233,8 +233,9 @@ view, also when a changed list moves it. Switching to another window or tab leav
 Enter always commits exactly the row `aria-activedescendant` names — the
 clear row clears even while filtering, and a custom value (`allowCustom`)
 appears as a real "Use \"query\"" row whenever the query is not exactly an
-option's name or label, including alongside partial matches, instead of being hidden Enter
-behavior. Screen-reader users are therefore never told one row is active while
+option's name, including alongside partial matches, instead of being hidden Enter
+behavior. A query that is exactly an option's label marks that option, and the
+custom row stays below it, because the option can have another value. Screen-reader users are therefore never told one row is active while
 Enter selects another. Concurrent async `onselect` calls are
 ordered: only the latest attempt may close the list, so a slow earlier
 selection can't dismiss a newer veto/error. Changing the query also keeps the

@@ -87,7 +87,7 @@
     /** Start on the first visible choice instead of a group row. */
     highlightFirstOption?: boolean;
     /** Offer any non-empty trimmed query as a row that selects it verbatim,
-     * unless it is exactly the name or label of an option. */
+     * unless it is exactly the name of an option. */
     allowCustom?: boolean;
     /** Label of the custom-value row; `{query}` is replaced with the trimmed
      * query. */
@@ -376,14 +376,13 @@
   const rows = $derived(buildRows(options, 0, filterQuery, false));
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
+  const namedOption = $derived(query.trim() === "" ? undefined : findByName(options, query.trim()));
   const exactOption = $derived(
-    query.trim() === ""
-      ? undefined
-      : (findByName(options, query.trim()) ?? findByLabel(options, query.trim())),
+    namedOption ?? (query.trim() === "" ? undefined : findByLabel(options, query.trim())),
   );
-  const customValue = $derived(
-    allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
-  );
+  // An option with this label can have another value, so the text itself stays
+  // on offer. The option is marked, so Enter takes it.
+  const customValue = $derived(allowCustom && !namedOption ? query.trim() : "");
   const customOffset = $derived(clearOffset + rows.length);
   const rowCount = $derived(rows.length + clearOffset + (customValue !== "" ? 1 : 0));
   // The listbox (or tree) exists only while it has rows to choose from: an

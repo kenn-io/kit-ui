@@ -329,7 +329,9 @@ test("the arrow keys scroll the list, and a resting pointer does not take the ma
   expect(await marked(page)).toBe("Option 18");
 });
 
-test("typing an option's whole label offers that option and no custom value", async ({ page }) => {
+test("typing an option's whole label marks that option and keeps the text on offer", async ({
+  page,
+}) => {
   await mountTypeahead(page, {
     allowCustom: true,
     options: [
@@ -338,9 +340,18 @@ test("typing an option's whole label offers that option and no custom value", as
     ],
   });
   await page.keyboard.type("Summer trip");
-  await expect(page.getByRole("option")).toHaveText(["Summer trip 2025", "Summer trip"]);
+  await expect(page.getByRole("option")).toHaveText([
+    "Summer trip 2025",
+    "Summer trip",
+    'Use "Summer trip"',
+  ]);
   await page.keyboard.press("Enter");
   expect(await chosen(page)).toEqual(["id-2"]);
+
+  await page.getByRole("button", { name: "Pick one" }).click();
+  await page.keyboard.type("Summer trip");
+  await option(page, 'Use "Summer trip"').click();
+  expect(await chosen(page)).toEqual(["id-2", "Summer trip"]);
 });
 
 test("switching to another window keeps the search open", async ({ page }) => {

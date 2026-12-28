@@ -35,7 +35,7 @@ interface Props {
     /** Start on the first visible choice instead of a group row. */
     highlightFirstOption?: boolean;
     /** Offer any non-empty trimmed query as a row that selects it verbatim,
-     * unless it is exactly the name or label of an option. */
+     * unless it is exactly the name of an option. */
     allowCustom?: boolean;
     /** Label of the custom-value row; `{query}` is replaced with the trimmed
      * query. */
