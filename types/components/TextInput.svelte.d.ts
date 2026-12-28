@@ -44,6 +44,8 @@ interface Props {
     autofocus?: boolean;
     autocomplete?: HTMLInputElement["autocomplete"];
     oninput?: (value: string) => void;
+    /** Like `oninput`, but waits while an input method composes a word. */
+    onaccept?: (value: string) => void;
     onchange?: (value: string) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     /** Runs before an edit lands; `preventDefault()` rejects it. */

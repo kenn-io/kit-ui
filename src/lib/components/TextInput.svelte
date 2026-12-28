@@ -50,6 +50,8 @@
     autofocus?: boolean;
     autocomplete?: HTMLInputElement["autocomplete"];
     oninput?: (value: string) => void;
+    /** Like `oninput`, but waits while an input method composes a word. */
+    onaccept?: (value: string) => void;
     onchange?: (value: string) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     /** Runs before an edit lands; `preventDefault()` rejects it. */
@@ -92,6 +94,7 @@
     autofocus = false,
     autocomplete = undefined,
     oninput = undefined,
+    onaccept = undefined,
     onchange = undefined,
     onkeydown = undefined,
     onbeforeinput = undefined,
@@ -111,15 +114,30 @@
   // attribute is for a native input.
   const initialValue = untrack(() => value);
 
+  let composing = false;
+  let acceptTimer: ReturnType<typeof setTimeout> | undefined;
+
   function handleInput(next: string): void {
     value = next;
     oninput?.(value);
+    clearTimeout(acceptTimer);
+    if (!composing) onaccept?.(value);
+  }
+
+  function handleCompositionEnd(): void {
+    composing = false;
+    // Some browsers send a final input after compositionend. Let it report instead.
+    acceptTimer = setTimeout(() => onaccept?.(value), 0);
   }
 
   onMount(() => {
     // Svelte leaves a focused input alone while hydrating, even when the app
     // corrected the text typed before.
     if (inputEl && inputEl.value !== value) inputEl.value = value;
+    return () => {
+      // Removing the field mid-word skips compositionend.
+      if (composing) onaccept?.(value);
+    };
   });
 </script>
 
@@ -163,6 +181,10 @@
     aria-valuemin={ariaValuemin}
     aria-valuemax={ariaValuemax}
     {onbeforeinput}
+    oninputcapture={(event) => {
+      composing = event instanceof InputEvent && event.isComposing;
+    }}
+    oncompositionend={handleCompositionEnd}
     onchange={(event) => onchange?.((event.currentTarget as HTMLInputElement).value)}
     {onkeydown}
     {onfocus}

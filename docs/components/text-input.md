@@ -38,6 +38,7 @@ with content, and an optional shortcut hint while empty. For numbers, use
 | `role="spinbutton"` / `ariaValuenow` / `ariaValuemin` / `ariaValuemax`                 | numeric wiring                                                  | —        | What `NumberInput` uses; prefer that component over wiring a spinbutton by hand                                                              |
 | `inputmode`                                                                            | `string`                                                        | —        | Touch keyboard hint, e.g. `"decimal"`                                                                                                        |
 | `oninput` / `onchange`                                                                 | `(value: string) => void`                                       | —        | Called with the new value                                                                                                                    |
+| `onaccept`                                                                             | `(value: string) => void`                                       | —        | Like `oninput`, but waits while an input method composes a word                                                                              |
 | `onkeydown`                                                                            | `(event: KeyboardEvent) => void`                                | —        |                                                                                                                                              |
 | `onfocus`                                                                              | `() => void`                                                    | —        | Called when the control gains focus                                                                                                          |
 | `onblur`                                                                               | `() => void`                                                    | —        | Called when the control loses focus                                                                                                          |
@@ -72,12 +73,16 @@ Text typed into a server-rendered field before the page's code has loaded stays
 in the field, updates the bound `value` and calls `oninput` on hydration. If
 the user has already left the field, `onchange` is not called for that edit.
 
+Use `onaccept` for searches that cost time or money. The bound `value` and
+`oninput` still follow every edit. Canceling a word reports the text left in
+the box. On phone keyboards that compose English, `onaccept` fires once per word.
+
 ## SearchInput props
 
 Forwarded from TextInput: `value`, `placeholder`, `size`, `invalid`,
 `disabled`, `readonly`, `block`, `autofocus`, `id`, `name`, `ariaLabel`
 (default `"Search"`), the combobox wiring props (`role`, `ariaExpanded`,
-`ariaControls`, `ariaActivedescendant`, `ariaAutocomplete`), `oninput`,
+`ariaControls`, `ariaActivedescendant`, `ariaAutocomplete`), `oninput`, `onaccept`,
 `onchange`, `onkeydown`. (`type`, `prefix`, and `suffix` are owned by
 SearchInput.) Plus:
 
@@ -86,13 +91,6 @@ SearchInput.) Plus:
 | `keys`       | `string[]`   | —                | Separate keycaps shown while empty, e.g. `["⌘", "K"]` |
 | `onclear`    | `() => void` | —                | After the clear button or Escape empties the field    |
 | `clearLabel` | `string`     | `"Clear search"` | Clear button label                                    |
-
-While an input method composes a word, the field shows the candidate but
-keeps the bound `value` and `oninput` at the last accepted query. Cancelling leaves
-the query alone.
-
-Some phone keyboards also compose English and other Latin text. On those,
-the query updates as each word is accepted, not on every letter.
 
 Clearing behavior: the clear button only renders with content on an
 enabled, non-readonly field (disabled fields can't be mutated through it),

@@ -71,7 +71,10 @@ async function mountCapped(page: Page) {
     ]);
     const host = document.createElement("div");
     document.body.replaceChildren(host);
-    mount(Capped, { target: host });
+    mount(Capped, {
+      target: host,
+      props: { onaccept: (value: string) => host.setAttribute("data-accepted", value) },
+    });
   });
   return page.getByRole("textbox", { name: "Quantity" });
 }
@@ -82,6 +85,7 @@ test("the field shows what the app's binding made of each edit", async ({ page }
   await page.keyboard.press("End");
   await page.keyboard.type("8");
   await expect(field).toHaveValue("25");
+  await expect(page.locator("[data-accepted]")).toHaveAttribute("data-accepted", "25");
   // This correction gives the value the app already had.
   await page.keyboard.type("0");
   await expect(field).toHaveValue("25");

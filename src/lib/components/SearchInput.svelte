@@ -31,6 +31,8 @@
      * e.g. ["⌘", "K"]. */
     keys?: string[];
     oninput?: (value: string) => void;
+    /** Like `oninput`, but waits while an input method composes a word. */
+    onaccept?: (value: string) => void;
     onchange?: (value: string) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     /** Fires after the clear button or Escape empties the field. */
@@ -61,6 +63,7 @@
     ariaAutocomplete = undefined,
     keys = undefined,
     oninput = undefined,
+    onaccept = undefined,
     onchange = undefined,
     onkeydown = undefined,
     onclear = undefined,
@@ -69,54 +72,11 @@
     class: className = "",
   }: Props = $props();
 
-  // A new query from the app supersedes an unfinished edit.
-  const query = $derived(value);
-  let candidate = $derived.by((): string | undefined => {
-    void query;
-    return undefined;
-  });
-
-  // Some browsers send `input` after `compositionend` with the same text.
-  let echo: string | undefined;
-
-  // A form reset calls the binding without an input event or compositionend.
-  let composing = false;
-
-  function handleInput(next: string): void {
-    candidate = composing ? next : undefined;
-    composing = false;
-    if (candidate === undefined && next !== echo) {
-      value = next;
-      oninput?.(value);
-    }
-  }
-
-  $effect(() => {
-    const input = inputEl;
-    if (!input) return;
-
-    const capture = (event: Event) => {
-      composing = event instanceof InputEvent && event.isComposing;
-    };
-    const end = () => {
-      candidate = undefined;
-      if (input.value !== value) handleInput(input.value);
-      echo = input.value;
-      setTimeout(() => (echo = undefined));
-    };
-
-    input.addEventListener("input", capture, true);
-    input.addEventListener("compositionend", end);
-    return () => {
-      input.removeEventListener("input", capture, true);
-      input.removeEventListener("compositionend", end);
-    };
-  });
-
   function clear(): void {
     if (disabled || readonly) return;
     value = "";
     oninput?.("");
+    onaccept?.("");
     onclear?.();
     // The clear button unmounts once the value empties — return focus to
     // the field so keyboard users don't get dropped.
@@ -138,7 +98,7 @@
     }
     // Only swallow Escape when a clear will actually happen — a readonly/
     // disabled field passes Escape through to its owner (modal, popover).
-    if (event.key === "Escape" && (candidate ?? value) !== "" && !disabled && !readonly) {
+    if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
       event.stopPropagation();
       // This Escape cancels an input method's composition, not the text.
       if (isComposingKey(event)) return;
@@ -153,7 +113,7 @@
 </script>
 
 <TextInput
-  bind:value={() => candidate ?? value, handleInput}
+  bind:value
   bind:inputEl
   type="search"
   {placeholder}
@@ -171,6 +131,8 @@
   {ariaControls}
   {ariaActivedescendant}
   {ariaAutocomplete}
+  {oninput}
+  {onaccept}
   {onchange}
   onkeydown={handleKeydown}
   class={["kit-search-input", className].filter(Boolean).join(" ")}
@@ -179,7 +141,7 @@
     <SearchIcon size={size === "sm" ? 12 : 13} strokeWidth="2" aria-hidden="true" />
   {/snippet}
   {#snippet suffix()}
-    {#if (candidate ?? value) !== "" && !disabled && !readonly}
+    {#if value !== "" && !disabled && !readonly}
       <button
         class="kit-search-input__clear kit-control-states"
         type="button"

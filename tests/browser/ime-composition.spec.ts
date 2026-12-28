@@ -257,138 +257,117 @@ for (const signal of SIGNALS) {
   });
 }
 
-test("SearchInput keeps candidates local until accepted", async ({ page }) => {
+async function mountSearch(page: Page) {
   await gotoPage(page, "text-input");
-  const result = await page.evaluate(async () => {
-    const [{ mount, tick }, { default: SearchInput }] = await Promise.all([
+  const search = await page.evaluateHandle(async () => {
+    const [{ mount, unmount }, { SvelteMap }, { default: SearchInput }] = await Promise.all([
       import("/node_modules/.vite/deps/svelte.js"),
+      import("/node_modules/.vite/deps/svelte_reactivity.js"),
       import("/src/lib/components/SearchInput.svelte"),
     ]);
     const target = document.createElement("div");
-    document.body.append(target);
+    document.body.replaceChildren(target);
+    const model = new SvelteMap([["query", ""]]);
     const calls: string[] = [];
-    let query = "";
-    mount(SearchInput, {
+    const component = mount(SearchInput, {
       target,
       props: {
         get value() {
-          return query;
+          return model.get("query")!;
         },
         set value(next: string) {
-          query = next;
+          model.set("query", next);
         },
-        oninput: (next: string) => calls.push(next),
+        oninput: (text: string) => calls.push("input:" + text),
+        onaccept: (text: string) => calls.push("accept:" + text),
       },
     });
-    await tick();
-    const input = target.querySelector("input")!;
-    input.focus();
-    function edit(text: string, isComposing: boolean) {
-      input.value = text;
-      input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing }));
-    }
-    input.dispatchEvent(new CompositionEvent("compositionstart"));
-    edit("に", true);
-    await tick();
-    const draft = { query, displayed: input.value, calls: [...calls] };
-    edit("日", true);
-    input.dispatchEvent(new CompositionEvent("compositionend"));
-    edit("日", false);
-    const accepted = { query, calls: [...calls] };
-    input.dispatchEvent(new CompositionEvent("compositionstart"));
-    edit("日ほ", true);
-    input.value = "日";
-    input.dispatchEvent(new CompositionEvent("compositionend"));
-    edit("日", false);
-    edit("日!", false);
-    return { draft, accepted, query, calls };
+    return { calls, model, remove: () => unmount(component) };
   });
-  expect(result).toEqual({
-    draft: { query: "", displayed: "に", calls: [] },
-    accepted: { query: "日", calls: ["日"] },
-    query: "日!",
-    calls: ["日", "日!"],
-  });
-});
-
-test.describe("SearchInput in a form", () => {
-  test.beforeEach(async ({ page }) => {
-    await gotoPage(page, "text-input");
-    await page.evaluate(async () => {
-      const [{ mount }, { default: SearchForm }] = await Promise.all([
-        import("/node_modules/.vite/deps/svelte.js"),
-        import("/tests/browser/fixtures/SearchForm.svelte"),
-      ]);
-      const target = document.createElement("div");
-      target.id = "search-form";
-      document.body.append(target);
-      mount(SearchForm, { target });
-    });
-  });
-
-  test("an app update replaces the unfinished word", async ({ page }) => {
-    const form = page.locator("#search-form");
-    const input = form.locator("input");
-    await input.press("End");
-    const session = await page.context().newCDPSession(page);
-    await session.send("Input.imeSetComposition", {
-      text: "に",
-      selectionStart: 1,
-      selectionEnd: 1,
-    });
-    await expect(input).toHaveValue("aに");
-    await form.getByText("Clear query").evaluate((button: HTMLButtonElement) => button.click());
-    await session.send("Input.insertText", { text: "日" });
-    await expect(input).toHaveValue("日");
-    await expect(form.locator("output")).toHaveText("日:日");
-  });
-
-  test("typing after a reset during composition updates the query", async ({ page }) => {
-    const form = page.locator("#search-form form");
-    const input = form.locator("input");
-    await input.press("End");
-    await input.press("b");
-    const session = await page.context().newCDPSession(page);
-    await session.send("Input.imeSetComposition", {
-      text: "に",
-      selectionStart: 1,
-      selectionEnd: 1,
-    });
-    await expect(input).toHaveValue("abに");
-    await form.evaluate((node: HTMLFormElement) => node.reset());
-    await input.pressSequentially("cd");
-    await expect(input).toHaveValue("acd");
-    await expect(form.locator("output")).toHaveText("acd:acd");
-  });
-
-  test("reset reports the default even without edits", async ({ page }) => {
-    await page.locator("#search-form form").evaluate((form: HTMLFormElement) => form.reset());
-    await expect(page.locator("#search-form output")).toHaveText("a:a");
-  });
-});
-
-test("SearchInput swaps the key hint for the clear button while composing", async ({ page }) => {
-  await gotoPage(page, "text-input");
-  await page.evaluate(async () => {
-    const [{ mount }, { default: SearchInput }] = await Promise.all([
-      import("/node_modules/.vite/deps/svelte.js"),
-      import("/src/lib/components/SearchInput.svelte"),
-    ]);
-    const target = document.createElement("div");
-    target.id = "ime-hint";
-    document.body.append(target);
-    mount(SearchInput, { target, props: { keys: ["K"], ariaLabel: "IME hint" } });
-  });
-  const host = page.locator("#ime-hint");
-  const input = host.getByRole("searchbox", { name: "IME hint" });
+  const input = page.locator("input");
   await input.focus();
   const session = await page.context().newCDPSession(page);
-  await session.send("Input.imeSetComposition", {
-    text: "に",
-    selectionStart: 1,
-    selectionEnd: 1,
-  });
-  await expect(input).toHaveValue("に");
-  await expect(host.getByRole("button", { name: "Clear search" })).toBeVisible();
-  await expect(host.locator(".kit-kbd-badge")).toHaveCount(0);
+  const compose = (text: string) =>
+    session.send("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  const calls = () =>
+    search.evaluate(async ({ calls }) => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return calls;
+    });
+  return { input, search, session, compose, calls };
+}
+
+test("SearchInput reports each edit but accepts only the confirmed word", async ({ page }) => {
+  const { search, session, compose, calls } = await mountSearch(page);
+  for (const text of ["あ", "あお"]) {
+    await compose(text);
+    expect(await search.evaluate(({ model }) => model.get("query"))).toBe(text);
+  }
+  expect(await calls()).toEqual(["input:あ", "input:あお"]);
+  await session.send("Input.insertText", { text: "青空" });
+  expect(await calls()).toEqual(["input:あ", "input:あお", "input:青空", "accept:青空"]);
 });
+
+test("SearchInput accepts once when the final input follows compositionend", async ({ page }) => {
+  const { input, calls } = await mountSearch(page);
+  await input.evaluate((field: HTMLInputElement) => {
+    field.value = "あお";
+    field.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+    field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    field.value = "青空";
+    field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  });
+  expect(await calls()).toEqual(["input:あお", "input:青空", "accept:青空"]);
+});
+
+test("SearchInput accepts the remaining text when composition is canceled", async ({ page }) => {
+  const { input, compose, calls } = await mountSearch(page);
+  await input.pressSequentially("a");
+  await compose("あ");
+  await compose("");
+  expect(await calls()).toEqual(["input:a", "accept:a", "input:aあ", "input:a", "accept:a"]);
+});
+
+test("SearchInput accepts a word when removed mid-composition", async ({ page }) => {
+  const { search, compose, calls } = await mountSearch(page);
+  await compose("あ");
+  await search.evaluate(({ remove }) => remove());
+  expect(await calls()).toEqual(["input:あ", "accept:あ"]);
+});
+
+test("SearchInput accepts each ordinary letter and clear", async ({ page }) => {
+  const { input, calls } = await mountSearch(page);
+  await input.pressSequentially("ab");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  expect(await calls()).toEqual([
+    "input:a",
+    "accept:a",
+    "input:ab",
+    "accept:ab",
+    "input:",
+    "accept:",
+  ]);
+});
+
+for (const wait of [false, true]) {
+  test(`SearchInput stays cleared ${wait ? "after" : "before"} acceptance`, async ({ page }) => {
+    const { input, calls } = await mountSearch(page);
+    await input.evaluate(async (field: HTMLInputElement, wait) => {
+      field.value = "青空";
+      field.dispatchEvent(new InputEvent("input", { isComposing: true, bubbles: true }));
+      await Promise.resolve();
+      field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+      if (wait) await new Promise((resolve) => setTimeout(resolve, 0));
+      document.querySelector("button")!.click();
+    }, wait);
+    const events = await calls();
+    const cleared = events.indexOf("input:");
+    expect(cleared).toBeGreaterThan(0);
+    expect(events[cleared + 1]).toBe("accept:");
+    for (const event of events.slice(cleared + 1)) expect(event).toBe("accept:");
+  });
+}

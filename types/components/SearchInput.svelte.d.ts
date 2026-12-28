@@ -24,6 +24,8 @@ interface Props {
      * e.g. ["⌘", "K"]. */
     keys?: string[];
     oninput?: (value: string) => void;
+    /** Like `oninput`, but waits while an input method composes a word. */
+    onaccept?: (value: string) => void;
     onchange?: (value: string) => void;
     onkeydown?: (event: KeyboardEvent) => void;
     /** Fires after the clear button or Escape empties the field. */
