@@ -40,6 +40,10 @@
       "types": "./types/check/rules.d.mts",
       "default": "./checks/rules.mjs"
     },
+    "./vite": {
+      "types": "./types/vite/theme-first-paint.d.mts",
+      "default": "./vite/theme-first-paint.mjs"
+    },
     "./playwright": {
       "types": "./types/playwright/capture.d.ts",
       "default": "./src/lib/playwright/capture.ts"
@@ -164,7 +168,8 @@
     "src/lib",
     "types",
     "bin",
-    "checks/rules.mjs"
+    "checks/rules.mjs",
+    "vite/theme-first-paint.mjs"
   ],
   "scripts": {
     "dev": "vp dev",

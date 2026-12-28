@@ -328,6 +328,7 @@ function hostChoice(): string | null {
   return hostRequest;
 }
 
+// Keep the saved theme in sync with vite/theme-first-paint.mjs.
 function applyClasses(): void {
   untrack(() => {
     if (!hasDOM()) return;

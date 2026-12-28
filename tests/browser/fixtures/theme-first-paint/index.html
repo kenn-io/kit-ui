@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+  <head>
+    <base href="/" />
+    <script type="module">
+      import "../../../../src/lib/theme.css";
+      import "../../../../src/lib/themes.css";
+      import "./page.css";
+      import { initTheme } from "../../../../src/lib/stores/theme.svelte.ts";
+
+      initTheme(THEME_OPTIONS);
+      document.body.textContent = "Ready";
+    </script>
+  </head>
+  <body>
+    Loading
+  </body>
+</html>
