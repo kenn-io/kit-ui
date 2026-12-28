@@ -68,11 +68,15 @@ export function backdropCloses(close: () => void): (backdrop: HTMLElement) => ()
  * on the element that had it, or on the dialog when that one is gone, such as
  * the search field of a list that closed. */
 function keepFocusInside(backdrop: HTMLElement, focused: Element | null): void {
-  if (document.activeElement !== document.body) return;
+  // A press gives focus to the nearest focusable element around the backdrop:
+  // the page, or the drawer that a dialog is rendered in. Anywhere else, the
+  // app moved it.
+  const lost = () => document.activeElement?.contains(backdrop) ?? true;
+  if (!lost()) return;
   if (focused instanceof HTMLElement && backdrop.contains(focused)) {
     focused.focus({ preventScroll: true });
   }
-  if (document.activeElement !== document.body) return;
+  if (!lost()) return;
   backdrop.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
 }
 

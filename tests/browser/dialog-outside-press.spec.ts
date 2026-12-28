@@ -73,3 +73,19 @@ test("a double-click that opens the command palette leaves the cursor in its fie
   await page.keyboard.type("theme");
   await expect(field).toHaveValue("theme");
 });
+
+test("a double-click that opens a dialog inside a drawer keeps focus in the dialog", async ({
+  page,
+}) => {
+  await gotoPage(page, "detail-drawer");
+  await page.getByRole("button", { name: "Open stacked drawer" }).click();
+  const drawer = page.getByRole("dialog", { name: "Stacked layers" });
+  await drawer.getByRole("button", { name: "Confirm inside drawer" }).dblclick();
+  const modal = page.getByRole("dialog", { name: "Inner confirm" });
+  await expect(modal).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(modal.locator(":focus")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(modal).toBeHidden();
+  await expect(drawer).toBeVisible();
+});
