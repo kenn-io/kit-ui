@@ -9,6 +9,10 @@
  * waits for the press's click: on touch the browser sends it after the
  * finger lifts, and if the backdrop were already gone the click would
  * land on whatever page control is underneath and activate it.
+ *
+ * A press that closes a layer open over the backdrop, such as a dropdown in
+ * the dialog, is used up by that. So is the second click of a double-click:
+ * its first click opened the dialog or closed such a layer.
  */
 export declare function backdropCloses(close: () => void): (backdrop: HTMLElement) => () => void;
 /**
