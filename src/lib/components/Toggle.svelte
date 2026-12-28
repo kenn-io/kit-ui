@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
 
   interface Props {
     /** On/off state (bindable). */
@@ -36,6 +36,13 @@
     class: className = "",
     children,
   }: Props = $props();
+
+  // The browser has already moved the switch. When the app's binding refuses
+  // the change, the value stays the same and nothing else would put it back.
+  async function showChecked(input: HTMLInputElement): Promise<void> {
+    await tick();
+    if (input.checked !== checked) input.checked = checked;
+  }
 </script>
 
 <label class={["kit-toggle", className]} class:kit-toggle--disabled={disabled}>
@@ -51,7 +58,10 @@
     {required}
     aria-label={ariaLabel}
     aria-describedby={ariaDescribedby}
-    onchange={(event) => onchange?.(event.currentTarget.checked)}
+    onchange={(event) => {
+      onchange?.(event.currentTarget.checked);
+      void showChecked(event.currentTarget);
+    }}
   />
   <span class="kit-toggle__track" aria-hidden="true">
     <span class="kit-toggle__knob"></span>

@@ -44,7 +44,8 @@
   }: Props = $props();
 
   const uid = $props.id();
-  const groupName = $derived(name ?? uid);
+  // Radios with an empty name form no group.
+  const groupName = $derived(name || uid);
   // The value at mount is the default a form reset returns to, as the
   // `checked` attribute is for native radios.
   const initialValue = untrack(() => value);
