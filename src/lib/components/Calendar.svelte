@@ -162,7 +162,8 @@
   async function keepFocus(): Promise<void> {
     if (!rootEl?.contains(document.activeElement)) return;
     await tick();
-    if (rootEl.contains(document.activeElement)) return;
+    // The app may have closed the calendar, or moved focus to its next field.
+    if (!rootEl || (document.activeElement ?? document.body) !== document.body) return;
     if (dayView) {
       focus();
       return;
@@ -320,8 +321,9 @@
 
   // A selection made elsewhere on the page takes the tab stop. One made in the
   // grid leaves it on the focused day, such as the end of a range.
+  const selectedDays = $derived(selected && `${selected.from} ${selected.to}`);
   $effect(() => {
-    void [selected?.from, selected?.to];
+    void selectedDays;
     if (!untrack(() => gridEl)?.contains(document.activeElement)) focusedDate = null;
   });
 
