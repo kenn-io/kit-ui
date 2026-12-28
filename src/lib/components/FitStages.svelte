@@ -66,14 +66,15 @@
     {@render stages[active]!()}
   {/if}
   <!-- Zero-size clipped layer: probes lay out at natural width inside it
-       but never contribute to any ancestor's scrollable overflow. -->
-  <div class="kit-fit-stages__probes" aria-hidden="true" inert>
+       but never contribute to any ancestor's scrollable overflow. Disabled,
+       so a form around the stages neither checks nor sends their fields. -->
+  <fieldset class="kit-fit-stages__probes" aria-hidden="true" inert disabled>
     {#each stages as probeStage, i (i)}
       <div class="kit-fit-stages__probe" bind:this={probeEls[i]}>
         {@render probeStage()}
       </div>
     {/each}
-  </div>
+  </fieldset>
 </div>
 
 <style>
@@ -87,7 +88,11 @@
     top: 0;
     left: 0;
     width: 0;
+    min-width: 0;
     height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
     overflow: hidden;
     visibility: hidden;
     pointer-events: none;
