@@ -873,6 +873,30 @@ explicitly. The getters are reactive (`$state`-backed), so they can drive
 templates directly. Storage-blocked contexts (private mode, sandboxed
 iframes) degrade gracefully — the choice holds for the session in memory.
 
+### Before the first paint
+
+`initTheme` runs with the app's scripts, so a saved dark theme can open on a
+light screen until they load. If the app builds with Vite, add this plugin:
+
+```ts
+// vite.config.ts
+import { themeFirstPaint } from "@kenn-io/kit-ui/vite";
+
+export default defineConfig({
+  plugins: [svelte(), themeFirstPaint()],
+});
+```
+
+It adds a small script file to the page's `<head>` that sets the saved mode,
+high contrast, and theme name on `<html>` before the page is drawn. With no
+saved mode, it follows the OS. Keep calling `initTheme`, which handles later
+changes and host themes.
+
+If you pass `storageKey` or `storage` to `initTheme`, pass the same values to
+`themeFirstPaint`. A Content Security Policy must allow the script's origin in
+`script-src`: `'self'` when the app serves its own files. It needs no hash. The
+plugin runs only in builds, so the dev server can still show the light screen.
+
 ### Host theme
 
 A host page that embeds an app can set the app's theme without changing how

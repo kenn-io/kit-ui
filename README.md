@@ -117,7 +117,8 @@ shiki → DOMPurify; peers `marked@^18`/`shiki@^4`/`dompurify@^3`),
 `formatRelativeTime`, `formatTimestamp`, `truncate`, `createRefreshScheduler`,
 `floatingPopoverStyle`, `formatDuration`/`formatTokenCount`/`formatCost`,
 `debounce`, `hashColor`, `contrastRatio`/`readableInk`, `createPalette`), the [theme store](docs/theming.md#theme-store)
-(`initTheme`/`setThemeMode`/`setHighContrast`), shared breakpoints
+(`initTheme`/`setThemeMode`/`setHighContrast`), a [Vite plugin](docs/theming.md#before-the-first-paint)
+that applies the saved theme before the page is drawn (`themeFirstPaint`), shared breakpoints
 (`BREAKPOINTS`/`MEDIA` — see the
 [theming guide](docs/theming.md#breakpoints)), and the design tokens
 ([theming guide](docs/theming.md)).
