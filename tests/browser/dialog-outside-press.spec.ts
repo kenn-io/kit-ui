@@ -39,6 +39,10 @@ for (const kind of ["modal", "drawer"] as const) {
       await page.mouse.click(10, 400);
       await expect(list).toBeHidden();
       await expect(title).toHaveValue("Crash on start");
+      // Focus stays in the dialog, away from the page behind it.
+      await expect(dialog.locator(":focus").or(dialog.and(page.locator(":focus")))).toBeVisible();
+      await page.keyboard.press("Shift+Tab");
+      await expect(dialog.locator(":focus")).toBeVisible();
 
       // With nothing open over it, the dialog takes the next click.
       await page.mouse.click(10, 300);
@@ -57,3 +61,15 @@ for (const kind of ["modal", "drawer"] as const) {
     await expect(dialog).toBeHidden();
   });
 }
+
+test("a double-click that opens the command palette leaves the cursor in its field", async ({
+  page,
+}) => {
+  await gotoPage(page, "command-palette");
+  const opener = page.getByRole("button", { name: /Open palette/ }).first();
+  await opener.dblclick();
+  const field = page.locator(".kit-command-palette input");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("theme");
+  await expect(field).toHaveValue("theme");
+});

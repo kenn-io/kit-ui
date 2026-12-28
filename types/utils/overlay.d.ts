@@ -12,7 +12,8 @@
  *
  * A press that closes a layer open over the backdrop, such as a dropdown in
  * the dialog, is used up by that. So is the second click of a double-click:
- * its first click opened the dialog or closed such a layer.
+ * its first click opened the dialog or closed such a layer. The press took
+ * focus from the dialog all the same, so it goes back inside.
  */
 export declare function backdropCloses(close: () => void): (backdrop: HTMLElement) => () => void;
 /**
