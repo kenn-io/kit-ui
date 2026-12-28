@@ -56,7 +56,20 @@ Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
 | `contextErrorPrefix`          | `string`                                                                | `"Could not load more context:"`  | Prefix for context load failures                                                                                                                                                                           |
 | `gutterUtilityLabel`          | `string`                                                                | `"Add comment to selected lines"` | Accessible label + title on Pierre's gutter utility button                                                                                                                                                 |
 | `lineSelectLabel`             | `(side: "old" \| "new", lineNumber: number) => string`                  | `"Select {side} line {n}"`        | Accessible label for keyboard-focusable line numbers                                                                                                                                                       |
+| `expandLabel`                 | `(direction: "up" \| "down" \| "both") => string`                       | see [Hidden lines](#hidden-lines) | Accessible label for the buttons that show unmodified lines                                                                                                                                                |
 | `header` / `footer` / `empty` | `Snippet`                                                               | `undefined`                       | Extension slots around the diff surface                                                                                                                                                                    |
+
+## Hidden lines
+
+With `loadFileContext`, buttons between the changes show the unmodified lines.
+Tab reaches them, and Enter or Space presses them; with Shift, all lines of the
+gap appear. Afterwards focus is on the button that shows more of the same gap,
+or on the number of the first line shown when the gap is gone.
+
+`expandLabel` names each button by what it adds: `up` adds lines after the
+change above ("Show more lines after the change above"), `down` adds lines
+before the change below ("Show more lines before the change below"), and `both`
+does both ("Show unmodified lines").
 
 ## Methods (`bind:this`)
 

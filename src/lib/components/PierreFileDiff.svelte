@@ -111,6 +111,10 @@
     retryLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
+    /** Accessible label of the buttons that show unmodified lines: `up` adds
+     * lines after the change above, `down` adds lines before the change
+     * below, and `both` does both. */
+    expandLabel?: ((direction: "up" | "down" | "both") => string) | undefined;
     /** Extension snippets around the diff surface. */
     header?: Snippet | undefined;
     footer?: Snippet | undefined;
@@ -277,6 +281,12 @@
     gutterUtilityLabel = "Add comment to selected lines",
     lineSelectLabel = (side: "old" | "new", lineNumber: number) =>
       `Select ${side} line ${lineNumber}`,
+    expandLabel = (direction: "up" | "down" | "both") =>
+      ({
+        up: "Show more lines after the change above",
+        down: "Show more lines before the change below",
+        both: "Show unmodified lines",
+      })[direction],
     header = undefined,
     footer = undefined,
     empty = undefined,
@@ -311,6 +321,10 @@
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
+  // The gap a key press opens, and where focus goes when it has no buttons left.
+  let expandFocus:
+    | { hunkIndex: string; direction: ExpansionDirections; firstHidden: string }
+    | undefined;
   // The expansion whose context load failed, replayed by Retry.
   let failedContextExpansion: PendingContextExpansion | undefined;
   let syntaxHighlightWorkerActive = false;
@@ -448,6 +462,8 @@
       [data-expand-button] {
         cursor: pointer;
       }
+      [data-expand-button]:focus-visible,
+      [data-column-number]:focus-visible,
       [data-kit-diff-line-number]:focus-visible {
         outline: 2px solid var(--accent-blue);
         outline-offset: -2px;
@@ -575,6 +591,7 @@
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
+    expandFocus = undefined;
     failedContextExpansion = undefined;
     rendered = emptyTextualDiff;
     renderAttemptKey = "";
@@ -713,6 +730,7 @@
     root.addEventListener("click", handleDemandContextClick, { capture: true });
     root.addEventListener("click", handleGutterUtilityKeyboardClick, { capture: true });
     root.addEventListener("keydown", handleLineNumberKeyboardSelection, { capture: true });
+    root.addEventListener("keydown", handleExpandKeydown, { capture: true });
     root.addEventListener("slotchange", handleAnnotationSlotChange);
   }
 
@@ -796,6 +814,9 @@
       capture: true,
     });
     demandContextHandlerRoot?.removeEventListener("keydown", handleLineNumberKeyboardSelection, {
+      capture: true,
+    });
+    demandContextHandlerRoot?.removeEventListener("keydown", handleExpandKeydown, {
       capture: true,
     });
     demandContextHandlerRoot?.removeEventListener("slotchange", handleAnnotationSlotChange);
@@ -1030,6 +1051,55 @@
     startFullContextLoad(fileKey);
   }
 
+  // The expand buttons are divs, so the browser gives them no key handling.
+  function handleExpandKeydown(event: Event): void {
+    if (!(event instanceof KeyboardEvent) || (event.key !== "Enter" && event.key !== " ")) return;
+    const button = closestFromEvent(event, "[data-expand-button]");
+    const separator = button?.closest("[data-separator][data-expand-index]");
+    if (!button || !separator) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+    expandFocus = {
+      hunkIndex: separator.getAttribute("data-expand-index")!,
+      direction: expansionDirection(button),
+      firstHidden: lineAfter(separator),
+    };
+    handleDemandContextClick(event);
+  }
+
+  /** Selects the first line hidden behind a separator, by its number. */
+  function lineAfter(separator: Element): string {
+    for (let row = separator.previousElementSibling; row; row = row.previousElementSibling) {
+      for (const name of ["data-diff-new-line", "data-diff-old-line"]) {
+        const line = row.getAttribute(name);
+        if (line !== null) return `[${name}="${Number(line) + 1}"]`;
+      }
+    }
+    return '[data-diff-new-line="1"]';
+  }
+
+  // Showing lines draws the diff again, which drops the focus of the button
+  // that was pressed. Focus goes to the button that shows the next lines, or
+  // to the number of the first line shown when none are left. The numbers and
+  // the buttons share a column, so Tab goes on to the next gap.
+  function restoreExpandFocus(): void {
+    const root = host?.shadowRoot;
+    if (!root || !expandFocus || pendingContextExpansion) return;
+    const { hunkIndex, direction, firstHidden } = expandFocus;
+    expandFocus = undefined;
+    if (document.activeElement !== document.body && document.activeElement !== null) return;
+    const buttons = Array.from(
+      root.querySelectorAll<HTMLElement>(`[data-expand-index="${hunkIndex}"] [data-expand-button]`),
+    ).filter((button) => button.checkVisibility());
+    const target =
+      buttons.find((button) => expansionDirection(button) === direction) ??
+      buttons[0] ??
+      root.querySelector<HTMLElement>(`${firstHidden} [data-kit-diff-line-number]`) ??
+      root.querySelector<HTMLElement>(`[data-column-number]${firstHidden}`);
+    target?.focus();
+  }
+
   function closestFromEvent(event: Event, selector: string): Element | null {
     for (const target of event.composedPath()) {
       if (target instanceof Element) {
@@ -1049,7 +1119,7 @@
   function isExpandAllClick(target: Element, event: Event): boolean {
     return (
       target.hasAttribute("data-expand-all-button") ||
-      (event instanceof MouseEvent && event.shiftKey)
+      ((event instanceof MouseEvent || event instanceof KeyboardEvent) && event.shiftKey)
     );
   }
 
@@ -1074,11 +1144,13 @@
     removeStalePlaceholderPres();
     applyLineTargetAttributes();
     applyHunkHeaderLabels();
+    configureExpandButtons();
     labelGutterUtility();
     syncLineAnnotationWrappers();
     installDemandContextHandler();
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
+    restoreExpandFocus();
   }
 
   function renderFullContext(context: { oldFile: FileContents; newFile: FileContents }): boolean {
@@ -1194,6 +1266,7 @@
     removeStalePlaceholderPres();
     applyLineTargetAttributes();
     applyHunkHeaderLabels();
+    configureExpandButtons();
     labelGutterUtility();
     syncLineAnnotationWrappers();
 
@@ -1985,6 +2058,16 @@
       if (lineInfo.startsWith(`${hunkHeader} - `)) continue;
       label.textContent =
         lineInfo && lineInfo !== hunkHeader ? `${hunkHeader} - ${lineInfo}` : hunkHeader;
+    }
+  }
+
+  function configureExpandButtons(): void {
+    const buttons = host?.shadowRoot?.querySelectorAll<HTMLElement>("[data-expand-button]") ?? [];
+    for (const button of buttons) {
+      button.tabIndex = 0;
+      // This one has a text of its own.
+      if (button.hasAttribute("data-expand-all-button")) continue;
+      button.setAttribute("aria-label", expandLabel(expansionDirection(button)));
     }
   }
 

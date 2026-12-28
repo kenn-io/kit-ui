@@ -52,6 +52,10 @@ interface Props {
     retryLabel?: string | undefined;
     gutterUtilityLabel?: string | undefined;
     lineSelectLabel?: ((side: "old" | "new", lineNumber: number) => string) | undefined;
+    /** Accessible label of the buttons that show unmodified lines: `up` adds
+     * lines after the change above, `down` adds lines before the change
+     * below, and `both` does both. */
+    expandLabel?: ((direction: "up" | "down" | "both") => string) | undefined;
     /** Extension snippets around the diff surface. */
     header?: Snippet | undefined;
     footer?: Snippet | undefined;
