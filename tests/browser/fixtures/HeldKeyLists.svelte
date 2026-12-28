@@ -27,6 +27,7 @@
     }
   }}
 />
+{#snippet words()}<textarea aria-label="One word per line"></textarea>{/snippet}
 <div data-testid="lists">
   <Menu>
     <MenuTrigger>Actions</MenuTrigger>
@@ -55,7 +56,12 @@
   <FilterDropdown
     label="Filters"
     sections={[
-      { items: [{ id: "open", label: "Open", active: false, onSelect: () => pick("open") }] },
+      {
+        items: [
+          { id: "open", label: "Open", active: false, onSelect: () => pick("open") },
+          { id: "words", label: "Words", active: false, submenu: words, onSelect: () => {} },
+        ],
+      },
     ]}
   />
   <button onclick={() => (paletteOpen = true)}>Commands</button>

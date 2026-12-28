@@ -65,6 +65,19 @@ for (const key of ["Enter", "Space"]) {
   });
 }
 
+test("holding Enter in a text area inside a panel adds lines", async ({ page }) => {
+  await mountLists(page);
+  await page
+    .getByTestId("lists")
+    .getByRole("button", { name: /Filters/ })
+    .click();
+  await page.getByRole("button", { name: /Words/ }).click();
+  const words = page.getByRole("textbox", { name: "One word per line" });
+  await words.focus();
+  await hold(page, "Enter");
+  await expect(words).toHaveValue("\n".repeat(4));
+});
+
 test("Ctrl+Enter on a closed SelectDropdown is left to the app", async ({ page }) => {
   await mountLists(page);
   const select = page.getByRole("combobox", { name: /Priority/ });
