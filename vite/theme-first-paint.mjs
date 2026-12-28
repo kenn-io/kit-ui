@@ -9,13 +9,13 @@ function applyTheme(key, storage) {
   }
 
   const mode = read(key);
-  const dark =
-    mode === "dark" || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
   const root = document.documentElement;
-  root.classList.toggle("dark", dark);
+  root.classList.toggle("dark", mode === "dark" || (mode !== "light" && prefersDark));
   root.classList.toggle("high-contrast", read(key + "-high-contrast") === "true");
-  const host = globalThis.__KIT_UI_HOST_THEME__;
-  const name = read(key + "-name") || (typeof host === "string" && host);
+  const names = [read(key + "-name"), globalThis.__KIT_UI_HOST_THEME__];
+  if (typeof globalThis.__KIT_UI_HOST_THEME_CHOICE__?.subscribe === "function") names.reverse();
+  const name = names.find((value) => value && typeof value === "string");
   if (name) root.setAttribute("data-kit-theme", name);
 }
 

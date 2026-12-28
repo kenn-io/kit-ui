@@ -27,6 +27,7 @@ const scenarios: {
   scheme: "light" | "dark";
   saved: Record<string, string>;
   host?: string;
+  liveHost?: boolean;
   session?: boolean;
   base?: string;
   blocked?: boolean;
@@ -40,6 +41,13 @@ const scenarios: {
     host: "quiet",
     scheme: "dark",
     saved: { [key + "-name"]: "slate", [key + "-high-contrast"]: "true" },
+  },
+  {
+    title: "live host with no selection prefers its fallback over the saved name",
+    host: "quiet",
+    liveHost: true,
+    scheme: "dark",
+    saved: { [key + "-name"]: "slate" },
   },
   {
     title: "custom session key with a relative base URL",
@@ -60,6 +68,16 @@ test("the first paint matches the theme after initTheme", async ({ browser }) =>
       try {
         await page.addInitScript((scenario) => {
           if (scenario.host) Object.assign(globalThis, { __KIT_UI_HOST_THEME__: scenario.host });
+          if (scenario.liveHost) {
+            Object.assign(globalThis, {
+              __KIT_UI_HOST_THEME_CHOICE__: {
+                subscribe(run: (value: null) => void) {
+                  run(null);
+                  return () => {};
+                },
+              },
+            });
+          }
           if (scenario.blocked) {
             Object.defineProperty(window, "localStorage", {
               get() {
