@@ -76,10 +76,13 @@
     return undefined;
   });
 
+  // Some browsers send `input` after `compositionend` with the same text.
+  let echo: string | undefined;
+
   function handleInput(next: string): void {
     if (candidate !== undefined) {
       candidate = next;
-    } else if (next !== value) {
+    } else if (next !== echo) {
       value = next;
       oninput?.(value);
     }
@@ -94,7 +97,9 @@
     };
     const end = () => {
       candidate = undefined;
-      handleInput(input.value);
+      if (input.value !== value) handleInput(input.value);
+      echo = input.value;
+      setTimeout(() => (echo = undefined));
     };
 
     input.addEventListener("compositionstart", start);
