@@ -256,7 +256,7 @@ test("remote results move Enter past the clear row after an empty loading state"
   await expect(page.locator('[data-demo="remote-value"]')).toHaveText("shared-result");
 });
 
-test("remote results move Enter past the clear row when they arrive after opening", async ({
+test("Enter keeps the choice when remote results without it arrive after opening", async ({
   page,
 }) => {
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
@@ -274,7 +274,12 @@ test("remote results move Enter past the clear row when they arrive after openin
   await page.clock.runFor(100);
   await expect(page.getByRole("option", { name: "New result" })).toBeVisible();
   await page.keyboard.press("Enter");
+  await expect(page.locator('[data-demo="remote-value"]')).toHaveText("server-result");
 
+  // The first two rows are the clear row and the new result.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await expect(page.locator('[data-demo="remote-value"]')).toHaveText("shared-result");
 });
 

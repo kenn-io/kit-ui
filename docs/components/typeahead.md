@@ -92,7 +92,7 @@ Set `triggerPrefix` to make the built-in trigger a filter chip, such as
 | `allowClear`           | `boolean`                                                       | `false`              | Prepends a row that selects `""`                                                                                                           |
 | `clearLabel`           | `string`                                                        | `"None"`             | Label of the clear row                                                                                                                     |
 | `highlightFirstOption` | `boolean`                                                       | `false`              | Start on the first visible choice instead of a group row                                                                                   |
-| `allowCustom`          | `boolean`                                                       | `false`              | Offers a trimmed non-empty query that is not an exact option name, including when partial matches exist                                    |
+| `allowCustom`          | `boolean`                                                       | `false`              | Offers a trimmed non-empty query that is not exactly an option's name or label, including when partial matches exist                       |
 | `customLabel`          | `string`                                                        | `Use "{query}"`      | Label of the custom-value row; `{query}` is replaced with the trimmed query                                                                |
 | `placement`            | `"auto" \| "top" \| "bottom"`                                   | `"auto"`             | Force the list above/below; auto flips near the viewport bottom                                                                            |
 | `panelAnchor`          | `HTMLElement`                                                   | —                    | Element whose left edge and width align the panel                                                                                          |
@@ -180,7 +180,11 @@ attributes; `inputAttributes` cannot turn them off.
 
 Set `remote` when the caller fetches and replaces `options` from an external
 source. Local filtering is disabled, while `onquery` reports each input change
-so the caller can debounce requests and reject stale responses. The callback
+so the caller can debounce requests and reject stale responses. After the
+reader types, no row is marked until `options` change, so Enter cannot take a
+row from the previous results. A row the reader moves to, or one whose name or
+label is exactly the query, can still be chosen. Set `loading` from the first
+key to show that a search is running. The callback
 also receives `""` whenever the picker opens or closes, allowing caller-owned
 results, loading state, and errors to reset consistently.
 
@@ -218,10 +222,18 @@ does not select and the highlight does not move. A composing Escape still
 stops at the input, so a parent overlay stays open
 ([`isComposingKey`](../utilities.md#input-method-composition)).
 
+The list opens on the current choice, or on the collapsed group that holds it,
+so Enter keeps it. If the list has neither, as when `remote` results do not
+include the choice, no row is marked until the reader types or moves. While the reader types, the row whose name or label is
+exactly the query is marked, or else the custom value or the first match. A row
+the reader moves to stays marked when `options` change; if it is no longer
+listed, no row is marked and Enter does nothing. The marked row scrolls into
+view, also when a changed list moves it. Switching to another window or tab leaves the list open with its query.
+
 Enter always commits exactly the row `aria-activedescendant` names — the
 clear row clears even while filtering, and a custom value (`allowCustom`)
-appears as a real "Use \"query\"" row whenever the query is not an exact option
-name, including alongside partial matches, instead of being hidden Enter
+appears as a real "Use \"query\"" row whenever the query is not exactly an
+option's name or label, including alongside partial matches, instead of being hidden Enter
 behavior. Screen-reader users are therefore never told one row is active while
 Enter selects another. Concurrent async `onselect` calls are
 ordered: only the latest attempt may close the list, so a slow earlier

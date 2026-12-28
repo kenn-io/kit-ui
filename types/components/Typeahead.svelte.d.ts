@@ -34,8 +34,8 @@ interface Props {
     clearLabel?: string;
     /** Start on the first visible choice instead of a group row. */
     highlightFirstOption?: boolean;
-    /** Offer any non-empty trimmed query that is not an exact option name as
-     * a row that selects the query verbatim. */
+    /** Offer any non-empty trimmed query as a row that selects it verbatim,
+     * unless it is exactly the name or label of an option. */
     allowCustom?: boolean;
     /** Label of the custom-value row; `{query}` is replaced with the trimmed
      * query. */
