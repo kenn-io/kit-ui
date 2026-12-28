@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
 
   interface Props {
     /** Renderings of the same control at decreasing widths, ordered richest
@@ -23,6 +23,10 @@
 
   let hostEl = $state<HTMLElement>();
   let probeEls = $state<HTMLElement[]>([]);
+  // The probes are forms, and a form cannot contain another one in the HTML
+  // that a server sends. They are only for measuring, so they can wait.
+  let mounted = $state(false);
+  onMount(() => (mounted = true));
 
   const active = $derived(Math.min(Math.max(stage, 0), Math.max(stages.length - 1, 0)));
 
@@ -51,7 +55,7 @@
   }
 
   $effect(() => {
-    if (!hostEl) return;
+    if (!hostEl || probeEls.length === 0) return;
     const observer = new ResizeObserver(() => measure());
     observer.observe(hostEl);
     for (const el of probeEls) {
@@ -66,15 +70,18 @@
     {@render stages[active]!()}
   {/if}
   <!-- Zero-size clipped layer: probes lay out at natural width inside it
-       but never contribute to any ancestor's scrollable overflow. Disabled,
-       so a form around the stages neither checks nor sends their fields. -->
-  <fieldset class="kit-fit-stages__probes" aria-hidden="true" inert disabled>
-    {#each stages as probeStage, i (i)}
-      <div class="kit-fit-stages__probe" bind:this={probeEls[i]}>
-        {@render probeStage()}
-      </div>
-    {/each}
-  </fieldset>
+       but never contribute to any ancestor's scrollable overflow. Each is a
+       form of its own, so a form around the stages has nothing to do with
+       their fields and buttons. -->
+  {#if mounted}
+    <div class="kit-fit-stages__probes" aria-hidden="true" inert>
+      {#each stages as probeStage, i (i)}
+        <form class="kit-fit-stages__probe" bind:this={probeEls[i]}>
+          {@render probeStage()}
+        </form>
+      {/each}
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -88,11 +95,7 @@
     top: 0;
     left: 0;
     width: 0;
-    min-width: 0;
     height: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
     overflow: hidden;
     visibility: hidden;
     pointer-events: none;
@@ -102,6 +105,11 @@
    * content that flexes should declare its floor via min-width, which is
    * what the probe ends up measuring. */
   .kit-fit-stages__probe {
+    display: block;
     width: max-content;
+    /* An app can style every form. */
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 </style>

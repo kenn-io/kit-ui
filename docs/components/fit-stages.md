@@ -68,8 +68,10 @@ the content's natural size, so `min-width` is what gets measured.
   `inert`, `visibility: hidden`): never focusable or hit-testable, and they
   don't contribute to any ancestor's scrollable overflow, however wide the
   richest stage is. The active stage renders normally.
-- The probes are disabled, so a form around the stages neither checks nor
-  sends their fields.
+- Each probe is a form of its own, so a form around the stages neither checks
+  nor sends their fields. A control in a stage must not name that form with a
+  `form` attribute: its hidden copy would join the form too. The probes appear
+  once the page runs its scripts, so a server sends only the visible stage.
 - Selection re-runs on any resize of the host or a probe (content changes
   included) via a single `ResizeObserver`.
 - Empty `stages` renders nothing; an out-of-range bound `stage` is clamped.
@@ -82,9 +84,6 @@ renderings of the same actions**, not stateful widgets:
 
 - No mount effects with side effects (subscriptions, fetches, autofocus) —
   they run N times.
-- No radio buttons with a fixed `name`: the browser lets only one radio of a
-  name be chosen in a form, so a hidden copy can take the choice from the
-  visible one. A `RadioGroup` without a `name` is fine.
 - Don't hand-write element `id`s in a stage (duplicated per probe); Svelte's
   `$props.id()` is per-instance and safe.
 - Interactive state does not transfer between stages: a half-typed input

@@ -4,6 +4,7 @@
 
   // Forms whose fields sit where a component keeps content that is not shown.
   let sent = $state("");
+  let width = $state("600px");
 
   function send(event: SubmitEvent): void {
     event.preventDefault();
@@ -18,11 +19,23 @@
 {/snippet}
 {#snippet narrow()}
   <input name="q" required aria-label="Search" style="width: 80px" />
-  <button>Go</button>
 {/snippet}
 
+{#snippet sizes()}
+  <label><input type="radio" name="size" value="s" checked />Small</label>
+  <label><input type="radio" name="size" value="l" />Large</label>
+{/snippet}
+
+<button onclick={() => (width = "120px")}>Narrow</button>
 <form aria-label="Stages" onsubmit={send}>
-  <FitStages stages={[wide, narrow]} />
+  <div style:width>
+    <FitStages stages={[wide, narrow]} />
+  </div>
+  <button>Apply</button>
+</form>
+<form aria-label="Sizes" onsubmit={send}>
+  <FitStages stages={[sizes]} />
+  <button>Order</button>
 </form>
 <form aria-label="Card" onsubmit={send}>
   <Card title="Renamed" layout="inline">
