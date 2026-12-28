@@ -321,9 +321,11 @@
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
-  // The gap a key press opens, and where focus goes when it has no buttons left.
+  // The gap a key press opened, and where focus goes when it has no buttons
+  // left. Kept until the user moves focus, since the diff can be drawn again
+  // later, such as when the code gets its colors.
   let expandFocus:
-    | { hunkIndex: string; direction: ExpansionDirections; firstHidden: string }
+    | { hunkIndex: string; direction: ExpansionDirections; firstHidden: string; placed: boolean }
     | undefined;
   // The expansion whose context load failed, replayed by Retry.
   let failedContextExpansion: PendingContextExpansion | undefined;
@@ -731,6 +733,7 @@
     root.addEventListener("click", handleGutterUtilityKeyboardClick, { capture: true });
     root.addEventListener("keydown", handleLineNumberKeyboardSelection, { capture: true });
     root.addEventListener("keydown", handleExpandKeydown, { capture: true });
+    root.addEventListener("focusout", handleExpandFocusOut);
     root.addEventListener("slotchange", handleAnnotationSlotChange);
   }
 
@@ -819,6 +822,7 @@
     demandContextHandlerRoot?.removeEventListener("keydown", handleExpandKeydown, {
       capture: true,
     });
+    demandContextHandlerRoot?.removeEventListener("focusout", handleExpandFocusOut);
     demandContextHandlerRoot?.removeEventListener("slotchange", handleAnnotationSlotChange);
     demandContextHandlerRoot = undefined;
   }
@@ -1064,6 +1068,7 @@
       hunkIndex: separator.getAttribute("data-expand-index")!,
       direction: expansionDirection(button),
       firstHidden: lineAfter(separator),
+      placed: false,
     };
     handleDemandContextClick(event);
   }
@@ -1086,9 +1091,8 @@
   function restoreExpandFocus(): void {
     const root = host?.shadowRoot;
     if (!root || !expandFocus || pendingContextExpansion) return;
-    const { hunkIndex, direction, firstHidden } = expandFocus;
-    expandFocus = undefined;
     if (document.activeElement !== document.body && document.activeElement !== null) return;
+    const { hunkIndex, direction, firstHidden, placed } = expandFocus;
     const buttons = Array.from(
       root.querySelectorAll<HTMLElement>(`[data-expand-index="${hunkIndex}"] [data-expand-button]`),
     ).filter((button) => button.checkVisibility());
@@ -1097,7 +1101,22 @@
       buttons[0] ??
       root.querySelector<HTMLElement>(`${firstHidden} [data-kit-diff-line-number]`) ??
       root.querySelector<HTMLElement>(`[data-column-number]${firstHidden}`);
-    target?.focus();
+    if (!target) {
+      expandFocus = undefined;
+      return;
+    }
+    // Later on, the user may have scrolled away from it.
+    target.focus({ preventScroll: placed });
+    expandFocus.placed = true;
+  }
+
+  // The user moved on when the element that lost focus is still there after the
+  // event. An element that a new drawing replaces is gone by then.
+  function handleExpandFocusOut(event: Event): void {
+    const left = event.target;
+    queueMicrotask(() => {
+      if (left instanceof Element && left.isConnected) expandFocus = undefined;
+    });
   }
 
   function closestFromEvent(event: Event, selector: string): Element | null {
@@ -1280,6 +1299,7 @@
     if (transientAnnotationRow) applyTransientLineAnnotation();
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
+    restoreExpandFocus();
     if (fullContextRendered) {
       replayPendingContextExpansion();
     }

@@ -74,16 +74,36 @@ test("a long gap keeps focus on the button that shows more of it", async ({ page
   await expect.poll(() => focused(page)).toBe("Mehr Zeilen (down)");
 });
 
-test("focus lands on the line number when lines can be selected, and stays there", async ({
+test("focus lands on the line number when lines can be selected, and stays when code gets its colors", async ({
   page,
 }) => {
+  // Browser tests run without highlighting unless they ask for it.
+  await page.addInitScript(() => Reflect.set(globalThis, "__kitUiForceSyntaxHighlight", true));
   await gotoPage(page, "pierre-file-diff");
   const diff = page.locator("diffs-container").first();
   await diff.locator("[data-expand-button]:visible").first().focus();
   await page.keyboard.press("Enter");
   await expect(diff).toContainText("export interface Task");
   await expect.poll(() => focused(page)).toBe("Select new line 1");
-  // Highlighted lines replace the plain ones.
-  await expect(diff.locator("[data-line][data-diff-new-line='1'] span").first()).toBeVisible();
+  // Colored lines replace the plain ones.
+  await expect(
+    diff.locator("[data-line][data-diff-new-line='1'] span[style*='--diffs-token']").first(),
+  ).toBeVisible();
   await expect.poll(() => focused(page)).toBe("Select new line 1");
+});
+
+test("a diff drawn again leaves focus alone after the user has moved on", async ({ page }) => {
+  await mountGaps(page);
+  const diff = page.locator("diffs-container");
+  await diff.locator("[data-expand-button]:visible").first().focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => focused(page)).toBe("1");
+
+  // A click on the page takes focus from the diff and gives it to nothing.
+  await page.getByTestId("load-calls").click();
+  await expect.poll(() => focused(page)).toBeNull();
+  // Opening the next gap with the mouse draws the diff again.
+  await diff.locator("[data-expand-button]:visible").first().click();
+  await expect(diff).toContainText("gap-line-7");
+  expect(await focused(page)).toBeNull();
 });
