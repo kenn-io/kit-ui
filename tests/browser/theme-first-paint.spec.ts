@@ -31,6 +31,7 @@ const scenarios: {
   title: string;
   scheme: "light" | "dark";
   saved: Record<string, string>;
+  host?: string;
   session?: boolean;
   blocked?: boolean;
 }[] = [
@@ -38,8 +39,10 @@ const scenarios: {
   { title: "no saved mode", scheme: "dark", saved: {} },
   { title: "saved light on a dark computer", scheme: "dark", saved: { [key]: "light" } },
   { title: "unknown mode", scheme: "dark", saved: { [key]: "unknown" } },
+  { title: "host fallback without a saved name", scheme: "dark", saved: {}, host: "quiet" },
   {
-    title: "named theme with high contrast",
+    title: "saved name overrides the host fallback with high contrast",
+    host: "quiet",
     scheme: "dark",
     saved: { [key + "-name"]: "slate", [key + "-high-contrast"]: "true" },
   },
@@ -52,6 +55,7 @@ for (const scenario of scenarios) {
     const files = scenario.session ? await buildPage(session) : localPage;
     await page.emulateMedia({ colorScheme: scenario.scheme });
     await page.addInitScript((scenario) => {
+      if (scenario.host) Object.assign(globalThis, { __KIT_UI_HOST_THEME__: scenario.host });
       if (scenario.blocked) {
         Object.defineProperty(window, "localStorage", {
           get() {

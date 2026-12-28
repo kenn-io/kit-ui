@@ -14,7 +14,8 @@ function applyTheme(key, storage) {
   const root = document.documentElement;
   root.classList.toggle("dark", dark);
   root.classList.toggle("high-contrast", read(key + "-high-contrast") === "true");
-  const name = read(key + "-name");
+  const host = globalThis.__KIT_UI_HOST_THEME__;
+  const name = read(key + "-name") || (typeof host === "string" && host);
   if (name) root.setAttribute("data-kit-theme", name);
   else root.removeAttribute("data-kit-theme");
 }
