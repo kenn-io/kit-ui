@@ -76,7 +76,12 @@ The day grid follows the
 [WAI-ARIA date picker grid](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/datepicker-dialog/)
 pattern. It is one tab stop: the selected day if the shown month has one,
 else today, else the month's first enabled day. The other days have
-`tabindex="-1"`.
+`tabindex="-1"`. A day the user moved to keeps the tab stop until the page
+selects another day while focus is outside the grid.
+
+Choosing a month or a year moves focus into the grid that appears. At the last
+month `maxDate` allows, the next-month button has `aria-disabled` and keeps
+focus.
 
 | Key                           | Moves focus to                                 |
 | ----------------------------- | ---------------------------------------------- |
