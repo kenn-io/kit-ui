@@ -144,7 +144,6 @@
 
   async function openDropdown(): Promise<void> {
     if (disabled) return;
-    endKeyPress();
     open = !open;
     highlightedValue = selectedOption?.value ?? value;
     if (open) {
@@ -157,7 +156,6 @@
 
   function selectOption(option: SelectDropdownOption): void {
     if (disabled || option.disabled) return;
-    endKeyPress();
     onchange(option.value);
     open = false;
     buttonEl?.focus();
@@ -208,6 +206,7 @@
       // With Ctrl or Cmd it is a shortcut of the app, such as "send".
       if (!open && (event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
+      endKeyPress();
       if (!open) {
         openDropdown();
         return;
