@@ -69,7 +69,12 @@
     class: className = "",
   }: Props = $props();
 
-  let candidate = $state<string | undefined>();
+  // A new query from the app supersedes an unfinished edit.
+  const query = $derived(value);
+  let candidate = $derived.by((): string | undefined => {
+    void query;
+    return undefined;
+  });
 
   function handleInput(next: string): void {
     if (candidate !== undefined) {

@@ -310,3 +310,41 @@ test("SearchInput keeps candidates local until accepted", async ({ page }) => {
     calls: ["日", "日!"],
   });
 });
+
+test.describe("SearchInput in a form", () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoPage(page, "text-input");
+    await page.evaluate(async () => {
+      const [{ mount }, { default: SearchForm }] = await Promise.all([
+        import("/node_modules/.vite/deps/svelte.js"),
+        import("/tests/browser/fixtures/SearchForm.svelte"),
+      ]);
+      const target = document.createElement("div");
+      target.id = "search-form";
+      document.body.append(target);
+      mount(SearchForm, { target });
+    });
+  });
+
+  test("an app update replaces the unfinished word", async ({ page }) => {
+    const form = page.locator("#search-form");
+    const input = form.locator("input");
+    await input.press("End");
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.imeSetComposition", {
+      text: "に",
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+    await expect(input).toHaveValue("aに");
+    await form.getByText("Clear query").evaluate((button: HTMLButtonElement) => button.click());
+    await session.send("Input.insertText", { text: "日" });
+    await expect(input).toHaveValue("日");
+    await expect(form.locator("output")).toHaveText("日:日");
+  });
+
+  test("reset reports the default even without edits", async ({ page }) => {
+    await page.locator("#search-form form").evaluate((form: HTMLFormElement) => form.reset());
+    await expect(page.locator("#search-form output")).toHaveText("a:a");
+  });
+});
