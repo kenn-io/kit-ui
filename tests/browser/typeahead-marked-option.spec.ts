@@ -280,7 +280,7 @@ test("a remote option named in full marks the collapsed group that holds it", as
   await expect.poll(() => marked(page)).toBe("Past");
 });
 
-test("with no match, the mark is on the clear row, the only one left", async ({ page }) => {
+test("with no match, the clear row is left without the mark", async ({ page }) => {
   await mountTypeahead(page, {
     options: named("docs"),
     allowClear: true,
@@ -288,7 +288,7 @@ test("with no match, the mark is on the clear row, the only one left", async ({ 
   });
   await page.keyboard.type("zzz");
   await expect(page.getByRole("option")).toHaveText(["None"]);
-  expect(await marked(page)).toBe("None");
+  expect(await marked(page)).toBeNull();
 });
 
 test("a current choice inside a collapsed group marks the group", async ({ page }) => {
@@ -359,3 +359,29 @@ test("switching to another window keeps the search open", async ({ page }) => {
   await field(page).evaluate((input) => (input as HTMLInputElement).blur());
   await expect(field(page)).toHaveCount(0);
 });
+
+for (const remote of [false, true]) {
+  test(`Enter keeps the choice when a ${remote ? "remote" : "local"} search finds nothing`, async ({
+    page,
+  }) => {
+    await mountTypeahead(page, {
+      remote,
+      allowClear: true,
+      options: named("Alpha", "Beta"),
+      value: "Beta",
+    });
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.type("zzz");
+    if (remote) await update(page, { options: [] });
+    await expect(option(page, "Beta")).toBeHidden();
+    await expect.poll(() => marked(page)).toBeNull();
+    await page.keyboard.press("Enter");
+    expect(await chosen(page)).toEqual([]);
+    await expect(field(page)).toHaveValue("zzz");
+
+    // The clear row is still there for a reader who moves to it.
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    expect(await chosen(page)).toEqual([""]);
+  });
+}

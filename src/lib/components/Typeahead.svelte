@@ -419,7 +419,9 @@
   // is the current choice, or the collapsed group that holds it. If the list
   // has neither, Enter must not replace the choice, so no row is marked. After
   // typing, it is the option the query names in full, the query as a custom
-  // value, or the first match.
+  // value, or the first match. The clear row is never the default: a search
+  // that finds nothing would leave only that row, and Enter would drop the
+  // choice.
   function defaultIndex(): number {
     if (query.trim() === "") {
       const chosen = multiple ? -1 : indexOfOption(value);
@@ -429,7 +431,8 @@
       if (exact !== -1) return exact;
     }
     if (staleRows === rows) return -1;
-    if (!remote && customValue !== "") return customOffset;
+    if (customValue !== "" && (!remote || rows.length === 0)) return customOffset;
+    if (rows.length === 0) return -1;
     const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
     if (first === -1 && customValue !== "") return customOffset;
     return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
