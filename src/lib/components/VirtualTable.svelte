@@ -1097,7 +1097,7 @@
     target.addEventListener("scroll", updateWindow, { passive: true });
     target.addEventListener("scroll", followEnd, { passive: true });
     window.addEventListener("resize", resized);
-    document.fonts.addEventListener("loadingdone", fontsLoaded);
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
     // Re-laying out inside an observer's callback would resize what it
     // observes in the same frame (a "ResizeObserver loop" error), so the work
     // waits for the next frame.
@@ -1167,7 +1167,7 @@
       target.removeEventListener("scroll", updateWindow);
       target.removeEventListener("scroll", followEnd);
       window.removeEventListener("resize", resized);
-      document.fonts.removeEventListener("loadingdone", fontsLoaded);
+      document.fonts?.removeEventListener("loadingdone", fontsLoaded);
       sizes.disconnect();
       columnsChanged.disconnect();
       cellsChanged.disconnect();

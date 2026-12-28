@@ -298,16 +298,16 @@
         attributeFilter: ["class", "style"],
       });
     }
-    document.fonts.addEventListener("loadingdone", schedule);
-    document.fonts.addEventListener("loadingerror", schedule);
+    document.fonts?.addEventListener("loadingdone", schedule);
+    document.fonts?.addEventListener("loadingerror", schedule);
     schedule();
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
       contentObserver.disconnect();
       ancestorObserver.disconnect();
-      document.fonts.removeEventListener("loadingdone", schedule);
-      document.fonts.removeEventListener("loadingerror", schedule);
+      document.fonts?.removeEventListener("loadingdone", schedule);
+      document.fonts?.removeEventListener("loadingerror", schedule);
     };
   });
 

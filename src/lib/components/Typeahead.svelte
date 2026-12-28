@@ -838,7 +838,7 @@
   }
 
   function scrollToMarked(): void {
-    document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+    document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
   }
 
   function moveMark(index: number): void {
