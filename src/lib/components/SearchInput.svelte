@@ -79,10 +79,13 @@
   // Some browsers send `input` after `compositionend` with the same text.
   let echo: string | undefined;
 
+  // A form reset calls the binding without an input event or compositionend.
+  let composing = false;
+
   function handleInput(next: string): void {
-    if (candidate !== undefined) {
-      candidate = next;
-    } else if (next !== echo) {
+    candidate = composing ? next : undefined;
+    composing = false;
+    if (candidate === undefined && next !== echo) {
       value = next;
       oninput?.(value);
     }
@@ -92,8 +95,8 @@
     const input = inputEl;
     if (!input) return;
 
-    const start = () => {
-      candidate = input.value;
+    const capture = (event: Event) => {
+      composing = event instanceof InputEvent && event.isComposing;
     };
     const end = () => {
       candidate = undefined;
@@ -102,10 +105,10 @@
       setTimeout(() => (echo = undefined));
     };
 
-    input.addEventListener("compositionstart", start);
+    input.addEventListener("input", capture, true);
     input.addEventListener("compositionend", end);
     return () => {
-      input.removeEventListener("compositionstart", start);
+      input.removeEventListener("input", capture, true);
       input.removeEventListener("compositionend", end);
     };
   });
