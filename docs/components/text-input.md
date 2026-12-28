@@ -92,6 +92,9 @@ keeps the bound `value` and `oninput` at the last accepted query. Cancelling lea
 the query alone. During composition, key presses stay in the field and
 don't reach `onkeydown`.
 
+Some phone keyboards also compose English and other Latin text. On those,
+the query updates as each word is accepted, not on every letter.
+
 Clearing behavior: the clear button only renders with content on an
 enabled, non-readonly field (disabled fields can't be mutated through it),
 and clearing — by click or Escape — returns focus to the input so keyboard
