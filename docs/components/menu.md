@@ -27,9 +27,7 @@ and at the last item with Arrow Up. While open, Arrow Up/Down wrap, Home/End
 move to an edge, printable characters search item `textValue`, Escape closes
 and restores trigger focus, and Tab closes without trapping focus. Selecting an
 item also restores trigger focus before its `onselect` runs, so an action that
-opens a dialog or focuses a field keeps that focus. The same goes for
-`onchange` of a radio group whose item closes the menu. When the focused item is
-removed while the menu is open, the item now in its place takes focus.
+opens a dialog or focuses a field keeps that focus.
 
 `MenuContent` grows to 80% of the viewport height, then scrolls. A host that
 sizes its own container, such as a separate menu window, can lift the cap with a
@@ -54,7 +52,8 @@ menu. Style open state with `[aria-expanded="true"]`. Attachments require Svelte
 matches kit-ui's peer dependency.
 
 Disabled items use `aria-disabled="true"`. They remain in keyboard navigation
-but cannot activate, matching the ARIA menu pattern. Ordinary `MenuItem`
+but cannot activate, matching the ARIA menu pattern. When the focused item is
+removed while the menu is open, the item now in its place takes focus. Ordinary `MenuItem`
 selections close by default. Set `closeOnSelect={false}` when repeated actions
 must leave the menu open.
 
@@ -106,6 +105,9 @@ For single-choice menus, nest radio items in a group:
   <MenuRadioItem value="remote" closeOnSelect>Remote</MenuRadioItem>
 </MenuRadioGroup>
 ```
+
+A radio item with `closeOnSelect` returns focus to the trigger before `onchange`
+runs, so `onchange` can move focus to the next field.
 
 Do not use `Menu` for panels containing inputs, native checkboxes, or secondary
 buttons. Those need normal Tab navigation and belong in a popover or dialog.
