@@ -178,7 +178,6 @@
     tabindex="-1"
     aria-label={ariaLabel}
     onkeydown={handleKeydown}
-    onfocusin={(event) => menu.noteFocus(event.target)}
     oncontextmenu={menu.anchor ? (event) => event.preventDefault() : undefined}
     {@attach scrollFade}
     {@attach overlayScrollbars({ axis: "both" })}

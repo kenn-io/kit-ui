@@ -53,7 +53,8 @@ matches kit-ui's peer dependency.
 
 Disabled items use `aria-disabled="true"`. They remain in keyboard navigation
 but cannot activate, matching the ARIA menu pattern. When the focused item is
-removed while the menu is open, the item now in its place takes focus. Ordinary `MenuItem`
+removed while the menu is open, the menu itself takes focus, and the arrow keys
+go on from there. Ordinary `MenuItem`
 selections close by default. Set `closeOnSelect={false}` when repeated actions
 must leave the menu open.
 

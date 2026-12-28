@@ -19,15 +19,34 @@
     items = next;
   }
 
+  let ran = $state("nothing");
+  let delivery = $state("post");
+  let saved = $state("");
+
+  let draft = $state<{ menuOpen: boolean } | undefined>({ menuOpen: false });
+  export function removeDraft(): void {
+    draft = undefined;
+  }
+
   let rowMenuOpen = $state(false);
   let row = $state<HTMLButtonElement>();
 </script>
 
 <input aria-label="Note" bind:this={note} />
-<Menu>
+<Menu
+  onopenchange={(open) => {
+    if (!open) saved = delivery;
+  }}
+>
   <MenuTrigger>Delivery</MenuTrigger>
   <MenuContent ariaLabel="Delivery">
-    <MenuRadioGroup value="post" onchange={next}>
+    <MenuRadioGroup
+      value={delivery}
+      onchange={(value) => {
+        delivery = value;
+        next();
+      }}
+    >
       <MenuRadioItem value="post" closeOnSelect>Post</MenuRadioItem>
       <MenuRadioItem value="email" closeOnSelect>Email</MenuRadioItem>
     </MenuRadioGroup>
@@ -48,7 +67,7 @@
   <MenuTrigger>Actions</MenuTrigger>
   <MenuContent ariaLabel="Actions">
     {#each items as item (item)}
-      <MenuItem onselect={() => {}}>{item}</MenuItem>
+      <MenuItem onselect={() => (ran = item)}>{item}</MenuItem>
     {/each}
   </MenuContent>
 </Menu>
@@ -70,3 +89,15 @@
     <MenuItem onselect={() => {}}>Open</MenuItem>
   </MenuContent>
 </Menu>
+
+{#if draft}
+  <Menu bind:open={draft.menuOpen}>
+    <MenuTrigger>Draft</MenuTrigger>
+    <MenuContent ariaLabel="Draft">
+      <MenuItem onselect={() => {}}>Send</MenuItem>
+    </MenuContent>
+  </Menu>
+{/if}
+
+<output data-testid="ran">{ran}</output>
+<output data-testid="saved">{saved}</output>
