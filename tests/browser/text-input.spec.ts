@@ -92,6 +92,16 @@ test("the field shows what the app's binding made of each edit", async ({ page }
   await expect(page.getByTestId("quantity")).toHaveText("25");
 });
 
+test("a binding correction during composition is accepted", async ({ page }) => {
+  const field = await mountCapped(page);
+  await field.press("End");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "8", selectionStart: 1, selectionEnd: 1 });
+  await expect(field).toHaveValue("25");
+  await field.blur();
+  expect(await page.locator("form").locator("..").getAttribute("data-accepted")).toBe("25");
+});
+
 test("a form reset reaches the bound value", async ({ page }) => {
   const field = await mountCapped(page);
   await field.fill("7");

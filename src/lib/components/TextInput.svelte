@@ -121,13 +121,13 @@
     value = next;
     oninput?.(value);
     clearTimeout(acceptTimer);
-    if (composing === undefined) onaccept?.(value);
+    if (composing !== value) onaccept?.(value);
   }
 
   function handleCompositionEnd(): void {
     composing = undefined;
     // Some browsers send a final input after compositionend. Let it report instead.
-    acceptTimer = setTimeout(() => onaccept?.(value), 0);
+    acceptTimer = setTimeout((text: string) => text === value && onaccept?.(text), 0, value);
   }
 
   function handleReset(event: Event): void {
@@ -143,10 +143,8 @@
     // Svelte leaves a focused input alone while hydrating, even when the app
     // corrected the text typed before.
     if (inputEl && inputEl.value !== value) inputEl.value = value;
-    return () => {
-      // Removing the field mid-word skips compositionend.
-      if (composing === value) onaccept?.(value);
-    };
+    // Removing the field skips compositionend. Let the same update finish clearing it.
+    return () => queueMicrotask(() => composing === value && onaccept?.(value));
   });
 </script>
 

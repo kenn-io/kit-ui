@@ -332,6 +332,40 @@ test("TextInput reports each edit but accepts only finished words", async ({ pag
   expect(await calls()).toEqual(["input:青空あ", "accept:青空あ"]);
 });
 
+test("clearing and closing a search together discards the unfinished word", async ({ page }) => {
+  await gotoPage(page, "text-input");
+  const fixture = await page.evaluateHandle(async () => {
+    const [{ mount }, { default: ClosingSearch }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ClosingSearch.svelte"),
+    ]);
+    const target = document.createElement("div");
+    document.body.replaceChildren(target);
+    return mount(ClosingSearch, { target });
+  });
+  const input = page.getByRole("searchbox");
+  await input.focus();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
+  await expect(input).toHaveValue("あ");
+  await fixture.evaluate(({ close }) => close());
+  await expect(input).toHaveCount(0);
+  expect(await page.locator("output").textContent()).toBe("");
+});
+
+test("a replacement during compositionend isn't accepted", async ({ page }) => {
+  const { input, calls, fixture } = await mountInput(page, true);
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "あ", selectionStart: 1, selectionEnd: 1 });
+  expect(await calls()).toEqual(["input:あ"]);
+  await input.evaluate((field, { model }) => {
+    field.addEventListener("compositionend", () => model.set("query", "other"));
+  }, fixture);
+  await session.send("Input.insertText", { text: "青空" });
+  await expect(input).toHaveValue("other");
+  expect(await calls()).toEqual(["input:青空"]);
+});
+
 test("SearchInput doesn't accept an app replacement on removal", async ({ page }) => {
   const { input, calls, fixture } = await mountInput(page, true);
   const session = await page.context().newCDPSession(page);
