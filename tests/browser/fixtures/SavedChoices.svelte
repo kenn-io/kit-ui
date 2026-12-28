@@ -9,6 +9,9 @@
   let requests = $state<string[]>([]);
   let paused = $state(false);
   let dark = $state(false);
+  let savedDark = false;
+  let task = $state<{ done: boolean } | undefined>({ done: false });
+  let alarm = $state<{ on: boolean } | undefined>({ on: false });
   let digest = $state(false);
   let speed = $state<string | undefined>("ground");
 
@@ -28,7 +31,8 @@
   bind:checked={dark}
   onchange={async (next) => {
     await Promise.resolve();
-    if (!accept) dark = !next;
+    if (accept) savedDark = next;
+    else dark = savedDark;
   }}
 />
 <Checkbox
@@ -44,6 +48,12 @@
   ]}
   bind:value={() => speed, (next) => save(`speed ${next}`, () => (speed = next))}
 />
+{#if task}
+  <Checkbox label="Water plants" bind:checked={task.done} onchange={() => (task = undefined)} />
+{/if}
+{#if alarm}
+  <Toggle label="Alarm" bind:checked={alarm.on} onchange={() => (alarm = undefined)} />
+{/if}
 <output data-testid="requests">{requests.join(", ")}</output>
 <form>
   <RadioGroup

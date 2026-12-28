@@ -40,6 +40,23 @@ for (const { role, name, key } of [
   });
 }
 
+for (const { role, name } of [
+  { role: "checkbox", name: "Water plants" },
+  { role: "switch", name: "Alarm" },
+] as const) {
+  test(`a ${role} that its own change removes leaves no error`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await mountSettings(page);
+    const control = page.getByRole(role, { name });
+    await control.press("Space");
+    await expect(control).toBeHidden();
+    // Anything the change left behind has run by the next frame.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(errors).toEqual([]);
+  });
+}
+
 test("a bound switch goes back when its save fails after the change", async ({ page }) => {
   await mountSettings(page);
   const control = page.getByRole("switch", { name: "Dark mode" });

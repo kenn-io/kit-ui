@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import type { Snippet } from "svelte";
 
   interface Props {
     /** Checked state (bindable). */
@@ -43,17 +43,21 @@
 
   // The browser has already moved the check and cleared the dash. When the
   // app's binding refuses the change, the value stays the same and nothing
-  // else would put them back.
-  async function showChecked(input: HTMLInputElement): Promise<void> {
-    await tick();
-    if (input.checked === checked) return;
-    input.checked = checked;
-    input.indeterminate = indeterminate && !checked;
-  }
+  // else would put them back. An effect, so that it does not read the binding
+  // of a checkbox that the change removed.
+  let inputEl = $state<HTMLInputElement>();
+  let presses = $state(0);
+  $effect(() => {
+    void presses;
+    if (!inputEl || inputEl.checked === checked) return;
+    inputEl.checked = checked;
+    inputEl.indeterminate = indeterminate && !checked;
+  });
 </script>
 
 <label class={["kit-checkbox", className]} class:kit-checkbox--disabled={disabled}>
   <input
+    bind:this={inputEl}
     class="kit-checkbox__input"
     type="checkbox"
     bind:checked
@@ -66,7 +70,7 @@
     aria-describedby={ariaDescribedby}
     onchange={(event) => {
       onchange?.(event.currentTarget.checked);
-      void showChecked(event.currentTarget);
+      presses += 1;
     }}
     {@attach (el) => {
       // `indeterminate` is a DOM property, not an attribute — sync it so
