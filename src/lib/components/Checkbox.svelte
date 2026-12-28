@@ -40,10 +40,24 @@
     class: className = "",
     children,
   }: Props = $props();
+
+  // The browser has already moved the check and cleared the dash. When the
+  // app's binding refuses the change, the value stays the same and nothing
+  // else would put them back. An effect, so that it does not read the binding
+  // of a checkbox that the change removed.
+  let inputEl = $state<HTMLInputElement>();
+  let presses = $state(0);
+  $effect(() => {
+    void presses;
+    if (!inputEl || inputEl.checked === checked) return;
+    inputEl.checked = checked;
+    inputEl.indeterminate = indeterminate && !checked;
+  });
 </script>
 
 <label class={["kit-checkbox", className]} class:kit-checkbox--disabled={disabled}>
   <input
+    bind:this={inputEl}
     class="kit-checkbox__input"
     type="checkbox"
     bind:checked
@@ -54,7 +68,10 @@
     {required}
     aria-label={ariaLabel}
     aria-describedby={ariaDescribedby}
-    onchange={(event) => onchange?.(event.currentTarget.checked)}
+    onchange={(event) => {
+      onchange?.(event.currentTarget.checked);
+      presses += 1;
+    }}
     {@attach (el) => {
       // `indeterminate` is a DOM property, not an attribute — sync it so
       // the :indeterminate pseudo-class (which draws the dash) tracks the

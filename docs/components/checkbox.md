@@ -34,6 +34,40 @@ focusable and carries the shared focus ring on the drawn box.
 - `disabled`, `ariaLabel` (for boxes with no visible label),
   `ariaDescribedby` (hint/error text), `onchange(checked)`, `class`.
 
+## Changes that can fail
+
+A checkbox moves as soon as it is pressed. To show only what the app has saved,
+bind it to the saved value with a [function binding](https://svelte.dev/docs/svelte/bind#Function-bindings):
+
+```svelte
+<Checkbox bind:checked={() => digest, save} label="Weekly digest" />
+```
+
+`save` stores the new value in `digest` when the save succeeds. Until then, and
+after a failed save, the checkbox shows the old value, so one press tries again.
+
+To show the new value while it is being saved, bind the state and go back to
+the last saved value when the save fails:
+
+```svelte
+<script lang="ts">
+  let digest = $state(false);
+  let saved = false;
+</script>
+
+<Checkbox
+  bind:checked={digest}
+  label="Weekly digest"
+  onchange={async (next) => {
+    if (await save(next)) saved = next;
+    else digest = saved;
+  }}
+/>
+```
+
+A checkbox that is not bound keeps the change until the app passes a different
+value.
+
 ## Focus
 
 The input is invisible, so keyboard focus is delegated: the drawn box

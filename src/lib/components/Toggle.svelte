@@ -36,10 +36,22 @@
     class: className = "",
     children,
   }: Props = $props();
+
+  // The browser has already moved the switch. When the app's binding refuses
+  // the change, the value stays the same and nothing else would put it back.
+  // An effect, so that it does not read the binding of a switch that the change
+  // removed.
+  let inputEl = $state<HTMLInputElement>();
+  let presses = $state(0);
+  $effect(() => {
+    void presses;
+    if (inputEl && inputEl.checked !== checked) inputEl.checked = checked;
+  });
 </script>
 
 <label class={["kit-toggle", className]} class:kit-toggle--disabled={disabled}>
   <input
+    bind:this={inputEl}
     class="kit-toggle__input"
     type="checkbox"
     role="switch"
@@ -51,7 +63,10 @@
     {required}
     aria-label={ariaLabel}
     aria-describedby={ariaDescribedby}
-    onchange={(event) => onchange?.(event.currentTarget.checked)}
+    onchange={(event) => {
+      onchange?.(event.currentTarget.checked);
+      presses += 1;
+    }}
   />
   <span class="kit-toggle__track" aria-hidden="true">
     <span class="kit-toggle__knob"></span>
