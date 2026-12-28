@@ -888,8 +888,9 @@ export default defineConfig({
 ```
 
 It adds a small script file to the page's `<head>` that sets the saved mode,
-high contrast, and theme name on `<html>` before the page is drawn. With no
-saved name, it uses the host's `__KIT_UI_HOST_THEME__` if set.
+high contrast, and theme name on `<html>` before the page is drawn. If the
+host sets `__KIT_UI_HOST_THEME__`, it uses that name when no name is saved, or
+when the host also offers a live choice through `__KIT_UI_HOST_THEME_CHOICE__`.
 
 If you pass `storageKey` or `storage` to `initTheme`, pass the same values to
 `themeFirstPaint`. A Content Security Policy must allow the script's origin in
