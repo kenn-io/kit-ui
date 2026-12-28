@@ -50,6 +50,7 @@
   import { isComposingKey } from "../utils/ime.js";
   import { choosesOption } from "../utils/option-press.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { escapeLayer } from "../utils/overlay.js";
   import { autoReposition } from "../utils/popover.js";
   import { scrollFade } from "../utils/scroll-fade.js";
 
@@ -321,8 +322,16 @@
     });
   });
 
+  // The list closes on blur and takes its own Escape, so it needs no
+  // dismissable(). As a layer, it keeps the press that closes it from also
+  // closing the dialog around it.
+  $effect(() => {
+    if (!open) return;
+    return escapeLayer(() => void closeDropdown(true), containerEl);
+  });
+
   // Filtering/expansion changes the panel's height — keep the flip/clamp
-  // current. No dismissable() here: the typeahead closes on blur instead.
+  // current.
   $effect(() => {
     if (!open) return;
     return autoReposition(() => [panelEl, triggerEl, containerEl, panelAnchor], positionPanel);

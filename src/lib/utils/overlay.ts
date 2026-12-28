@@ -15,14 +15,20 @@
  * waits for the press's click: on touch the browser sends it after the
  * finger lifts, and if the backdrop were already gone the click would
  * land on whatever page control is underneath and activate it.
+ *
+ * A press that closes a layer open over the backdrop, such as a dropdown in
+ * the dialog, is used up by that. So is the second click of a double-click:
+ * its first click opened the dialog or closed such a layer.
  */
 export function backdropCloses(close: () => void): (backdrop: HTMLElement) => () => void {
   return (backdrop) => {
     let pointerId: number | null = null;
     let released = false;
+    let layerOver: Layer | undefined;
     const onPointerDown = (event: PointerEvent) => {
       pointerId = event.target === backdrop ? event.pointerId : null;
       released = false;
+      layerOver = topLayerOver(backdrop);
     };
     const onPointerUp = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return;
@@ -35,7 +41,8 @@ export function backdropCloses(close: () => void): (backdrop: HTMLElement) => ()
       released = false;
     };
     const onClick = (event: MouseEvent) => {
-      const dismiss = released && event.target === backdrop;
+      const closedLayer = layerOver !== undefined && !layers.includes(layerOver);
+      const dismiss = released && event.target === backdrop && !closedLayer && event.detail <= 1;
       released = false;
       if (dismiss) close();
     };
@@ -70,7 +77,17 @@ function releaseTarget(event: PointerEvent): EventTarget | null {
 // popovers (dismissable) alike. One document listener hands Escape to the
 // newest, so a dialog opened over a drawer or a dropdown closes before them,
 // wherever it sits in the markup.
-const layers: { onEscape: () => void; element: Element | null }[] = [];
+type Layer = { onEscape: () => void; element: Element | null };
+const layers: Layer[] = [];
+
+/** The newest layer, if it is open over this backdrop: opened after the
+ * backdrop's own layer, or inside it. */
+function topLayerOver(backdrop: HTMLElement): Layer | undefined {
+  const top = layers.at(-1);
+  if (!top || top.element === backdrop) return undefined;
+  const above = layers.some((layer) => layer.element === backdrop);
+  return above || (top.element && backdrop.contains(top.element)) ? top : undefined;
+}
 
 // A held key repeats. Once an Escape press has closed a layer, its repeats are
 // part of that press. They stop here, in the capture phase, before the control

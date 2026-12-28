@@ -9,6 +9,7 @@
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { isComposingKey } from "../utils/ime.js";
   import { choosesOption } from "../utils/option-press.js";
+  import { escapeLayer } from "../utils/overlay.js";
   import { autoReposition } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -186,6 +187,13 @@
     if (!visible) return;
     positionMenu();
     return autoReposition(() => [menuEl, wrapEl], positionMenu);
+  });
+
+  // The menu closes on blur and takes its own Escape. As a layer, it keeps the
+  // press that closes it from also closing the dialog around it.
+  $effect(() => {
+    if (!visible) return;
+    return escapeLayer(() => (open = false), wrapEl);
   });
 
   /** The trigger governing the caret: the word holding the caret (text
