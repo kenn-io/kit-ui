@@ -88,9 +88,9 @@ SearchInput.) Plus:
 | `clearLabel` | `string`     | `"Clear search"` | Clear button label                                    |
 
 While an input method composes a word, the field shows the candidate but
-keeps the bound `value` and `oninput` at the last accepted query. Accepting
-a change reports it once. Cancelling leaves the query alone. During
-composition, key presses stay in the field and don't reach `onkeydown`.
+keeps the bound `value` and `oninput` at the last accepted query. Cancelling leaves
+the query alone. During composition, key presses stay in the field and
+don't reach `onkeydown`.
 
 Clearing behavior: the clear button only renders with content on an
 enabled, non-readonly field (disabled fields can't be mutated through it),

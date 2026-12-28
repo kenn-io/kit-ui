@@ -70,16 +70,16 @@
   }: Props = $props();
 
   // Keep the candidate visible to TextInput without publishing it to the app.
-  let candidate = $state<string>();
-  let trailingInput = false;
+  // A new query from the app supersedes an unfinished edit.
+  const query = $derived(value);
+  let candidate = $derived.by((): string | undefined => {
+    void query;
+    return undefined;
+  });
 
   function handleInput(next: string): void {
     if (candidate !== undefined) {
       candidate = next;
-      return;
-    }
-    if (trailingInput) {
-      trailingInput = false;
       return;
     }
     value = next;
@@ -90,28 +90,31 @@
     const input = inputEl;
     if (!input) return;
 
-    let committed: string | undefined;
     const start = () => {
       candidate = input.value;
-      committed = undefined;
     };
     const end = () => {
       if (candidate === undefined) return;
       candidate = undefined;
-      committed = input.value;
-      if (committed !== value) handleInput(committed);
+      if (input.value !== value) handleInput(input.value);
     };
-    // Some browsers send the final input after compositionend.
     const capture = (event: Event) => {
       if ((event as InputEvent).isComposing && candidate === undefined) start();
-      trailingInput = committed === value && committed === input.value;
-      committed = undefined;
+    };
+    // Queue before Svelte's document capture listener, but wait for cancellation.
+    const reset = (event: Event) => {
+      if (event.target !== input.form) return;
+      queueMicrotask(() => {
+        if (!event.defaultPrevented) candidate = undefined;
+      });
     };
 
+    window.addEventListener("reset", reset, true);
     input.addEventListener("compositionstart", start);
     input.addEventListener("compositionend", end);
     input.addEventListener("input", capture, true);
     return () => {
+      window.removeEventListener("reset", reset, true);
       input.removeEventListener("compositionstart", start);
       input.removeEventListener("compositionend", end);
       input.removeEventListener("input", capture, true);
