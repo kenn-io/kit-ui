@@ -256,3 +256,61 @@ for (const signal of SIGNALS) {
     await expect(input).toHaveValue("8");
   });
 }
+
+test("SearchInput reports accepted words once and keeps candidates local", async ({ page }) => {
+  await gotoPage(page, "text-input");
+  const result = await page.evaluate(async () => {
+    const [{ mount, tick }, { default: SearchInput }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/SearchInput.svelte"),
+    ]);
+    const target = document.createElement("div");
+    document.body.append(target);
+    const calls: string[] = [];
+    let query = "";
+    mount(SearchInput, {
+      target,
+      props: {
+        get value() {
+          return query;
+        },
+        set value(next: string) {
+          query = next;
+        },
+        oninput: (next: string) => calls.push(next),
+        onkeydown: (event: KeyboardEvent) => calls.push(event.key),
+      },
+    });
+    await tick();
+    const input = target.querySelector("input")!;
+    input.focus();
+    function edit(text: string, isComposing: boolean) {
+      input.value = text;
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing }));
+    }
+    input.dispatchEvent(new CompositionEvent("compositionstart"));
+    edit("に", true);
+    await tick();
+    const draft = { query, displayed: input.value, calls: [...calls] };
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    edit("日", true);
+    input.dispatchEvent(new CompositionEvent("compositionend"));
+    const accepted = { query, calls: [...calls] };
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true }),
+    );
+    edit("日", false);
+    input.dispatchEvent(new CompositionEvent("compositionstart"));
+    edit("日ほ", true);
+    input.value = "日";
+    input.dispatchEvent(new CompositionEvent("compositionend"));
+    edit("日!", false);
+    return { draft, accepted, query, calls };
+  });
+  expect(result).toEqual({
+    draft: { query: "", displayed: "に", calls: [] },
+    accepted: { query: "日", calls: ["日"] },
+    query: "日!",
+    calls: ["日", "日!"],
+  });
+});

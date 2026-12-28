@@ -396,7 +396,7 @@ between candidates. `isComposingKey` is true for those keydowns: it checks
 composition ends. Typeahead, MentionTextarea, CommandPalette, FindBar,
 SearchInput, and NumberInput ignore composing keys. An Escape one of them
 would have claimed still stops at the field, so a Modal around it stays
-open. MentionTextarea, SearchInput, and NumberInput pass composing keys to
+open. MentionTextarea and NumberInput pass composing keys to
 your `onkeydown`, so check it there before acting on Enter, such as to send a
 message.
 

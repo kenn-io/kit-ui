@@ -69,8 +69,58 @@
     class: className = "",
   }: Props = $props();
 
+  // Keep the candidate visible to TextInput without publishing it to the app.
+  let candidate = $state<string>();
+  let trailingInput = false;
+
+  function handleInput(next: string): void {
+    if (candidate !== undefined) {
+      candidate = next;
+      return;
+    }
+    if (trailingInput) {
+      trailingInput = false;
+      return;
+    }
+    value = next;
+    oninput?.(value);
+  }
+
+  $effect(() => {
+    const input = inputEl;
+    if (!input) return;
+
+    let committed: string | undefined;
+    const start = () => {
+      candidate = input.value;
+      committed = undefined;
+    };
+    const end = () => {
+      if (candidate === undefined) return;
+      candidate = undefined;
+      committed = input.value;
+      if (committed !== value) handleInput(committed);
+    };
+    // Some browsers send the final input after compositionend.
+    const capture = (event: Event) => {
+      if ((event as InputEvent).isComposing && candidate === undefined) start();
+      trailingInput = committed === value && committed === input.value;
+      committed = undefined;
+    };
+
+    input.addEventListener("compositionstart", start);
+    input.addEventListener("compositionend", end);
+    input.addEventListener("input", capture, true);
+    return () => {
+      input.removeEventListener("compositionstart", start);
+      input.removeEventListener("compositionend", end);
+      input.removeEventListener("input", capture, true);
+    };
+  });
+
   function clear(): void {
     if (disabled || readonly) return;
+    candidate = undefined;
     value = "";
     oninput?.("");
     onclear?.();
@@ -84,6 +134,10 @@
   let pressCleared = false;
 
   function handleKeydown(event: KeyboardEvent): void {
+    if (candidate !== undefined || isComposingKey(event)) {
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "Escape") {
       if (!event.repeat) pressCleared = false;
       else if (pressCleared) {
@@ -96,8 +150,6 @@
     // disabled field passes Escape through to its owner (modal, popover).
     if (event.key === "Escape" && value !== "" && !disabled && !readonly) {
       event.stopPropagation();
-      // This Escape cancels an input method's composition, not the text.
-      if (isComposingKey(event)) return;
       // The browser closes a native <dialog> on an Escape nobody canceled.
       event.preventDefault();
       pressCleared = true;
@@ -109,7 +161,7 @@
 </script>
 
 <TextInput
-  bind:value
+  bind:value={() => candidate ?? value, handleInput}
   bind:inputEl
   type="search"
   {placeholder}
@@ -127,8 +179,9 @@
   {ariaControls}
   {ariaActivedescendant}
   {ariaAutocomplete}
-  {oninput}
-  {onchange}
+  onchange={(next) => {
+    if (candidate === undefined) onchange?.(next);
+  }}
   onkeydown={handleKeydown}
   class={["kit-search-input", className].filter(Boolean).join(" ")}
 >
@@ -136,7 +189,7 @@
     <SearchIcon size={size === "sm" ? 12 : 13} strokeWidth="2" aria-hidden="true" />
   {/snippet}
   {#snippet suffix()}
-    {#if value !== "" && !disabled && !readonly}
+    {#if (candidate ?? value) !== "" && !disabled && !readonly}
       <button
         class="kit-search-input__clear kit-control-states"
         type="button"
