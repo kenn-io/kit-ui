@@ -321,12 +321,10 @@
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
-  // The gap a key press opened, and where focus goes when it has no buttons
-  // left. Kept until the user moves focus, since the diff can be drawn again
-  // later, such as when the code gets its colors.
-  let expandFocus:
-    | { hunkIndex: string; direction: ExpansionDirections; firstHidden: string; placed: boolean }
-    | undefined;
+  // The expand button or line number that a keyboard user is on. Every drawing
+  // replaces these elements, so focus is put back on the new one.
+  let keyboardPlace: KeyboardPlace | undefined;
+  let restoringPlace = false;
   // The expansion whose context load failed, replayed by Retry.
   let failedContextExpansion: PendingContextExpansion | undefined;
   let syntaxHighlightWorkerActive = false;
@@ -593,7 +591,7 @@
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
-    expandFocus = undefined;
+    keyboardPlace = undefined;
     failedContextExpansion = undefined;
     rendered = emptyTextualDiff;
     renderAttemptKey = "";
@@ -733,7 +731,8 @@
     root.addEventListener("click", handleGutterUtilityKeyboardClick, { capture: true });
     root.addEventListener("keydown", handleLineNumberKeyboardSelection, { capture: true });
     root.addEventListener("keydown", handleExpandKeydown, { capture: true });
-    root.addEventListener("focusout", handleExpandFocusOut);
+    root.addEventListener("focusin", handlePlaceFocusIn);
+    root.addEventListener("focusout", handlePlaceFocusOut);
     root.addEventListener("slotchange", handleAnnotationSlotChange);
   }
 
@@ -822,7 +821,8 @@
     demandContextHandlerRoot?.removeEventListener("keydown", handleExpandKeydown, {
       capture: true,
     });
-    demandContextHandlerRoot?.removeEventListener("focusout", handleExpandFocusOut);
+    demandContextHandlerRoot?.removeEventListener("focusin", handlePlaceFocusIn);
+    demandContextHandlerRoot?.removeEventListener("focusout", handlePlaceFocusOut);
     demandContextHandlerRoot?.removeEventListener("slotchange", handleAnnotationSlotChange);
     demandContextHandlerRoot = undefined;
   }
@@ -1058,65 +1058,95 @@
   // The expand buttons are divs, so the browser gives them no key handling.
   function handleExpandKeydown(event: Event): void {
     if (!(event instanceof KeyboardEvent) || (event.key !== "Enter" && event.key !== " ")) return;
-    const button = closestFromEvent(event, "[data-expand-button]");
-    const separator = button?.closest("[data-separator][data-expand-index]");
-    if (!button || !separator) return;
+    if (!closestFromEvent(event, "[data-expand-button]")) return;
     event.preventDefault();
-    event.stopImmediatePropagation();
-    if (event.repeat) return;
-    expandFocus = {
-      hunkIndex: separator.getAttribute("data-expand-index")!,
-      direction: expansionDirection(button),
-      firstHidden: lineAfter(separator),
-      placed: false,
-    };
-    handleDemandContextClick(event);
+    if (event.repeat) event.stopImmediatePropagation();
+    else handleDemandContextClick(event);
   }
 
-  /** Selects the first line hidden behind a separator, by its number. */
-  function lineAfter(separator: Element): string {
-    for (let row = separator.previousElementSibling; row; row = row.previousElementSibling) {
-      for (const name of ["data-diff-new-line", "data-diff-old-line"]) {
-        const line = row.getAttribute(name);
-        if (line !== null) return `[${name}="${Number(line) + 1}"]`;
-      }
-    }
-    return '[data-diff-new-line="1"]';
+  interface KeyboardPlace {
+    /** The gap of an expand button, and which way the button opens it. */
+    gap?: { hunkIndex: string; direction: ExpansionDirections };
+    /** Selects the line number, or the first line that the gap hides. */
+    line: string;
   }
 
-  // Showing lines draws the diff again, which drops the focus of the button
-  // that was pressed. Focus goes to the button that shows the next lines, or
-  // to the number of the first line shown when none are left. The numbers and
-  // the buttons share a column, so Tab goes on to the next gap.
-  function restoreExpandFocus(): void {
-    const root = host?.shadowRoot;
-    if (!root || !expandFocus || pendingContextExpansion) return;
-    if (document.activeElement !== document.body && document.activeElement !== null) return;
-    const { hunkIndex, direction, firstHidden, placed } = expandFocus;
-    const buttons = Array.from(
-      root.querySelectorAll<HTMLElement>(`[data-expand-index="${hunkIndex}"] [data-expand-button]`),
-    ).filter((button) => button.checkVisibility());
-    const target =
-      buttons.find((button) => expansionDirection(button) === direction) ??
-      buttons[0] ??
-      root.querySelector<HTMLElement>(`${firstHidden} [data-kit-diff-line-number]`) ??
-      root.querySelector<HTMLElement>(`[data-column-number]${firstHidden}`);
-    if (!target) {
-      expandFocus = undefined;
-      return;
-    }
-    // Later on, the user may have scrolled away from it.
-    target.focus({ preventScroll: placed });
-    expandFocus.placed = true;
+  function handlePlaceFocusIn(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    // A mouse press focuses these too, but its user reads on without them.
+    if (!restoringPlace && !target.matches(":focus-visible")) keyboardPlace = undefined;
+    else keyboardPlace = placeOf(target);
   }
 
-  // The user moved on when the element that lost focus is still there after the
-  // event. An element that a new drawing replaces is gone by then.
-  function handleExpandFocusOut(event: Event): void {
+  // Focus left by itself when the element is still there after the event. One
+  // that a new drawing replaces is gone by then.
+  function handlePlaceFocusOut(event: Event): void {
     const left = event.target;
+    const place = keyboardPlace;
     queueMicrotask(() => {
-      if (left instanceof Element && left.isConnected) expandFocus = undefined;
+      if (left instanceof Element && left.isConnected && keyboardPlace === place) {
+        keyboardPlace = undefined;
+      }
     });
+  }
+
+  function placeOf(target: HTMLElement): KeyboardPlace | undefined {
+    const separator = target
+      .closest("[data-expand-button]")
+      ?.closest("[data-separator][data-expand-index]");
+    const row = separator ?? target.closest("[data-column-number]");
+    if (!row) return undefined;
+    // Split view has a column for each side, and the old side's comes first in
+    // the page order. Staying in it lets Tab go on to the next gap.
+    const oldSide = row.closest("code")?.hasAttribute("data-deletions") ?? false;
+    const names = oldSide ? ["data-diff-old-line"] : ["data-diff-new-line", "data-diff-old-line"];
+    const lineAt = (element: Element, offset: number): string | undefined => {
+      const name = names.find((name) => element.hasAttribute(name));
+      return name && `[${name}="${Number(element.getAttribute(name)) + offset}"]`;
+    };
+    const column = oldSide ? "code[data-deletions] " : "code:not([data-deletions]) ";
+    if (!separator) {
+      const line = lineAt(row, 0);
+      return line ? { line: column + line } : undefined;
+    }
+    let line: string | undefined;
+    for (let above = row.previousElementSibling; above && !line;) {
+      line = lineAt(above, 1);
+      above = above.previousElementSibling;
+    }
+    return {
+      gap: {
+        hunkIndex: separator.getAttribute("data-expand-index")!,
+        direction: expansionDirection(target),
+      },
+      line: column + (line ?? `[${names[0]}="1"]`),
+    };
+  }
+
+  // A button moves on to the one that shows the next lines of its gap, or to
+  // the first line shown when none are left.
+  function restoreKeyboardPlace(): void {
+    const root = host?.shadowRoot;
+    if (!root || !keyboardPlace) return;
+    if (document.activeElement !== document.body && document.activeElement !== null) return;
+    const { gap, line } = keyboardPlace;
+    const buttons = gap
+      ? Array.from(
+          root.querySelectorAll<HTMLElement>(
+            `[data-expand-index="${gap.hunkIndex}"] [data-expand-button]`,
+          ),
+        ).filter((button) => button.checkVisibility())
+      : [];
+    const target =
+      buttons.find((button) => expansionDirection(button) === gap?.direction) ??
+      buttons[0] ??
+      root.querySelector<HTMLElement>(`${line} [data-kit-diff-line-number][tabindex="0"]`) ??
+      root.querySelector<HTMLElement>(`${line}[data-column-number]`);
+    restoringPlace = true;
+    // The user may have scrolled on while the lines were loading.
+    target?.focus({ preventScroll: true });
+    restoringPlace = false;
   }
 
   function closestFromEvent(event: Event, selector: string): Element | null {
@@ -1169,7 +1199,7 @@
     installDemandContextHandler();
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
-    restoreExpandFocus();
+    restoreKeyboardPlace();
   }
 
   function renderFullContext(context: { oldFile: FileContents; newFile: FileContents }): boolean {
@@ -1299,7 +1329,7 @@
     if (transientAnnotationRow) applyTransientLineAnnotation();
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
-    restoreExpandFocus();
+    restoreKeyboardPlace();
     if (fullContextRendered) {
       replayPendingContextExpansion();
     }
@@ -1600,6 +1630,8 @@
     if (!selection) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    // A held key is one press, such as the one that opened the hidden lines.
+    if (event.repeat) return;
     onLineSelected?.(
       event.shiftKey && selectedRange
         ? {
@@ -2101,6 +2133,8 @@
   }
 </script>
 
+<!-- A press means the user has turned to the mouse, or to another part of the page. -->
+<svelte:document onpointerdowncapture={() => (keyboardPlace = undefined)} />
 <div class={["kit-pierre-diff", className]}>
   {#if header}
     <div class="kit-pierre-diff__header">

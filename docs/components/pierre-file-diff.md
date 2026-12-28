@@ -64,7 +64,9 @@ Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
 With `loadFileContext`, buttons between the changes show the unmodified lines.
 Tab reaches them, and Enter or Space presses them; with Shift, all lines of the
 gap appear. Afterwards focus is on the button that shows more of the same gap,
-or on the number of the first line shown when the gap is gone.
+or on the number of the first line shown when the gap is gone. Focus also stays
+in place when the diff is drawn again, such as when the code gets its colors.
+Opening lines with the mouse does not move focus onto them.
 
 `expandLabel` names each button by what it adds: `up` adds lines after the
 change above ("Show more lines after the change above"), `down` adds lines
