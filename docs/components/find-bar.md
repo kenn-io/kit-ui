@@ -6,7 +6,8 @@ previous/next arrows, and a close button. Ported from agentsview's
 input and navigation chrome; you compute the matches and move the highlight.
 
 Keyboard: **Enter** → `onnext`, **Shift+Enter** → `onprev`, **Escape** →
-`onclose`. Enter and Escape pressed to confirm or cancel an input
+`onclose`. Escape works from the bar's buttons too, where Enter presses the
+button. Enter and Escape pressed to confirm or cancel an input
 method's composition call neither. When the query has no matches and results are
 complete, the counter shows "No matches" and the focused card border turns red.
 For a nonempty query with `resultsComplete={false}`, the total is a floor (`2 of 3+`,
@@ -45,7 +46,7 @@ without `{total}` gets the floor appended (`Match 2 (3+)`). Mount it conditional
 | `currentIndex`                | `number`                  | required                            | 0-based current match; displayed 1-based                                                                                                                                             |
 | `onnext`                      | `() => void`              | —                                   | Enter / down arrow button                                                                                                                                                            |
 | `onprev`                      | `() => void`              | —                                   | Shift+Enter / up arrow button                                                                                                                                                        |
-| `onclose`                     | `() => void`              | —                                   | Escape / close button                                                                                                                                                                |
+| `onclose`                     | `() => void`              | —                                   | Escape anywhere in the bar / close button                                                                                                                                            |
 | `oninput`                     | `(query: string) => void` | —                                   | Every keystroke (e.g. reset `currentIndex`)                                                                                                                                          |
 | `autofocus`                   | `boolean`                 | `true`                              | Focus the input when the bar mounts                                                                                                                                                  |
 | `variant`                     | `"pinned" \| "floating"`  | `"pinned"`                          | pinned = full-width strip flush with the container's top edge (square corners, bottom border only, no shadow). floating = IDE-style shadowed card inset at the container's top-right |

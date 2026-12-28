@@ -18,7 +18,7 @@
     onnext?: () => void;
     /** Go to the previous match (Shift+Enter, up button). */
     onprev?: () => void;
-    /** Dismiss the bar (Escape, close button). */
+    /** Dismiss the bar (Escape anywhere in the bar, close button). */
     onclose?: () => void;
     /** Called with the new query on every keystroke. */
     oninput?: (query: string) => void;
@@ -79,32 +79,38 @@
     return label.replace("{total}", total);
   });
 
-  function handleKeydown(e: KeyboardEvent): void {
-    // Enter and Escape confirm or cancel an input method's composition.
-    // Escape still stops here so it cannot reach the page behind.
-    if (isComposingKey(e)) {
-      if (e.key === "Escape") e.stopPropagation();
-      return;
+  // Enter and Escape confirm or cancel an input method's composition, and a
+  // key the app has already handled is not the bar's.
+  function handleInputKeydown(e: KeyboardEvent): void {
+    if (e.key !== "Enter" || e.defaultPrevented || isComposingKey(e)) return;
+    e.preventDefault();
+    if (e.shiftKey) {
+      onprev?.();
+    } else {
+      onnext?.();
     }
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onclose?.();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (e.shiftKey) {
-        onprev?.();
-      } else {
-        onnext?.();
-      }
-    }
+  }
+
+  // Escape closes from the buttons too. While composing it still stops here,
+  // so it cannot reach the page behind.
+  function handleEscape(e: KeyboardEvent): void {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.stopPropagation();
+    if (isComposingKey(e) || !onclose) return;
+    // The browser closes a native <dialog> on an Escape nobody canceled.
+    e.preventDefault();
+    onclose();
   }
 </script>
 
+<!-- The controls inside have the focus; the bar only takes their Escape. -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class={["kit-find-bar", `kit-find-bar--${variant}`, variant === "floating" && "kit-popover-card"]}
   class:kit-find-bar--no-results={noResults}
   role="search"
   aria-label={ariaLabel}
+  onkeydown={handleEscape}
 >
   <span class="kit-find-bar__icon" aria-hidden="true">
     <SearchIcon size="13" strokeWidth="2" />
@@ -118,7 +124,7 @@
     autocomplete="off"
     bind:value={query}
     oninput={() => oninput?.(query)}
-    onkeydown={handleKeydown}
+    onkeydown={handleInputKeydown}
     aria-label={inputAriaLabel}
     {@attach (node) => {
       if (autofocus) node.focus();

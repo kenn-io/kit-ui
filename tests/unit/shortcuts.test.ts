@@ -395,6 +395,41 @@ describe("createShortcutManager", () => {
     expect(fired).toBe(1);
   });
 
+  test("a plain key goes to the focused control when the browser uses it there", () => {
+    const keys = ["enter", "space", "down", "]"];
+    const fired = (target: object) => {
+      const m = createShortcutManager(true);
+      const seen: string[] = [];
+      for (const key of keys) m.register(key, () => void seen.push(key));
+      for (const key of ["Enter", " ", "ArrowDown", "]"]) {
+        m.handleKeydown(kbd(key, {}, target as EventTarget));
+      }
+      return seen;
+    };
+    expect(fired({ tagName: "DIV" })).toEqual(keys);
+    expect(fired({ tagName: "BUTTON" })).toEqual(["down", "]"]);
+    expect(fired({ tagName: "SUMMARY" })).toEqual(["down", "]"]);
+    expect(fired({ tagName: "A", href: "/next" })).toEqual(["space", "down", "]"]);
+    expect(fired({ tagName: "A", href: "" })).toEqual(keys);
+    expect(fired({ tagName: "INPUT", type: "checkbox" })).toEqual(["down", "]"]);
+    expect(fired({ tagName: "INPUT", type: "radio" })).toEqual(["]"]);
+    expect(fired({ tagName: "INPUT", type: "range" })).toEqual(["]"]);
+    expect(fired({ tagName: "INPUT", type: "text" })).toEqual([]);
+    expect(fired({ tagName: "INPUT", type: "date" })).toEqual([]);
+    expect(fired({ tagName: "SELECT" })).toEqual([]);
+  });
+
+  test("a modifier combo and allowInInput fire on a focused button", () => {
+    const m = createShortcutManager(true);
+    const seen: string[] = [];
+    m.register("mod+enter", () => void seen.push("mod+enter"));
+    m.register("space", () => void seen.push("space"), { allowInInput: true });
+    const button = { tagName: "BUTTON" } as unknown as EventTarget;
+    m.handleKeydown(kbd("Enter", { meta: true }, button));
+    m.handleKeydown(kbd(" ", {}, button));
+    expect(seen).toEqual(["mod+enter", "space"]);
+  });
+
   test("events another handler already claimed are left alone", () => {
     const m = createShortcutManager(true);
     let fired = 0;
