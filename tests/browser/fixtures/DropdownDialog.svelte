@@ -28,8 +28,19 @@
 {#if open}
   <Dialog title="New issue" onclose={() => (open = false)}>
     <TextInput ariaLabel="Title" />
-    <SelectDropdown title="Priority" {options} bind:value={priority} />
-    <Typeahead placeholder="Assignee" {options} bind:value={assignee} />
+    <SelectDropdown
+      title="Priority"
+      {options}
+      value={priority}
+      onchange={(next) => (priority = next)}
+    />
+    <Typeahead
+      placeholder="Assignee"
+      fallbackLabel="Nobody"
+      {options}
+      value={assignee}
+      onselect={(name) => void (assignee = name)}
+    />
     <MentionTextarea
       bind:value={description}
       ariaLabel="Description"
