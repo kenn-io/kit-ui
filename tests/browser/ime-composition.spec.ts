@@ -343,8 +343,52 @@ test.describe("SearchInput in a form", () => {
     await expect(form.locator("output")).toHaveText("日:日");
   });
 
+  test("typing after a reset during composition updates the query", async ({ page }) => {
+    const form = page.locator("#search-form form");
+    const input = form.locator("input");
+    await input.press("End");
+    await input.press("b");
+    const session = await page.context().newCDPSession(page);
+    await session.send("Input.imeSetComposition", {
+      text: "に",
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+    await expect(input).toHaveValue("abに");
+    await form.evaluate((node: HTMLFormElement) => node.reset());
+    await input.pressSequentially("cd");
+    await expect(input).toHaveValue("acd");
+    await expect(form.locator("output")).toHaveText("acd:acd");
+  });
+
   test("reset reports the default even without edits", async ({ page }) => {
     await page.locator("#search-form form").evaluate((form: HTMLFormElement) => form.reset());
     await expect(page.locator("#search-form output")).toHaveText("a:a");
   });
+});
+
+test("SearchInput swaps the key hint for the clear button while composing", async ({ page }) => {
+  await gotoPage(page, "text-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: SearchInput }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/SearchInput.svelte"),
+    ]);
+    const target = document.createElement("div");
+    target.id = "ime-hint";
+    document.body.append(target);
+    mount(SearchInput, { target, props: { keys: ["K"], ariaLabel: "IME hint" } });
+  });
+  const host = page.locator("#ime-hint");
+  const input = host.getByRole("searchbox", { name: "IME hint" });
+  await input.focus();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", {
+    text: "に",
+    selectionStart: 1,
+    selectionEnd: 1,
+  });
+  await expect(input).toHaveValue("に");
+  await expect(host.getByRole("button", { name: "Clear search" })).toBeVisible();
+  await expect(host.locator(".kit-kbd-badge")).toHaveCount(0);
 });

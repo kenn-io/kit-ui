@@ -176,7 +176,7 @@
     <SearchIcon size={size === "sm" ? 12 : 13} strokeWidth="2" aria-hidden="true" />
   {/snippet}
   {#snippet suffix()}
-    {#if value !== "" && !disabled && !readonly}
+    {#if (candidate ?? value) !== "" && !disabled && !readonly}
       <button
         class="kit-search-input__clear kit-control-states"
         type="button"
