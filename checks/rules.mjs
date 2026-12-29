@@ -1418,23 +1418,21 @@ export function checkHandRolledFocusTrap(source) {
 
 /** InputEvent also has isComposing, but only keyboard events need Safari's 229 fallback. */
 export function checkHandRolledComposingKey(source, filename) {
-  if (
-    STYLESHEET_FILE.test(filename) ||
-    (!source.includes("isComposing") && !source.includes("keyCode"))
-  )
-    return [];
+  if (STYLESHEET_FILE.test(filename) || !/isComposing|keyCode/.test(source)) return [];
   const code = blankComments(source);
   const findings = [];
   const re =
     /\b(\w+)(?:\s+as\s+KeyboardEvent\))?\??\.isComposing\b(?:\s*\|\|\s*\(?\s*\1(?:\s+as\s+KeyboardEvent\))?\??\.keyCode\s*===?\s*229\b)?|\.keyCode\s*[!=]==?\s*229\b/g;
   for (const match of code.matchAll(re)) {
     if (match[1]) {
+      const before = code.slice(0, match.index);
+      if (before.match(/\b(\w+)\s+instanceof\s+InputEvent\s*&&\s*$/)?.[1] === match[1]) continue;
       // Use the latest binding of this name, even across blocks in the handler.
       const params =
-        /(?:(\bon(?:before)?input)\s*=\s*\{\s*(?:async\s+)?)?(?:\(\s*)?\b(\w+)\s*(?::\s*(\w+)\s*\)|(?:\)\s*)?=>)/g;
+        /(?:(\bon(?:before)?input\s*=\s*\{|\baddEventListener\s*\(\s*["'](?:before)?input["']\s*,)\s*(?:async\s+)?)?(?:\(\s*)?\b(\w+)\s*(?::\s*(\w+)\s*[),]|(?:\)\s*)?=>)/g;
       let input = false;
-      for (const [, attr, name, type] of code.slice(0, match.index).matchAll(params)) {
-        if (name === match[1]) input = !!attr || type === "InputEvent";
+      for (const [, handler, name, type] of before.matchAll(params)) {
+        if (name === match[1]) input = !!handler || type === "InputEvent";
       }
       if (input) continue;
     }

@@ -1910,6 +1910,21 @@ describe("hand-rolled-composing-key", () => {
     ]);
   });
 
+  test("reports a key handler with another parameter after an input handler", () => {
+    const src = `function input(e: InputEvent) { return e.isComposing; }
+      function key(e: KeyboardEvent, id: string) { if (!e.isComposing) submit(id); }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
+      2,
+    ]);
+  });
+
+  test("allows input listeners and reads narrowed to InputEvent", () => {
+    const src = `field.addEventListener("input", (e) => update(e.isComposing));
+      field.addEventListener("beforeinput", event => update(event.isComposing));
+      function input(e: Event) { return e instanceof InputEvent && e.isComposing; }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
+  });
+
   test("allows shared guards and input events", () => {
     const src = `
       // event.isComposing misses Safari
