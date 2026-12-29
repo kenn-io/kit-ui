@@ -1890,61 +1890,42 @@ describe("hand-rolled-composing-key", () => {
     expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
   });
 
-  test("distinguishes inline input and key handlers with the same parameter", () => {
+  test.each([
+    "function key(e: KeyboardEvent | null) { return e?.isComposing; }",
+    "function key(e?: KeyboardEvent) { return e?.isComposing; }",
+    "const handlers = { onkeydown(e) { return e.isComposing; } };",
+  ])("reports a key check after a same-named input parameter: %s", (handler) => {
+    const src = `const input = (e: InputEvent) => update(e.data);
+      ${handler}`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test.each(["InputEvent", "KeyboardEvent"])("reports a read after returning on %s", (type) => {
+    const src = `function handle(e: KeyboardEvent | InputEvent) {
+      if (e instanceof ${type}) return;
+      if (e.isComposing) return;
+      submit();
+    }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test("reports input reads consistently across a nested callback", () => {
     const src = svelte(
       "",
-      `<input onbeforeinput={(e) => e.isComposing}
-      oninput={(e) => { if (!e.isComposing) search(); }}
-      onkeydown={(e) => e.isComposing} />`,
+      `<input oninput={(e) => {
+        if (e.isComposing) return;
+        rows.forEach(e => update(e));
+        if (!e.isComposing) search();
+      }} />`,
     );
-    expect(
-      checkSource(src, "Search.svelte", ["hand-rolled-composing-key"]).map((f) => f.line),
-    ).toEqual([4]);
+    expect(checkSource(src, "Search.svelte", ["hand-rolled-composing-key"])).toHaveLength(2);
   });
 
-  test("reports an inferred key listener that reuses a typed input arrow's parameter", () => {
-    const src = `const input = (e: InputEvent) => e.isComposing;
-      document.addEventListener("keydown", e => e.isComposing);`;
-    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
-      2,
-    ]);
-  });
-
-  test("reports a key handler with another parameter after an input handler", () => {
-    const src = `function input(e: InputEvent) { return e.isComposing; }
-      function key(e: KeyboardEvent, id: string) { if (!e.isComposing) submit(id); }`;
-    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
-      2,
-    ]);
-  });
-
-  test("distinguishes input and key function listeners with the same parameter", () => {
-    const src = `field.addEventListener("input", function (e) { update(e.isComposing); });
-      field.addEventListener("beforeinput", function before(e) { update(e.isComposing); });
-      field.addEventListener("keydown", function (e) { if (!e.isComposing) submit(); });`;
-    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
-      3,
-    ]);
-  });
-
-  test("allows input listeners and reads after an InputEvent guard clause", () => {
-    const src = `field.addEventListener("input", (e) => update(e.isComposing));
-      field.addEventListener("beforeinput", event => update(event.isComposing));
-      function input(evt: Event) {
-        if (!(evt instanceof InputEvent)) return;
-        update(evt.isComposing);
-      }`;
-    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
-  });
-
-  test("ignores comments and allows typed input reads across nested blocks", () => {
+  test("ignores comments, explicit input casts, and the shared helper", () => {
     const src = `
       // event.isComposing misses Safari
-      function input(event: InputEvent) {
-        if (event.data) { update(event.data); }
-        return event.isComposing;
-      }
       const composing = (e as InputEvent).isComposing;
+      if (isComposingKey(event)) return;
     `;
     expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
   });

@@ -1416,7 +1416,6 @@ export function checkHandRolledFocusTrap(source) {
   return findings;
 }
 
-/** InputEvent also has isComposing, but only keyboard events need Safari's 229 fallback. */
 export function checkHandRolledComposingKey(source) {
   if (!/isComposing|keyCode/.test(source)) return [];
   const code = blankComments(source);
@@ -1424,17 +1423,6 @@ export function checkHandRolledComposingKey(source) {
   const re =
     /\b(\w+)(?:\s+as\s+KeyboardEvent\))?\??\.isComposing\b(?:\s*\|\|\s*\(?\s*\1(?:\s+as\s+KeyboardEvent\))?\??\.keyCode\s*===?\s*229\b)?|\.keyCode\s*[!=]==?\s*229\b/g;
   for (const match of code.matchAll(re)) {
-    if (match[1]) {
-      const before = code.slice(0, match.index);
-      // Follow narrowing until the next binding of the same name.
-      const bindings =
-        /(?:(\bon(?:before)?input(?:capture)?\s*=\s*\{|\b(?:addEventListener\s*\(|on\s*\([^,()]+,)\s*["'](?:before)?input["']\s*,)\s*(?:async\s+)?)?(?:\bfunction(?:\s+\w+)?\s*\(\s*(\w+)\s*[),]|(?:\(\s*)?\b(\w+)\s*(?::\s*(\w+)\s*[),&]|(?:\)\s*)?=>|(?:\binstanceof|=\s*\w+\s+as)\s+(InputEvent)\b))/g;
-      let input = false;
-      for (const [, handler, param, name = param, type, narrowed] of before.matchAll(bindings)) {
-        if (name === match[1]) input = !!handler || !!narrowed || type === "InputEvent";
-      }
-      if (input) continue;
-    }
     findings.push({
       rule: "hand-rolled-composing-key",
       line: lineOfIndex(source, match.index),
