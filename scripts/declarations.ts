@@ -24,7 +24,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIB_DIR = "src/lib";
 const TYPES_DIR = "types";
 // Plain-JS public entries that live outside src/lib: source -> declaration.
-const JS_ENTRIES: Record<string, string> = { "checks/rules.mjs": "types/check/rules.d.mts" };
+const JS_ENTRIES: Record<string, string> = {
+  "checks/rules.mjs": "types/check/rules.d.mts",
+  "vite/theme-first-paint.mjs": "types/vite/theme-first-paint.d.mts",
+};
 const CODE_TARGET = /\.(ts|mts|js|mjs|svelte)$/;
 
 async function emit(outDir: string): Promise<void> {
