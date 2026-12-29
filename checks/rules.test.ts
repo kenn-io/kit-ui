@@ -1869,6 +1869,68 @@ describe("sticky-popover-trap", () => {
   });
 });
 
+describe("hand-rolled-composing-key", () => {
+  test("points a key handler at the shared Safari fix by default", () => {
+    const src = svelte("", "<input onkeydown={(e) => { if (!e.isComposing) submit(); }} />");
+    const finding = checkSource(src, "Search.svelte").find(
+      (f) => f.rule === "hand-rolled-composing-key",
+    );
+    expect(finding?.line).toBe(2);
+    expect(finding?.message).toContain("isComposingKey");
+  });
+
+  test.each([
+    "event.isComposing || event.keyCode === 229",
+    "event.keyCode === 229",
+    "event?.isComposing",
+    "(event as KeyboardEvent).isComposing",
+    "(event as KeyboardEvent).isComposing || (event as KeyboardEvent).keyCode === 229",
+  ])("reports one finding for %s", (guard) => {
+    const src = `function composing(event: KeyboardEvent) { return ${guard}; }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test.each([
+    "function key(e: KeyboardEvent | null) { return e?.isComposing; }",
+    "function key(e?: KeyboardEvent) { return e?.isComposing; }",
+    "const handlers = { onkeydown(e) { return e.isComposing; } };",
+  ])("reports a key check after a same-named input parameter: %s", (handler) => {
+    const src = `const input = (e: InputEvent) => update(e.data);
+      ${handler}`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test.each(["InputEvent", "KeyboardEvent"])("reports a read after returning on %s", (type) => {
+    const src = `function handle(e: KeyboardEvent | InputEvent) {
+      if (e instanceof ${type}) return;
+      if (e.isComposing) return;
+      submit();
+    }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test("reports input reads consistently across a nested callback", () => {
+    const src = svelte(
+      "",
+      `<input oninput={(e) => {
+        if (e.isComposing) return;
+        rows.forEach(e => update(e));
+        if (!e.isComposing) search();
+      }} />`,
+    );
+    expect(checkSource(src, "Search.svelte", ["hand-rolled-composing-key"])).toHaveLength(2);
+  });
+
+  test("ignores comments, explicit input casts, and the shared helper", () => {
+    const src = `
+      // event.isComposing misses Safari
+      const composing = (e as InputEvent).isComposing;
+      if (isComposingKey(event)) return;
+    `;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
+  });
+});
+
 describe("no-math-random", () => {
   test("flags Math.random() in a component and points at $props.id()", () => {
     const src = svelte(

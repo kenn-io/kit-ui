@@ -376,6 +376,11 @@ export function checkHandRolledFocusTrap(source: any): {
     line: number;
     message: string;
 }[];
+export function checkHandRolledComposingKey(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source: any): {
@@ -526,6 +531,7 @@ export const ALL_RULES: {
     "hand-rolled-markdown": typeof checkHandRolledMarkdown;
     "hand-rolled-mermaid": typeof checkHandRolledMermaid;
     "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
+    "hand-rolled-composing-key": typeof checkHandRolledComposingKey;
     "local-debounce": typeof checkLocalDebounce;
     "no-math-random": typeof checkMathRandom;
     "manual-color-scheme": typeof checkManualColorScheme;
