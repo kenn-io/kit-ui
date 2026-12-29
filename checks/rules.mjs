@@ -1416,6 +1416,28 @@ export function checkHandRolledFocusTrap(source) {
   return findings;
 }
 
+/** InputEvent also has isComposing, but only keyboard events need Safari's 229 fallback. */
+export function checkHandRolledComposingKey(source, filename) {
+  if (filename.endsWith(".css") || (!source.includes("isComposing") && !source.includes("keyCode")))
+    return [];
+  const code = blankComments(source);
+  const findings = [];
+  const re =
+    /\b(\w+)\.isComposing\b(?:\s*\|\|\s*\1\.keyCode\s*===?\s*229\b)?|\b\w+\.keyCode\s*[!=]==?\s*229\b/g;
+  for (const match of code.matchAll(re)) {
+    if (match[1]) {
+      const handler = code.slice(code.lastIndexOf("}", match.index) + 1, match.index);
+      if (new RegExp(`\\b${match[1]}\\s*:\\s*InputEvent\\b`).test(handler)) continue;
+    }
+    findings.push({
+      rule: "hand-rolled-composing-key",
+      line: lineOfIndex(source, match.index),
+      message: "Use isComposingKey from @kenn-io/kit-ui to handle IME key presses in Safari too",
+    });
+  }
+  return findings;
+}
+
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source) {
@@ -2335,6 +2357,7 @@ export const ALL_RULES = {
   "hand-rolled-markdown": checkHandRolledMarkdown,
   "hand-rolled-mermaid": checkHandRolledMermaid,
   "hand-rolled-focus-trap": checkHandRolledFocusTrap,
+  "hand-rolled-composing-key": checkHandRolledComposingKey,
   "local-debounce": checkLocalDebounce,
   "no-math-random": checkMathRandom,
   "manual-color-scheme": checkManualColorScheme,

@@ -1869,6 +1869,35 @@ describe("sticky-popover-trap", () => {
   });
 });
 
+describe("hand-rolled-composing-key", () => {
+  test("points a key handler at the shared Safari fix by default", () => {
+    const src = svelte("", "<input onkeydown={(e) => { if (!e.isComposing) submit(); }} />");
+    const finding = checkSource(src, "Search.svelte").find(
+      (f) => f.rule === "hand-rolled-composing-key",
+    );
+    expect(finding?.line).toBe(2);
+    expect(finding?.message).toContain("isComposingKey");
+  });
+
+  test.each(["event.isComposing || event.keyCode === 229", "event.keyCode === 229"])(
+    "reports one finding for %s",
+    (guard) => {
+      const src = `function composing(event: KeyboardEvent) { return ${guard}; }`;
+      expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+    },
+  );
+
+  test("allows shared guards and input events", () => {
+    const src = `
+      // event.isComposing misses Safari
+      function key(event: KeyboardEvent) { if (isComposingKey(event)) return; }
+      function input(event: InputEvent) { return event.isComposing; }
+      const composing = (e as InputEvent).isComposing;
+    `;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
+  });
+});
+
 describe("no-math-random", () => {
   test("flags Math.random() in a component and points at $props.id()", () => {
     const src = svelte(
