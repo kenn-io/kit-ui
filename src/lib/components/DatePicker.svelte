@@ -139,8 +139,9 @@
   function pick(date: string): void {
     endKeyPress();
     open = false;
-    onchange(date);
+    // Before onchange, so focus that it moves elsewhere stays there.
     triggerEl?.focus();
+    onchange(date);
   }
 
   $effect(() => {

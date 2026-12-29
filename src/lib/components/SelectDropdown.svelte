@@ -156,9 +156,10 @@
 
   function selectOption(option: SelectDropdownOption): void {
     if (disabled || option.disabled) return;
-    onchange(option.value);
     open = false;
+    // Before onchange, so focus that it moves elsewhere stays there.
     buttonEl?.focus();
+    onchange(option.value);
   }
 
   function moveHighlight(delta: number): void {

@@ -36,8 +36,11 @@
 
   function select(): void {
     if (disabled) return;
+    // Focus returns first, so focus that onchange moves elsewhere stays there.
+    // The menu closes last, so onopenchange sees the new choice.
+    if (closeOnSelect) menu.focusReturnElement()?.focus({ preventScroll: true });
     group.select(value);
-    if (closeOnSelect) menu.closeMenu(true);
+    if (closeOnSelect) menu.closeMenu(false);
   }
 
   const registration: MenuItemRegistration = {

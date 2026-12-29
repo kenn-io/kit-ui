@@ -55,7 +55,9 @@ menu. Style open state with `[aria-expanded="true"]`. Attachments require Svelte
 matches kit-ui's peer dependency.
 
 Disabled items use `aria-disabled="true"`. They remain in keyboard navigation
-but cannot activate, matching the ARIA menu pattern. Ordinary `MenuItem`
+but cannot activate, matching the ARIA menu pattern. When the focused item is
+removed while the menu is open, the menu itself takes focus, and the arrow keys
+go on from there. Ordinary `MenuItem`
 selections close by default. Set `closeOnSelect={false}` when repeated actions
 must leave the menu open.
 
@@ -107,6 +109,9 @@ For single-choice menus, nest radio items in a group:
   <MenuRadioItem value="remote" closeOnSelect>Remote</MenuRadioItem>
 </MenuRadioGroup>
 ```
+
+A radio item with `closeOnSelect` returns focus to the trigger before `onchange`
+runs, so `onchange` can move focus to the next field.
 
 Do not use `Menu` for panels containing inputs, native checkboxes, or secondary
 buttons. Those need normal Tab navigation and belong in a popover or dialog.
