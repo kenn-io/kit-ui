@@ -1426,7 +1426,8 @@ export function checkHandRolledComposingKey(source) {
     findings.push({
       rule: "hand-rolled-composing-key",
       line: lineOfIndex(source, match.index),
-      message: "Use isComposingKey from @kenn-io/kit-ui to handle IME key presses in Safari too",
+      message:
+        "Use isComposingKey from @kenn-io/kit-ui for key events, to handle IME key presses in Safari too; on an input event, write (e as InputEvent).isComposing",
     });
   }
   return findings;
