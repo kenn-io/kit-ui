@@ -1426,13 +1426,12 @@ export function checkHandRolledComposingKey(source, filename) {
   for (const match of code.matchAll(re)) {
     if (match[1]) {
       const before = code.slice(0, match.index);
-      if (before.match(/\b(\w+)\s+instanceof\s+InputEvent\s*&&\s*$/)?.[1] === match[1]) continue;
-      // Use the latest binding of this name, even across blocks in the handler.
-      const params =
-        /(?:(\bon(?:before)?input\s*=\s*\{|\baddEventListener\s*\(\s*["'](?:before)?input["']\s*,)\s*(?:async\s+)?)?(?:\(\s*)?\b(\w+)\s*(?::\s*(\w+)\s*[),]|(?:\)\s*)?=>)/g;
+      // Follow narrowing until the next binding of the same name.
+      const bindings =
+        /(?:(\bon(?:before)?input\s*=\s*\{|\baddEventListener\s*\(\s*["'](?:before)?input["']\s*,)\s*(?:async\s+)?)?(?:\(\s*)?\b(\w+)\s*(?::\s*(\w+)\s*[),]|(?:\)\s*)?=>|\binstanceof\s+(InputEvent)\b)/g;
       let input = false;
-      for (const [, handler, name, type] of before.matchAll(params)) {
-        if (name === match[1]) input = !!handler || type === "InputEvent";
+      for (const [, handler, name, type, narrowed] of before.matchAll(bindings)) {
+        if (name === match[1]) input = !!handler || !!narrowed || type === "InputEvent";
       }
       if (input) continue;
     }
