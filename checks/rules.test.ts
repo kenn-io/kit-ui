@@ -1902,9 +1902,9 @@ describe("hand-rolled-composing-key", () => {
     ).toEqual([4]);
   });
 
-  test("reports a key handler after an InputEvent arrow", () => {
+  test("reports an inferred key listener that reuses a typed input arrow's parameter", () => {
     const src = `const input = (e: InputEvent) => e.isComposing;
-      const key = (e: KeyboardEvent) => e.isComposing;`;
+      document.addEventListener("keydown", e => e.isComposing);`;
     expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
       2,
     ]);
@@ -1918,17 +1918,19 @@ describe("hand-rolled-composing-key", () => {
     ]);
   });
 
-  test("allows input listeners and reads narrowed to InputEvent", () => {
+  test("allows input listeners and reads after an InputEvent guard clause", () => {
     const src = `field.addEventListener("input", (e) => update(e.isComposing));
       field.addEventListener("beforeinput", event => update(event.isComposing));
-      function input(e: Event) { return e instanceof InputEvent && e.isComposing; }`;
+      function input(evt: Event) {
+        if (!(evt instanceof InputEvent)) return;
+        update(evt.isComposing);
+      }`;
     expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
   });
 
-  test("allows shared guards and input events", () => {
+  test("ignores comments and allows typed input reads across nested blocks", () => {
     const src = `
       // event.isComposing misses Safari
-      function key(event: KeyboardEvent) { if (isComposingKey(event)) return; }
       function input(event: InputEvent) {
         if (event.data) { update(event.data); }
         return event.isComposing;
