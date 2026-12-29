@@ -1918,6 +1918,15 @@ describe("hand-rolled-composing-key", () => {
     ]);
   });
 
+  test("distinguishes input and key function listeners with the same parameter", () => {
+    const src = `field.addEventListener("input", function (e) { update(e.isComposing); });
+      field.addEventListener("beforeinput", function before(e) { update(e.isComposing); });
+      field.addEventListener("keydown", function (e) { if (!e.isComposing) submit(); });`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
+      3,
+    ]);
+  });
+
   test("allows input listeners and reads after an InputEvent guard clause", () => {
     const src = `field.addEventListener("input", (e) => update(e.isComposing));
       field.addEventListener("beforeinput", event => update(event.isComposing));
