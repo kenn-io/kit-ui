@@ -15,14 +15,23 @@
  * waits for the press's click: on touch the browser sends it after the
  * finger lifts, and if the backdrop were already gone the click would
  * land on whatever page control is underneath and activate it.
+ *
+ * A press that closes a layer open over the backdrop, such as a dropdown in
+ * the dialog, is used up by that. So is the second click of a double-click:
+ * its first click opened the dialog or closed such a layer. The press took
+ * focus from the dialog all the same, so it goes back inside.
  */
 export function backdropCloses(close: () => void): (backdrop: HTMLElement) => () => void {
   return (backdrop) => {
     let pointerId: number | null = null;
     let released = false;
+    let layerOver: Layer | undefined;
+    let focused: Element | null = null;
     const onPointerDown = (event: PointerEvent) => {
+      focused = document.activeElement;
       pointerId = event.target === backdrop ? event.pointerId : null;
       released = false;
+      layerOver = topLayerOver(backdrop);
     };
     const onPointerUp = (event: PointerEvent) => {
       if (event.pointerId !== pointerId) return;
@@ -35,9 +44,11 @@ export function backdropCloses(close: () => void): (backdrop: HTMLElement) => ()
       released = false;
     };
     const onClick = (event: MouseEvent) => {
-      const dismiss = released && event.target === backdrop;
+      const closedLayer = layerOver !== undefined && !layers.includes(layerOver);
+      const dismiss = released && event.target === backdrop && !closedLayer && event.detail <= 1;
       released = false;
       if (dismiss) close();
+      else if (event.target === backdrop) keepFocusInside(backdrop, focused);
     };
     backdrop.addEventListener("pointerdown", onPointerDown);
     // Window, so the release is seen wherever it lands.
@@ -51,6 +62,22 @@ export function backdropCloses(close: () => void): (backdrop: HTMLElement) => ()
       backdrop.removeEventListener("click", onClick);
     };
   };
+}
+
+/** Puts focus back into an overlay that a press on its backdrop took it from:
+ * on the element that had it, or on the dialog when that one is gone, such as
+ * the search field of a list that closed. */
+function keepFocusInside(backdrop: HTMLElement, focused: Element | null): void {
+  // A press gives focus to the nearest focusable element around the backdrop:
+  // the page, or the drawer that a dialog is rendered in. Anywhere else, the
+  // app moved it.
+  const lost = () => document.activeElement?.contains(backdrop) ?? true;
+  if (!lost()) return;
+  if (focused instanceof HTMLElement && backdrop.contains(focused)) {
+    focused.focus({ preventScroll: true });
+  }
+  if (!lost()) return;
+  backdrop.querySelector<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
 }
 
 /** The element under a pointer release. A release off-screen hits
@@ -70,7 +97,17 @@ function releaseTarget(event: PointerEvent): EventTarget | null {
 // popovers (dismissable) alike. One document listener hands Escape to the
 // newest, so a dialog opened over a drawer or a dropdown closes before them,
 // wherever it sits in the markup.
-const layers: { onEscape: () => void; element: Element | null }[] = [];
+type Layer = { onEscape: () => void; element: Element | null };
+const layers: Layer[] = [];
+
+/** The newest layer, if it is open over this backdrop: opened after the
+ * backdrop's own layer, or inside it. */
+function topLayerOver(backdrop: HTMLElement): Layer | undefined {
+  const top = layers.at(-1);
+  if (!top || top.element === backdrop) return undefined;
+  const above = layers.some((layer) => layer.element === backdrop);
+  return above || (top.element && backdrop.contains(top.element)) ? top : undefined;
+}
 
 // A held key repeats. Once an Escape press has closed a layer, its repeats are
 // part of that press. They stop here, in the capture phase, before the control

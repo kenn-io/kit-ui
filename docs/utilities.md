@@ -331,7 +331,9 @@ The dialog-shell plumbing Modal, DetailDrawer, and CommandPalette share.
 and ends on the backdrop itself, so a drag between the panel and the
 backdrop, in either direction, doesn't dismiss. It closes on the click rather than the press: on touch, a tap's
 click arrives after the finger lifts, and closing earlier would let that
-click activate the page control under the backdrop.
+click activate the page control under the backdrop. A press that closes a
+layer open over the backdrop, such as a `dismissable` dropdown in the dialog,
+does not dismiss as well, and neither does the second click of a double-click.
 `escapeLayer` puts the overlay on the Escape stack it shares with every
 popover's `dismissable`, and returns the function that takes it off. Escape
 goes only to the layer opened last, one per press, so a dialog opened over a

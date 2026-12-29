@@ -27,7 +27,10 @@ Render it conditionally — the parent owns the open state:
 Escape reaches only the layer that opened last, so a modal opened over a
 drawer or an open menu closes first, even when it is rendered inside the
 drawer. An Escape that cancels an input method's candidate list closes
-nothing.
+nothing. An overlay click works the same way: when a dropdown, menu or
+suggestion list is open in the dialog, the first click closes only that, and
+what was typed stays. The second click of a double-click does not close the
+dialog, so a double-click on the button that opens it leaves it open.
 The X shows only when there is no `footer`: a footer carries its own way out,
 such as Cancel, and a dialog should not offer two controls that do the same
 thing. Pass `closable` to override.
