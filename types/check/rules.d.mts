@@ -377,7 +377,7 @@ export function checkHandRolledFocusTrap(source: any): {
     message: string;
 }[];
 /** InputEvent also has isComposing, but only keyboard events need Safari's 229 fallback. */
-export function checkHandRolledComposingKey(source: any, filename: any): {
+export function checkHandRolledComposingKey(source: any): {
     rule: string;
     line: number;
     message: string;
