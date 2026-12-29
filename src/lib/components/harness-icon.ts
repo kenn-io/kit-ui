@@ -67,7 +67,11 @@ export type HarnessIconId =
   | "fx"
   | "open-interpreter"
   | "muse-personal"
-  | "t3code";
+  | "t3code"
+  | "alma"
+  | "freebuff"
+  | "octop"
+  | "rovo";
 
 export interface HarnessIconInfo {
   id: HarnessIconId;
@@ -80,7 +84,7 @@ export interface HarnessIconInfo {
 /** Every harness with a glyph. */
 export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "claude", label: "Claude", agents: ["Claude Code", "OpenClaude", "Claude Cowork"] },
-  { id: "openai", label: "OpenAI", agents: ["Codex"] },
+  { id: "openai", label: "OpenAI", agents: ["Codex", "Codex Cloud"] },
   { id: "gemini", label: "Gemini", agents: ["Gemini"] },
   { id: "copilot", label: "Copilot", agents: ["Copilot"] },
   { id: "vscode", label: "VS Code", agents: ["VS Code Copilot"] },
@@ -106,7 +110,7 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "hermes", label: "Hermes", agents: ["Hermes"] },
   { id: "xiaomi", label: "Xiaomi", agents: ["MiMoCode"] },
   { id: "openclaw", label: "OpenClaw", agents: ["OpenClaw"] },
-  { id: "pi", label: "Pi", agents: ["Pi"] },
+  { id: "pi", label: "Pi", agents: ["Pi", "Pi Roam"] },
   { id: "poolside", label: "Poolside", agents: ["Poolside"] },
   { id: "qoder", label: "Qoder", agents: ["Qoder"] },
   { id: "roocode", label: "RooCode", agents: ["RooCode"] },
@@ -116,7 +120,7 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "omnigent", label: "Omnigent", agents: ["Omnigent"] },
   { id: "zai", label: "Z.ai", agents: ["ZCode"] },
   { id: "commandcode", label: "Command Code", agents: ["Command Code"] },
-  { id: "codebuff", label: "Codebuff", agents: ["Codebuff", "Freebuff"] },
+  { id: "codebuff", label: "Codebuff", agents: ["Codebuff"] },
   { id: "forge", label: "Forge", agents: ["Forge"] },
   { id: "iflow", label: "iFlow", agents: ["iFlow"] },
   { id: "omp", label: "OhMyPi", agents: ["OhMyPi"] },
@@ -128,7 +132,7 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "workbuddy", label: "WorkBuddy", agents: ["WorkBuddy"] },
   { id: "windsurf", label: "Windsurf", agents: ["Windsurf"] },
   { id: "devin", label: "Devin", agents: ["Devin CLI"] },
-  { id: "cline", label: "Cline", agents: ["Cline"] },
+  { id: "cline", label: "Cline", agents: ["Cline", "Cline CLI"] },
   { id: "crush", label: "Crush", agents: ["Crush"] },
   { id: "evener", label: "Evener", agents: ["Evener"] },
   { id: "opencodereview", label: "Open Code Review", agents: ["Open Code Review"] },
@@ -144,6 +148,10 @@ export const HARNESS_ICONS: readonly HarnessIconInfo[] = [
   { id: "open-interpreter", label: "Open Interpreter", agents: ["Open Interpreter"] },
   { id: "muse-personal", label: "Muse Personal", agents: ["Muse Personal"] },
   { id: "t3code", label: "T3 Code", agents: ["T3 Code"] },
+  { id: "alma", label: "Alma", agents: ["Alma"] },
+  { id: "freebuff", label: "Freebuff", agents: ["Freebuff", "Freebuff Desktop"] },
+  { id: "octop", label: "Octop", agents: ["Octop"] },
+  { id: "rovo", label: "Rovo", agents: ["Rovo CLI"] },
 ];
 
 const BY_ID: ReadonlyMap<HarnessIconId, HarnessIconInfo> = new Map(
