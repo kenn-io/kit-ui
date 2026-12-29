@@ -1879,19 +1879,45 @@ describe("hand-rolled-composing-key", () => {
     expect(finding?.message).toContain("isComposingKey");
   });
 
-  test.each(["event.isComposing || event.keyCode === 229", "event.keyCode === 229"])(
-    "reports one finding for %s",
-    (guard) => {
-      const src = `function composing(event: KeyboardEvent) { return ${guard}; }`;
-      expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
-    },
-  );
+  test.each([
+    "event.isComposing || event.keyCode === 229",
+    "event.keyCode === 229",
+    "event?.isComposing",
+    "(event as KeyboardEvent).isComposing",
+    "(event as KeyboardEvent).isComposing || (event as KeyboardEvent).keyCode === 229",
+  ])("reports one finding for %s", (guard) => {
+    const src = `function composing(event: KeyboardEvent) { return ${guard}; }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test("distinguishes inline input and key handlers with the same parameter", () => {
+    const src = svelte(
+      "",
+      `<input onbeforeinput={(e) => e.isComposing}
+      oninput={(e) => { if (!e.isComposing) search(); }}
+      onkeydown={(e) => e.isComposing} />`,
+    );
+    expect(
+      checkSource(src, "Search.svelte", ["hand-rolled-composing-key"]).map((f) => f.line),
+    ).toEqual([4]);
+  });
+
+  test("reports a key handler after an InputEvent arrow", () => {
+    const src = `const input = (e: InputEvent) => e.isComposing;
+      const key = (e: KeyboardEvent) => e.isComposing;`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"]).map((f) => f.line)).toEqual([
+      2,
+    ]);
+  });
 
   test("allows shared guards and input events", () => {
     const src = `
       // event.isComposing misses Safari
       function key(event: KeyboardEvent) { if (isComposingKey(event)) return; }
-      function input(event: InputEvent) { return event.isComposing; }
+      function input(event: InputEvent) {
+        if (event.data) { update(event.data); }
+        return event.isComposing;
+      }
       const composing = (e as InputEvent).isComposing;
     `;
     expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
