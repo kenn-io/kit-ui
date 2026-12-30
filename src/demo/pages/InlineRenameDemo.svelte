@@ -114,11 +114,13 @@
               size="sm"
               ariaLabel="Save name"
               disabled={saving || !name.trim()}
-              onclick={save}><CheckIcon size={14} /></IconButton
+              onclick={save}
             >
-            <IconButton size="sm" ariaLabel="Cancel rename" disabled={saving} onclick={cancel}
-              ><XIcon size={14} /></IconButton
-            >
+              <CheckIcon size={14} />
+            </IconButton>
+            <IconButton size="sm" ariaLabel="Cancel rename" disabled={saving} onclick={cancel}>
+              <XIcon size={14} />
+            </IconButton>
           {/snippet}
         </InlineRename>
       {:else}
@@ -129,8 +131,10 @@
           onclick={() => (renamingTag = true)}
           {@attach (button: HTMLElement) => {
             tagButton = button;
-          }}><PencilIcon size={14} /></IconButton
+          }}
         >
+          <PencilIcon size={14} />
+        </IconButton>
       {/if}
     </div>
   </Modal>
