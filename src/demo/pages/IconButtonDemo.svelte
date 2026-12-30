@@ -60,9 +60,9 @@
   code={`<IconButton surface="outline" ariaLabel="Start"><PlayIcon size={12} fill="currentColor" /></IconButton>`}
 >
   <div class="row row-actions">
-    <IconButton surface="outline" ariaLabel="Start"
-      ><PlayIcon size="12" fill="currentColor" aria-hidden="true" /></IconButton
-    >
+    <IconButton surface="outline" ariaLabel="Start">
+      <PlayIcon size="12" fill="currentColor" aria-hidden="true" />
+    </IconButton>
     <Menu>
       <MenuTrigger ariaLabel="App actions">
         {#snippet child({ attachment })}
@@ -71,9 +71,9 @@
           </IconButton>
         {/snippet}
       </MenuTrigger>
-      <MenuContent ariaLabel="App actions"
-        ><MenuItem onselect={() => showFlash("Settings")}>Settings</MenuItem></MenuContent
-      >
+      <MenuContent ariaLabel="App actions">
+        <MenuItem onselect={() => showFlash("Settings")}>Settings</MenuItem>
+      </MenuContent>
     </Menu>
     <Toggle ariaLabel="Enable app" checked />
   </div>
@@ -108,9 +108,9 @@
     <IconButton ariaLabel="Unavailable action" ariaDisabled onclick={() => (activationCount += 1)}>
       <Trash2Icon size="14" strokeWidth="2" aria-hidden="true" />
     </IconButton>
-    <span class="readout"
-      >activations: <code data-testid="activation-count">{activationCount}</code></span
-    >
+    <span class="readout">
+      activations: <code data-testid="activation-count">{activationCount}</code>
+    </span>
   </div>
 </DemoSection>
 

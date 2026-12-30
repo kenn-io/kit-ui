@@ -146,9 +146,9 @@
       },
     ]}
   />
-  <span data-testid="filter-conditions"
-    >{conditionOptions.map((o) => `${o.id}: ${conditions[o.id] ?? "any"}`).join(", ")}</span
-  >
+  <span data-testid="filter-conditions">
+    {conditionOptions.map((o) => `${o.id}: ${conditions[o.id] ?? "any"}`).join(", ")}
+  </span>
 </DemoSection>
 
 <DemoSection

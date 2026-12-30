@@ -290,16 +290,16 @@
             <media-time-group class="kit-video-player__time">
               <media-time type="current" class="kit-video-player__clock"></media-time>
               {#if duration !== undefined}
-                <time class="kit-video-player__known-clock" datetime="PT0S"
-                  >{formatClock(0, duration)}</time
-                >
+                <time class="kit-video-player__known-clock" datetime="PT0S">
+                  {formatClock(0, duration)}
+                </time>
               {/if}
               <media-time-separator></media-time-separator>
               <media-time type="duration" class="kit-video-player__clock"></media-time>
               {#if duration !== undefined}
-                <time class="kit-video-player__known-clock" datetime={`PT${Math.floor(duration)}S`}
-                  >{formatClock(duration, duration)}</time
-                >
+                <time class="kit-video-player__known-clock" datetime={`PT${Math.floor(duration)}S`}>
+                  {formatClock(duration, duration)}
+                </time>
               {/if}
             </media-time-group>
 

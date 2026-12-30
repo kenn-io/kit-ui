@@ -65,10 +65,13 @@
     data-testid={dataTestid}
     {disabled}
     {onclick}
-    >{#if dot}<span class="kit-chip__dot" aria-hidden="true"></span>{/if}{#if children}<span
-        class="kit-chip__label">{@render children()}</span
-      >{/if}{#if trailing}<span class="kit-chip__trailing">{@render trailing()}</span>{/if}</button
   >
+    {#if dot}<span class="kit-chip__dot" aria-hidden="true"></span>{/if}{#if children}<span
+        class="kit-chip__label"
+      >
+        {@render children()}
+      </span>{/if}{#if trailing}<span class="kit-chip__trailing">{@render trailing()}</span>{/if}
+  </button>
 {:else}
   <span
     class={[
@@ -84,10 +87,13 @@
     {style}
     aria-label={ariaLabel}
     data-testid={dataTestid}
-    >{#if dot}<span class="kit-chip__dot" aria-hidden="true"></span>{/if}{#if children}<span
-        class="kit-chip__label">{@render children()}</span
-      >{/if}{#if trailing}<span class="kit-chip__trailing">{@render trailing()}</span>{/if}</span
   >
+    {#if dot}<span class="kit-chip__dot" aria-hidden="true"></span>{/if}{#if children}<span
+        class="kit-chip__label"
+      >
+        {@render children()}
+      </span>{/if}{#if trailing}<span class="kit-chip__trailing">{@render trailing()}</span>{/if}
+  </span>
 {/if}
 
 <style>

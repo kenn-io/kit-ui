@@ -143,8 +143,9 @@
               <span
                 class="kit-settings__nav-label"
                 data-label={categoriesPlacement === "top" ? category.label : undefined}
-                >{category.label}</span
               >
+                {category.label}
+              </span>
               {#if category.summary}
                 <span class="kit-settings__nav-summary">{category.summary}</span>
               {/if}

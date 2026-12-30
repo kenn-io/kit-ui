@@ -29,9 +29,9 @@
 >
   <div class="col">
     <div class="field">
-      <label class="field__label" for="number-demo-timeout"
-        >Timeout in seconds (1 to 3600, required)</label
-      >
+      <label class="field__label" for="number-demo-timeout">
+        Timeout in seconds (1 to 3600, required)
+      </label>
       <span class="row">
         <NumberInput
           bind:value={timeout}
@@ -44,9 +44,9 @@
         >
           {#snippet suffix()}<span class="unit">sec</span>{/snippet}
         </NumberInput>
-        <span class="readout" data-testid="timeout-value"
-          >value: <code>{describe(timeout)}</code></span
-        >
+        <span class="readout" data-testid="timeout-value">
+          value: <code>{describe(timeout)}</code>
+        </span>
       </span>
     </div>
     <div class="field">
@@ -63,9 +63,9 @@
       </span>
     </div>
     <div class="field">
-      <label class="field__label" for="number-demo-percent"
-        >Percent (the app caps it at 100 as you type)</label
-      >
+      <label class="field__label" for="number-demo-percent">
+        Percent (the app caps it at 100 as you type)
+      </label>
       <span class="row">
         <NumberInput
           bind:value={percent}
@@ -75,9 +75,9 @@
           }}
           id="number-demo-percent"
         />
-        <span class="readout" data-testid="percent-value"
-          >value: <code>{describe(percent)}</code></span
-        >
+        <span class="readout" data-testid="percent-value">
+          value: <code>{describe(percent)}</code>
+        </span>
       </span>
     </div>
     <div class="field">
@@ -88,9 +88,9 @@
       </span>
     </div>
     <div class="field">
-      <label class="field__label" for="number-demo-share"
-        >Share in a comma locale (de-DE, 0 to 1, step 0.1)</label
-      >
+      <label class="field__label" for="number-demo-share">
+        Share in a comma locale (de-DE, 0 to 1, step 0.1)
+      </label>
       <span class="row">
         <NumberInput
           bind:value={share}
@@ -107,9 +107,9 @@
       <label class="field__label" for="number-demo-offset">Offset (any integer, required)</label>
       <span class="row">
         <NumberInput bind:value={offset} required id="number-demo-offset" />
-        <span class="readout" data-testid="offset-value"
-          >value: <code>{describe(offset)}</code></span
-        >
+        <span class="readout" data-testid="offset-value">
+          value: <code>{describe(offset)}</code>
+        </span>
         <!-- Sets the value the way an app would, without taking focus from
              the field, so its in-progress text can be checked. The
              mousedown handler only keeps focus where it is; the buttons
@@ -127,14 +127,14 @@
       </span>
     </div>
     <div class="field">
-      <label class="field__label" for="number-demo-oversized"
-        >Oversized (set to 1e20 from outside; Backspace shortens it)</label
-      >
+      <label class="field__label" for="number-demo-oversized">
+        Oversized (set to 1e20 from outside; Backspace shortens it)
+      </label>
       <span class="row">
         <NumberInput bind:value={oversized} id="number-demo-oversized" />
-        <span class="readout" data-testid="oversized-value"
-          >value: <code>{describe(oversized)}</code></span
-        >
+        <span class="readout" data-testid="oversized-value">
+          value: <code>{describe(oversized)}</code>
+        </span>
       </span>
     </div>
     <span class="readout" data-testid="change-count">timeout changes committed: {changes}</span>

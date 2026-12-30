@@ -297,8 +297,10 @@
             title={parent.label}
             tabindex="-1"
             onpointerdown={(event) => event.preventDefault()}
-            onclick={() => setParent(undefined)}>{parent.label}</button
+            onclick={() => setParent(undefined)}
           >
+            {parent.label}
+          </button>
         {/if}
         <SearchInput
           bind:inputEl

@@ -33,8 +33,10 @@
     onclick={(event) => {
       event.preventDefault();
       history.back();
-    }}>Back</a
+    }}
   >
+    Back
+  </a>
 {:else}
   <div class="controls">
     <SegmentedControl {options} value={filter} onchange={changeFilter} ariaLabel="Filter" />
@@ -42,12 +44,12 @@
   </div>
   {#key filter}
     <DemoSection title="List"><LoadOnScrollList kind="list" {filter} bind:fail /></DemoSection>
-    <DemoSection title="Virtual table"
-      ><LoadOnScrollList kind="table" {filter} bind:fail /></DemoSection
-    >
-    <DemoSection title="Virtual table on the page"
-      ><LoadOnScrollList kind="page" {filter} bind:fail /></DemoSection
-    >
+    <DemoSection title="Virtual table">
+      <LoadOnScrollList kind="table" {filter} bind:fail />
+    </DemoSection>
+    <DemoSection title="Virtual table on the page">
+      <LoadOnScrollList kind="page" {filter} bind:fail />
+    </DemoSection>
   {/key}
 {/if}
 

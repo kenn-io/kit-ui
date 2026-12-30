@@ -128,10 +128,9 @@
         {#if isEndRow(item)}
           <ListEnd rows={loader} {idle} columns={2} label="rows" onmore={more} />
         {:else}
-          <tr data-list-row={item.id}
-            ><td><a href="#load-on-scroll-row-{item.id}">Row {item.id}</a></td><td>{item.status}</td
-            ></tr
-          >
+          <tr data-list-row={item.id}>
+            <td><a href="#load-on-scroll-row-{item.id}">Row {item.id}</a></td><td>{item.status}</td>
+          </tr>
         {/if}
       {/snippet}
     </VirtualTable>

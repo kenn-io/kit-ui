@@ -640,9 +640,9 @@
                       bind:offsetHeight={flyoutHeight}
                       {@attach overlayScrollbars({ axis: "both" })}
                     >
-                      <span class="kit-app-sidebar__flyout-title" aria-hidden="true"
-                        >{section.label}</span
-                      >
+                      <span class="kit-app-sidebar__flyout-title" aria-hidden="true">
+                        {section.label}
+                      </span>
                       {@render viewList(section, current)}
                     </div>
                   {/if}
