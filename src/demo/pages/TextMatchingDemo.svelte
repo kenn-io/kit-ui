@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { foldText, highlightSegments, SearchInput } from "../../lib/index.js";
+  import { foldText, highlightSegments, matchesWords, SearchInput } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const people = ["Müller", "Muñoz", "Straße", "Søren", "ОТЧЁТ", "Zoë"];
 
   let query = $state("muller");
+  let words = $state("muller zurich");
+  const matches = $derived(matchesWords(words));
+  const contacts = [
+    { name: "Jürgen Müller", city: "Zürich" },
+    { name: "Eva Müller", city: "Berlin" },
+    { name: "Zoë Martin", city: "Zürich" },
+  ];
 
   const visible = $derived.by(() => {
     const q = foldText(query.trim());
@@ -34,7 +41,33 @@ const visible = people.filter((name) => foldText(name).includes(q));
   </span>
 </DemoSection>
 
+<DemoSection
+  title="Search across fields"
+  description="Each word can appear in the name or the city, in any order."
+  code={`const matches = matchesWords(query);
+const visible = contacts.filter(({ name, city }) => matches([name, city]));`}
+>
+  <SearchInput bind:value={words} ariaLabel="Search contacts" placeholder="Search contacts" />
+  <ul class="contacts">
+    {#each contacts.filter(({ name, city }) => matches([name, city])) as contact (contact.name)}
+      <li>{contact.name}, {contact.city}</li>
+    {:else}
+      <li>No matches</li>
+    {/each}
+  </ul>
+</DemoSection>
+
 <style>
+  .contacts {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   mark {
     font-weight: var(--font-weight-semibold, 600);
     background: none;

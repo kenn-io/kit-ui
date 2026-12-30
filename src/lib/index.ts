@@ -377,7 +377,7 @@ export {
   type NormalizedDiffFile,
 } from "./utils/diff.js";
 export { trapFocus } from "./utils/focus-trap.js";
-export { foldText } from "./utils/text-match.js";
+export { foldText, matchesWords } from "./utils/text-match.js";
 export { findMatches, highlightSegments } from "./utils/highlight.js";
 export { isComposingKey } from "./utils/ime.js";
 export { autoReposition, dismissable, type DismissableOptions } from "./utils/popover.js";

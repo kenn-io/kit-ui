@@ -20,3 +20,16 @@ export function foldText(text: string): string {
     .replaceAll("ς", "σ")
     .normalize("NFC");
 }
+
+/** Prepare a search once, then test each item's fields for every query word in any order. */
+export function matchesWords(
+  query: string,
+): (fields: readonly (string | null | undefined)[]) => boolean {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return () => true;
+  return (fields) => {
+    // A word can't include a newline, so it can't span fields.
+    const text = foldText(fields.join("\n"));
+    return words.every((word) => text.includes(word));
+  };
+}

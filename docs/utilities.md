@@ -419,8 +419,15 @@ const visible = people.filter((person) => foldText(person.name).includes(q));
 const parts = highlightSegments("Straße", "strasse"); // [{ text: "Straße", match: true }]
 ```
 
-Import `foldText`, `highlightSegments`, and `findMatches` from the package root;
-they have no granular subpath.
+To search several fields, call `matchesWords` once per query. Each word must
+appear within a field, in any order. A blank query matches every item.
+
+```ts
+const matches = matchesWords("muller zurich");
+const rows = people.filter(({ name, city }) => matches([name, city]));
+```
+
+Import these helpers from the package root; they have no granular subpath.
 
 - Accents are dropped from Latin and Greek letters, and `ø`, `đ`, and `ł` match
   `o`, `d`, and `l`. `ß` matches `ss`, and full-width letters and digits match
