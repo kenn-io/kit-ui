@@ -121,6 +121,7 @@
     void tick().then(() => {
       if (!active) return;
       positionPanel();
+      if (!active) return;
       focusPanel();
       cleanups = [
         dismissable({
@@ -163,6 +164,8 @@
     if (maxHeight !== limit) {
       maxHeight = limit;
       flushSync();
+      // The same update can close the popover.
+      if (!panel) return;
     }
     const rect = element.getBoundingClientRect();
     position = floatingPopoverStyle({

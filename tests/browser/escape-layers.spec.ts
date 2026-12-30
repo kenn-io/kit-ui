@@ -234,3 +234,34 @@ test("holding Escape to close a dialog over the command palette keeps its query"
   await page.keyboard.press("Escape");
   await expect(field).toHaveValue("");
 });
+
+for (const kind of ["popover", "menu"] as const) {
+  test(`a ${kind} closed while it opens leaves no error and no layer`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await gotoPage(page, "popover");
+    const claimed = await page.evaluate(async (kind) => {
+      const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/tests/browser/fixtures/ClosedWhileOpening.svelte"),
+      ]);
+      const mounted = mountReactive(Fixture, document.body, { kind });
+      // The panel is placed a few microtasks after it opens. Close at each one.
+      for (let steps = 0; steps < 12; steps++) {
+        mounted.update({ open: true });
+        for (let i = 0; i < steps; i++) await Promise.resolve();
+        mounted.update({ open: false });
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      const escape = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(escape);
+      return escape.defaultPrevented;
+    }, kind);
+    expect(errors).toEqual([]);
+    expect(claimed).toBe(false);
+  });
+}

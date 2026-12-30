@@ -37,6 +37,7 @@
     void tick().then(() => {
       if (!active) return;
       positionContent();
+      if (!active) return;
       menu.focusInitialItem();
       cleanups = [
         dismissable({
@@ -78,6 +79,8 @@
     if (maxHeight !== limit) {
       maxHeight = limit;
       flushSync();
+      // The same update can close the menu.
+      if (!element) return;
     }
     const anchor = menu.anchor;
     if (anchor) {
