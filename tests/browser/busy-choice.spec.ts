@@ -7,20 +7,24 @@ declare global {
   }
 }
 
-async function mountSettings(page: Page, disables = true): Promise<void> {
+async function mountSettings(page: Page, disables = true, early = false): Promise<void> {
   await gotoPage(page, "toggle");
-  await page.evaluate(async (disables) => {
-    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
-      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
-      import("/tests/browser/fixtures/BusyChoices.svelte"),
-    ]);
-    const host = document.createElement("div");
-    document.body.replaceChildren(host);
-    mountReactive(Fixture, host, {
-      onready: (finish: () => void) => (window.__finishSave = finish),
-      disables,
-    });
-  }, disables);
+  await page.evaluate(
+    async ({ disables, early }) => {
+      const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/tests/browser/fixtures/BusyChoices.svelte"),
+      ]);
+      const host = document.createElement("div");
+      document.body.replaceChildren(host);
+      mountReactive(Fixture, host, {
+        onready: (finish: () => void) => (window.__finishSave = finish),
+        disables,
+        early,
+      });
+    },
+    { disables, early },
+  );
 }
 
 const finish = (page: Page) => page.evaluate(() => window.__finishSave!());
@@ -119,23 +123,21 @@ test("a busy control keeps its look, and one option that is disabled stays dimme
   await expect(page.locator(".kit-radio-group")).toHaveCSS("opacity", "1");
 });
 
-for (const { role, name, second } of [
-  { role: "switch", name: "Pause reviews", second: "Pause reviews" },
-  { role: "checkbox", name: "Weekly digest", second: "Weekly digest" },
-  { role: "radio", name: "Express", second: "Pickup" },
+for (const { role, name } of [
+  { role: "switch", name: "Pause reviews" },
+  { role: "checkbox", name: "Weekly digest" },
+  { role: "radio", name: "Express" },
 ] as const) {
-  test(`a ${role} saves once in a parent that takes clicks for itself`, async ({ page }) => {
-    await mountSettings(page);
+  test(`a ${role} keeps a change that a form starts to save before it hears of it`, async ({
+    page,
+  }) => {
+    await mountSettings(page, true, true);
     const control = page.getByRole(role, { name });
     await control.click();
     await expect(control).toHaveAttribute("aria-disabled", "true");
-    const saved = (await page.getByTestId("saves").textContent())!;
-    await page.evaluate(() =>
-      document.body.addEventListener("click", (event) => event.stopPropagation(), true),
-    );
-    // Playwright would wait for a busy control.
-    await page.getByRole(role, { name: second }).click({ force: true });
+    await finish(page);
+    await expect(control).not.toHaveAttribute("aria-disabled");
     await expect(control).toBeChecked();
-    await expect(page.getByTestId("saves")).toHaveText(saved);
+    await expect(page.getByTestId("saves")).toHaveText(role === "radio" ? "express" : "true");
   });
 }

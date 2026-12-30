@@ -10,8 +10,10 @@
     onready: (finish: () => void) => void;
     /** Also disables the controls during a save, as apps did before `busy`. */
     disables?: boolean;
+    /** Starts each save on `input`, which comes before `change`. */
+    early?: boolean;
   }
-  const { onready, disables = true }: Props = $props();
+  const { onready, disables = true, early = false }: Props = $props();
   onMount(() => onready(() => (saving = false)));
 
   // Settings that are busy during each save.
@@ -36,7 +38,7 @@
 </script>
 
 <!-- As in a clickable row, which keeps the clicks and keys inside it. -->
-<div {@attach keepInside}>
+<div {@attach keepInside} oninput={() => (saving = early)}>
   <Toggle {...state} label="Pause reviews" bind:checked={paused} onchange={(on) => save(`${on}`)} />
   <Checkbox
     {...state}
