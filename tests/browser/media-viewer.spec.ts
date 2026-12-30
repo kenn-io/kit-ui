@@ -621,6 +621,17 @@ test("keys scroll a tall image diff as soon as it opens, and still page", async 
   await expect(dialog).toHaveAccessibleName("second.png (2 of 2)");
   await expect(dialog).toBeFocused();
   await expect.poll(top).toBe(0);
+  // An app that moves the focus for a key keeps it there.
+  const next = dialog.getByRole("button", { name: "Next item" });
+  await next.evaluate((button) =>
+    window.addEventListener("keydown", (event) => event.key === "End" && button.focus(), {
+      capture: true,
+      once: true,
+    }),
+  );
+  await page.keyboard.press("End");
+  await expect(next).toBeFocused();
+  await dialog.focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(top).toBeGreaterThan(0);
 });

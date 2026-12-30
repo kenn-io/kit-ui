@@ -172,7 +172,12 @@
     ) {
       // Focus is on the dialog, around the scrolling area. The browser scrolls
       // whatever has focus once this handler is done.
-      if (SCROLL_KEYS.has(event.key) && target === event.currentTarget) {
+      // The app may have moved the focus for this key.
+      if (
+        SCROLL_KEYS.has(event.key) &&
+        target === event.currentTarget &&
+        document.activeElement === target
+      ) {
         viewportEl?.focus({ preventScroll: true });
       }
       const picked = IMAGE_DIFF_MODES[Number(event.key) - 1];
