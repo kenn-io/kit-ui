@@ -587,6 +587,7 @@ test("send compares dates, lists of entries, and class instances by value", asyn
     constructor(readonly name: string) {}
   }
   type Scheduled = { when: Date; labels: Map<string, number>; to: Recipient; body: string };
+  type Stored = { when: string; labels: [string, number][]; to: string; body: string };
   const scheduled = (day: number, count: number, name: string): Scheduled => ({
     when: new Date(Date.UTC(2030, 0, day)),
     labels: new Map([["a", count]]),
@@ -599,7 +600,7 @@ test("send compares dates, lists of entries, and class instances by value", asyn
         JSON.stringify({ when, labels: [...labels], to: to.name, body }),
       // Fields in another order than `format` has them.
       parse: (text) => {
-        const { when, labels, to, body } = JSON.parse(text) as Record<string, never>;
+        const { when, labels, to, body } = JSON.parse(text) as Stored;
         return { body, to: new Recipient(to), labels: new Map(labels), when: new Date(when) };
       },
       isEmpty: () => false,
