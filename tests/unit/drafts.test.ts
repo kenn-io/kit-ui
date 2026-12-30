@@ -498,7 +498,39 @@ test("send compares structured drafts by value", async () => {
   const drafts = new Drafts<Chat>("chat", { codec });
   drafts.set("a", { text: "hello", images: ["one"] });
   expect(await drafts.send("a", () => {}, { text: "hello", images: [] })).toBe(false);
-  expect(await drafts.send("a", () => {}, { text: "hello", images: ["one"] })).toBe(true);
+  expect(await drafts.send("a", () => {}, { images: ["one"], text: "hello" })).toBe(true);
+  drafts.set("a", { text: "hello", images: ["one", "two"] });
+  expect(await drafts.send("a", () => {}, { text: "hello", images: ["two", "one"] })).toBe(false);
+});
+
+test("send saves the draft that it compared with the text on screen", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "on screen");
+  // Another tab writes at the moment this one sends.
+  const read = storage.getItem.bind(storage);
+  let reads = 0;
+  storage.getItem = (key) => (reads++ === 0 ? "from another tab" : read(key));
+  const sent: string[] = [];
+  expect(await drafts.send("a", (text) => void sent.push(text), "on screen")).toBe(false);
+  expect(sent).toEqual([]);
+});
+
+test("moving text held in memory keeps newer text another tab stored", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "short");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  drafts.set("a", "too long for the space left");
+  storage.setItem = save;
+  new Drafts("comments").set("a", "from the other tab");
+
+  expect(drafts.move("a", "b")).toBe(true);
+  for (const store of [drafts, new Drafts("comments")]) {
+    expect(store.get("a")).toBe("from the other tab");
+    expect(store.get("b")).toBe("too long for the space left");
+  }
 });
 
 test("send accepts the value that get returned, also when parsing tidies it", async () => {

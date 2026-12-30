@@ -23,6 +23,22 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
+/** Compares plain values, whatever the order of their fields. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  const names = Object.keys(a);
+  return (
+    names.length === Object.keys(b).length &&
+    names.every((name) => Object.hasOwn(b, name) && sameValue(a[name], b[name]))
+  );
+}
+
+function isPlain(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null) return false;
+  return Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype;
+}
+
 /** Stores values as text; each get parses a fresh value. */
 export class Drafts<T = string> {
   #prefix: string;
@@ -103,9 +119,9 @@ export class Drafts<T = string> {
     return stored !== null && this.#codec.parse(stored) === undefined;
   }
 
-  /** Clear the text being sent, but leave text another tab stored while
-   * this tab showed its own from memory: nobody has sent that text. */
-  #clearSent(key: string): void {
+  /** Clear the text being sent or moved, but leave text another tab stored
+   * while this tab showed its own from memory: that text went nowhere. */
+  #clearOwn(key: string): void {
     const storageKey = this.#key(key);
     const held = this.#memory.get(storageKey);
     const stored = held ? readStored(storageKey, this.#area) : null;
@@ -148,7 +164,7 @@ export class Drafts<T = string> {
       const stored = text === null || writeStored(this.#key(to), text, this.#area);
       if (!stored && readStored(this.#key(from), this.#area) !== null) return false;
       this.#write(to, text);
-      this.discard(from);
+      this.#clearOwn(from);
     }
     if (pending) {
       this.#sending.delete(from);
@@ -156,6 +172,15 @@ export class Drafts<T = string> {
       this.#sending.set(to, pending);
     }
     return true;
+  }
+
+  /** Whether the value on screen is this draft. It is read back the way a
+   * stored draft is, because a codec can tidy a value when it reads it. */
+  #isShown(draft: T | undefined, shown: T): boolean {
+    const text = this.#text(shown);
+    const read = text === null ? undefined : this.#codec.parse(text);
+    if (draft === undefined || read === undefined) return draft === read;
+    return this.#codec.format(draft) === this.#codec.format(read) || sameValue(draft, read);
   }
 
   sending(key: string): boolean {
@@ -170,17 +195,17 @@ export class Drafts<T = string> {
   async send(key: string, save: (value: T) => unknown, shown?: T): Promise<boolean> {
     const sent = this.#read(key);
     if (this.#sending.has(key)) return false;
-    if (shown !== undefined && this.#text(this.get(key)) !== this.#text(shown)) {
+    // `save` can change the value it gets, so a failed send restores another.
+    const value = sent === undefined ? undefined : this.#codec.parse(sent);
+    const kept = sent === undefined ? undefined : this.#codec.parse(sent);
+    if (shown !== undefined && !this.#isShown(value, shown)) {
       this.#tick++;
       return false;
     }
-    if (sent === undefined) return false;
-    const value = this.#codec.parse(sent);
-    const kept = this.#codec.parse(sent);
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
     const pending = { key };
     this.#sending.set(key, pending);
-    this.#clearSent(key);
+    this.#clearOwn(key);
     try {
       await save(value);
       return true;
