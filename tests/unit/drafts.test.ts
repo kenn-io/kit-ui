@@ -617,6 +617,42 @@ test("send compares dates, lists of entries, and class instances by value", asyn
   expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
 });
 
+test("send sees a change in a field that a class keeps out of sight", async () => {
+  // As with a class whose fields are `$state`.
+  class Memo {
+    #body: string;
+    constructor(
+      readonly id: string,
+      body: string,
+    ) {
+      this.#body = body;
+    }
+    get body(): string {
+      return this.#body;
+    }
+  }
+  const drafts = new Drafts<Memo>("memos", {
+    codec: {
+      format: ({ id, body }) => JSON.stringify({ id, body }),
+      parse: (text) => {
+        const { id, body } = JSON.parse(text) as { id: string; body: string };
+        return new Memo(id, body);
+      },
+      isEmpty: ({ body }) => body === "",
+      merge: (failed) => failed,
+    },
+  });
+  drafts.set("a", new Memo("1", "Other tab"));
+  expect(await drafts.send("a", () => {}, new Memo("1", "Shown"))).toBe(false);
+  expect(await drafts.send("a", () => {}, new Memo("1", "Other tab"))).toBe(true);
+});
+
+test("send tells apart texts that would be the same as JSON", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", '{"b": 1, "a": 2}');
+  expect(await drafts.send("a", () => {}, '{"a": 2, "b": 1}')).toBe(false);
+});
+
 test("send looks at each part of a nested draft only a few times", async () => {
   type Node = { children: Node[]; text?: string };
   let reads = 0;

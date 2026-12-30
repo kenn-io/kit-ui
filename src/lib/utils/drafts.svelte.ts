@@ -10,7 +10,7 @@ export function draftKey(...parts: string[]): string {
   return parts.map(encodeURIComponent).join(":");
 }
 
-/** Parses must return an independent value on each call. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
+/** Parses must return an independent value on each call. A value that `parse` returned must be the same after `format` and another `parse`. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
   format: (value: T) => string;
   isEmpty: (value: T) => boolean;
@@ -24,24 +24,24 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
-/** Compares drafts by value, whatever the order of their fields. A field that
- * is undefined counts as missing, as in JSON. */
-function sameValue(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (!isObject(a) || !isObject(b)) return false;
-  // Dates, URLs, and others that keep their value out of sight.
-  if (typeof a["toJSON"] === "function" && typeof b["toJSON"] === "function") {
-    return JSON.stringify(a) === JSON.stringify(b);
+/** Whether two texts are the same JSON, whatever the order of the fields. */
+function sameJson(a: string, b: string): boolean {
+  if (a === b) return true;
+  try {
+    return sameData(JSON.parse(a), JSON.parse(b));
+  } catch {
+    return false;
   }
-  if ((a instanceof Map && b instanceof Map) || (a instanceof Set && b instanceof Set)) {
-    return sameValue([...a], [...b]);
-  }
-  const prototype: unknown = Object.getPrototypeOf(a);
-  if (prototype !== Object.getPrototypeOf(b)) return false;
-  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
-  // Nothing tells two such objects apart, so they may well be different.
-  if (names.size === 0) return prototype === Object.prototype || Array.isArray(a);
-  return [...names].every((name) => sameValue(a[name], b[name]));
+}
+
+function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  const names = Object.keys(a);
+  return (
+    names.length === Object.keys(b).length &&
+    names.every((name) => Object.hasOwn(b, name) && sameData(a[name], b[name]))
+  );
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -197,11 +197,13 @@ export class Drafts<T = string> {
 
   /** Whether the value on screen is this draft: the value that was set, or the
    * one that `get` returned. A codec can tidy a value when it reads it, so
-   * those two can differ. */
+   * those two can differ. Structured drafts are compared as the codec writes
+   * them, because only the codec knows what is in them. */
   #isShown(sent: string | undefined, draft: T | undefined, shown: T | undefined): boolean {
     const text = this.#text(shown);
     if (draft === undefined || text === null) return draft === undefined && text === null;
-    return text === sent || sameValue(draft, shown);
+    if (text === sent || draft === shown) return true;
+    return typeof draft === "object" && sameJson(text, this.#codec.format(draft));
   }
 
   sending(key: string): boolean {
