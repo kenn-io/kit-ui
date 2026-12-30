@@ -1433,6 +1433,146 @@ export function checkHandRolledComposingKey(source) {
   return findings;
 }
 
+const ESCAPE_TEST =
+  /(?:\b(?<event>\w+)\??)?\.key\s*(?<op>[!=]==?)\s*["']Escape["']|\bcase\s+["']Escape["']\s*:/g;
+const CLAIMS_KEY = /\.(?:preventDefault|stopPropagation|stopImmediatePropagation)\(/;
+// Names such as ignoreShortcut(event) and isAppShortcutSuppressed(event): app
+// helpers that wrap the defaultPrevented check.
+const YIELDS_KEY = /\.defaultPrevented\b|\b\w*(?:ignore|suppress)\w*\(/i;
+
+/** Index just past the bracket that closes the one at `open`. */
+function closeOf(code, open) {
+  const pairs = { "(": ")", "{": "}" };
+  const from = code[open];
+  let depth = 0;
+  for (let i = open; i < code.length; i += 1) {
+    if (code[i] === from) depth += 1;
+    else if (code[i] === pairs[from] && (depth -= 1) === 0) return i + 1;
+  }
+  return code.length;
+}
+
+/** The function around an index: its body, and the text that introduces it.
+ * An arrow without braces ends at the attribute that holds it. */
+function enclosingFunction(code, index) {
+  let depth = 0;
+  for (let i = index; i >= 0; i -= 1) {
+    if (code[i] === "}") depth += 1;
+    if (code[i] !== "{") continue;
+    if (depth > 0) {
+      depth -= 1;
+      continue;
+    }
+    const before = code.slice(Math.max(0, i - 400), i);
+    const block = /\b(?:if|for|while|switch|catch|with)\s*\([^{}]*\)\s*$/.test(before);
+    const attribute = /=\s*$/.test(before) && /^\{[^{}]*=>/.test(code.slice(i, index));
+    if (attribute || (!block && /(?:=>|\)(?:\s*:\s*[\w<>| ]+)?)\s*$/.test(before))) {
+      return { before, start: i + 1, end: closeOf(code, i) - 1 };
+    }
+  }
+  return null;
+}
+
+const GLOBAL_KEYDOWN = String.raw`\b(?:window|document)\??\.addEventListener\(\s*["']keydown["']\s*,\s*`;
+const MARKUP_KEYDOWN = String.raw`<(?<tag>[\w:.]+)\b(?:(?!<\/?[a-zA-Z])[\s\S])*?(?:\bonkeydown(?<capture>capture)?=\{\s*|\{(?=onkeydown\}))`;
+const INLINE_FUNCTION = String.raw`(?:async\s*)?(?:(?:\([^()]*\)|\w+)\s*=>|function\b[^{]*)?\s*$`;
+const INLINE_GLOBAL = new RegExp(GLOBAL_KEYDOWN + INLINE_FUNCTION);
+const INLINE_MARKUP = new RegExp(`\\bonkeydown(?<capture>capture)?=\\{?\\s*${INLINE_FUNCTION}`);
+const CAPTURE_OPTION = String.raw`,\s*(?:true|\{[^}]*capture:\s*true)`;
+const HANDLER_NAME =
+  /(?:\bfunction\s+(\w+)\s*\([^{}]*|\b(?:const|let)\s+(\w+)\s*(?::[^=]*)?=\s*(?:async\s*)?\([^{}]*=>\s*)$/;
+
+/** Where a function listens for keydown: "global" for a bubbling window or
+ * document listener, "control" for a handler in markup or a capture listener,
+ * null when this file does not show it. */
+function keydownScope(code, { before, end }) {
+  const kind = (tag, capture) =>
+    /^svelte:(?:window|document|body)$/.test(tag) && !capture ? "global" : "control";
+  if (INLINE_GLOBAL.test(before)) {
+    const captures = new RegExp(`^\\}\\s*${CAPTURE_OPTION}`).test(code.slice(end));
+    return captures ? "control" : "global";
+  }
+  const inline = before.match(INLINE_MARKUP);
+  if (inline) {
+    return kind(before.match(/<([\w:.]+)(?![\s\S]*<[a-zA-Z])/)?.[1] ?? "", inline.groups.capture);
+  }
+  const names = before.match(HANDLER_NAME);
+  const name = names?.[1] ?? names?.[2];
+  if (!name) return null;
+  const listener = code.match(new RegExp(`${GLOBAL_KEYDOWN}${name}\\b\\s*(${CAPTURE_OPTION})?`));
+  if (listener) return listener[1] ? "control" : "global";
+  const markup = code.match(new RegExp(`${MARKUP_KEYDOWN}${name}\\s*\\}`));
+  return markup && kind(markup.groups.tag, markup.groups.capture);
+}
+
+/** The code that runs on Escape, or null when the test only skips the key. */
+function escapeBranch(code, match, body) {
+  const after = match.index + match[0].length;
+  if (!match.groups.op) {
+    const rest = code.slice(after, body.end);
+    return rest.slice(0, rest.search(/\bbreak\b|\bcase\b|\bdefault\s*:|$/));
+  }
+  // The end of the condition: the first bracket closed but not opened here.
+  let depth = 0;
+  let end = after;
+  while (end < body.end && !(depth === 0 && /[);]/.test(code[end]))) {
+    if (code[end] === "(") depth += 1;
+    else if (code[end] === ")") depth -= 1;
+    end += 1;
+  }
+  const next = end + 1 + code.slice(end + 1).search(/\S/);
+  const statement =
+    code[end] !== ")"
+      ? code.slice(after, end)
+      : code[next] === "{"
+        ? code.slice(next, closeOf(code, next))
+        : code.slice(next).match(/^[^;\n]*;?/)[0];
+  const skips = /^\{?\s*return\s*;?\s*\}?$/.test(statement.trim());
+  if (match.groups.op.startsWith("!")) {
+    return skips ? code.slice(next + statement.length, body.end) : null;
+  }
+  return skips ? null : statement;
+}
+
+/** One Escape press closes one layer only if every handler plays along. A
+ * control's own handler has to claim the key, or the press goes on to close
+ * the dialog around it. A window or document listener has to leave a press
+ * alone when something nearer the focus claimed it. */
+export function checkUnlayeredEscape(source, filename) {
+  if (filename.endsWith(".css") || !source.includes("Escape")) return [];
+  const code = blankComments(source);
+  const findings = [];
+  for (const match of code.matchAll(ESCAPE_TEST)) {
+    const body = enclosingFunction(code, match.index);
+    const scope = body && keydownScope(code, body);
+    const branch = scope && escapeBranch(code, match, body);
+    if (!branch?.trim()) continue;
+    const whole = code.slice(body.start, body.end);
+    // What is left outside nested blocks and if statements runs for Escape too,
+    // up to where the Escape branch returns.
+    const returns = /\breturn\s*;?\s*\}?$/.test(branch.trim());
+    let always = returns ? code.slice(body.start, match.index) : whole;
+    while (/\{[^{}]*\}/.test(always)) always = always.replace(/\{[^{}]*\}/g, ";");
+    always = always.replace(/\bif\s*\((?:[^()]|\([^()]*\))*\)\s*[^;\n]*/g, "");
+    if (scope === "global" ? YIELDS_KEY.test(whole) : CLAIMS_KEY.test(branch + always)) continue;
+    // A helper that is given the event, such as cancelRename(event), claims it there.
+    const { event } = match.groups;
+    const delegates = event && new RegExp(`\\b(?!is[A-Z])\\w+\\((?:[^()]*,)?\\s*${event}\\s*[,)]`);
+    if (scope === "control" && delegates && delegates.test(branch)) continue;
+    // An iframe bridge hands the key to its parent page.
+    if (/\.postMessage\(/.test(branch)) continue;
+    findings.push({
+      rule: "unlayered-escape",
+      line: lineOfIndex(source, match.index),
+      message:
+        scope === "global"
+          ? "window/document Escape listener ignores event.defaultPrevented, so one press can close two layers — use dismissable or escapeLayer from @kenn-io/kit-ui; for a page-level shortcut, return early when event.defaultPrevented is set"
+          : "Escape handler does not claim the key, so the same press also closes what is behind it — call event.preventDefault(), or use dismissable or escapeLayer from @kenn-io/kit-ui",
+    });
+  }
+  return findings;
+}
+
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source) {
@@ -2353,6 +2493,7 @@ export const ALL_RULES = {
   "hand-rolled-mermaid": checkHandRolledMermaid,
   "hand-rolled-focus-trap": checkHandRolledFocusTrap,
   "hand-rolled-composing-key": checkHandRolledComposingKey,
+  "unlayered-escape": checkUnlayeredEscape,
   "local-debounce": checkLocalDebounce,
   "no-math-random": checkMathRandom,
   "manual-color-scheme": checkManualColorScheme,
