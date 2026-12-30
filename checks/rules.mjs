@@ -1474,20 +1474,24 @@ function enclosingFunction(code, index) {
 }
 
 const GLOBAL_KEYDOWN = String.raw`\b(?:window|document)\??\.addEventListener\(\s*["']keydown["']\s*,\s*`;
-const MARKUP_KEYDOWN = String.raw`<(?<tag>[\w:.]+)\b(?:(?!<\/?[a-zA-Z])[\s\S])*?\bonkeydown(?<capture>capture)?=\{\s*`;
+const MARKUP_KEYDOWN = String.raw`<(?<tag>[\w:.]+)\b(?:(?!<\/?[a-zA-Z])[\s\S])*?(?:\bonkeydown(?<capture>capture)?=\{\s*|\{(?=onkeydown\}))`;
 const INLINE_FUNCTION = String.raw`(?:async\s*)?(?:(?:\([^()]*\)|\w+)\s*=>|function\b[^{]*)?\s*$`;
 const INLINE_GLOBAL = new RegExp(GLOBAL_KEYDOWN + INLINE_FUNCTION);
 const INLINE_MARKUP = new RegExp(`\\bonkeydown(?<capture>capture)?=\\{?\\s*${INLINE_FUNCTION}`);
+const CAPTURE_OPTION = String.raw`,\s*(?:true|\{[^}]*capture:\s*true)`;
 const HANDLER_NAME =
   /(?:\bfunction\s+(\w+)\s*\([^{}]*|\b(?:const|let)\s+(\w+)\s*(?::[^=]*)?=\s*(?:async\s*)?\([^{}]*=>\s*)$/;
 
 /** Where a function listens for keydown: "global" for a bubbling window or
  * document listener, "control" for a handler in markup or a capture listener,
  * null when this file does not show it. */
-function keydownScope(code, before) {
+function keydownScope(code, { before, end }) {
   const kind = (tag, capture) =>
     /^svelte:(?:window|document|body)$/.test(tag) && !capture ? "global" : "control";
-  if (INLINE_GLOBAL.test(before)) return "global";
+  if (INLINE_GLOBAL.test(before)) {
+    const captures = new RegExp(`^\\}\\s*${CAPTURE_OPTION}`).test(code.slice(end));
+    return captures ? "control" : "global";
+  }
   const inline = before.match(INLINE_MARKUP);
   if (inline) {
     return kind(before.match(/<([\w:.]+)(?![\s\S]*<[a-zA-Z])/)?.[1] ?? "", inline.groups.capture);
@@ -1495,13 +1499,10 @@ function keydownScope(code, before) {
   const names = before.match(HANDLER_NAME);
   const name = names?.[1] ?? names?.[2];
   if (!name) return null;
-  const listener = code.match(
-    new RegExp(`${GLOBAL_KEYDOWN}${name}\\b\\s*(,\\s*(?:true|\\{[^}]*capture:\\s*true))?`),
-  );
+  const listener = code.match(new RegExp(`${GLOBAL_KEYDOWN}${name}\\b\\s*(${CAPTURE_OPTION})?`));
   if (listener) return listener[1] ? "control" : "global";
   const markup = code.match(new RegExp(`${MARKUP_KEYDOWN}${name}\\s*\\}`));
-  if (markup) return kind(markup.groups.tag, markup.groups.capture);
-  return name === "onkeydown" && /\{onkeydown\}/.test(code) ? "control" : null;
+  return markup && kind(markup.groups.tag, markup.groups.capture);
 }
 
 /** The code that runs on Escape, or null when the test only skips the key. */
@@ -1543,12 +1544,14 @@ export function checkUnlayeredEscape(source, filename) {
   const findings = [];
   for (const match of code.matchAll(ESCAPE_TEST)) {
     const body = enclosingFunction(code, match.index);
-    const scope = body && keydownScope(code, body.before);
+    const scope = body && keydownScope(code, body);
     const branch = scope && escapeBranch(code, match, body);
     if (!branch?.trim()) continue;
     const whole = code.slice(body.start, body.end);
-    // What is left outside nested blocks and if statements runs for Escape too.
-    let always = whole;
+    // What is left outside nested blocks and if statements runs for Escape too,
+    // up to where the Escape branch returns.
+    const returns = /\breturn\s*;?\s*\}?$/.test(branch.trim());
+    let always = returns ? code.slice(body.start, match.index) : whole;
     while (/\{[^{}]*\}/.test(always)) always = always.replace(/\{[^{}]*\}/g, ";");
     always = always.replace(/\bif\s*\((?:[^()]|\([^()]*\))*\)\s*[^;\n]*/g, "");
     if (scope === "global" ? YIELDS_KEY.test(whole) : CLAIMS_KEY.test(branch + always)) continue;

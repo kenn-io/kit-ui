@@ -1974,6 +1974,13 @@ describe("unlayered-escape", () => {
   });
 </script>`,
     ],
+    [
+      "shorthand on svelte:window",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); close(); } }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
   ])("flags a global listener that ignores a claimed key: %s", (_, src) => {
     const findings = check(src);
     expect(findings).toHaveLength(1);
@@ -2028,6 +2035,10 @@ describe("unlayered-escape", () => {
   else if (e.key === 'Enter') e.preventDefault()
 }} />`,
     ],
+    [
+      "a claim only after Escape has returned",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { cancel(); return; } e.preventDefault(); }} />`,
+    ],
   ])("flags a control that does not claim the key: %s", (_, src) => {
     expect(check(src)).toHaveLength(1);
   });
@@ -2047,6 +2058,26 @@ describe("unlayered-escape", () => {
   function onKey(e) { if (e.key !== "Escape") return; e.stopPropagation(); close(); }
 </script>
 <svelte:window onkeydowncapture={onKey} />`,
+    ],
+    [
+      "an inline capture listener that claims the key",
+      `<script>
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }, true);
+</script>`,
+    ],
+    [
+      "a shorthand listener that checks defaultPrevented",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape" && !e.defaultPrevented) close(); }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
+    [
+      "a shorthand control that claims the key",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); cancel(); } }
+</script>
+<section {onkeydown}></section>`,
     ],
     [
       "a control that claims the key in its branch",
