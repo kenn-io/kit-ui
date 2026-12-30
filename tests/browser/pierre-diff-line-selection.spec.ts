@@ -8,7 +8,15 @@ import { gotoPage } from "./helpers.js";
 type Props = ComponentProps<typeof PierreFileDiff>;
 type Range = NonNullable<Props["selectedRange"]>;
 type Settings = Partial<
-  Pick<Props, "enableLineSelection" | "lineAnnotations" | "wordWrap" | "selectedRange" | "viewMode">
+  Pick<
+    Props,
+    | "enableLineSelection"
+    | "lineAnnotations"
+    | "wordWrap"
+    | "selectedRange"
+    | "selectedRanges"
+    | "viewMode"
+  >
 > & { path?: string };
 
 declare global {
@@ -136,6 +144,21 @@ test("an app that passes a selection still decides, and can clear it", async ({ 
   await expect.poll(() => marked(page)).toEqual([]);
 });
 
+test("the + button is there after a switch from the split to the unified view", async ({
+  page,
+}) => {
+  await mountDiff(page, ["add"]);
+  await update(page, { viewMode: "split" });
+  const old = diff(page).locator("[data-deletions] [data-column-number='3']");
+  await old.click();
+  await expect.poll(() => marked(page)).toContain(3);
+  await update(page, { viewMode: "unified" });
+  await expect(diff(page).locator("pre[data-diff-type='single']")).toBeVisible();
+  await expect.poll(() => marked(page)).toEqual([]);
+  await number(page, 8).hover();
+  await expect(page.getByRole("button", { name: "Add comment to selected lines" })).toBeVisible();
+});
+
 for (const callbacks of [["add"], ["select", "add"]] as const) {
   test(`the + button works from the keyboard with ${callbacks.join(" and ")} callbacks`, async ({
     page,
@@ -186,11 +209,26 @@ test.describe("touch", () => {
         type,
         touchPoints: at === undefined ? [] : [{ x, y: at }],
       });
-    await touch("touchStart", y);
-    for (let step = 1; step <= 10; step++) await touch("touchMove", y - step * 20);
-    await touch("touchEnd");
+    const swipe = async () => {
+      await touch("touchStart", y);
+      for (let step = 1; step <= 10; step++) await touch("touchMove", y - step * 20);
+      await touch("touchEnd");
+      // Past the redraws that follow the touch.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    };
+    await swipe();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     await expect.poll(() => marked(page)).toEqual([2]);
     expect((await calls(page)).selected).toEqual([[2, 2]]);
+
+    // The app's own ranges stay marked as well.
+    await update(page, { selectedRanges: [{ start: 40, end: 41, side: "additions" }] });
+    await expect.poll(() => marked(page)).toEqual([2, 40, 41]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await swipe();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await expect.poll(() => marked(page)).toEqual([2, 40, 41]);
   });
 });

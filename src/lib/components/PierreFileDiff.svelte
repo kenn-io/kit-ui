@@ -321,8 +321,9 @@
   let renderedLineRows = new Map<number, RenderedLinePair[]>();
   let selectedRangeElements = new Set<HTMLElement>();
   // What the reader selected, kept while the app passes no `selectedRange`. It
-  // belongs to one version of one file, whose lines it names.
-  let readerSelection = $state.raw<{ fileKey: string; range: SelectedLineRange | null }>();
+  // belongs to one version of one file, whose lines it names, and to one view:
+  // the unified view has no old side to an unchanged line.
+  let readerSelection = $state.raw<{ key: string; range: SelectedLineRange | null }>();
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
@@ -383,9 +384,10 @@
         pierreFile.deletionLines.length > 0),
     ),
   );
+  const readerSelectionKey = $derived(`${viewMode}\0${fileKey}`);
   const activeRange = $derived(
     selectedRange === undefined
-      ? readerSelection?.fileKey === fileKey
+      ? readerSelection?.key === readerSelectionKey
         ? readerSelection.range
         : null
       : selectedRange,
@@ -721,7 +723,11 @@
 
   $effect(() => {
     // Forget it for good, so that it is not back when the same file is.
-    if (selectedRange !== undefined || !enableLineSelection || readerSelection?.fileKey !== fileKey)
+    if (
+      selectedRange !== undefined ||
+      !enableLineSelection ||
+      readerSelection?.key !== readerSelectionKey
+    )
       readerSelection = undefined;
   });
 
@@ -930,7 +936,7 @@
   }
 
   function keepReaderSelection(range: SelectedLineRange | null): void {
-    if (selectedRange === undefined) readerSelection = { fileKey, range };
+    if (selectedRange === undefined) readerSelection = { key: readerSelectionKey, range };
   }
 
   function applyActiveRange(): void {
@@ -942,7 +948,11 @@
   // page, the browser cancels it, and Pierre keeps the line without telling the
   // app. Wait for Pierre's own listener on the document.
   function handlePointerCancel(): void {
-    setTimeout(() => pierreDiff?.setSelectedLines(activeRange, { notify: false }));
+    setTimeout(() => {
+      pierreDiff?.setSelectedLines(activeRange, { notify: false });
+      // Pierre has cleared the marks of the app's `selectedRanges` too.
+      scheduleSelectedRangesApplication();
+    });
   }
 
   function applySelectedRanges(): void {

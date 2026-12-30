@@ -79,11 +79,11 @@ With `enableLineSelection`, a click on a line number selects the line, and a
 drag or Shift+click selects a range. On a touch screen a tap selects, a swipe
 scrolls the page, and dragging the gutter button extends the selection. With
 `onLineSelected` or `onGutterUtilityClick`, Tab reaches the line numbers: Enter
-selects the line, Shift+Enter extends the selection to it, and the next Tab
-goes to the gutter button.
+selects the line, and Shift+Enter extends the selection to it. The gutter button
+comes right after the number of the last selected line.
 
 Leave `selectedRange` out and the diff keeps the reader's selection itself,
-until the file or its patch changes. Pass a range, or `null` for none, to
+until the file, its patch, or `viewMode` changes. Pass a range, or `null` for none, to
 decide in the app.
 
 Screen readers announce added and removed lines as insertions and deletions,
