@@ -582,6 +582,40 @@ test("send tells apart drafts that a codec would write the same way", async () =
   expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
 });
 
+test("send compares dates, lists of entries, and class instances by value", async () => {
+  class Recipient {
+    constructor(readonly name: string) {}
+  }
+  type Scheduled = { when: Date; labels: Map<string, number>; to: Recipient; body: string };
+  const scheduled = (day: number, count: number, name: string): Scheduled => ({
+    when: new Date(Date.UTC(2030, 0, day)),
+    labels: new Map([["a", count]]),
+    to: new Recipient(name),
+    body: "hello",
+  });
+  const drafts = new Drafts<Scheduled>("scheduled", {
+    codec: {
+      format: ({ when, labels, to, body }) =>
+        JSON.stringify({ when, labels: [...labels], to: to.name, body }),
+      // Fields in another order than `format` has them.
+      parse: (text) => {
+        const { when, labels, to, body } = JSON.parse(text) as Record<string, never>;
+        return { body, to: new Recipient(to), labels: new Map(labels), when: new Date(when) };
+      },
+      isEmpty: () => false,
+      merge: (failed) => failed,
+    },
+  });
+  const codecText = values.get.bind(values, "kit-ui:draft:scheduled:a");
+  drafts.set("a", scheduled(1, 1, "Ada"));
+  // Written differently, so that only the values themselves are the same.
+  storage.setItem("kit-ui:draft:scheduled:a", `${codecText()} `);
+  for (const other of [scheduled(2, 1, "Ada"), scheduled(1, 2, "Ada"), scheduled(1, 1, "Bo")]) {
+    expect(await drafts.send("a", () => {}, other)).toBe(false);
+  }
+  expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
+});
+
 test("send looks at each part of a nested draft only a few times", async () => {
   type Node = { children: Node[]; text?: string };
   let reads = 0;

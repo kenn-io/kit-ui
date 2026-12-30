@@ -24,18 +24,28 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
-/** Compares plain values, whatever the order of their fields. A field that is
- * undefined counts as missing, as in JSON. */
+/** Compares drafts by value, whatever the order of their fields. A field that
+ * is undefined counts as missing, as in JSON. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
-  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (!isObject(a) || !isObject(b)) return false;
+  // Dates, URLs, and others that keep their value out of sight.
+  if (typeof a["toJSON"] === "function" && typeof b["toJSON"] === "function") {
+    return JSON.stringify(a) === JSON.stringify(b);
+  }
+  if ((a instanceof Map && b instanceof Map) || (a instanceof Set && b instanceof Set)) {
+    return sameValue([...a], [...b]);
+  }
+  const prototype: unknown = Object.getPrototypeOf(a);
+  if (prototype !== Object.getPrototypeOf(b)) return false;
   const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  // Nothing tells two such objects apart, so they may well be different.
+  if (names.size === 0) return prototype === Object.prototype || Array.isArray(a);
   return [...names].every((name) => sameValue(a[name], b[name]));
 }
 
-function isPlain(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== "object" || value === null) return false;
-  return Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 /** Stores values as text; each get parses a fresh value. */
