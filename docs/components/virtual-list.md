@@ -59,7 +59,9 @@ virtualization unmounting a row can never drop focus. The ARIA pattern is
 `role="listbox"` with `aria-activedescendant` pointing at the active
 `role="option"` row (stable per-index ids), so screen readers announce the
 active row as arrows move it. ↑/↓/Home/End move `activeIndex` (kept in
-view), Enter fires `onactivate`; keys are only handled while the container
+view), Enter fires `onactivate`, and an app shortcut on Enter does not run as
+well. Ctrl, Alt or ⌘ with Enter is left to the app, and so is Enter itself
+without `onactivate`. Keys are only handled while the container
 itself has focus, so typing in interactive row content is untouched.
 Pointer-down on a row sets the active row and double-click activates —
 except when the press lands on interactive content (buttons, links,

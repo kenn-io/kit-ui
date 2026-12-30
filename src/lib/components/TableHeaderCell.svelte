@@ -99,6 +99,7 @@
   });
 
   function fitOnEnter(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === "Enter" && cell && sizing) {
       event.preventDefault();
       sizing.fit(cell);
