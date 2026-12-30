@@ -185,7 +185,7 @@ export class Drafts<T = string> {
       let removed = false;
       if (!this.#save(to, text)) {
         // Storage may hold only one copy, so the old one makes way. It goes back
-        // unless its text, or the new draft, can be stored under `to`.
+        // if neither version fits and another tab has not replaced it.
         const fromKey = this.#key(from);
         const stored = this.#storedElsewhere(from) ? null : readStored(fromKey, this.#area);
         let saved = false;
@@ -201,10 +201,13 @@ export class Drafts<T = string> {
                   this.#codec.merge(this.#codec.parse(stored)!, this.#codec.parse(destination)!),
                 );
           removed = removeStored(fromKey, this.#area);
+          if (!removed) return false;
           saved = this.#save(to, text);
           if (!saved) {
             const kept = last !== null && last !== text && this.#save(to, last);
-            if (!kept && writeStored(fromKey, stored, this.#area)) return false;
+            if (!kept && readStored(fromKey, this.#area) === null) {
+              if (writeStored(fromKey, stored, this.#area)) return false;
+            }
           }
         }
         if (!saved) this.#hold(to, text);

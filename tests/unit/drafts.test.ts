@@ -873,6 +873,25 @@ test("a move leaves text written under the old key after it freed space", () => 
   expect(drafts.get("b")).toBe("moved");
 });
 
+test("a failed save during a move leaves another tab's replacement at the old key", () => {
+  const drafts = new Drafts("comments");
+  const other = new Drafts("comments");
+  limitStorage(10);
+  drafts.set("a", "moved");
+  drafts.set("b", "there");
+  const remove = storage.removeItem.bind(storage);
+  storage.removeItem = (key) => {
+    remove(key);
+    if (key === "kit-ui:draft:comments:a") other.set("a", "newer");
+  };
+  const moved = drafts.move("a", "b");
+  expect(other.get("a")).toBe("newer");
+  expect(other.get("b")).toBe("there");
+  expect(moved).toBe(true);
+  expect(drafts.get("b")).toBe("moved\nthere");
+  expect(drafts.inMemoryOnly("b")).toBe(true);
+});
+
 test("a codec writing during a merge cannot take the saved draft's space", () => {
   const other = new Drafts("other");
   const drafts = new Drafts("comments", {
