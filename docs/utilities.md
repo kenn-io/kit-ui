@@ -423,15 +423,11 @@ To search several fields, call `matchesWords` once per query. Each word must
 appear within a field, in any order. A blank query matches every item.
 
 ```ts
-import { matchesWords } from "@kenn-io/kit-ui";
-
 const matches = matchesWords("muller zurich");
 const rows = people.filter(({ name, city }) => matches([name, city]));
 ```
 
 Import these helpers from the package root; they have no granular subpath.
-
-All four helpers use the same folding rules:
 
 - Accents are dropped from Latin and Greek letters, and `ø`, `đ`, and `ł` match
   `o`, `d`, and `l`. `ß` matches `ss`, and full-width letters and digits match
