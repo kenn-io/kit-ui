@@ -48,14 +48,26 @@ const visible = people.filter((name) => foldText(name).includes(q));
 const visible = contacts.filter(({ name, city }) => matches([name, city]));`}
 >
   <SearchInput bind:value={words} ariaLabel="Search contacts" placeholder="Search contacts" />
-  {#each contacts.filter(({ name, city }) => matches([name, city])) as contact (contact.name)}
-    <span>{contact.name}, {contact.city}</span>
-  {:else}
-    No matches
-  {/each}
+  <ul class="contacts">
+    {#each contacts.filter(({ name, city }) => matches([name, city])) as contact (contact.name)}
+      <li>{contact.name}, {contact.city}</li>
+    {:else}
+      <li>No matches</li>
+    {/each}
+  </ul>
 </DemoSection>
 
 <style>
+  .contacts {
+    display: flex;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   mark {
     font-weight: var(--font-weight-semibold, 600);
     background: none;
