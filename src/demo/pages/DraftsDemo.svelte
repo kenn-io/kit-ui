@@ -32,7 +32,7 @@
     const sent = item;
     result = null;
     try {
-      if (await drafts.send(sent, fakeSave)) result = { item: sent, ok: true };
+      if (await drafts.send(sent, fakeSave, text)) result = { item: sent, ok: true };
     } catch {
       result = { item: sent, ok: false };
     }
@@ -43,14 +43,15 @@
   title="Drafts"
   description="Unsent text kept per item. It survives switching items and reloading, goes away on send, and comes back ahead of newer typing if the send fails."
   code={`const drafts = new Drafts("comments");
+const text = $derived(drafts.get(item) ?? "");
 
 <textarea
-  bind:value={() => drafts.get(item) ?? "", (text) => drafts.set(item, text)}
+  bind:value={() => text, (next) => drafts.set(item, next)}
 ></textarea>
 <Button
   label="Send"
-  disabled={drafts.sending(item) || !drafts.get(item)?.trim()}
-  onclick={() => drafts.send(item, post)}
+  disabled={drafts.sending(item) || !text.trim()}
+  onclick={() => drafts.send(item, post, text)}
 />`}
 >
   <div class="drafts-demo" data-testid="drafts-demo">

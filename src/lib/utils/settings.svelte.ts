@@ -8,6 +8,9 @@ export interface SettingCodec<T> {
   format?: (value: T) => string;
 }
 
+/** The `format` of every `jsonCodec`, so that `Drafts` can tell its text is JSON. */
+export const formatJson = (value: unknown): string => JSON.stringify(value);
+
 /**
  * Stores values as JSON and keeps only those `valid` accepts, so a schema
  * library's check (`(value): value is T => schema.safeParse(value).success`)
@@ -23,7 +26,7 @@ export function jsonCodec<T>(valid: (value: unknown) => value is T): Required<Se
         return undefined;
       }
     },
-    format: (value) => JSON.stringify(value),
+    format: formatJson,
   };
 }
 

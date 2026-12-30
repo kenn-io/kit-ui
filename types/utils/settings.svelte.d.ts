@@ -6,6 +6,8 @@ export interface SettingCodec<T> {
     /** The text to store. Defaults to `String(value)`, so give it when `parse` rejects that text for an allowed value, such as `null` or an object. */
     format?: (value: T) => string;
 }
+/** The `format` of every `jsonCodec`, so that `Drafts` can tell its text is JSON. */
+export declare const formatJson: (value: unknown) => string;
 /**
  * Stores values as JSON and keeps only those `valid` accepts, so a schema
  * library's check (`(value): value is T => schema.safeParse(value).success`)
