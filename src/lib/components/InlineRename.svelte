@@ -57,46 +57,45 @@
   let inputEl = $state<HTMLInputElement>();
   // Set before the field goes away, since removing it can send a blur.
   let closed = false;
-  // Whether the last press landed outside the field. Lost focus alone does not
-  // say that the user left: disabling a button or moving the row drops it too.
-  let pressedOutside = false;
+  // Whether the user's last move, by focus or press, was to this field.
+  // Focus that is merely lost does not count: moving or removing the row drops
+  // it, and so does disabling a button.
+  let inside = true;
 
   onDestroy(() => {
     closed = true;
   });
 
-  function hasFocus(): boolean {
-    return root?.contains(document.activeElement) ?? false;
+  function trackUser(event: Event): void {
+    inside = root?.contains(event.target as Node) ?? false;
   }
 
-  function nothingHasFocus(): boolean {
-    return document.activeElement === document.body;
+  function moveFocus(target: Props["returnFocus"]): void {
+    if (!inside) return;
+    void tick().then(() => {
+      // The field is gone. If something else has focus by now, leave it there.
+      if (document.activeElement === document.body) target?.()?.focus({ preventScroll: true });
+    });
   }
 
-  function focusAfter(target: Props["returnFocus"]): void {
-    void tick().then(() => target?.()?.focus({ preventScroll: true }));
-  }
-
-  function close(restoreFocus: boolean): void {
+  function close(): void {
     const target = returnFocus;
     closed = true;
     onclose();
-    if (restoreFocus) focusAfter(target);
+    moveFocus(target);
   }
 
   async function save(): Promise<void> {
     if (closed || saving || disabled) return;
     // Focus moves on afterwards, and a held key must not press what gets it.
     endKeyPress();
-    const focused = hasFocus();
     const target = returnFocus;
     const next = draft.trim();
     if (draft === initial || next === initial) {
-      close(focused);
+      close();
       return;
     }
     saving = true;
-    pressedOutside = false;
     error = "";
     let result: InlineRenameResult;
     try {
@@ -105,24 +104,23 @@
       result = cause instanceof Error ? cause.message : String(cause);
     }
     saving = false;
-    const keepFocus = hasFocus() || (focused && nothingHasFocus() && !pressedOutside);
     if (typeof result === "string" || result === false) {
       if (closed) return;
       error = result || "";
-      if (keepFocus) inputEl?.focus();
-    } else if (!closed) {
-      close(keepFocus);
-    } else if (keepFocus) {
+      if (inside) inputEl?.focus();
+    } else if (closed) {
       // The app removed the field itself, such as when the saved name moved
       // its row to another list.
-      focusAfter(target);
+      moveFocus(target);
+    } else {
+      close();
     }
   }
 
   function cancel(): void {
     if (closed || saving) return;
     endKeyPress();
-    close(hasFocus() || nothingHasFocus());
+    close();
   }
 
   function handleKeydown(event: KeyboardEvent): void {
@@ -133,12 +131,10 @@
   }
 
   function handleFocusOut(event: FocusEvent): void {
-    if (!saveOnBlur || root?.contains(event.relatedTarget as Node | null)) return;
-    void save();
-  }
-
-  function handlePointerDown(event: PointerEvent): void {
-    pressedOutside = !root?.contains(event.target as Node);
+    const next = event.relatedTarget as Node | null;
+    if (root?.contains(next)) return;
+    if (next) inside = false;
+    if (saveOnBlur) void save();
   }
 
   // Pressing Save or Cancel keeps focus in the field. Browsers that do not
@@ -155,7 +151,7 @@
   }
 </script>
 
-<svelte:document onpointerdowncapture={handlePointerDown} />
+<svelte:document onfocusincapture={trackUser} onpointerdowncapture={trackUser} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions (it only keeps focus where it is) -->
 <div

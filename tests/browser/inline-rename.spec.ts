@@ -230,34 +230,55 @@ for (const signal of ["isComposing", "keyCode229"]) {
   });
 }
 
-// Moving an element drops its focus, as removing it does.
+// Moving an element drops its focus, as removing it does. That must not look
+// like the user leaving, or like the user staying after they left.
 for (const change of ["removes", "moves"] as const) {
-  test(`focus returns when the app ${change} the field while saving`, async ({ page }) => {
-    await page.evaluate(async (change) => {
-      const [{ mount, unmount }, { default: InlineRename }] = await Promise.all([
-        import("/node_modules/.vite/deps/svelte.js"),
-        import("/src/lib/components/InlineRename.svelte"),
-      ]);
-      const target = document.createElement("div");
-      const next = document.createElement("button");
-      next.textContent = "Renamed row";
-      document.body.append(target, next);
-      const field: Record<string, unknown> = mount(InlineRename, {
-        target,
-        props: {
-          name: "Old",
-          ariaLabel: "Row name",
-          onsave: async () => {
-            if (change === "moves") document.body.append(target);
-            else await unmount(field);
+  for (const { user, focused } of [
+    { user: "stays", focused: "Renamed row" },
+    { user: "leaves and comes back", focused: "Renamed row" },
+    { user: "leaves", focused: "Elsewhere" },
+  ]) {
+    test(`focus is right when the app ${change} the field and the user ${user}`, async ({
+      page,
+    }) => {
+      await page.evaluate(async (change) => {
+        const [{ mount, unmount }, { default: InlineRename }] = await Promise.all([
+          import("/node_modules/.vite/deps/svelte.js"),
+          import("/src/lib/components/InlineRename.svelte"),
+        ]);
+        const target = document.createElement("div");
+        const button = (text: string): HTMLButtonElement => {
+          const node = document.createElement("button");
+          node.textContent = text;
+          return node;
+        };
+        const next = button("Renamed row");
+        document.body.append(target, next, button("Elsewhere"));
+        const field: Record<string, unknown> = mount(InlineRename, {
+          target,
+          props: {
+            name: "Old",
+            ariaLabel: "Row name",
+            saveOnBlur: true,
+            onsave: async () => {
+              await new Promise((resolve) => document.addEventListener("finish-save", resolve));
+              if (change === "moves") document.body.append(target);
+              else await unmount(field);
+            },
+            onclose: () => target.remove(),
+            returnFocus: () => next,
           },
-          onclose: () => {},
-          returnFocus: () => next,
-        },
-      });
-    }, change);
-    await page.getByRole("textbox", { name: "Row name" }).fill("New");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Renamed row" })).toBeFocused();
-  });
+        });
+      }, change);
+      const input = page.getByRole("textbox", { name: "Row name" });
+      await input.fill("New");
+      if (user === "stays") await page.keyboard.press("Enter");
+      else await page.getByRole("button", { name: "Elsewhere" }).focus();
+      await expect(input).toHaveAttribute("readonly", "");
+      if (user === "leaves and comes back") await input.focus();
+      await page.evaluate(() => document.dispatchEvent(new Event("finish-save")));
+      await expect(input).toBeHidden();
+      await expect(page.getByRole("button", { name: focused })).toBeFocused();
+    });
+  }
 }
