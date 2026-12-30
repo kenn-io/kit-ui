@@ -95,6 +95,53 @@ test("Tab goes on from a removed row when its neighbors leave as well", async ({
   await expect(remove("three")).toBeFocused();
 });
 
+for (const [key, row] of [
+  ["Tab", "three"],
+  ["Shift+Tab", "one"],
+] as const) {
+  test(`${key} goes on from a removed row after scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 200 });
+    await mountDialog(page, "StepsDialog", "modal");
+    await page.getByRole("button", { name: "Open steps" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Steps" });
+    await dialog.getByRole("button", { name: "Remove two" }).press("Enter");
+    await expect(dialog).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog.locator(".kit-modal-body")).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(dialog.getByRole("button", { name: `Remove ${row}` })).toBeFocused();
+  });
+}
+
+test("Tab goes on from a removed row in an overlay that keeps its keys", async ({ page }) => {
+  await mountDialog(page, "StepsDialog", "modal");
+  await page.getByRole("button", { name: "Open steps" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Steps" });
+  await page
+    .locator(".kit-modal-overlay")
+    .evaluate((overlay) => overlay.addEventListener("keydown", (event) => event.stopPropagation()));
+  await dialog.getByRole("button", { name: "Remove two" }).focus();
+  await page.keyboard.press("Space");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Remove three" })).toBeFocused();
+});
+
+test("focus that the app moves on a scroll key stays there", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.getByRole("button", { name: "Open tall modal" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeFocused();
+  await page.evaluate(() =>
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "End") return;
+      document.querySelector<HTMLElement>(".kit-modal-footer button")!.focus();
+    }),
+  );
+  await page.keyboard.press("End");
+  await expect(dialog.locator(".kit-modal-footer button").first()).toBeFocused();
+});
+
 test("Tab starts at the top when the list of the removed row is hidden", async ({ page }) => {
   await mountDialog(page, "StepsDialog", "modal");
   await page.getByRole("button", { name: "Open steps" }).press("Enter");

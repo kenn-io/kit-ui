@@ -377,9 +377,11 @@ export function trapFocus(surface: HTMLElement): () => void {
   openSurfaces.add(surface);
 
   // The element in the surface that has focus, and the gap it left once it
-  // was removed and the surface took focus instead.
+  // was removed and the surface took focus instead. The gap stays while the
+  // user scrolls, which moves focus to the scrolling part.
   let focused: Element | null = document.activeElement;
   let gap: Gap | undefined;
+  let scroller: HTMLElement | undefined;
   const onFocusIn = (event: FocusEvent) => {
     focused = event.target as Element;
     gap = undefined;
@@ -409,22 +411,30 @@ export function trapFocus(surface: HTMLElement): () => void {
   });
   removals.observe(surface, { childList: true, subtree: true });
 
-  const onKeydown = (event: KeyboardEvent) => {
-    if (event.target !== surface || event.defaultPrevented) return;
+  const onTab = (event: KeyboardEvent) => {
+    if (event.key !== "Tab" || event.defaultPrevented) return;
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.key === "Tab") {
-      if (gap && surface.contains(gap.parent)) focusGap(gap);
-    } else if (SCROLL_KEYS.has(event.key)) {
-      // The browser scrolls whatever has focus once this handler is done.
-      const part = scrollingPart(surface);
-      if (part) focusForNow(part);
-    }
+    if (event.target !== surface && event.target !== scroller) return;
+    if (gap && surface.contains(gap.parent)) focusGap(gap);
+  };
+  surface.addEventListener("keydown", onTab);
+  const onScrollKey = (event: KeyboardEvent) => {
+    if (!SCROLL_KEYS.has(event.key) || event.defaultPrevented) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    // The app may have moved focus for this key.
+    if (event.target !== surface || document.activeElement !== surface) return;
+    scroller = scrollingPart(surface);
+    if (!scroller) return;
+    // The browser scrolls whatever has focus once this handler is done.
+    const left = gap;
+    focusForNow(scroller);
+    gap = left;
   };
   // Last on the window for each press, after the app's own handlers, which may
   // use the key and may have been added later than this surface.
   const listenLast = () => {
-    window.removeEventListener("keydown", onKeydown);
-    window.addEventListener("keydown", onKeydown);
+    window.removeEventListener("keydown", onScrollKey);
+    window.addEventListener("keydown", onScrollKey);
   };
   window.addEventListener("keydown", listenLast, true);
 
@@ -433,7 +443,8 @@ export function trapFocus(surface: HTMLElement): () => void {
     surface.removeEventListener("focusin", onFocusIn);
     surface.removeEventListener("focusout", onFocusOut);
     window.removeEventListener("keydown", listenLast, true);
-    window.removeEventListener("keydown", onKeydown);
+    window.removeEventListener("keydown", onScrollKey);
+    surface.removeEventListener("keydown", onTab);
     startGuard.remove();
     endGuard.remove();
     unlockScroll();
