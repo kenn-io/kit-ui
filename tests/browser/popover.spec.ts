@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
 test.beforeEach(({ page }) => gotoPage(page, "popover"));
@@ -161,4 +161,48 @@ test("Tab past the end of a portalled panel returns to the trigger", async ({ pa
   await page.keyboard.press("Tab");
   await expect(trigger).toBeFocused();
   await expect(panel).toBeVisible();
+});
+
+async function mountOpenPopover(page: Page, props: { asking?: boolean; busy?: boolean }) {
+  await page.evaluate(async (props) => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/OpenPopover.svelte"),
+    ]);
+    const mounted = mountReactive(Fixture, document.body, props);
+    window.addEventListener("finish-save", () => mounted.update({ busy: false }));
+  }, props);
+}
+
+test("a dialog that opens together with its popover closes first", async ({ page }) => {
+  await mountOpenPopover(page, { asking: true, busy: true });
+  const panel = page.getByRole("dialog", { name: "Sort" });
+  const question = page.getByRole("dialog", { name: "Reset the order?" });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toBeVisible();
+
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-save")));
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(question).toBeHidden();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
+
+test("Tab leaves a portalled panel for the trigger from a radio group", async ({ page }) => {
+  await mountOpenPopover(page, {});
+  const panel = page.getByRole("dialog", { name: "Sort" });
+  const trigger = page.getByRole("button", { name: "Sort by" });
+  await expect(panel).toBeFocused();
+  // The checked radio is not the last one in the panel, but it is the last stop.
+  await panel.getByRole("radio", { name: "Up" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(trigger).toBeFocused();
+
+  await panel.getByRole("radio", { name: "Size" }).check();
+  await panel.getByRole("radio", { name: "Size" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(trigger).toBeFocused();
 });

@@ -19,7 +19,7 @@
 <script lang="ts">
   import { flushSync, tick, type Snippet } from "svelte";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
-  import { TABBABLE_SELECTOR } from "../utils/focus-trap.js";
+  import { focusGuard } from "../utils/focus-trap.js";
   import { endKeyPress } from "../utils/held-key.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
@@ -37,7 +37,7 @@
     busy?: boolean;
     /** Render the panel at the end of the page, for a trigger inside a stacking
      * context or a transformed parent. Inside a dialog or another popover it
-     * goes at the end of that instead. */
+     * goes at the end of that instead. Do not change it while open. */
     portal?: boolean;
     padding?: PopoverPadding;
     width?: string;
@@ -124,7 +124,8 @@
       focusPanel();
       cleanups = [
         dismissable({
-          owners: () => [anchor, panel],
+          // The panel first: a dialog already open in it goes above this layer.
+          owners: () => [panel, anchor],
           dismiss: () => {
             if (busy) return;
             pressedOutside = true;
@@ -184,24 +185,18 @@
     // Inside the surface it was opened from, so that a press in the panel
     // does not count as a press outside that surface.
     const host = anchor?.closest('dialog, [role="dialog"]') ?? document.body;
-    host.append(node);
-    return () => node.remove();
-  }
-
-  // At the end of the page, Tab would leave the panel for the browser's own
-  // controls. It goes back to the trigger instead, where the panel belongs.
-  function returnToTrigger(event: KeyboardEvent): void {
-    if (event.key !== "Tab" || event.defaultPrevented || !panel) return;
-    const stops = Array.from(panel.querySelectorAll<HTMLElement>(TABBABLE_SELECTOR)).filter(
-      (el) => el.tabIndex >= 0 && !el.matches(":disabled") && el.getClientRects().length > 0,
-    );
-    const active = document.activeElement;
-    const atEdge = event.shiftKey
-      ? active === panel || active === stops[0]
-      : stops.length === 0 || active === stops.at(-1);
-    if (!atEdge) return;
-    event.preventDefault();
-    triggerElement()?.focus({ preventScroll: true });
+    // Past either end of the panel, Tab would go to whatever is at the end of
+    // the page. It goes back to the trigger, where the panel belongs.
+    const leave = (event: FocusEvent) => {
+      const leaving = event.relatedTarget instanceof Node && node.contains(event.relatedTarget);
+      (leaving ? triggerElement() : node)?.focus({ preventScroll: true });
+    };
+    const guards = [focusGuard(leave), focusGuard(leave)] as const;
+    host.append(guards[0], node, guards[1]);
+    return () => {
+      node.remove();
+      guards.forEach((guard) => guard.remove());
+    };
   }
 </script>
 
@@ -226,7 +221,6 @@
     style:width
     style:max-width={maxWidth}
     style:--kit-popover-max-height={maxHeight}
-    onkeydown={portal ? returnToTrigger : undefined}
     {@attach portal && movePanel}
     {@attach scrollFade}
     {@attach overlayScrollbars({ axis: "y" })}

@@ -13,7 +13,7 @@ interface Props {
     busy?: boolean;
     /** Render the panel at the end of the page, for a trigger inside a stacking
      * context or a transformed parent. Inside a dialog or another popover it
-     * goes at the end of that instead. */
+     * goes at the end of that instead. Do not change it while open. */
     portal?: boolean;
     padding?: PopoverPadding;
     width?: string;

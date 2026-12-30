@@ -51,6 +51,7 @@ test("nothing closes or repeats a running action, and a failure can be retried",
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 5);
+  await expect(confirm).toBeFocused();
   await cancel.dispatchEvent("click");
   await expect(dialog).toBeVisible();
   await expect(attempts).toHaveText("Requests: 1");

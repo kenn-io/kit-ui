@@ -53,7 +53,8 @@ The panel is `position: fixed` and normally renders next to its trigger. That
 is wrong when a parent of the trigger has a `transform`, or sits in a stacking
 context that something else covers, such as a toolbar beside a terminal. With
 `portal` the panel renders at the end of the page, or at the end of the dialog
-or popover around it. Tab past either end of the panel then returns to the
+or popover around it. It is a fixed choice for the layout: a change while the
+popover is open is not supported. Tab past either end of the panel then returns to the
 trigger.
 
 ## Props
