@@ -8,7 +8,8 @@ input and navigation chrome; you compute the matches and move the highlight.
 Keyboard: **Enter** → `onnext`, **Shift+Enter** → `onprev`, **Escape** →
 `onclose`. Escape works from the bar's buttons too, where Enter presses the
 button. Enter and Escape pressed to confirm or cancel an input
-method's composition call neither. When the query has no matches and results are
+method's composition call neither. [Escape](../escape.md) explains why the bar
+closes at once while a search field clears first. When the query has no matches and results are
 complete, the counter shows "No matches" and the focused card border turns red.
 For a nonempty query with `resultsComplete={false}`, the total is a floor (`2 of 3+`,
 or `0 of 0+` before any match) and the border stays neutral. A `matchCountLabel`

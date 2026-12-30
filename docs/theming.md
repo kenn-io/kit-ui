@@ -428,7 +428,8 @@ can retune them in one place; `AppSidebar` and its narrow bar sit one below
 only to the layer opened last: a dropdown inside a modal closes before the
 modal, and a modal opened over a drawer or a dropdown closes before them. A
 search field that clears itself claims the key with `preventDefault` first,
-and the stack leaves that press alone.
+and the stack leaves that press alone. [Escape](escape.md) has the full rule
+for apps, including drafts, saves, and selected rows.
 
 Chrome and positioning are separate contracts. _Trigger-anchored_ popovers
 (SelectDropdown, Typeahead, FilterDropdown, DateRangePicker, Tooltip)
