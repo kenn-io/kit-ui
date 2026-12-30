@@ -802,6 +802,66 @@ function limitStorage(characters: number): void {
   };
 }
 
+test("a draft and pending send move when storage holds only one copy", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  const send = drafts.send("a", async () => {
+    throw new Error("offline");
+  });
+  drafts.set("a", "newer");
+  limitStorage(5);
+  expect(drafts.move("a", "b")).toBe(true);
+  for (const store of [drafts, new Drafts("comments")]) {
+    expect(store.get("a")).toBeUndefined();
+    expect(store.get("b")).toBe("newer");
+  }
+  await expect(send).rejects.toThrow("offline");
+  expect(drafts.get("b")).toBe("sent\nnewer");
+});
+
+test("moving a draft too large to store also moves the last text that fit", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "short");
+  limitStorage(5);
+  drafts.set("a", "short and more");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBe("short and more");
+  expect(drafts.inMemoryOnly("b")).toBe(true);
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBe("short");
+  expect(reloaded.inMemoryOnly("b")).toBe(false);
+});
+
+test("a move waits until the last saved text fits alongside the destination draft", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "a");
+  drafts.set("b", "b");
+  limitStorage(2);
+  drafts.set("a", "long");
+  expect(drafts.move("a", "b")).toBe(false);
+  const before = new Drafts("comments");
+  expect(before.get("a")).toBe("a");
+  expect(before.get("b")).toBe("b");
+  limitStorage(3);
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("b")).toBe("long\nb");
+  const after = new Drafts("comments");
+  expect(after.get("a")).toBeUndefined();
+  expect(after.get("b")).toBe("a\nb");
+});
+
+test("a move leaves the saved draft in place when storage refuses writes", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "saved");
+  storage.setItem = () => {
+    throw new Error("blocked");
+  };
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(new Drafts("comments").get("a")).toBe("saved");
+});
+
 test("a move that storage has no room for keeps both drafts", () => {
   const drafts = new Drafts("comments");
   drafts.set("a", "moved");

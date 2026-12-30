@@ -28,9 +28,9 @@ export declare class Drafts<T = string> {
      * its own in memory. `get` returns the second from then on. */
     discard(key: string): void;
     /** Returns false, and changes nothing, if both keys have pending sends, if
-     * storage has no room for the draft under both keys at once, if storage has
-     * a draft under either key that the codec cannot read, or if another tab
-     * stored a draft under `to` while this one holds its own in memory. */
+     * storage cannot keep the last saved text under `to` even after removing the
+     * old copy, if storage has a draft under either key that the codec cannot read,
+     * or if another tab stored a draft under `to` while this one holds its own in memory. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
     /** Resolves to false without calling `save` if there is nothing to send or a
