@@ -211,28 +211,34 @@ for (const signal of ["isComposing", "keyCode229"]) {
   });
 }
 
-test("focus returns when the app removes the field while saving", async ({ page }) => {
-  await page.evaluate(async () => {
-    const [{ mount, unmount }, { default: InlineRename }] = await Promise.all([
-      import("/node_modules/.vite/deps/svelte.js"),
-      import("/src/lib/components/InlineRename.svelte"),
-    ]);
-    const target = document.createElement("div");
-    const next = document.createElement("button");
-    next.textContent = "Moved row";
-    document.body.append(target, next);
-    const field: Record<string, unknown> = mount(InlineRename, {
-      target,
-      props: {
-        name: "Old",
-        ariaLabel: "Moving name",
-        onsave: () => unmount(field),
-        onclose: () => {},
-        returnFocus: () => next,
-      },
-    });
+// Moving an element drops its focus, as removing it does.
+for (const change of ["removes", "moves"] as const) {
+  test(`focus returns when the app ${change} the field while saving`, async ({ page }) => {
+    await page.evaluate(async (change) => {
+      const [{ mount, unmount }, { default: InlineRename }] = await Promise.all([
+        import("/node_modules/.vite/deps/svelte.js"),
+        import("/src/lib/components/InlineRename.svelte"),
+      ]);
+      const target = document.createElement("div");
+      const next = document.createElement("button");
+      next.textContent = "Renamed row";
+      document.body.append(target, next);
+      const field: Record<string, unknown> = mount(InlineRename, {
+        target,
+        props: {
+          name: "Old",
+          ariaLabel: "Row name",
+          onsave: async () => {
+            if (change === "moves") document.body.append(target);
+            else await unmount(field);
+          },
+          onclose: () => {},
+          returnFocus: () => next,
+        },
+      });
+    }, change);
+    await page.getByRole("textbox", { name: "Row name" }).fill("New");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Renamed row" })).toBeFocused();
   });
-  await page.getByRole("textbox", { name: "Moving name" }).fill("New");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Moved row" })).toBeFocused();
-});
+}

@@ -57,8 +57,9 @@
   let inputEl = $state<HTMLInputElement>();
   // Set before the field goes away, since removing it can send a blur.
   let closed = false;
-  // The user moved focus away during a save.
-  let left = false;
+  // Whether the last press landed outside the field. Lost focus alone does not
+  // say that the user left: disabling a button or moving the row drops it too.
+  let pressedOutside = false;
 
   onDestroy(() => {
     closed = true;
@@ -83,11 +84,10 @@
     if (restoreFocus) focusAfter(target);
   }
 
-  async function save(): Promise<void> {
+  async function save(focused = hasFocus()): Promise<void> {
     if (closed || saving || disabled) return;
     // Focus moves on afterwards, and a held key must not press what gets it.
     endKeyPress();
-    const focused = hasFocus();
     const target = returnFocus;
     const next = draft.trim();
     if (draft === initial || next === initial) {
@@ -95,7 +95,7 @@
       return;
     }
     saving = true;
-    left = false;
+    pressedOutside = false;
     error = "";
     let result: InlineRenameResult;
     try {
@@ -104,21 +104,18 @@
       result = cause instanceof Error ? cause.message : String(cause);
     }
     saving = false;
+    const keepFocus = focused && (hasFocus() || (nothingHasFocus() && !pressedOutside));
     if (typeof result === "string" || result === false) {
+      if (closed) return;
       error = result || "";
+      if (keepFocus) inputEl?.focus();
     } else if (!closed) {
-      close(focused && hasFocus());
-    } else if (focused && !left && nothingHasFocus()) {
+      close(keepFocus);
+    } else if (keepFocus) {
       // The app removed the field itself, such as when the saved name moved
       // its row to another list.
       focusAfter(target);
     }
-  }
-
-  function saveFromButton(): void {
-    // The button is usually disabled during the save, which would drop focus.
-    inputEl?.focus();
-    void save();
   }
 
   function cancel(): void {
@@ -135,13 +132,12 @@
   }
 
   function handleFocusOut(event: FocusEvent): void {
-    if (root?.contains(event.relatedTarget as Node | null)) return;
-    if (saving) {
-      // Removing the field sends this event too, and sets `closed` by then.
-      queueMicrotask(() => (left = !closed));
-    } else if (saveOnBlur) {
-      void save();
-    }
+    if (!saveOnBlur || root?.contains(event.relatedTarget as Node | null)) return;
+    void save();
+  }
+
+  function handlePointerDown(event: PointerEvent): void {
+    pressedOutside = !root?.contains(event.target as Node);
   }
 
   function focusAndSelect(): void {
@@ -150,11 +146,12 @@
   }
 </script>
 
+<svelte:document onpointerdowncapture={handlePointerDown} />
+
 <div
   bind:this={root}
   class={["kit-inline-rename", className]}
   aria-busy={saving ? "true" : undefined}
-  onfocusin={() => (left = false)}
   onfocusout={handleFocusOut}
   {@attach (node) => escapeLayer(() => cancel(), node)}
   {@attach () => untrack(focusAndSelect)}
@@ -173,7 +170,7 @@
       onkeydown={handleKeydown}
     />
     {#if actions}
-      {@render actions({ name: draft, saving, save: saveFromButton, cancel })}
+      {@render actions({ name: draft, saving, save: () => void save(true), cancel })}
     {/if}
   </div>
   {#if error}
