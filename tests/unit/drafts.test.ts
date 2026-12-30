@@ -518,22 +518,29 @@ test("send saves the draft that it compared with the text on screen", async () =
   expect(sent).toEqual([]);
 });
 
-test("moving text held in memory keeps newer text another tab stored", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "short");
-  const save = storage.setItem.bind(storage);
-  storage.setItem = () => {
-    throw new Error("quota");
-  };
-  drafts.set("a", "too long for the space left");
-  storage.setItem = save;
-  new Drafts("comments").set("a", "from the other tab");
+function draftReplacedByAnotherTab() {
+  const drafts = limitedDrafts(5, "short");
+  drafts.set("a", "too long");
+  new Drafts("comments").set("a", "other");
+  return drafts;
+}
 
+test("moving text held in memory keeps newer text another tab stored", () => {
+  const drafts = draftReplacedByAnotherTab();
+  limitStorage(13);
   expect(drafts.move("a", "b")).toBe(true);
   for (const store of [drafts, new Drafts("comments")]) {
-    expect(store.get("a")).toBe("from the other tab");
-    expect(store.get("b")).toBe("too long for the space left");
+    expect(store.get("a")).toBe("other");
+    expect(store.get("b")).toBe("too long");
   }
+});
+
+test("a move in memory leaves another tab's draft under the old key", () => {
+  const drafts = draftReplacedByAnotherTab();
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBe("other");
+  expect(drafts.get("b")).toBe("too long");
+  expect(new Drafts("comments").get("b")).toBeUndefined();
 });
 
 test("send accepts the value that get returned, also when parsing tidies it", async () => {
@@ -802,14 +809,20 @@ function limitStorage(characters: number): void {
   };
 }
 
-test("a draft and pending send move when storage holds only one copy", async () => {
+function limitedDrafts(limit: number, source: string, destination?: string) {
+  limitStorage(limit);
   const drafts = new Drafts("comments");
-  drafts.set("a", "sent");
+  drafts.set("a", source);
+  if (destination !== undefined) drafts.set("b", destination);
+  return drafts;
+}
+
+test("a draft and pending send move when storage holds only one copy", async () => {
+  const drafts = limitedDrafts(5, "sent");
   const send = drafts.send("a", async () => {
     throw new Error("offline");
   });
   drafts.set("a", "newer");
-  limitStorage(5);
   expect(drafts.move("a", "b")).toBe(true);
   for (const store of [drafts, new Drafts("comments")]) {
     expect(store.get("a")).toBeUndefined();
@@ -819,50 +832,8 @@ test("a draft and pending send move when storage holds only one copy", async () 
   expect(drafts.get("b")).toBe("sent\nnewer");
 });
 
-test("moving a draft too large to store also moves the last text that fit", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "short");
-  limitStorage(5);
-  drafts.set("a", "short and more");
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.get("a")).toBeUndefined();
-  expect(drafts.get("b")).toBe("short and more");
-  expect(drafts.inMemoryOnly("b")).toBe(true);
-  const reloaded = new Drafts("comments");
-  expect(reloaded.get("a")).toBeUndefined();
-  expect(reloaded.get("b")).toBe("short");
-  expect(reloaded.inMemoryOnly("b")).toBe(false);
-});
-
-test("a move merges the saved drafts when the destination grew too large to store", () => {
-  const drafts = new Drafts("comments");
-  limitStorage(3);
-  drafts.set("a", "a");
-  drafts.set("b", "b");
-  drafts.set("b", "long");
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.get("b")).toBe("a\nlong");
-  expect(drafts.inMemoryOnly("b")).toBe(true);
-  const reloaded = new Drafts("comments");
-  expect(reloaded.get("a")).toBeUndefined();
-  expect(reloaded.get("b")).toBe("a\nb");
-});
-
-test("a move in memory leaves another tab's draft under the old key", () => {
-  const drafts = new Drafts("comments");
-  limitStorage(5);
-  drafts.set("a", "too long");
-  new Drafts("comments").set("a", "other");
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.get("a")).toBe("other");
-  expect(drafts.get("b")).toBe("too long");
-  expect(new Drafts("comments").get("b")).toBeUndefined();
-});
-
 test("a move leaves text written under the old key after it freed space", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "moved");
-  limitStorage(9);
+  const drafts = limitedDrafts(9, "moved");
   const save = storage.setItem.bind(storage);
   storage.setItem = (key, value) => {
     save(key, value);
@@ -892,32 +863,52 @@ test("a failed save during a move leaves another tab's replacement at the old ke
   expect(drafts.inMemoryOnly("b")).toBe(true);
 });
 
-test("a codec writing during a merge cannot take the saved draft's space", () => {
-  const other = new Drafts("other");
+test("a move leaves the saved draft intact if the codec cannot merge the saved copies", () => {
   const drafts = new Drafts("comments", {
     codec: {
       parse: (text) => text,
       format: (text) => text,
       isEmpty: (text) => !text,
       merge: (first, second) => {
-        other.set("c", "c");
+        if (first === second) throw new Error("duplicate entry");
         return first + "\n" + second;
       },
     },
   });
   limitStorage(2);
-  drafts.set("a", "a");
-  drafts.set("b", "b");
+  drafts.set("a", "x");
+  drafts.set("b", "x");
   drafts.set("a", "long");
-  expect(drafts.move("a", "b")).toBe(false);
-  expect(new Drafts("comments").get("a")).toBe("a");
+  expect(() => drafts.move("a", "b")).toThrow("duplicate entry");
+  expect(new Drafts("comments").get("a")).toBe("x");
+});
+
+test("moving a draft too large to store also moves the last text that fit", () => {
+  const drafts = limitedDrafts(5, "short");
+  drafts.set("a", "short and more");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(drafts.get("b")).toBe("short and more");
+  expect(drafts.inMemoryOnly("b")).toBe(true);
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBe("short");
+  expect(reloaded.inMemoryOnly("b")).toBe(false);
+});
+
+test("a move merges the saved drafts when the destination grew too large to store", () => {
+  const drafts = limitedDrafts(3, "a", "b");
+  drafts.set("b", "long");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("b")).toBe("a\nlong");
+  expect(drafts.inMemoryOnly("b")).toBe(true);
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBe("a\nb");
 });
 
 test("a move waits until the last saved text fits alongside the destination draft", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "a");
-  drafts.set("b", "b");
-  limitStorage(2);
+  const drafts = limitedDrafts(2, "a", "b");
   drafts.set("a", "long");
   expect(drafts.move("a", "b")).toBe(false);
   const before = new Drafts("comments");
