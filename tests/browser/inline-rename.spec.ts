@@ -196,6 +196,21 @@ test("pressing a button leaves focus in the field", async ({ page }) => {
   await expect(input).toBeHidden();
 });
 
+test("Enter held while a save ends does not press the control that gets focus", async ({
+  page,
+}) => {
+  const { menu, input, saves } = await startViewRename(page);
+  await page.keyboard.type("Later");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveAttribute("readonly", "");
+  await page.keyboard.down("Enter");
+  await expect(menu).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(saves).toHaveText("1");
+});
+
 test("holding Enter opens the field without closing it again", async ({ page }) => {
   const { button, input } = await startTagRename(page);
   await page.keyboard.press("Escape");

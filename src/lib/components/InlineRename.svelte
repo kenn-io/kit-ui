@@ -74,7 +74,10 @@
     if (!inside) return;
     void tick().then(() => {
       // The field is gone. If something else has focus by now, leave it there.
-      if (document.activeElement === document.body) target?.()?.focus({ preventScroll: true });
+      if (document.activeElement !== document.body) return;
+      // A held key must not press the control that gets focus.
+      endKeyPress();
+      target?.()?.focus({ preventScroll: true });
     });
   }
 
@@ -87,8 +90,6 @@
 
   async function save(): Promise<void> {
     if (closed || saving || disabled) return;
-    // Focus moves on afterwards, and a held key must not press what gets it.
-    endKeyPress();
     const target = returnFocus;
     const next = draft.trim();
     if (draft === initial || next === initial) {
@@ -118,9 +119,7 @@
   }
 
   function cancel(): void {
-    if (closed || saving) return;
-    endKeyPress();
-    close();
+    if (!closed && !saving) close();
   }
 
   function handleKeydown(event: KeyboardEvent): void {
