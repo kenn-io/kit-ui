@@ -326,6 +326,7 @@
   let readerSelection = $state.raw<{ key: string; range: SelectedLineRange | null }>();
   // The selection that Pierre last reported or was given.
   let pierreRange: SelectedLineRange | null = null;
+  let pierreRangeKey = "";
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
@@ -947,8 +948,12 @@
     if (!pierreDiff) return;
     // Pierre draws the reader's selection again by itself. Setting it would end
     // a drag that is going on, and report the older selection as the new one.
-    if (selectedRange === undefined && activeRange === pierreRange) return;
+    // Another view, or no selecting at all, does end the drag.
+    const key = `${enableLineSelection}\0${readerSelectionKey}`;
+    if (selectedRange === undefined && activeRange === pierreRange && key === pierreRangeKey)
+      return;
     pierreRange = activeRange;
+    pierreRangeKey = key;
     // The app has already heard of the reader's own selection, but not that a
     // switch to another view dropped it.
     pierreDiff.setSelectedLines(activeRange, {

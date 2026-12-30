@@ -178,6 +178,27 @@ for (const before of [[], [2]]) {
   });
 }
 
+for (const [change, next] of [
+  ["a switch of view", { viewMode: "unified" }],
+  ["turning selecting off", { enableLineSelection: false }],
+] as const) {
+  test(`${change} ends a drag`, async ({ page }) => {
+    await mountDiff(page, ["select"]);
+    await update(page, { viewMode: "split" });
+    const old = (line: number) =>
+      diff(page).locator(`[data-deletions] [data-column-number='${line}']`);
+    await old(3).hover();
+    await page.mouse.down();
+    await old(5).hover();
+    await expect.poll(() => marked(page)).toContain(5);
+    await update(page, next);
+    await expect.poll(() => marked(page)).toEqual([]);
+    await page.mouse.up();
+    await expect.poll(() => marked(page)).toEqual([]);
+    expect((await calls(page)).selected.filter((range) => range !== null)).toEqual([]);
+  });
+}
+
 test("the app hears when a switch of view or of selecting drops the selection", async ({
   page,
 }) => {
