@@ -284,6 +284,8 @@
 
 .kit-scrollbar {
   position: absolute;
+  top: 0;
+  left: 0;
   z-index: 3;
   overflow: hidden;
   box-sizing: border-box;

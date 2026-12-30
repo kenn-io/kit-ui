@@ -16,7 +16,7 @@
   import PanelLeftClose from "@lucide/svelte/icons/panel-left-close";
   import PanelLeftOpen from "@lucide/svelte/icons/panel-left-open";
   import { MediaQuery } from "svelte/reactivity";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { innerHeight } from "svelte/reactivity/window";
   import { BREAKPOINTS, MEDIA } from "../breakpoints.js";
   import { trapFocus } from "../utils/focus-trap.js";
@@ -274,45 +274,54 @@
     return Math.min(maxWidth, Math.ceil(content + around));
   }
 
-  // Bumped whenever the root's typography may have changed: a theme, class,
-  // or style change on <html>, a change to the browser's font size, or a web
-  // font that finished loading.
-  let typeset = $state(0);
+  // Measuring lays the panel out twice, so any number of changes in a frame
+  // share one measurement, taken before that frame paints.
+  let refitFrame = 0;
 
-  function typographyChanged(): void {
-    rem = rootFontSize();
-    typeset += 1;
+  function scheduleRefit(): void {
+    refitFrame ||= requestAnimationFrame(refit);
   }
 
+  function refit(): void {
+    cancelAnimationFrame(refitFrame);
+    refitFrame = 0;
+    rem = rootFontSize();
+    if (!rail && panel) fitWidth = measureFit();
+  }
+
+  // Measure again whenever the root's typography may have changed: a theme,
+  // class, or style change on <html>, a change to the browser's font size, or
+  // a web font that finished loading.
   $effect(() => {
-    const observer = new MutationObserver(typographyChanged);
+    const observer = new MutationObserver(scheduleRefit);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "style", "data-kit-theme"],
     });
-    document.fonts?.addEventListener("loadingdone", typographyChanged);
+    document.fonts?.addEventListener("loadingdone", scheduleRefit);
     return () => {
       observer.disconnect();
-      document.fonts?.removeEventListener("loadingdone", typographyChanged);
+      document.fonts?.removeEventListener("loadingdone", scheduleRefit);
+      cancelAnimationFrame(refitFrame);
     };
   });
 
   // The browser's font size setting changes rem without touching <html>, so
   // a 1rem-wide element reports it.
   function remResized(probe: HTMLElement): () => void {
-    const observer = new ResizeObserver(typographyChanged);
+    const observer = new ResizeObserver(scheduleRefit);
     observer.observe(probe);
     return () => observer.disconnect();
   }
 
-  // Measure again whenever the panel's text or the root's typography
-  // changes, such as a name that arrives after sign-in, a theme with a wider
-  // font, or a web font that finished loading.
+  // Measure the full panel as soon as it appears, so its first paint has the
+  // right width, and again whenever its text changes, such as a name that
+  // arrives after sign-in.
   $effect(() => {
-    void typeset;
     if (rail || !panel) return;
-    fitWidth = measureFit();
-    const observer = new MutationObserver(() => (fitWidth = measureFit()));
+    // `refit` measures again when the font size it depends on changes.
+    fitWidth = untrack(measureFit);
+    const observer = new MutationObserver(scheduleRefit);
     observer.observe(panel, { childList: true, subtree: true, characterData: true });
     return () => observer.disconnect();
   });
@@ -325,7 +334,7 @@
 
   function resizeStarted(): void {
     startWidth = Math.round(inline?.getBoundingClientRect().width ?? defaultWidth);
-    fitWidth = measureFit();
+    refit(); // now, because the drag needs the limit at once
     minWidth = fitWidth ?? defaultWidth;
   }
 

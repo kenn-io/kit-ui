@@ -25,9 +25,10 @@ export interface MarkdownRichPreviewBlock {
     newLines?: number[] | undefined;
     /** True when this block differs between the old and new sides. */
     hasChanges: boolean;
-    unifiedHtml: string;
-    beforeHtml: string;
-    afterHtml: string;
+    /** Each view is computed when read, so keep the string if you need it often. */
+    readonly unifiedHtml: string;
+    readonly beforeHtml: string;
+    readonly afterHtml: string;
 }
 export interface MarkdownRichPreview {
     blocks: MarkdownRichPreviewBlock[];

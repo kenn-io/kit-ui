@@ -89,8 +89,44 @@
     return positions;
   }
 
-  /* Resolve CSS lengths through the dock's real containing block. */
+  /* Computed styles resolve lengths such as 80vh or var(--x) to one px value,
+   * but leave percentages, some calc() expressions, and keywords as written. */
+  function pixels(length: string): number | null {
+    return /^[\d.]+px$/.test(length) ? Number.parseFloat(length) : null;
+  }
+
   function measureHeights(
+    element: HTMLElement,
+    minimum: string,
+    maximum: string,
+  ): { height: number; min: number; max: number } {
+    const style = getComputedStyle(element);
+    // Limits count the padding and border only in a border-box dock, and no
+    // dock is smaller than those.
+    const frame =
+      Number.parseFloat(style.paddingTop) +
+      Number.parseFloat(style.paddingBottom) +
+      Number.parseFloat(style.borderTopWidth) +
+      Number.parseFloat(style.borderBottomWidth);
+    const outer = (length: string): number | null => {
+      const limit = pixels(length);
+      if (limit === null) return null;
+      return Math.round(style.boxSizing === "border-box" ? Math.max(limit, frame) : limit + frame);
+    };
+    const min = outer(style.minHeight);
+    const max = outer(style.maxHeight);
+    // A transition from a host's class reports a value between the limits.
+    if (min === null || max === null || element.getAnimations().length > 0) {
+      return measureByResizing(element, minimum, maximum);
+    }
+    const height = Math.round(element.getBoundingClientRect().height);
+    return { height, min, max: Math.max(min, max) };
+  }
+
+  /* Resolve CSS lengths through the dock's real containing block. This lays the
+   * dock out several times and visits all of its content, so it is only for
+   * limits the computed style cannot resolve. */
+  function measureByResizing(
     element: HTMLElement,
     minimum: string,
     maximum: string,
