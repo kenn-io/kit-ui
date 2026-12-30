@@ -280,6 +280,39 @@ test("a remote option named in full marks the collapsed group that holds it", as
   await expect.poll(() => marked(page)).toBe("Past");
 });
 
+// The app gives each group a name that the user never sees.
+const fruit = {
+  name: "produce",
+  label: "Fruit",
+  children: [
+    { name: "apple", label: "Apple" },
+    { name: "box", label: "produce" },
+  ],
+};
+
+test("an option named in full is marked, also when a group's hidden name is the same", async ({
+  page,
+}) => {
+  await mountTypeahead(page, { options: [fruit] });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("produce");
+  await expect.poll(() => marked(page)).toBe("produce");
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual(["box"]);
+});
+
+test("a group's hidden name can be chosen as a custom value", async ({ page }) => {
+  await mountTypeahead(page, {
+    allowCustom: true,
+    options: [{ ...fruit, children: fruit.children.slice(0, 1) }],
+  });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.type("produce");
+  await expect.poll(() => marked(page)).toBe('Use "produce"');
+  await page.keyboard.press("Enter");
+  expect(await chosen(page)).toEqual(["produce"]);
+});
+
 test("with no match, the clear row is left without the mark", async ({ page }) => {
   await mountTypeahead(page, {
     options: named("docs"),

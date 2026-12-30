@@ -389,7 +389,7 @@
   const exactOption = $derived(
     query.trim() === ""
       ? undefined
-      : (findByName(options, query.trim()) ?? findByLabel(options, query.trim())),
+      : (findChoice(options, "name", query.trim()) ?? findChoice(options, "label", query.trim())),
   );
   const customValue = $derived(
     allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
@@ -465,11 +465,16 @@
     return undefined;
   }
 
-  function findByLabel(opts: TypeaheadOption[], label: string): TypeaheadOption | undefined {
+  // An option the user can choose, so never a group.
+  function findChoice(
+    opts: TypeaheadOption[],
+    key: "name" | "label",
+    text: string,
+  ): TypeaheadOption | undefined {
     for (const option of opts) {
       const found = option.children
-        ? findByLabel(option.children, label)
-        : option.label === label && option;
+        ? findChoice(option.children, key, text)
+        : option[key] === text && option;
       if (found) return found;
     }
     return undefined;
