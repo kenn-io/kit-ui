@@ -1,0 +1,96 @@
+import { expect, test, type Page } from "@playwright/test";
+import { gotoPage } from "./helpers.js";
+
+// The keyboard stays in an open dialog: its scroll keys reach the text, and
+// focus does not drop to the page when the focused control is replaced.
+
+async function mountDialog(
+  page: Page,
+  fixture: "StepsDialog" | "LongTextDialog",
+  surface: "modal" | "drawer",
+): Promise<void> {
+  await gotoPage(page, "modal");
+  await page.evaluate(
+    async ({ fixture, surface }) => {
+      const [{ mount }, { default: Fixture }] = await Promise.all([
+        import("/node_modules/.vite/deps/svelte.js"),
+        fixture === "StepsDialog"
+          ? import("/tests/browser/fixtures/StepsDialog.svelte")
+          : import("/tests/browser/fixtures/LongTextDialog.svelte"),
+      ]);
+      const host = document.createElement("div");
+      document.querySelector(".content__heading")!.after(host);
+      mount(Fixture, { target: host, props: { surface } });
+    },
+    { fixture, surface },
+  );
+}
+
+for (const surface of ["modal", "drawer"] as const) {
+  test(`${surface}: the scroll keys move a long text without a Tab first`, async ({ page }) => {
+    await mountDialog(page, "LongTextDialog", surface);
+    await page.getByRole("button", { name: "Open terms" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Terms" });
+    await expect(dialog.getByText("The long text.")).toBeAttached();
+    await expect(dialog).toBeFocused();
+    const top = () =>
+      dialog.getByText("The long text.").evaluate((text) => text.parentElement!.scrollTop);
+
+    await page.keyboard.press("PageDown");
+    await expect.poll(top).toBeGreaterThan(100);
+    await page.keyboard.press("Home");
+    await expect.poll(top).toBe(0);
+    await page.keyboard.press("Space");
+    await expect.poll(top).toBeGreaterThan(100);
+
+    // Tab goes on into the text.
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("link", { name: "summary" })).toBeFocused();
+  });
+
+  test(`${surface}: the dialog takes focus when the focused button is replaced`, async ({
+    page,
+  }) => {
+    await mountDialog(page, "StepsDialog", surface);
+    await page.getByRole("button", { name: "Open steps" }).press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Steps" });
+    await dialog.getByRole("button", { name: "Next" }).press("Enter");
+    await expect(dialog.getByRole("button", { name: "Finish" })).toBeVisible();
+    await expect(dialog).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Finish" })).toBeFocused();
+    await expect(page.locator("[data-kit-focus-guard]")).toHaveCount(2);
+  });
+}
+
+test("Tab goes on from a row that was removed, in both directions", async ({ page }) => {
+  await mountDialog(page, "StepsDialog", "modal");
+  await page.getByRole("button", { name: "Open steps" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Steps" });
+  const remove = (row: string) => dialog.getByRole("button", { name: `Remove ${row}` });
+
+  await remove("two").press("Enter");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(remove("three")).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(remove("one")).toBeFocused();
+});
+
+test("an app that uses a scroll key itself keeps the focus on the dialog", async ({ page }) => {
+  await mountDialog(page, "LongTextDialog", "drawer");
+  await page.evaluate(() =>
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") event.preventDefault();
+    }),
+  );
+  await page.getByRole("button", { name: "Open terms" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Terms" });
+  await expect(dialog.getByText("The long text.")).toBeAttached();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog).toBeFocused();
+});

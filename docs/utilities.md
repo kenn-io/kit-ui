@@ -360,7 +360,9 @@ should do in an app, and when to use this helper.
 The modal-surface behavior `Modal` and `DetailDrawer` use, exported for
 custom overlays: moves focus in (first `[autofocus]` descendant, else the
 surface — hence `tabindex="-1"`), traps Tab/Shift+Tab, locks body scroll
-(re-entrant), and restores focus on teardown.
+(re-entrant), and restores focus on teardown. While the surface itself has
+focus, the scroll keys move its scrolling part, and when the focused element
+is removed the surface takes focus.
 
 On teardown, focus goes back to the element that had it before the surface
 opened. In Safari and Firefox on macOS, which do not focus a pressed button,

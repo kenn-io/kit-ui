@@ -51,7 +51,13 @@ The panel is `role="dialog"` + `aria-modal="true"`, named by `ariaLabel`
 
 - **Initial focus**: the first `[autofocus]` descendant, else the panel
   itself — add `autofocus` to the primary control when it helps.
-- **Focus trap**: Tab / Shift+Tab cycle inside the panel.
+- **Focus trap**: Tab / Shift+Tab cycle inside the panel. When the focused
+  control is removed, such as a "Next" button that the next step replaces, the
+  panel takes the focus, and Tab goes on from where the control was. If the app
+  focuses something itself, that stays focused.
+- **Scroll keys**: while the panel itself has the focus, the arrow keys, Page
+  Up, Page Down, Home, End and Space scroll the body, so a long text can be
+  read without pressing Tab first.
 - **Focus restoration**: the previously focused element regains focus on
   close. If that element is gone or can no longer take focus, focus goes to
   the nearest control left where it was: when confirming a delete removes

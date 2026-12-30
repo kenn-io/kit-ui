@@ -8,6 +8,10 @@
  * - keeps Tab / Shift+Tab cycling inside it. The browser moves focus,
  *   in its own tab order (iframe content included); invisible guards just
  *   before and after the surface wrap focus to the other end,
+ * - lets the scroll keys move its scrolling part while the surface itself
+ *   has focus,
+ * - takes focus when the element that had it is removed (the next step of a
+ *   wizard replaced the button). Tab goes on from where that element was,
  * - locks body scroll (re-entrant, so stacked surfaces don't unlock early),
  * - restores focus to the previously focused element on teardown. Safari
  *   and Firefox on macOS do not focus a button on click, so when nothing
@@ -253,6 +257,66 @@ function nearestStop(path: Step[], surface: HTMLElement): HTMLElement | null {
   return null;
 }
 
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+
+function scrollsDown(el: HTMLElement): boolean {
+  return (
+    el.scrollHeight > el.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(el).overflowY)
+  );
+}
+
+/** The part of the surface to scroll while the surface itself has focus: the
+ * largest one that can. None when the browser already finds something to
+ * scroll, in the surface or around it. */
+function scrollingPart(surface: HTMLElement): HTMLElement | undefined {
+  for (let el: HTMLElement | null = surface; el && el !== document.body; el = el.parentElement) {
+    if (scrollsDown(el)) return undefined;
+  }
+  const area = (el: HTMLElement) => el.clientWidth * el.clientHeight;
+  return Array.from(surface.querySelectorAll<HTMLElement>("*"))
+    .filter((el) => !el.matches("textarea, select") && scrollsDown(el))
+    .sort((a, b) => area(b) - area(a))[0];
+}
+
+/** Focus an element that takes no focus of its own, until focus moves on. */
+function focusForNow(el: HTMLElement): void {
+  if (!el.hasAttribute("tabindex")) {
+    el.tabIndex = -1;
+    const onBlur = () => {
+      // The window lost focus, not the element.
+      if (document.activeElement === el) return;
+      el.removeEventListener("blur", onBlur);
+      el.removeAttribute("tabindex");
+    };
+    el.addEventListener("blur", onBlur);
+  }
+  el.focus({ preventScroll: true });
+}
+
+/** Where a removed element was: right after `previous`, or first in `parent`. */
+type Gap = { parent: Node; previous: Node | null };
+
+function gapLeftBy(el: Element, records: MutationRecord[], surface: HTMLElement): Gap | undefined {
+  let gone: Node = el;
+  for (const { target, removedNodes, previousSibling } of records) {
+    if (!Array.from(removedNodes).some((node) => node.contains(gone))) continue;
+    if (surface.contains(target)) return { parent: target, previous: previousSibling };
+    // Its parent left as well, in a later record.
+    gone = target;
+  }
+  return undefined;
+}
+
+/** Put focus in the gap, so the browser's own Tab goes on from there. */
+function focusGap({ parent, previous }: Gap): void {
+  const marker = focusGuard(() => {});
+  marker.tabIndex = -1;
+  marker.addEventListener("blur", () => marker.remove());
+  const next = previous ? previous.nextSibling : parent.firstChild;
+  parent.insertBefore(marker, next?.parentNode === parent ? next : null);
+  marker.focus({ preventScroll: true });
+}
+
 /** Focus the trigger, or the nearest tab stop when it cannot take focus. */
 function restoreFocus(previous: HTMLElement | null, path: Step[], surface: HTMLElement): void {
   previous?.focus();
@@ -291,7 +355,53 @@ export function trapFocus(surface: HTMLElement): () => void {
   const unlockScroll = lockBodyScroll();
   openSurfaces.add(surface);
 
+  // The element in the surface that has focus, and the gap it left once it
+  // was removed and the surface took focus instead.
+  let focused: Element | null = document.activeElement;
+  let gap: Gap | undefined;
+  const onFocusIn = (event: FocusEvent) => {
+    focused = event.target as Element;
+    gap = undefined;
+  };
+  const onFocusOut = ({ relatedTarget }: FocusEvent) => {
+    if (relatedTarget && !surface.contains(relatedTarget as Node)) focused = null;
+  };
+  surface.addEventListener("focusin", onFocusIn);
+  surface.addEventListener("focusout", onFocusOut);
+  const removals = new MutationObserver((records) => {
+    const gone = focused;
+    if (!gone || surface.contains(gone)) return;
+    const left = gapLeftBy(gone, records, surface);
+    // The app, or a component such as a menu, may move focus itself once its
+    // update is done.
+    setTimeout(() => {
+      if (!openSurfaces.has(surface) || focused !== gone) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      surface.focus({ preventScroll: true });
+      gap = left;
+    });
+  });
+  removals.observe(surface, { childList: true, subtree: true });
+
+  // On the window, after the app's own handlers, which may use the key.
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.target !== surface || event.defaultPrevented) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key === "Tab") {
+      if (gap && surface.contains(gap.parent)) focusGap(gap);
+    } else if (SCROLL_KEYS.has(event.key)) {
+      // The browser scrolls whatever has focus once this handler is done.
+      const part = scrollingPart(surface);
+      if (part) focusForNow(part);
+    }
+  };
+  window.addEventListener("keydown", onKeydown);
+
   return () => {
+    removals.disconnect();
+    surface.removeEventListener("focusin", onFocusIn);
+    surface.removeEventListener("focusout", onFocusOut);
+    window.removeEventListener("keydown", onKeydown);
     startGuard.remove();
     endGuard.remove();
     unlockScroll();
