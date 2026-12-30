@@ -324,6 +324,8 @@
   // belongs to one version of one file, whose lines it names, and to one view:
   // the unified view has no old side to an unchanged line.
   let readerSelection = $state.raw<{ key: string; range: SelectedLineRange | null }>();
+  // The selection that Pierre last reported or was given.
+  let pierreRange: SelectedLineRange | null = null;
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
@@ -410,6 +412,7 @@
     lineHoverHighlight: enableLineSelection ? "number" : "disabled",
     ...(onGutterUtilityClick && { onGutterUtilityClick }),
     onLineSelected: (range) => {
+      pierreRange = range;
       keepReaderSelection(range);
       onLineSelected?.(range);
     },
@@ -877,6 +880,7 @@
     unsubscribeWorkerStats = undefined;
     pierreDiff?.cleanUp();
     pierreDiff = undefined;
+    pierreRange = null;
   }
 
   function createPierreDiff(
@@ -940,9 +944,14 @@
   }
 
   function applyActiveRange(): void {
+    if (!pierreDiff) return;
+    // Pierre draws the reader's selection again by itself. Setting it would end
+    // a drag that is going on, and report the older selection as the new one.
+    if (selectedRange === undefined && activeRange === pierreRange) return;
+    pierreRange = activeRange;
     // The app has already heard of the reader's own selection, but not that a
     // switch to another view dropped it.
-    pierreDiff?.setSelectedLines(activeRange, {
+    pierreDiff.setSelectedLines(activeRange, {
       notify: selectedRange !== undefined || activeRange === null,
     });
   }

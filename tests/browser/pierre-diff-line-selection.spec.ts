@@ -159,6 +159,26 @@ test("the + button is there after a switch from the split to the unified view", 
   await expect(page.getByRole("button", { name: "Add comment to selected lines" })).toBeVisible();
 });
 
+for (const before of [[], [2]]) {
+  test(`a refresh during a drag keeps it, with ${before.length} lines selected before`, async ({
+    page,
+  }) => {
+    await mountDiff(page, ["select"]);
+    for (const line of before) await number(page, line).click();
+    await number(page, 3).hover();
+    await page.mouse.down();
+    await number(page, 5).hover();
+    await update(page, {
+      lineAnnotations: [{ side: "additions", lineNumber: 9, metadata: { id: "new" } }],
+    });
+    await expect(page.getByText("A new comment")).toBeVisible();
+    await number(page, 6).hover();
+    await page.mouse.up();
+    await expect.poll(() => marked(page)).toEqual([3, 4, 5, 6]);
+    expect((await calls(page)).selected).toEqual([...before.map((line) => [line, line]), [3, 6]]);
+  });
+}
+
 test("the app hears when a switch of view or of selecting drops the selection", async ({
   page,
 }) => {
