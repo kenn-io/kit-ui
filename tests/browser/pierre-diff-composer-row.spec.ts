@@ -95,6 +95,47 @@ test("the composer keeps the split columns level as it grows and closes", async 
   await expect.poll(() => fives(page)).toEqual(before);
 });
 
+// The other side shows one filler across from all the added or removed lines.
+for (const wordWrap of [false, true]) {
+  for (const side of ["additions", "deletions"] as const) {
+    test(`a composer among several ${side} keeps the columns level${wordWrap ? " with wrapped lines" : ""}`, async ({
+      page,
+    }) => {
+      const mark = side === "additions" ? "+" : "-";
+      const changed = ["A", "B", "C", "D"].map((text) => `${mark}${text}`);
+      const counts = side === "additions" ? "-1,4 +1,8" : "-1,8 +1,4";
+      const lines = ["--- a/a.txt", "+++ b/a.txt", `@@ ${counts} @@`, " one", " two", ...changed];
+      await mountDiff(page, {
+        viewMode: "split",
+        wordWrap,
+        file: { path: "a.txt", patch: [...lines, " five", " six", ""].join("\n") },
+      });
+      const before = await fives(page);
+      expect(before[0]).toBe(before[1]);
+
+      for (const lineNumber of [3, 4, 5, 6, 7]) {
+        await page.evaluate(
+          (annotation) => {
+            window.__comments!.update({ transientLineAnnotation: annotation });
+          },
+          { side, lineNumber, metadata: { id: `line ${lineNumber}` } },
+        );
+        await expect(page.getByRole("textbox", { name: `line ${lineNumber}` })).toBeVisible();
+        // Below the composer for each added line, above it for "five" itself.
+        await expect
+          .poll(async () => {
+            const [left, right] = await fives(page);
+            return left === right && left! > before[0]! === lineNumber < 7;
+          }, `line ${lineNumber}`)
+          .toBe(true);
+      }
+
+      await page.evaluate(() => window.__comments!.update({ transientLineAnnotation: null }));
+      await expect.poll(() => fives(page)).toEqual(before);
+    });
+  }
+}
+
 test("a composer across from a saved comment keeps the columns level", async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {

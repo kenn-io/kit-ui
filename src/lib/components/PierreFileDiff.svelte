@@ -1869,6 +1869,12 @@
     return { ...primaryRow, insertedRows };
   }
 
+  /** How many rows an element covers: a filler across from several added or
+   * removed lines stands for all of them. */
+  function rowSpan(element: Element): number {
+    return element instanceof HTMLElement ? Number(element.dataset["bufferSize"] ?? 1) : 1;
+  }
+
   function transientAnnotationInsertionTargets(
     pre: HTMLPreElement,
     target: RenderedLinePair,
@@ -1877,15 +1883,23 @@
     if (!split) return [target];
     const targetContentColumn = target.content.parentElement;
     if (!targetContentColumn) return [target];
-    const rowIndex = Array.from(targetContentColumn.children).indexOf(target.content);
-    if (rowIndex < 0) return [target];
+    let targetRow = 0;
+    for (const child of targetContentColumn.children) {
+      if (child === target.content) break;
+      targetRow += rowSpan(child);
+    }
 
     const targets: RenderedLinePair[] = [];
     for (const code of renderedCodeColumns(pre)) {
       const [gutter, content] = Array.from(code.children);
       if (!(gutter instanceof HTMLElement) || !(content instanceof HTMLElement)) continue;
-      const contentElement = content.children[rowIndex];
-      const gutterElement = gutter.children[rowIndex];
+      // The element that covers the same row on this side.
+      let end = 0;
+      const index = Array.from(content.children).findIndex(
+        (child) => (end += rowSpan(child)) > targetRow,
+      );
+      const contentElement = content.children[index];
+      const gutterElement = gutter.children[index];
       if (!(contentElement instanceof HTMLElement) || !(gutterElement instanceof HTMLElement)) {
         continue;
       }
