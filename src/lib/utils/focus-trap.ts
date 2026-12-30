@@ -266,9 +266,9 @@ function nearestStop(path: Step[], surface: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Focus the trigger, or the nearest tab stop when it cannot take focus. The
- * page stays where the user scrolled it, as with a native dialog. */
+/** Focus the trigger, or the nearest tab stop when it cannot take focus. */
 function restoreFocus(previous: HTMLElement | null, path: Step[], surface: HTMLElement): void {
+  // As with a native dialog, the page stays where the user scrolled it.
   previous?.focus({ preventScroll: true });
   if (previous && document.activeElement === previous) return;
   nearestStop(path, surface)?.focus({ preventScroll: true });
