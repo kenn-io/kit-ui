@@ -135,13 +135,6 @@ export class Drafts<T = string> {
     return stored !== null && stored !== held?.stored;
   }
 
-  /** Clear the text being sent or moved, but leave text from another tab:
-   * that text went nowhere. */
-  #clearOwn(key: string): void {
-    if (this.#storedElsewhere(key)) this.#release(key);
-    else this.discard(key);
-  }
-
   set(key: string, value: T): void {
     this.#write(key, this.#text(value));
   }
@@ -151,10 +144,11 @@ export class Drafts<T = string> {
     return value === undefined || this.#codec.isEmpty(value) ? null : this.#codec.format(value);
   }
 
-  /** Removes the draft that `get` returns. A stored draft that the codec
-   * cannot read stays. */
+  /** Removes the draft that `get` returns. Two others stay in storage: one that
+   * the codec cannot read, and one that another tab stored while this tab held
+   * its own in memory. `get` returns the second from then on. */
   discard(key: string): void {
-    if (this.#storedUnreadable(key)) this.#release(key);
+    if (this.#storedUnreadable(key) || this.#storedElsewhere(key)) this.#release(key);
     else this.#write(key, null);
   }
 
@@ -181,7 +175,7 @@ export class Drafts<T = string> {
         if (readStored(this.#key(from), this.#area) !== null) return false;
         this.#hold(to, text);
       }
-      this.#clearOwn(from);
+      this.discard(from);
     }
     if (pending) {
       this.#sending.delete(from);
@@ -229,7 +223,7 @@ export class Drafts<T = string> {
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
     const pending = { key };
     this.#sending.set(key, pending);
-    this.#clearOwn(key);
+    this.discard(key);
     try {
       await save(value);
       return true;

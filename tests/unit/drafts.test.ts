@@ -221,6 +221,9 @@ test("memory overrides storage after failed writes until a successful write", as
   storage.setItem(key, "other tab");
   windowEvents.dispatchEvent(Object.assign(new Event("storage"), { key }));
   expect(drafts.get("a")).toBe("stale");
+  // Discarding this tab's text uncovers the other tab's, which nobody discarded.
+  drafts.discard("a");
+  expect(drafts.get("a")).toBe("other tab");
   drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
 });

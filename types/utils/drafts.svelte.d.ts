@@ -23,8 +23,9 @@ export declare class Drafts<T = string> {
      * The draft then lasts only until the page is closed or reloaded. */
     inMemoryOnly(key: string): boolean;
     set(key: string, value: T): void;
-    /** Removes the draft that `get` returns. A stored draft that the codec
-     * cannot read stays. */
+    /** Removes the draft that `get` returns. Two others stay in storage: one that
+     * the codec cannot read, and one that another tab stored while this tab held
+     * its own in memory. `get` returns the second from then on. */
     discard(key: string): void;
     /** Returns false, and changes nothing, if both keys have pending sends, if
      * storage has no room for the draft under both keys at once, if storage has
