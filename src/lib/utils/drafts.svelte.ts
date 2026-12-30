@@ -164,9 +164,11 @@ export class Drafts<T = string> {
   }
 
   /** Returns false, and changes nothing, if both keys have pending sends, if
-   * storage has no room for the draft under both keys at once, if storage has
-   * a draft under either key that the codec cannot read, or if another tab
-   * stored a draft under `to` while this one holds its own in memory. */
+   * storage cannot keep the last saved text under `to` even after removing the
+   * old copy, if storage has a draft under either key that the codec cannot read,
+   * or if another tab stored a draft under `to` while this one holds its own in memory.
+   * If another tab replaced the draft under `from`, its text stays there and
+   * this tab's unsaved draft moves in memory if it cannot be stored. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     if (this.#storedUnreadable(from) || this.#storedUnreadable(to)) return false;
@@ -180,13 +182,37 @@ export class Drafts<T = string> {
         existing === undefined
           ? (this.#read(from) ?? null)
           : this.#text(this.#codec.merge(moved, existing));
-      // The old copy goes only once the new one is stored. A draft that was
-      // never stored moves in memory.
+      let removed = false;
       if (!this.#save(to, text)) {
-        if (readStored(this.#key(from), this.#area) !== null) return false;
-        this.#hold(to, text);
+        // Storage may hold only one copy, so the old one makes way. It goes back
+        // if neither version fits and another tab has not replaced it.
+        const fromKey = this.#key(from);
+        const stored = this.#storedElsewhere(from) ? null : readStored(fromKey, this.#area);
+        let saved = false;
+        if (stored !== null) {
+          // Writing the old copy over itself shows that storage takes writes.
+          if (!writeStored(fromKey, stored, this.#area)) return false;
+          // Merge the saved copies before freeing space: a codec can itself write to storage.
+          const destination = readStored(this.#key(to), this.#area);
+          const last =
+            destination === null
+              ? stored
+              : this.#text(
+                  this.#codec.merge(this.#codec.parse(stored)!, this.#codec.parse(destination)!),
+                );
+          removed = removeStored(fromKey, this.#area);
+          saved = this.#save(to, text);
+          if (!saved) {
+            const kept = last !== null && this.#save(to, last);
+            if (!kept && readStored(fromKey, this.#area) === null) {
+              if (writeStored(fromKey, stored, this.#area)) return false;
+            }
+          }
+        }
+        if (!saved) this.#hold(to, text);
       }
-      this.discard(from);
+      if (removed) this.#release(from);
+      else this.discard(from);
     }
     if (pending) {
       this.#sending.delete(from);
