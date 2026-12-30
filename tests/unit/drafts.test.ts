@@ -569,6 +569,19 @@ test("send accepts the value that get returned, also when parsing tidies it", as
   expect(sent).toEqual(["Example\n"]);
 });
 
+test("send tells apart drafts that a codec would write the same way", async () => {
+  const codec: DraftCodec<string> = {
+    parse: (text) => text,
+    format: (text) => text.replace(/\n$/, ""),
+    isEmpty: (text) => text === "",
+    merge: (failed, newer) => failed + newer,
+  };
+  const drafts = new Drafts("lines", { codec });
+  new Drafts("lines", { codec }).set("a", "Example\n\n");
+  expect(await drafts.send("a", () => {}, "Example")).toBe(false);
+  expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
+});
+
 test("send looks at each part of a nested draft only a few times", async () => {
   type Node = { children: Node[]; text?: string };
   let reads = 0;

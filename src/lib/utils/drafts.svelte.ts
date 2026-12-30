@@ -191,7 +191,7 @@ export class Drafts<T = string> {
   #isShown(sent: string | undefined, draft: T | undefined, shown: T | undefined): boolean {
     const text = this.#text(shown);
     if (draft === undefined || text === null) return draft === undefined && text === null;
-    return text === sent || text === this.#codec.format(draft) || sameValue(draft, shown);
+    return text === sent || sameValue(draft, shown);
   }
 
   sending(key: string): boolean {
