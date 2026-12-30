@@ -97,4 +97,4 @@ before the first move, `onResizeEnd` receives the zero-delta sample derived from
 the original `pointerdown`; after a move it receives the same sample and raw
 `pointermove` event last sent to `onResize`. Axis-specific `touch-action`
 preserves perpendicular page scrolling while keeping the resize axis under
-pointer control. Keyboard presses fire start/resize/end as one atomic step. While a pointer drags it, the handle stays lit, even after the pointer leaves it.
+pointer control. Keyboard presses fire start/resize/end as one atomic step; keys pressed with Ctrl, Alt or ⌘ are left to the app and the browser. While a pointer drags it, the handle stays lit, even after the pointer leaves it.

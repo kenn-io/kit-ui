@@ -149,6 +149,8 @@
 
   function handleKeydown(event: KeyboardEvent): void {
     if (disabled || event.defaultPrevented) return;
+    // Combinations belong to the app and the browser: Ctrl+Enter, Alt+Left.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === "Enter" && onActivate) {
       // A button turns Enter into a click; the handle has no click action.
       event.preventDefault();

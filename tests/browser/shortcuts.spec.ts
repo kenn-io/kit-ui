@@ -65,3 +65,43 @@ test("a held key fires once unless its shortcut opts into repeat", async ({ page
   }
   expect(await fires()).toEqual({ t: 1, j: 3 });
 });
+
+test("Enter in a virtual list opens the row only, and combinations go to the app", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-list");
+  const fires = await registerCounters(page, ["enter", "ctrl+enter"]);
+  const opened = page.getByText(/^Opened /);
+  await page.getByRole("listbox", { name: "Sessions" }).focus();
+  await page.keyboard.press("ArrowDown");
+
+  await page.keyboard.press("Control+Enter");
+  expect(await fires()).toEqual({ enter: 0, "ctrl+enter": 1 });
+  await expect(opened).toHaveCount(0);
+
+  await page.keyboard.press("Enter");
+  await expect(opened).toHaveCount(1);
+  expect(await fires()).toEqual({ enter: 0, "ctrl+enter": 1 });
+});
+
+test("resize handles leave key combinations to the app", async ({ page }) => {
+  await gotoPage(page, "virtual-table");
+  const fires = await registerCounters(page, ["ctrl+enter", "alt+left"]);
+  const handle = page.getByRole("separator", { name: /^Resize the / }).first();
+  await handle.focus();
+  const width = () => handle.getAttribute("aria-valuenow");
+  const before = await width();
+
+  await page.keyboard.press("Alt+ArrowLeft");
+  await page.keyboard.press("Control+Enter");
+  expect(await fires()).toEqual({ "ctrl+enter": 1, "alt+left": 1 });
+  expect(await width()).toBe(before);
+
+  const wider = String(Number(before) + 24);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(width).toBe(wider);
+  // Enter still fits the column to its content.
+  await page.keyboard.press("Enter");
+  await expect.poll(width).not.toBe(wider);
+  expect(await fires()).toEqual({ "ctrl+enter": 1, "alt+left": 1 });
+});

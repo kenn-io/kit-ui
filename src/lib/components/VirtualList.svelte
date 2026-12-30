@@ -192,8 +192,13 @@
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = items.length - 1;
     else if (event.key === "Enter" && current >= 0) {
+      // A combination such as Ctrl+Enter is the app's, and so is Enter when
+      // nothing here uses it.
       const item = items[current];
-      if (item !== undefined) onactivate?.(item, current);
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (item === undefined || !onactivate) return;
+      event.preventDefault();
+      onactivate(item, current);
       return;
     } else {
       return;
