@@ -258,9 +258,15 @@
   /* A title-only confirmation has nothing to say in its body, and a body whose
    * content is all conditional can render nothing; either way no empty band
    * sits between the header and the footer. */
-  .kit-modal-body:empty,
-  .kit-modal-body:global([data-kit-blank]):not(:has(> :global(*))) {
+  .kit-modal-body:empty {
     display: none;
+  }
+
+  /* White space alone takes no height, so the band is only padding. The body
+   * stays shown: a text that arrives can take the focus at once, before the
+   * mark is gone. */
+  .kit-modal-body:global([data-kit-blank]):not(:has(> :global(*))) {
+    padding-block: 0;
   }
 
   .kit-modal-body {
