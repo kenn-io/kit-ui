@@ -1,0 +1,194 @@
+import { expect, test, type Page } from "@playwright/test";
+import { gotoPage } from "./helpers.js";
+
+async function startViewRename(page: Page) {
+  const row = page.locator('[data-demo="view"]');
+  const menu = row.getByRole("button", { name: "View actions" });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const input = row.getByRole("textbox", { name: "Rename Unread this week" });
+  await expect(input).toBeFocused();
+  return { row, menu, input, saves: page.locator('[data-demo="saves"]') };
+}
+
+async function startTagRename(page: Page) {
+  await page.getByRole("button", { name: "Edit tags" }).click();
+  const dialog = page.getByRole("dialog", { name: "Tags" });
+  const button = dialog.getByRole("button", { name: "Rename tag" });
+  await button.click();
+  const input = dialog.getByRole("textbox", { name: "Rename tag" });
+  await expect(input).toBeFocused();
+  return { dialog, button, input };
+}
+
+test.beforeEach(async ({ page }) => {
+  await gotoPage(page, "inline-rename");
+});
+
+test("Enter saves the trimmed name once and returns focus", async ({ page }) => {
+  const { row, menu, input, saves } = await startViewRename(page);
+  // The old name starts selected, so typing replaces it.
+  await page.keyboard.type("  Later ");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveAttribute("readonly", "");
+  // Neither a second Enter nor Escape acts on a save under way.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(row.getByText("Later", { exact: true })).toBeVisible();
+  await expect(menu).toBeFocused();
+  await expect(saves).toHaveText("1");
+});
+
+test("Escape restores the old name without saving on the blur that follows", async ({ page }) => {
+  const { row, menu, saves } = await startViewRename(page);
+  await page.keyboard.type("Discarded");
+  await page.keyboard.press("Escape");
+  await expect(row.getByText("Unread this week", { exact: true })).toBeVisible();
+  await expect(menu).toBeFocused();
+  await expect(saves).toHaveText("0");
+});
+
+test("leaving the field saves, and focus stays where the user went", async ({ page }) => {
+  const { row, saves } = await startViewRename(page);
+  await page.keyboard.type("Later");
+  const elsewhere = page.getByRole("button", { name: "Edit tags" });
+  await elsewhere.focus();
+  await expect(row.getByText("Later", { exact: true })).toBeVisible();
+  await expect(elsewhere).toBeFocused();
+  await expect(saves).toHaveText("1");
+});
+
+test("an unchanged name closes without a save", async ({ page }) => {
+  const first = await startViewRename(page);
+  await page.keyboard.press("Enter");
+  await expect(first.menu).toBeFocused();
+  const second = await startViewRename(page);
+  await second.input.blur();
+  await expect(second.input).toBeHidden();
+  await expect(second.saves).toHaveText("0");
+});
+
+test("a refused name keeps the typed text, says why, and can be retried", async ({ page }) => {
+  const { row, input } = await startViewRename(page);
+  await page.keyboard.type("Archive");
+  await page.keyboard.press("Enter");
+  await expect(row.getByRole("alert")).toHaveText("Another view has this name.");
+  await expect(input).toHaveValue("Archive");
+  await expect(input).toHaveAccessibleDescription("Another view has this name.");
+  await expect(input).toBeFocused();
+  await expect(input).toBeEditable();
+
+  await input.fill(" ");
+  await page.keyboard.press("Enter");
+  await expect(row.getByRole("alert")).toHaveText("Enter a name.");
+
+  await input.fill("Later");
+  await page.keyboard.press("Enter");
+  await expect(row.getByText("Later", { exact: true })).toBeVisible();
+});
+
+test("a save that fails after the user left does not take focus back", async ({ page }) => {
+  const { row } = await startViewRename(page);
+  await page.keyboard.type("Archive");
+  const elsewhere = page.getByRole("button", { name: "Edit tags" });
+  await elsewhere.focus();
+  await expect(row.getByRole("alert")).toBeVisible();
+  await expect(elsewhere).toBeFocused();
+});
+
+for (const from of ["field", "Cancel button"]) {
+  test(`in a dialog, one held Escape from the ${from} ends only the rename`, async ({ page }) => {
+    const { dialog, button, input } = await startTagRename(page);
+    await input.fill("discarded");
+    if (from === "Cancel button") {
+      await dialog.getByRole("button", { name: "Cancel rename" }).focus();
+      await expect(input).toBeVisible();
+    }
+    // Without a key up in between, the second press is a held key's repeat.
+    await page.keyboard.down("Escape");
+    await page.keyboard.down("Escape");
+    await page.keyboard.up("Escape");
+    await expect(input).toBeHidden();
+    await expect(dialog.getByText("invoices", { exact: true })).toBeVisible();
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}
+
+test("the Save and Cancel buttons end the rename", async ({ page }) => {
+  const { dialog, button, input } = await startTagRename(page);
+  await input.fill("receipts");
+  await dialog.getByRole("button", { name: "Cancel rename" }).click();
+  await expect(dialog.getByText("invoices", { exact: true })).toBeVisible();
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await input.fill("receipts");
+  await dialog.getByRole("button", { name: "Save name" }).click();
+  await expect(dialog.getByText("receipts", { exact: true })).toBeVisible();
+  await expect(button).toBeFocused();
+});
+
+test("holding Enter opens the field without closing it again", async ({ page }) => {
+  const { button, input } = await startTagRename(page);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await page.keyboard.down("Enter");
+  await expect(input).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(input).toBeFocused();
+});
+
+for (const signal of ["isComposing", "keyCode229"]) {
+  test(`keys of an input method neither save nor cancel (${signal})`, async ({ page }) => {
+    const { dialog, input } = await startTagRename(page);
+    await input.fill("にほん");
+    for (const key of ["Enter", "Escape"]) {
+      await input.evaluate(
+        (node, { key, signal }) => {
+          const event = new KeyboardEvent("keydown", {
+            key,
+            bubbles: true,
+            cancelable: true,
+            isComposing: signal === "isComposing",
+          });
+          if (signal === "keyCode229") Object.defineProperty(event, "keyCode", { value: 229 });
+          node.dispatchEvent(event);
+        },
+        { key, signal },
+      );
+      await expect(input).toHaveValue("にほん");
+      await expect(input).toBeFocused();
+    }
+    await expect(dialog).toBeVisible();
+  });
+}
+
+test("focus returns when the app removes the field while saving", async ({ page }) => {
+  await page.evaluate(async () => {
+    const [{ mount, unmount }, { default: InlineRename }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/InlineRename.svelte"),
+    ]);
+    const target = document.createElement("div");
+    const next = document.createElement("button");
+    next.textContent = "Moved row";
+    document.body.append(target, next);
+    const field: Record<string, unknown> = mount(InlineRename, {
+      target,
+      props: {
+        name: "Old",
+        ariaLabel: "Moving name",
+        onsave: () => unmount(field),
+        onclose: () => {},
+        returnFocus: () => next,
+      },
+    });
+  });
+  await page.getByRole("textbox", { name: "Moving name" }).fill("New");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Moved row" })).toBeFocused();
+});
