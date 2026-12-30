@@ -40,6 +40,8 @@ Focus starts on the cancel button, so Enter gives the safe answer. A field with
 `autofocus` in `children` takes focus instead. While `busy`, the buttons keep
 focus. On close, focus returns as [Modal](modal.md#accessibility) describes.
 
+The app's `appShortcuts` are [paused](modal.md) while the dialog is open.
+
 A key held down counts once. Holding Enter on the button that opens the dialog
 does not answer it, and holding Enter on the confirm button does not answer a
 second question shown in the same dialog. The click event is passed to

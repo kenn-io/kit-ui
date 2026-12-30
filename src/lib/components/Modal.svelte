@@ -7,6 +7,7 @@
 <script lang="ts">
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
+  import { pauseAppShortcuts } from "../utils/dialog-shortcuts.svelte.js";
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses, escapeLayer } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -28,6 +29,9 @@
     closeLabel?: string;
     /** Dismiss when the overlay backdrop is clicked (default true). */
     closeOnOverlayClick?: boolean;
+    /** Suspend the app's `appShortcuts` while the dialog is open (default
+     * true), so a key cannot act on the page behind it. */
+    pauseShortcuts?: boolean;
     width?: string;
     maxWidth?: string;
     /** Cap on the panel's height. Defaults to the small viewport height less
@@ -47,6 +51,7 @@
     closable = undefined,
     closeLabel = "Close",
     closeOnOverlayClick = true,
+    pauseShortcuts = true,
     width = "auto",
     maxWidth = "min(480px, calc(100vw - 32px))",
     maxHeight = "calc(100svh - 64px)",
@@ -54,6 +59,10 @@
     children,
     footer,
   }: Props = $props();
+
+  const uid = $props.id();
+
+  pauseAppShortcuts(`kit-modal-${uid}`, () => pauseShortcuts);
 
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);

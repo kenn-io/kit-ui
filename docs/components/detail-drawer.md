@@ -9,7 +9,10 @@ Like `Modal`, it dismisses on Escape, overlay click (unless disabled), or the
 built-in close button, and renders as an `aria-modal` dialog. Escape closes
 the drawer only when nothing opened after it is still open: a modal or menu
 over the drawer closes first, one per press. An overlay click also closes an
-open dropdown or menu before it closes the drawer. Mount it
+open dropdown or menu before it closes the drawer. The app's `appShortcuts` are
+[paused as in Modal](modal.md); set `pauseShortcuts={false}` when keys should
+still reach the page, such as `j` and `k` to show the next row in the drawer.
+Mount it
 conditionally — rendering it means it is open:
 
 ```svelte
@@ -35,6 +38,7 @@ conditionally — rendering it means it is open:
 | `width`               | `string`     | `"min(560px, 100vw)"`                                    | Panel width (any CSS length)                                                                                                                                                                                                                |
 | `closable`            | `boolean`    | `true`                                                   | Render the X button in the default header                                                                                                                                                                                                   |
 | `closeOnOverlayClick` | `boolean`    | `true`                                                   | Dismiss on backdrop click                                                                                                                                                                                                                   |
+| `pauseShortcuts`      | `boolean`    | `true`                                                   | Suspend the app's `appShortcuts` while the drawer is open                                                                                                                                                                                   |
 | `ariaLabel`           | `string`     | `title` (default header) / header text (custom `header`) | Dialog name. With a custom `header` and no `ariaLabel`, the dialog is named via `aria-labelledby` on the header container (its full text content) — pass `ariaLabel` for a concise name, and always when the header has no descriptive text |
 | `closeTitle`          | `string`     | `"Close (Esc)"`                                          | Close button tooltip                                                                                                                                                                                                                        |
 | `closeAriaLabel`      | `string`     | `"Close"`                                                | Close button `aria-label`                                                                                                                                                                                                                   |

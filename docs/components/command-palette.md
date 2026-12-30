@@ -60,8 +60,11 @@ const off = appShortcuts.register("mod+k", openPalette, {
   shortcuts that should repeat while held, such as `j`/`k` or arrows.
 - **Scopes**: `appShortcuts.pushScope("my-modal")` suspends everything
   except shortcuts registered with `{ scope: "my-modal" }`; the returned
-  function pops it (out-of-order pops are safe). Modal-like components
-  should push a scope while open — CommandPalette does.
+  function pops it (out-of-order pops are safe). Modal, DetailDrawer,
+  CommandPalette and MediaViewer push a scope while open. A modal-like
+  component of your own should do the same. With a second argument, a function
+  that returns whether the scope is active, the scope keeps its place while it
+  is off.
 - **Display**: `formatShortcutKeys("mod+k")` → `["⌘", "K"]` / `["Ctrl",
   "K"]` for [KbdBadge](kbd-badge.md), with each key in its own cap.
 - `createShortcutManager()` builds an isolated manager (embedded surfaces,

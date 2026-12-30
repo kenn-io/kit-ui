@@ -76,8 +76,9 @@ export interface ShortcutManager {
     register(combo: string, handler: (event: KeyboardEvent) => void, options?: ShortcutOptions): () => void;
     /** Push a scope (modal opened, palette opened); returns the pop
      * function. While pushed, only shortcuts registered with this scope
-     * fire — everything below the top of the stack is suspended. */
-    pushScope(scope: string): () => void;
+     * fire — everything below the top of the stack is suspended. While
+     * `active` returns false, the scope keeps its place but suspends nothing. */
+    pushScope(scope: string, active?: () => boolean): () => void;
     activeScope(): string;
     /** Feed a keydown; returns true when a shortcut claimed it. Ignores
      * events whose default is already prevented (a component handled the

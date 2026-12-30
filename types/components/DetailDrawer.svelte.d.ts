@@ -9,6 +9,9 @@ interface Props {
     closable?: boolean;
     /** Dismiss when the overlay backdrop is clicked (default true). */
     closeOnOverlayClick?: boolean;
+    /** Suspend the app's `appShortcuts` while the dialog is open (default
+     * true), so a key cannot act on the page behind it. */
+    pauseShortcuts?: boolean;
     /** Accessible dialog name. With a custom `header` and no ariaLabel, the
      * dialog falls back to aria-labelledby on the header container (its full
      * text content becomes the name) — pass ariaLabel for a concise name. */

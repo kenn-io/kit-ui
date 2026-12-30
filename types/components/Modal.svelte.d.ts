@@ -17,6 +17,9 @@ interface Props {
     closeLabel?: string;
     /** Dismiss when the overlay backdrop is clicked (default true). */
     closeOnOverlayClick?: boolean;
+    /** Suspend the app's `appShortcuts` while the dialog is open (default
+     * true), so a key cannot act on the page behind it. */
+    pauseShortcuts?: boolean;
     width?: string;
     maxWidth?: string;
     /** Cap on the panel's height. Defaults to the small viewport height less

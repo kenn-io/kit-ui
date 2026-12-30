@@ -1,6 +1,7 @@
 <script lang="ts">
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
+  import { pauseAppShortcuts } from "../utils/dialog-shortcuts.svelte.js";
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses, escapeLayer } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
@@ -16,6 +17,9 @@
     closable?: boolean;
     /** Dismiss when the overlay backdrop is clicked (default true). */
     closeOnOverlayClick?: boolean;
+    /** Suspend the app's `appShortcuts` while the dialog is open (default
+     * true), so a key cannot act on the page behind it. */
+    pauseShortcuts?: boolean;
     /** Accessible dialog name. With a custom `header` and no ariaLabel, the
      * dialog falls back to aria-labelledby on the header container (its full
      * text content becomes the name) — pass ariaLabel for a concise name. */
@@ -36,6 +40,7 @@
     width = "min(560px, 100vw)",
     closable = true,
     closeOnOverlayClick = true,
+    pauseShortcuts = true,
     ariaLabel = undefined,
     closeTitle = "Close (Esc)",
     closeAriaLabel = "Close",
@@ -46,6 +51,8 @@
 
   const uid = $props.id();
   const headerId = `kit-detail-drawer-header-${uid}`;
+
+  pauseAppShortcuts(`kit-detail-drawer-${uid}`, () => pauseShortcuts);
 
   const close = () => onclose?.();
   let drawerEl = $state<HTMLDivElement>();
