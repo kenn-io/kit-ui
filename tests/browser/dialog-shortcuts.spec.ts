@@ -9,7 +9,7 @@ type Props = ComponentProps<typeof Fixture>;
  * works on the item in the dialog. Returns how often each has run. */
 async function openDialog(page: Page, props: Props) {
   await gotoPage(page, "modal");
-  const runs = await page.evaluateHandle(async (props) => {
+  const app = await page.evaluateHandle(async (props) => {
     const [{ appShortcuts, initShortcuts }, { mountReactive }, { default: Fixture }] =
       await Promise.all([
         import("/src/lib/utils/shortcuts.ts"),
@@ -23,13 +23,17 @@ async function openDialog(page: Page, props: Props) {
     const host = document.createElement("div");
     host.style.cssText = "position: fixed; left: 4px; top: 4px; z-index: 5";
     document.body.append(host);
-    mountReactive(Fixture, host, props);
-    return runs;
+    const { update } = mountReactive(Fixture, host, props);
+    return { runs, update };
   }, props);
   await page.getByRole("button", { name: "Open dialog" }).click();
   const dialog = page.getByRole("dialog", { name: "Item" });
   await expect(dialog).toBeVisible();
-  return { dialog, runs: () => runs.evaluate((counts) => ({ ...counts })) };
+  return {
+    dialog,
+    runs: () => app.evaluate(({ runs }) => ({ ...runs })),
+    update: (next: Partial<Props>) => app.evaluate(({ update }, next) => void update(next), next),
+  };
 }
 
 for (const kind of ["modal", "drawer", "confirm"] as const) {
@@ -60,6 +64,36 @@ for (const kind of ["modal", "drawer"] as const) {
       expect(await runs()).toEqual({ e: 0, x: 1 });
     });
   }
+
+  test(`shortcuts of a ${kind} go on working when its props change`, async ({ page }) => {
+    const { runs, update } = await openDialog(page, {
+      kind,
+      scoped: "inside",
+      pauseShortcuts: false,
+    });
+    await page.keyboard.press("x");
+    expect(await runs()).toEqual({ e: 0, x: 1 });
+
+    await update({ title: "Item 2" });
+    await expect(page.getByRole("dialog", { name: "Item 2" })).toBeVisible();
+    await page.keyboard.press("x");
+    expect(await runs()).toEqual({ e: 0, x: 2 });
+
+    await update({ pauseShortcuts: true });
+    await page.keyboard.press("x");
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 0, x: 3 });
+  });
+
+  test(`a ${kind} can start and stop pausing while it is open`, async ({ page }) => {
+    const { runs, update } = await openDialog(page, { kind });
+    await update({ pauseShortcuts: false });
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 1, x: 0 });
+    await update({ pauseShortcuts: true });
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 1, x: 0 });
+  });
 
   for (const pauseShortcuts of [true, false]) {
     test(`the keys of a diff in a ${kind} work with pauseShortcuts ${pauseShortcuts}`, async ({

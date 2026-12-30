@@ -12,12 +12,22 @@
     scoped?: "around" | "inside";
     diff?: boolean;
     nested?: boolean;
+    title?: string;
   }
 
-  let { kind, pauseShortcuts, scoped, diff = false, nested = false }: Props = $props();
+  let {
+    kind,
+    pauseShortcuts,
+    scoped,
+    diff = false,
+    nested = false,
+    title = "Item",
+  }: Props = $props();
   let open = $state(false);
   let nestedOpen = $state(false);
   const close = () => (open = false);
+  // Forwarded as a whole, so the dialog's props all change with the title.
+  const forwarded = $derived({ title, pauseShortcuts });
 </script>
 
 <button onclick={() => (open = true)}>Open dialog</button>
@@ -44,11 +54,11 @@
 {#if open}
   {#if scoped === "around"}<ScopedShortcuts scope="item" />{/if}
   {#if kind === "modal"}
-    <Modal title="Item" {pauseShortcuts} maxWidth="900px" width="900px" onclose={close}>
+    <Modal {...forwarded} maxWidth="900px" width="900px" onclose={close}>
       {@render content()}
     </Modal>
   {:else if kind === "drawer"}
-    <DetailDrawer title="Item" {pauseShortcuts} width="900px" onclose={close}>
+    <DetailDrawer {...forwarded} width="900px" onclose={close}>
       {@render content()}
     </DetailDrawer>
   {:else}

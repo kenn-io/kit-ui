@@ -69,6 +69,25 @@ test("app shortcuts pause while the sheet is open", async ({ page }) => {
   expect(await fires()).toBe(1);
 });
 
+test("shortcuts of a page part that appears with the sheet pause too", async ({ page }) => {
+  await gotoPage(page, "shortcut-sheet");
+  const fired = await page.evaluateHandle(async () => {
+    const [{ appShortcuts, initShortcuts }, { mountReactive }, { default: Fixture }] =
+      await Promise.all([
+        import("/src/lib/utils/shortcuts.ts"),
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/tests/browser/fixtures/SheetWithPage.svelte"),
+      ]);
+    const count = { value: 0 };
+    initShortcuts();
+    appShortcuts.register("ctrl+e", () => (count.value += 1), { scope: "item" });
+    mountReactive(Fixture, document.body, {});
+    return count;
+  });
+  await page.getByRole("searchbox", { name: "Search shortcuts" }).press("Control+e");
+  expect(await fired.evaluate((count) => count.value)).toBe(0);
+});
+
 test.describe("on a phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 

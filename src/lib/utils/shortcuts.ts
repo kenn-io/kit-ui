@@ -260,8 +260,9 @@ export interface ShortcutManager {
   ): () => void;
   /** Push a scope (modal opened, palette opened); returns the pop
    * function. While pushed, only shortcuts registered with this scope
-   * fire — everything below the top of the stack is suspended. */
-  pushScope(scope: string): () => void;
+   * fire — everything below the top of the stack is suspended. While
+   * `active` returns false, the scope keeps its place but suspends nothing. */
+  pushScope(scope: string, active?: () => boolean): () => void;
   activeScope(): string;
   /** Feed a keydown; returns true when a shortcut claimed it. Ignores
    * events whose default is already prevented (a component handled the
@@ -361,7 +362,7 @@ function resolvedComboKey(parsed: ParsedShortcut, isMac: boolean): string {
 
 export function createShortcutManager(isMac: boolean = isMacPlatform()): ShortcutManager {
   const entries = new Set<Entry>();
-  const scopeStack: string[] = [ROOT_SCOPE];
+  const scopeStack: { scope: string; active?: (() => boolean) | undefined }[] = [];
 
   return {
     register(combo, handler, options = {}) {
@@ -395,16 +396,17 @@ export function createShortcutManager(isMac: boolean = isMacPlatform()): Shortcu
       return () => entries.delete(entry);
     },
 
-    pushScope(scope) {
-      scopeStack.push(scope);
+    pushScope(scope, active) {
+      const pushed = { scope, active };
+      scopeStack.push(pushed);
       return () => {
-        const index = scopeStack.lastIndexOf(scope);
-        if (index > 0) scopeStack.splice(index, 1);
+        const index = scopeStack.indexOf(pushed);
+        if (index !== -1) scopeStack.splice(index, 1);
       };
     },
 
     activeScope() {
-      return scopeStack[scopeStack.length - 1] ?? ROOT_SCOPE;
+      return scopeStack.filter(({ active }) => active?.() ?? true).at(-1)?.scope ?? ROOT_SCOPE;
     },
 
     handleKeydown(event) {

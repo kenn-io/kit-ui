@@ -272,6 +272,20 @@ describe("createShortcutManager", () => {
     expect(m.activeScope()).toBe("root");
   });
 
+  test("a scope that is off suspends nothing and keeps its place", () => {
+    const m = createShortcutManager(true);
+    let active = false;
+    const pop = m.pushScope("dialog", () => active);
+    expect(m.activeScope()).toBe("root");
+    const popInner = m.pushScope("inner");
+    active = true;
+    expect(m.activeScope()).toBe("inner");
+    popInner();
+    expect(m.activeScope()).toBe("dialog");
+    pop();
+    expect(m.activeScope()).toBe("root");
+  });
+
   test("plain keys don't fire in inputs; mod combos do", () => {
     const m = createShortcutManager(true);
     let plain = 0;

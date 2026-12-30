@@ -64,12 +64,11 @@
   const uid = $props.id();
   const shortcutScope = `kit-modal-${uid}`;
 
-  // Before the content starts, so that a scope which the content or a component
-  // around this dialog pushes when it mounts lands on top and stays active.
+  // Once, before the content starts, so that a scope which the content or a
+  // component around this dialog pushes when it mounts lands on top and stays
+  // there. `pauseShortcuts` is read at each key press, not here.
   provideShortcutScope(() => (pauseShortcuts ? shortcutScope : undefined));
-  $effect.pre(() => {
-    if (pauseShortcuts) return appShortcuts.pushScope(shortcutScope);
-  });
+  $effect.pre(() => appShortcuts.pushScope(shortcutScope, () => pauseShortcuts));
 
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);
