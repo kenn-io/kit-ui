@@ -80,8 +80,10 @@
     oncontextmenu={(event) => {
       event.preventDefault();
       rowMenuOpen = true;
-    }}>Row</button
+    }}
   >
+    Row
+  </button>
   <div style="height: 400px"></div>
 </div>
 <Menu bind:open={rowMenuOpen} anchor={{ x: 200, y: 200 }} returnFocus={row}>

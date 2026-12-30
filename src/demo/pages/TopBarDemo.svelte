@@ -114,9 +114,9 @@ const TABS: TopBarTab[] = [
       <input type="range" min="360" max="920" bind:value={forgeWidth} />
     </label>
     <Checkbox bind:checked={reviewsIndicator} label="Reviews indicator" />
-    <span class="control-note"
-      >collapsed: <code>{forgeCollapsed}</code>, active: <code>{forgeActive}</code></span
-    >
+    <span class="control-note">
+      collapsed: <code>{forgeCollapsed}</code>, active: <code>{forgeActive}</code>
+    </span>
   </div>
   <div class="bar-host" style:width="{forgeWidth}px">
     <TopBar
@@ -184,10 +184,10 @@ const TABS: TopBarTab[] = [
       Width {avWidth}px
       <input type="range" min="360" max="920" bind:value={avWidth} />
     </label>
-    <span class="control-note"
-      >collapsed: <code>{avCollapsed}</code>, search stage:
-      <code>{avSearchStage === 0 ? "field" : "icon"}</code></span
-    >
+    <span class="control-note">
+      collapsed: <code>{avCollapsed}</code>, search stage:
+      <code>{avSearchStage === 0 ? "field" : "icon"}</code>
+    </span>
   </div>
   <div class="bar-host" style:width="{avWidth}px">
     <TopBar
@@ -244,9 +244,9 @@ const TABS: TopBarTab[] = [
       Width {manyWidth}px
       <input type="range" min="360" max="1400" bind:value={manyWidth} />
     </label>
-    <span class="control-note"
-      >active: <code data-testid="top-bar-many-active">{manyActive}</code></span
-    >
+    <span class="control-note">
+      active: <code data-testid="top-bar-many-active">{manyActive}</code>
+    </span>
   </div>
   <div class="bar-host bar-host--many" style:width="{manyWidth}px">
     <TopBar

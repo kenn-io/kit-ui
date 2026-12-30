@@ -131,9 +131,9 @@
   onpointermove={trackPointer}
 >
   {#if children && !label && !shortLabel}
-    <span class="kit-button__children"
-      ><span class="kit-button__children-text">{@render children()}</span></span
-    >
+    <span class="kit-button__children">
+      <span class="kit-button__children-text">{@render children()}</span>
+    </span>
   {:else if children}
     {@render children()}
   {/if}
@@ -141,9 +141,9 @@
     <span class="kit-button__label"><span class="kit-button__label-text">{label}</span></span>
   {/if}
   {#if shortLabel}
-    <span class="kit-button__short-label"
-      ><span class="kit-button__label-text">{shortLabel}</span></span
-    >
+    <span class="kit-button__short-label">
+      <span class="kit-button__label-text">{shortLabel}</span>
+    </span>
   {/if}
   {#if trailing}
     {@render trailing()}

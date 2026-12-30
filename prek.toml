@@ -8,20 +8,14 @@ default_stages = ["pre-commit"]
 repo = "builtin"
 hooks = [
   { id = "check-case-conflict", priority = 0 },
-  { id = "check-merge-conflict", args = [
-    "--assume-in-merge",
-  ], priority = 0 },
+  { id = "check-merge-conflict", args = ["--assume-in-merge"], priority = 0 },
   { id = "detect-private-key", priority = 0 },
   { id = "no-commit-to-branch", priority = 0 },
-  { id = "check-added-large-files", args = [
-    "--maxkb=1024",
-  ], priority = 0 },
+  { id = "check-added-large-files", args = ["--maxkb=1024"], priority = 0 },
   { id = "check-json", priority = 0 },
   { id = "check-toml", priority = 0 },
   { id = "check-yaml", priority = 0 },
-  { id = "trailing-whitespace", args = [
-    "--markdown-linebreak-ext=md",
-  ], priority = 1 },
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"], priority = 1 },
   { id = "end-of-file-fixer", priority = 2 },
 ]
 

@@ -33,8 +33,10 @@
   class={["kit-color-label", `kit-color-label--${size}`, className]}
   style:--kit-color-label-hue={background}
   style:--kit-color-label-ink={foreground}
-  {title}>{name}</span
+  {title}
 >
+  {name}
+</span>
 
 <style>
   /* Two theme tokens choose between the GitHub-style solid pill and a

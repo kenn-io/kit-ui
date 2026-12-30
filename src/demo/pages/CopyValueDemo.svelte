@@ -23,9 +23,9 @@
   code={'<CopyValue {value} label="project" />'}
 >
   <CopyValue {value} label="project" />
-  <Button size="sm" onclick={() => (value = value === "project-a" ? "project-b" : "project-a")}
-    >Change value</Button
-  >
+  <Button size="sm" onclick={() => (value = value === "project-a" ? "project-b" : "project-a")}>
+    Change value
+  </Button>
 </DemoSection>
 
 <DemoSection title="Muted parent" code={'<CopyValue value="project-a" label="project" />'}>

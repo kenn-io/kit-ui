@@ -59,9 +59,9 @@
   <div class="page-host" data-testid="page-with-back-link">
     <PageHeader title="Release 2.4.0">
       {#snippet before()}
-        <a class="back-link" href="#page-header"
-          ><ArrowLeftIcon size={14} aria-hidden="true" />Releases</a
-        >
+        <a class="back-link" href="#page-header">
+          <ArrowLeftIcon size={14} aria-hidden="true" />Releases
+        </a>
       {/snippet}
       {#snippet actions()}
         <span>Updated 5 minutes ago</span>

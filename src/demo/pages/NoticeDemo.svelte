@@ -26,9 +26,9 @@
       actionLabel="Try again"
       onaction={() => (noticeCallbacks += 1)}
     />
-    <span class="notice-demo__readout" data-testid="auth-notice-callbacks" aria-live="polite"
-      >{noticeCallbacks}</span
-    >
+    <span class="notice-demo__readout" data-testid="auth-notice-callbacks" aria-live="polite">
+      {noticeCallbacks}
+    </span>
   </div>
 </DemoSection>
 

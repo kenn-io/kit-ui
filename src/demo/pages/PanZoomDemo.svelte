@@ -181,9 +181,9 @@
         <Button disabled={loaded < 2} onclick={fit}>Fit</Button>
         <Button disabled={loaded < 2} onclick={exactSize}>Actual pixels</Button>
         <output aria-live="off" aria-label="Zoom scale">
-          <strong
-            >{Number((views[lastChanged]!.scale / sourceScales[lastChanged]!).toFixed(2))}:1</strong
-          >
+          <strong>
+            {Number((views[lastChanged]!.scale / sourceScales[lastChanged]!).toFixed(2))}:1
+          </strong>
           · {Number(views[lastChanged]!.scale.toFixed(2))}× from fit · DPR {dpr}
         </output>
       </div>
@@ -211,9 +211,9 @@
       </div>
       <div class="pan-zoom-demo__footer">
         <span>Drag to pan · Scroll or pinch to zoom</span>
-        <Button onclick={() => (largerPanes = !largerPanes)}
-          >{largerPanes ? "Smaller panes" : "Larger panes"}</Button
-        >
+        <Button onclick={() => (largerPanes = !largerPanes)}>
+          {largerPanes ? "Smaller panes" : "Larger panes"}
+        </Button>
       </div>
     </div>
   {/if}

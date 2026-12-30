@@ -410,15 +410,19 @@
             <button
               class="kit-filter-dropdown__bulk-btn kit-control-states"
               type="button"
-              onclick={() => onSelectAll?.()}>{selectAllLabel}</button
+              onclick={() => onSelectAll?.()}
             >
+              {selectAllLabel}
+            </button>
           {/if}
           {#if onDeselectAll}
             <button
               class="kit-filter-dropdown__bulk-btn kit-control-states"
               type="button"
-              onclick={() => onDeselectAll?.()}>{deselectAllLabel}</button
+              onclick={() => onDeselectAll?.()}
             >
+              {deselectAllLabel}
+            </button>
           {/if}
         </div>
       {/if}

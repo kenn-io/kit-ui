@@ -129,11 +129,13 @@
         onclick={(event) => click(event, text, key)}
         onkeydown={(event) => keydown(event, text, key)}
       >
-        <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}
-          >{#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else if word}<span
-                  class:first={i === 0}>{word}</span
-                >{/if}{/each}{:else}{text}{/if}</code
-        >
+        <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}>
+          {#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else if word}<span
+                  class:first={i === 0}
+                >
+                  {word}
+                </span>{/if}{/each}{:else}{text}{/if}
+        </code>
         <span
           class:active={flashes.has(key) || copied.has(key)}
           class:done={flashes.get(key) === true}

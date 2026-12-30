@@ -1067,10 +1067,11 @@
               class:kit-typeahead__sizer--nested={sizer.row && sizer.row.depth > 0}
               style:--typeahead-depth={sizer.row?.depth}
               aria-hidden="true"
-              >{sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta"
-                  >{sizer.meta}</span
-                >{/if}</span
             >
+              {sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta">
+                  {sizer.meta}
+                </span>{/if}
+            </span>
           {/each}
           {#if longList}
             <!-- Empty, out-of-flow copies of a row and a group row, whose
@@ -1078,13 +1079,17 @@
             <span
               bind:this={rowProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer-probe"
-              aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
+              aria-hidden="true"
             >
+              0<span class="kit-typeahead__sizer-meta">0</span>
+            </span>
             <span
               bind:this={groupProbe}
               class="kit-typeahead__sizer kit-typeahead__sizer--row kit-typeahead__sizer--group kit-typeahead__sizer-probe"
-              aria-hidden="true">0<span class="kit-typeahead__sizer-meta">0</span></span
+              aria-hidden="true"
             >
+              0<span class="kit-typeahead__sizer-meta">0</span>
+            </span>
           {/if}
         </span>
       </span>
