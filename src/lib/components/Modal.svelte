@@ -67,6 +67,20 @@
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);
   let panelEl = $state<HTMLDivElement>();
+
+  // Marks a body that has only white space, such as the line break between two
+  // conditions that are both false. CSS cannot tell that from text.
+  function marksBlank(body: HTMLElement): () => void {
+    const mark = () => {
+      // The style below looks for elements itself.
+      if (body.firstElementChild) return;
+      body.toggleAttribute("data-kit-blank", /^[ \t\n\r\f]+$/.test(body.textContent));
+    };
+    const observer = new MutationObserver(mark);
+    observer.observe(body, { childList: true, characterData: true, subtree: true });
+    mark();
+    return () => observer.disconnect();
+  }
 </script>
 
 <div
@@ -107,7 +121,11 @@
       </div>
     {/if}
     {#if children}
-      <div class="kit-modal-body" {@attach overlayScrollbars({ axis: "both", host: panelEl })}>
+      <div
+        class="kit-modal-body"
+        {@attach marksBlank}
+        {@attach overlayScrollbars({ axis: "both", host: panelEl })}
+      >
         {@render children()}
       </div>
     {/if}
@@ -253,6 +271,13 @@
     display: none;
   }
 
+  /* White space alone takes no height, so the band is only padding. The body
+   * stays shown: a text that arrives can take the focus at once, before the
+   * mark is gone. */
+  .kit-modal-body:global([data-kit-blank]):not(:has(> :global(*))) {
+    padding-block: 0;
+  }
+
   .kit-modal-body {
     padding: var(--card-pad-inline);
     overflow-y: auto;
@@ -268,7 +293,8 @@
     border-top-right-radius: calc(var(--radius-lg) - var(--border-width));
   }
 
-  .kit-modal-body:last-child {
+  /* The footer, if any, comes after it, and so do the scrollbars. */
+  .kit-modal-body:not(:has(~ .kit-modal-footer)) {
     border-bottom-left-radius: calc(var(--radius-lg) - var(--border-width));
     border-bottom-right-radius: calc(var(--radius-lg) - var(--border-width));
   }
