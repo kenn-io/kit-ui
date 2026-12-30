@@ -147,6 +147,7 @@
   }
 
   .popover-demo__pane {
+    width: 100%;
     margin-block: var(--space-4);
     border: var(--border-width) solid var(--border-default);
   }

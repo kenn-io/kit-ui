@@ -31,7 +31,7 @@ belongs to is hidden.
 **Closing removes the panel, so keep typed text outside it.** Hold the value in
 the component that renders the Popover, or in a draft store, and the text is
 there when the popover opens again. Throw it away only from an explicit
-Discard.
+Discard, as [the Escape rule](../escape.md) says.
 
 Set `busy` while a save started in the panel is running. Escape, a press
 outside and the trigger then leave the popover open. Your code still closes it

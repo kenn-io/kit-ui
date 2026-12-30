@@ -24,6 +24,8 @@ stay open while a request runs and show why it failed.
 
 ## Escape and cancel
 
+The dialog follows [the Escape rule](../escape.md):
+
 - Escape, a click on the backdrop and the cancel button all call `oncancel`.
   Escape never confirms.
 - While `busy`, all three do nothing, and so does the confirm button. Escape
