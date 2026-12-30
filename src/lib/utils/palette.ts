@@ -292,7 +292,8 @@ export function createPalette(
     for (const key of active.sort()) {
       const preferred = hashIndex(key, length);
       let slot = preferred;
-      for (let round = 0; ; round++) {
+      // Keys fill each round before the next, so skip the full ones.
+      for (let round = Math.floor(taken.size / length); ; round++) {
         const free = Array.from({ length }, (_, offset) => (preferred + offset) % length).find(
           (candidate) => !taken.has(round * length + candidate),
         );

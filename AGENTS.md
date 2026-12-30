@@ -66,6 +66,7 @@ bun run fmt:check && bun run lint   # CI-enforced format + lint (vite-plus)
 bun run build:demo   # builds the demo gallery
 bun test         # unit tests (tests/unit/*.test.ts, checks/rules.test.ts, scripts/*.test.ts)
 bun run test:browser       # Playwright suite against the demo gallery (docs/testing.md)
+bun run bench --baseline origin/main   # before/after timings in three browsers (docs/benchmarks.md)
 bun run check:usage        # dogfood kit-ui-check against src/demo, and rounded-side-stripe + no-math-random against src/lib (must be clean)
 bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
 ```
@@ -85,6 +86,8 @@ bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
 - `tests/browser/` — Playwright specs driving the demo gallery
   (docs/testing.md); specs depend on demo hooks, so a demo change may need
   its spec updated in the same commit
+- `bench/` — benchmarks of component combinations the apps use, run on demand
+  against another commit (docs/benchmarks.md); CI does not time anything
 - `types/` — generated declarations (`bun run generate:types`); never edit
   by hand
 - `docs/` — per-component reference (`docs/components/*.md`), `theming.md`,
