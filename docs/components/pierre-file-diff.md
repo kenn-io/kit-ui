@@ -44,9 +44,9 @@ Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
 | `lineAnnotations`             | `DiffLineAnnotation<unknown>[]`                                         | `[]`                              | Persistent inline line annotations                                                                                                                                                                         |
 | `transientLineAnnotation`     | `DiffLineAnnotation<unknown> \| null`                                   | `null`                            | Ephemeral line annotation (e.g. inline comment composer)                                                                                                                                                   |
 | `renderAnnotation`            | `(annotation: DiffLineAnnotation<unknown>) => HTMLElement \| undefined` | `undefined`                       | DOM builder for slotted annotations. The element stays, with its text and focus, until that annotation changes or leaves the list, or the file changes; it is not built again for a new `renderAnnotation` |
-| `selectedRange`               | `SelectedLineRange \| null`                                             | `null`                            | Active selected line range                                                                                                                                                                                 |
+| `selectedRange`               | `SelectedLineRange \| null`                                             | `undefined`                       | Active selected line range; see [Selecting lines](#selecting-lines)                                                                                                                                        |
 | `selectedRanges`              | `SelectedLineRange[]`                                                   | `[]`                              | Additional highlighted line ranges (e.g. draft comment ranges)                                                                                                                                             |
-| `enableLineSelection`         | `boolean`                                                               | `false`                           | Enables pointer + keyboard line selection and gutter utility button                                                                                                                                        |
+| `enableLineSelection`         | `boolean`                                                               | `false`                           | Enables line selection and the gutter utility button; see [Selecting lines](#selecting-lines)                                                                                                              |
 | `onLineSelected`              | `(selection: SelectedLineRange \| null) => void`                        | `undefined`                       | Selection callback                                                                                                                                                                                         |
 | `onGutterUtilityClick`        | `(selection: SelectedLineRange) => void`                                | `undefined`                       | Gutter action callback                                                                                                                                                                                     |
 | `virtualizer`                 | `Virtualizer`                                                           | `undefined`                       | Switches to `VirtualizedFileDiff` when supplied                                                                                                                                                            |
@@ -72,6 +72,22 @@ Opening lines with the mouse does not move focus onto them.
 change above ("Show more lines after the change above"), `down` adds lines
 before the change below ("Show more lines before the change below"), and `both`
 does both ("Show unmodified lines").
+
+## Selecting lines
+
+With `enableLineSelection`, a click on a line number selects the line, and a
+drag or Shift+click selects a range. On a touch screen a tap selects, a swipe
+scrolls the page, and dragging the gutter button extends the selection. With
+`onLineSelected` or `onGutterUtilityClick`, Tab reaches the line numbers: Enter
+selects the line, Shift+Enter extends the selection to it, and the next Tab
+goes to the gutter button.
+
+Leave `selectedRange` out and the diff keeps the reader's selection itself,
+until the file or its patch changes. Pass a range, or `null` for none, to
+decide in the app.
+
+Screen readers announce added and removed lines as insertions and deletions,
+with every `diffIndicators` style.
 
 ## Methods (`bind:this`)
 

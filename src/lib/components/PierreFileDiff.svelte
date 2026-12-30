@@ -94,6 +94,8 @@
     contextScheduler?: DiffContextScheduler | undefined;
     lineAnnotations?: DiffLineAnnotation<unknown>[] | undefined;
     transientLineAnnotation?: DiffLineAnnotation<unknown> | null | undefined;
+    /** The active selection. Without it, the diff keeps the reader's own
+     * selection; `null` shows none. */
     selectedRange?: SelectedLineRange | null | undefined;
     selectedRanges?: SelectedLineRange[] | undefined;
     enableLineSelection?: boolean | undefined;
@@ -266,7 +268,7 @@
     contextScheduler = undefined,
     lineAnnotations = [],
     transientLineAnnotation = null,
-    selectedRange = null,
+    selectedRange = undefined,
     selectedRanges = [],
     enableLineSelection = false,
     onLineSelected = undefined,
@@ -318,6 +320,9 @@
   let renderRetryCount = 0;
   let renderedLineRows = new Map<number, RenderedLinePair[]>();
   let selectedRangeElements = new Set<HTMLElement>();
+  // What the reader selected, kept while the app passes no `selectedRange`. It
+  // belongs to one version of one file, whose lines it names.
+  let readerSelection = $state.raw<{ fileKey: string; range: SelectedLineRange | null }>();
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
@@ -378,6 +383,13 @@
         pierreFile.deletionLines.length > 0),
     ),
   );
+  const activeRange = $derived(
+    selectedRange === undefined
+      ? readerSelection?.fileKey === fileKey
+        ? readerSelection.range
+        : null
+      : selectedRange,
+  );
   const emptyTextualDiff = $derived(!renderFile.patch.trim() || !hasRenderablePierreDiff);
   const needsFullContextForSyntax = $derived(
     Boolean(loadFileContext) &&
@@ -395,7 +407,10 @@
     lineDiffType: "word",
     lineHoverHighlight: enableLineSelection ? "number" : "disabled",
     ...(onGutterUtilityClick && { onGutterUtilityClick }),
-    ...(onLineSelected && { onLineSelected }),
+    onLineSelected: (range) => {
+      keepReaderSelection(range);
+      onLineSelected?.(range);
+    },
     ...(renderAnnotation && { renderAnnotation }),
     overflow: wordWrap ? "wrap" : "scroll",
     theme: { dark: "pierre-dark", light: "pierre-light" },
@@ -461,6 +476,10 @@
       }
       [data-expand-button] {
         cursor: pointer;
+      }
+      /* A swipe over the line numbers scrolls; a tap still selects a line. */
+      [data-interactive-line-numbers] [data-column-number] {
+        touch-action: pan-y pinch-zoom;
       }
       [data-expand-button]:focus-visible,
       [data-column-number]:focus-visible,
@@ -565,9 +584,11 @@
     if (!el) return;
     el.addEventListener("focusin", handleAnnotationFocusIn);
     el.addEventListener("focusout", handleAnnotationFocusOut);
+    el.addEventListener("pointercancel", handlePointerCancel);
     return () => {
       el.removeEventListener("focusin", handleAnnotationFocusIn);
       el.removeEventListener("focusout", handleAnnotationFocusOut);
+      el.removeEventListener("pointercancel", handlePointerCancel);
       annotationFocusTarget = undefined;
     };
   });
@@ -654,7 +675,7 @@
       annotationKey(lineAnnotations),
     ].join("\0");
     if (renderAttemptKey === nextRenderAttemptKey) {
-      pierreDiff.setSelectedLines(selectedRange);
+      applyActiveRange();
       scheduleSelectedRangesApplication();
       return;
     }
@@ -682,7 +703,7 @@
         scheduleRenderRetry();
       }
     }
-    pierreDiff.setSelectedLines(selectedRange);
+    applyActiveRange();
     scheduleSelectedRangesApplication();
   });
 
@@ -693,9 +714,13 @@
   });
 
   $effect(() => {
-    pierreDiff?.setSelectedLines(selectedRange);
+    applyActiveRange();
     labelGutterUtility();
     scheduleSelectedRangesApplication();
+  });
+
+  $effect(() => {
+    if (selectedRange !== undefined || !enableLineSelection) readerSelection = undefined;
   });
 
   $effect(() => {
@@ -902,17 +927,33 @@
     reviewRangeScheduler.schedule();
   }
 
+  function keepReaderSelection(range: SelectedLineRange | null): void {
+    if (selectedRange === undefined) readerSelection = { fileKey, range };
+  }
+
+  function applyActiveRange(): void {
+    // The app has already heard of the reader's own selection.
+    pierreDiff?.setSelectedLines(activeRange, { notify: selectedRange !== undefined });
+  }
+
+  // A touch on a line number selects at once. When it turns out to scroll the
+  // page, the browser cancels it, and Pierre keeps the line without telling the
+  // app. Wait for Pierre's own listener on the document.
+  function handlePointerCancel(): void {
+    setTimeout(() => pierreDiff?.setSelectedLines(activeRange, { notify: false }));
+  }
+
   function applySelectedRanges(): void {
     const root = host?.shadowRoot;
     const pre = renderedDiffPre(root);
     if (!root || !pre) return;
     clearSelectedRangeElements();
-    if ((!selectedRange && !selectedRanges.length) || !pierreDiff) return;
+    if ((!activeRange && !selectedRanges.length) || !pierreDiff) return;
 
     const split = pre.getAttribute("data-diff-type") === "split";
     const getLineIndex = getPierreLineIndex(pierreDiff);
-    if (selectedRange) {
-      markSelectedRange(getLineIndex, split, selectedRange, true);
+    if (activeRange) {
+      markSelectedRange(getLineIndex, split, activeRange, true);
     }
     for (const range of selectedRanges) {
       markSelectedRange(getLineIndex, split, range, false);
@@ -1221,7 +1262,7 @@
     });
     if (!fullContextFileDiff) return false;
     const didRender = renderFullContextRange(context, fullContextFileDiff);
-    pierreDiff.setSelectedLines(selectedRange);
+    applyActiveRange();
     if (didRender) {
       fullContextRendered = true;
       finalizeRenderedDom();
@@ -1574,6 +1615,10 @@
       }
     }
 
+    // Read out as an inserted or deleted line: the bars and colors are only drawn.
+    if (lineType === "change-addition") pair.content.setAttribute("role", "insertion");
+    else if (lineType === "change-deletion") pair.content.setAttribute("role", "deletion");
+    else pair.content.removeAttribute("role");
     pair.content.tabIndex = -1;
     configureLineNumberKeyboardTarget(pair.gutter, side, attributes);
     pair.content.setAttribute("data-diff-path", renderFile.path);
@@ -1592,7 +1637,7 @@
     gutter.tabIndex = -1;
     const target = gutter.querySelector<HTMLElement>("[data-line-number-content]");
     if (!target) return;
-    if (!enableLineSelection || !onLineSelected) {
+    if (!enableLineSelection || !(onLineSelected || onGutterUtilityClick)) {
       resetLineNumberKeyboardTarget(target);
       return;
     }
@@ -1632,16 +1677,17 @@
     event.stopImmediatePropagation();
     // A held key is one press, such as the one that opened the hidden lines.
     if (event.repeat) return;
-    onLineSelected?.(
-      event.shiftKey && selectedRange
+    const range =
+      event.shiftKey && activeRange
         ? {
-            start: selectedRange.start,
-            side: selectedRange.side ?? selection.side,
+            start: activeRange.start,
+            side: activeRange.side ?? selection.side,
             end: selection.end,
             endSide: selection.side,
           }
-        : selection,
-    );
+        : selection;
+    keepReaderSelection(range);
+    onLineSelected?.(range);
   }
 
   function keyboardLineSelection(
@@ -1674,12 +1720,13 @@
       !(event instanceof MouseEvent) ||
       event.detail !== 0 ||
       !closestFromEvent(event, "[data-utility-button]") ||
-      !selectedRange
+      !activeRange
     ) {
       return;
     }
-    onGutterUtilityClick?.(selectedRange);
-    onLineSelected?.(selectedRange);
+    const range = activeRange;
+    onGutterUtilityClick?.(range);
+    onLineSelected?.(range);
   }
 
   function applyTransientLineAnnotation(): void {
