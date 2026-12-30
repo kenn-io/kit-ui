@@ -39,6 +39,21 @@ export function checkHandRolledModal(source: any, filename: any): {
     line: number;
     message: string;
 }[];
+/** The browser's own confirm() blocks the page and cannot name its answers or
+ * show a request that is running. A file that has a confirm of its own means
+ * that one. */
+export function checkNativeConfirm(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
+/** dismissable + floatingPopoverStyle around a role="dialog" panel is what
+ * Popover does. Menus and listboxes use the same helpers with other roles. */
+export function checkHandRolledPopover(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** A rotate-to-360 keyframe is a hand-rolled spinner. */
 export function checkHandRolledSpinner(source: any, filename: any): {
     rule: string;
@@ -486,6 +501,8 @@ export const ALL_RULES: {
     "hand-rolled-disabled-state": typeof checkHandRolledDisabledState;
     "hand-rolled-press-state": typeof checkHandRolledPressState;
     "hand-rolled-modal": typeof checkHandRolledModal;
+    "native-confirm": typeof checkNativeConfirm;
+    "hand-rolled-popover": typeof checkHandRolledPopover;
     "hand-rolled-spinner": typeof checkHandRolledSpinner;
     "hand-rolled-clipboard": typeof checkClipboard;
     "hand-rolled-dropdown": typeof checkCombobox;

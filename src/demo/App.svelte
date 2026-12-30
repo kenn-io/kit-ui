@@ -35,6 +35,7 @@
   import CommandPaletteDemo from "./pages/CommandPaletteDemo.svelte";
   import CopyCommandDemo from "./pages/CopyCommandDemo.svelte";
   import CopyValueDemo from "./pages/CopyValueDemo.svelte";
+  import ConfirmDialogDemo from "./pages/ConfirmDialogDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
   import DetailDrawerDemo from "./pages/DetailDrawerDemo.svelte";
   import DiffViewerDemo from "./pages/DiffViewerDemo.svelte";
@@ -68,6 +69,7 @@
   import SearchByMeaningDemo from "./pages/SearchByMeaningDemo.svelte";
   import NumberInputDemo from "./pages/NumberInputDemo.svelte";
   import PageFrameDemo from "./pages/PageFrameDemo.svelte";
+  import PopoverDemo from "./pages/PopoverDemo.svelte";
   import PageHeaderDemo from "./pages/PageHeaderDemo.svelte";
   import PanZoomDemo from "./pages/PanZoomDemo.svelte";
   import PierreFileDiffDemo from "./pages/PierreFileDiffDemo.svelte";
@@ -177,6 +179,8 @@
     { id: "search-by-meaning", label: "Search by meaning", component: SearchByMeaningDemo },
     { id: "number-input", label: "NumberInput", component: NumberInputDemo },
     { id: "page-frame", label: "PageFrame", component: PageFrameDemo },
+    { id: "confirm-dialog", label: "ConfirmDialog", component: ConfirmDialogDemo },
+    { id: "popover", label: "Popover", component: PopoverDemo },
     { id: "page-header", label: "PageHeader", component: PageHeaderDemo },
     { id: "palette", label: "Palette", component: PaletteDemo },
     { id: "pan-zoom", label: "Pan and zoom", component: PanZoomDemo },

@@ -241,6 +241,45 @@ export function checkHandRolledModal(source, filename) {
   return findings;
 }
 
+/** The browser's own confirm() blocks the page and cannot name its answers or
+ * show a request that is running. A file that has a confirm of its own means
+ * that one. */
+export function checkNativeConfirm(source) {
+  const findings = [];
+  const ownConfirm =
+    /\bfunction confirm\b|\b(?:const|let|var) confirm\b|\bimport\b[^;]*\bconfirm\b[^;]*\bfrom\b|[{,]\s*confirm\s*[,}=:]/.test(
+      source,
+    );
+  const re = ownConfirm
+    ? /\b(?:window|globalThis)\.confirm\(/g
+    : /\b(?:window|globalThis)\.confirm\(|(?<![\w.$])confirm\(/g;
+  let match;
+  while ((match = re.exec(source)) !== null) {
+    findings.push({
+      rule: "native-confirm",
+      line: lineOfIndex(source, match.index),
+      message: "browser confirm() — use ConfirmDialog from @kenn-io/kit-ui",
+    });
+  }
+  return findings;
+}
+
+/** dismissable + floatingPopoverStyle around a role="dialog" panel is what
+ * Popover does. Menus and listboxes use the same helpers with other roles. */
+export function checkHandRolledPopover(source) {
+  const panel = source.search(/role="dialog"/);
+  if (panel === -1) return [];
+  if (!/\bdismissable\(/.test(source) || !/\bfloatingPopoverStyle\(/.test(source)) return [];
+  return [
+    {
+      rule: "hand-rolled-popover",
+      line: lineOfIndex(source, panel),
+      message:
+        "anchored dialog panel with its own dismissal and position — use Popover from @kenn-io/kit-ui",
+    },
+  ];
+}
+
 /** A rotate-to-360 keyframe is a hand-rolled spinner. */
 export function checkHandRolledSpinner(source, filename) {
   const findings = [];
@@ -2307,6 +2346,8 @@ export const ALL_RULES = {
   "hand-rolled-disabled-state": checkHandRolledDisabledState,
   "hand-rolled-press-state": checkHandRolledPressState,
   "hand-rolled-modal": checkHandRolledModal,
+  "native-confirm": checkNativeConfirm,
+  "hand-rolled-popover": checkHandRolledPopover,
   "hand-rolled-spinner": checkHandRolledSpinner,
   "hand-rolled-clipboard": checkClipboard,
   "hand-rolled-dropdown": checkCombobox,
