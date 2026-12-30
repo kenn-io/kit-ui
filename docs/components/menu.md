@@ -34,7 +34,8 @@ field that `onselect` moves to.
 
 `MenuContent` grows to 80% of the viewport height, then scrolls. A host that
 sizes its own container, such as a separate menu window, can lift the cap with a
-class rule (`max-height: none`).
+single class rule (`max-height: none`). To set a lower cap that still follows a
+short window, use `max-height: min(320px, var(--kit-menu-max-height))`.
 
 By default, `MenuTrigger` owns a native button. Use its `child` snippet when the
 calling component needs to keep ownership of an existing button for scoped CSS,

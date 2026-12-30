@@ -10,16 +10,17 @@
     onchange: (value: string) => void;
     /** Extra models that make the menu taller than the viewport. */
     extraModels?: number;
+    class?: string;
   }
 
-  let { onchange, extraModels = 0 }: Props = $props();
+  let { onchange, extraModels = 0, class: className = "" }: Props = $props();
   const extras = $derived(Array.from({ length: extraModels }, (_, i) => `model-${i + 1}`));
   let value = $state("balanced");
 </script>
 
 <Menu>
   <MenuTrigger ariaLabel={`Model: ${value}`}>Model</MenuTrigger>
-  <MenuContent ariaLabel="Model">
+  <MenuContent ariaLabel="Model" class={className}>
     <MenuRadioGroup
       {value}
       ariaLabel="Model"
