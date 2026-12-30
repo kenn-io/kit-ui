@@ -110,6 +110,19 @@ test("the reader's selection survives a refresh of the same file only", async ({
   await expect(diff(page).locator("[data-diff-path='two.ts']").first()).toBeVisible();
   await expect.poll(() => marked(page)).toEqual([]);
   expect((await calls(page)).selected).toEqual([[3, 3]]);
+
+  // Nor is it back with the first file.
+  await update(page, { path: "one.ts" });
+  await expect(diff(page).locator("[data-diff-path='one.ts']").first()).toBeVisible();
+  await number(page, 6).click();
+  await expect.poll(() => marked(page)).toEqual([6]);
+  await update(page, { path: "two.ts" });
+  await expect(diff(page).locator("[data-diff-path='two.ts']").first()).toBeVisible();
+  await update(page, { path: "one.ts" });
+  await expect(diff(page).locator("[data-diff-path='one.ts']").first()).toBeVisible();
+  await page.getByRole("button", { name: "Select new line 9" }).first().focus();
+  await page.keyboard.press("Shift+Enter");
+  await expect.poll(() => marked(page)).toEqual([9]);
 });
 
 test("an app that passes a selection still decides, and can clear it", async ({ page }) => {

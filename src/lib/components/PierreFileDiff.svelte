@@ -720,7 +720,9 @@
   });
 
   $effect(() => {
-    if (selectedRange !== undefined || !enableLineSelection) readerSelection = undefined;
+    // Forget it for good, so that it is not back when the same file is.
+    if (selectedRange !== undefined || !enableLineSelection || readerSelection?.fileKey !== fileKey)
+      readerSelection = undefined;
   });
 
   $effect(() => {
