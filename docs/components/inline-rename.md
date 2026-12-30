@@ -53,6 +53,9 @@ it instead of the name, and stop rendering it when `onclose` runs.
 - `false`: the save failed, and the app reports it elsewhere. The field stays
   open.
 
+If `onsave` throws or its promise rejects, the field shows the error's message.
+Catch errors yourself when that text is not meant for users.
+
 While a promise is pending the field is read-only, and Enter, Escape and
 leaving the field do nothing. A name that did not change closes the field
 without a call to `onsave`.
@@ -66,7 +69,7 @@ without a call to `onsave`.
   open.
 - Keys that an input method uses to compose text neither save nor cancel.
 - After Enter, Escape or a button in `actions`, focus goes to `returnFocus`.
-  When the user left the field by themselves, focus stays where they went.
+  When the user has moved to another control, focus stays there.
 
 ## Where NOT to use it
 

@@ -30,6 +30,7 @@
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (!name) return "Enter a name.";
     if (name.toLowerCase() === "archive") return "Another view has this name.";
+    if (name.toLowerCase() === "offline") throw new Error("The server did not answer.");
     view = name;
   }
 
@@ -41,7 +42,7 @@
 
 <DemoSection
   title="Saves when focus leaves"
-  description="Enter or a click elsewhere saves, Escape restores the old name. Saving takes a moment here, and the name “Archive” is refused."
+  description="Enter or a click elsewhere saves, Escape restores the old name. Saving takes a moment here, and the name “Archive” is refused, and “Offline” makes the save throw."
   code={`{#if renaming}
   <InlineRename
     name={view.name}

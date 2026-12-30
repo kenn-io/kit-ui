@@ -87,6 +87,50 @@ test("a refused name keeps the typed text, says why, and can be retried", async 
   await expect(row.getByText("Later", { exact: true })).toBeVisible();
 });
 
+test("a save that throws shows the reason and keeps the text", async ({ page }) => {
+  const { row, input } = await startViewRename(page);
+  await page.keyboard.type("Offline");
+  await page.keyboard.press("Enter");
+  await expect(row.getByRole("alert")).toHaveText("The server did not answer.");
+  await expect(input).toHaveValue("Offline");
+  await expect(input).toBeEditable();
+});
+
+test("clicking empty space during a save leaves focus alone", async ({ page }) => {
+  const { row, input } = await startViewRename(page);
+  await page.keyboard.type("Later");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveAttribute("readonly", "");
+  await page.getByText("Saves sent:").click();
+  await expect(input).not.toBeFocused();
+  await expect(row.getByText("Later", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).toBeFocused();
+});
+
+test("Escape from another control ends the rename and keeps focus there", async ({ page }) => {
+  const { dialog, input } = await startTagRename(page);
+  const close = dialog.getByRole("button", { name: "Close" });
+  await close.focus();
+  await page.keyboard.press("Escape");
+  await expect(input).toBeHidden();
+  await expect(close).toBeFocused();
+  await expect(dialog).toBeVisible();
+});
+
+for (const action of ["Save name", "Cancel rename"]) {
+  test(`holding Enter on "${action}" does not open the field again`, async ({ page }) => {
+    const { dialog, button, input } = await startTagRename(page);
+    await input.fill("receipts");
+    await dialog.getByRole("button", { name: action }).focus();
+    await page.keyboard.down("Enter");
+    await expect(button).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(button).toBeFocused();
+    await expect(input).toBeHidden();
+  });
+}
+
 test("a save that fails after the user left does not take focus back", async ({ page }) => {
   const { row } = await startViewRename(page);
   await page.keyboard.type("Archive");

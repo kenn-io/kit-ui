@@ -57,6 +57,8 @@
   let inputEl = $state<HTMLInputElement>();
   // Set before the field goes away, since removing it can send a blur.
   let closed = false;
+  // The user moved focus away during a save.
+  let left = false;
 
   onDestroy(() => {
     closed = true;
@@ -64,6 +66,10 @@
 
   function hasFocus(): boolean {
     return root?.contains(document.activeElement) ?? false;
+  }
+
+  function nothingHasFocus(): boolean {
+    return document.activeElement === document.body;
   }
 
   function focusAfter(target: Props["returnFocus"]): void {
@@ -79,6 +85,8 @@
 
   async function save(): Promise<void> {
     if (closed || saving || disabled) return;
+    // Focus moves on afterwards, and a held key must not press what gets it.
+    endKeyPress();
     const focused = hasFocus();
     const target = returnFocus;
     const next = draft.trim();
@@ -87,45 +95,53 @@
       return;
     }
     saving = true;
+    left = false;
     error = "";
     let result: InlineRenameResult;
     try {
       result = await onsave(next);
-    } finally {
-      saving = false;
+    } catch (cause) {
+      result = cause instanceof Error ? cause.message : String(cause);
     }
-    // Focus is on the page itself when the Save button was disabled meanwhile.
-    const keepFocus = focused && (hasFocus() || document.activeElement === document.body);
+    saving = false;
     if (typeof result === "string" || result === false) {
-      if (closed) return;
       error = result || "";
-      if (keepFocus) inputEl?.focus();
     } else if (!closed) {
-      close(keepFocus);
-    } else if (keepFocus) {
+      close(focused && hasFocus());
+    } else if (focused && !left && nothingHasFocus()) {
       // The app removed the field itself, such as when the saved name moved
       // its row to another list.
       focusAfter(target);
     }
   }
 
+  function saveFromButton(): void {
+    // The button is usually disabled during the save, which would drop focus.
+    inputEl?.focus();
+    void save();
+  }
+
   function cancel(): void {
-    if (!closed && !saving) close(true);
+    if (closed || saving) return;
+    endKeyPress();
+    close(hasFocus() || nothingHasFocus());
   }
 
   function handleKeydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || event.defaultPrevented || isComposingKey(event)) return;
     event.preventDefault();
     // A repeat belongs to the press that opened the field.
-    if (event.repeat) return;
-    // Focus moves on after a save, and the control there must not be pressed.
-    endKeyPress();
-    void save();
+    if (!event.repeat) void save();
   }
 
   function handleFocusOut(event: FocusEvent): void {
-    if (!saveOnBlur || root?.contains(event.relatedTarget as Node | null)) return;
-    void save();
+    if (root?.contains(event.relatedTarget as Node | null)) return;
+    if (saving) {
+      // Removing the field sends this event too, and sets `closed` by then.
+      queueMicrotask(() => (left = !closed));
+    } else if (saveOnBlur) {
+      void save();
+    }
   }
 
   function focusAndSelect(): void {
@@ -138,6 +154,7 @@
   bind:this={root}
   class={["kit-inline-rename", className]}
   aria-busy={saving ? "true" : undefined}
+  onfocusin={() => (left = false)}
   onfocusout={handleFocusOut}
   {@attach (node) => escapeLayer(() => cancel(), node)}
   {@attach () => untrack(focusAndSelect)}
@@ -156,7 +173,7 @@
       onkeydown={handleKeydown}
     />
     {#if actions}
-      {@render actions({ name: draft, saving, save: () => void save(), cancel })}
+      {@render actions({ name: draft, saving, save: saveFromButton, cancel })}
     {/if}
   </div>
   {#if error}
