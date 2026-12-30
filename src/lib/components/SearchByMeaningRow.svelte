@@ -53,8 +53,7 @@
   $effect.pre(() => {
     if (action || !actionEl?.matches(":focus-within")) return;
     void tick().then(() => {
-      const root = nameEl?.getRootNode() as Document | ShadowRoot | undefined;
-      if (!root?.activeElement || root.activeElement === document.body) nameEl?.focus();
+      if (!document.activeElement || document.activeElement === document.body) nameEl?.focus();
     });
   });
 </script>

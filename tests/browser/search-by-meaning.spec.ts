@@ -192,3 +192,33 @@ test("keyboard focus stays in the row, and the new status is announced, when the
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "After the row" })).toBeFocused();
 });
+
+test("focus the app moves out of a shadow root stays where the app put it", async ({ page }) => {
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { SearchByMeaningRow }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/index.ts"),
+    ]);
+    const field = document.createElement("input");
+    field.ariaLabel = "Next step";
+    const host = document.createElement("div");
+    host.dataset["testid"] = "setup-row";
+    document.querySelector(".content")!.prepend(host, field);
+    const root = host.attachShadow({ mode: "open" });
+    const target = root.appendChild(document.createElement("div"));
+    const row = mountReactive(SearchByMeaningRow, target, {
+      state: { kind: "downloaded" as const },
+      itemNoun: "messages",
+      onturnon: () => {
+        row.update({ state: { kind: "on" as const } });
+        queueMicrotask(() => field.focus());
+      },
+      onusebuiltin: () => {},
+    });
+  });
+  const row = page.getByTestId("setup-row");
+  await row.getByRole("button").press("Enter");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  await expect(page.getByRole("textbox", { name: "Next step" })).toBeFocused();
+});

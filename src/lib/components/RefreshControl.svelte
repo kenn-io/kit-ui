@@ -98,7 +98,8 @@
   function catchUp(): void {
     if (document.visibilityState === "hidden") return;
     tick = Date.now();
-    scheduler.refreshIfDue();
+    // An older answer could arrive last and replace the newer data.
+    if (!busy) scheduler.refreshIfDue();
   }
 
   onMount(() => {

@@ -8,7 +8,7 @@ interval is armed at mount without an immediate fetch, a manual click refreshes
 now and resets the timer, and the age label ticks forward once a minute without
 refetching. Timers stand still while the computer sleeps, so the control looks
 at the clock when the page is shown or gets the focus again: the label is right
-at once, and a refresh that is due starts.
+at once, and a refresh that is due starts, unless `busy` says one is running.
 
 `onRefresh` receives `"manual"` for a button click and `"auto"` for an interval
 tick. Use the reason when automatic refreshes need a different policy, such as

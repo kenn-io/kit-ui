@@ -67,6 +67,23 @@ for (const wake of ["the page is shown", "the window gets the focus"]) {
   });
 }
 
+test("waking up starts no second refresh while one is running", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T22:00:00Z") });
+  await gotoPage(page, "refresh-control");
+  await page.clock.pauseAt(new Date("2026-01-15T22:00:30Z"));
+  const button = page.getByRole("button", { name: "Refresh usage data", exact: true });
+  const reason = page.getByTestId("refresh-reason");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+
+  await page.clock.setSystemTime(new Date("2026-01-16T07:00:30Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByTestId("fixed-width-row").locator(".kit-refresh-control__text"),
+  ).toHaveText("Updated 540m ago");
+  await expect(reason).toHaveText("manual");
+});
+
 test("the button keeps the focus and ignores presses while a refresh runs", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
   await gotoPage(page, "refresh-control");
