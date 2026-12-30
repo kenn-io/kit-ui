@@ -106,7 +106,7 @@ test("sending reacts when a pending send moves", async ({ page }) => {
   ]);
 });
 
-test("a refused send in an effect runs once and shows the new draft", async ({ page }) => {
+test("a refused send in an effect shows the new draft and does not repeat", async ({ page }) => {
   await gotoPage(page, "drafts");
   await page.evaluate(async () => {
     const [{ mountReactive }, { default: Fixture }] = await Promise.all([
@@ -120,5 +120,5 @@ test("a refused send in an effect runs once and shows the new draft", async ({ p
   await page.getByRole("button", { name: "Go online" }).click();
   await expect(page.getByText("Text from another editor")).toBeVisible();
   await page.getByRole("button", { name: "Count" }).click();
-  await expect(page.getByText("Sends: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sends: 2", { exact: true })).toBeVisible();
 });

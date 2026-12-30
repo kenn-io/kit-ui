@@ -2,7 +2,7 @@ import type { SettingCodec } from "./settings.svelte";
 import { type StorageArea } from "./storage";
 /** Builds one key from a list of ids. Different lists give different keys. */
 export declare function draftKey(...parts: string[]): string;
-/** Parses must return an independent value on each call. A value that `parse` returned must be the same after `format` and another `parse`. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
+/** Parses must return an independent value on each call. A value that `parse` returned must be the same after `format` and another `parse`, and `format` must write the same draft the same way each time. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
     format: (value: T) => string;
     isEmpty: (value: T) => boolean;

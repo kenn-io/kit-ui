@@ -651,6 +651,17 @@ test("send tells apart texts that would be the same as JSON", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", '{"b": 1, "a": 2}');
   expect(await drafts.send("a", () => {}, '{"a": 2, "b": 1}')).toBe(false);
+
+  const plain = new Drafts<{ body: string }>("plain", {
+    codec: {
+      format: ({ body }) => body,
+      parse: (body) => ({ body }),
+      isEmpty: ({ body }) => body === "",
+      merge: (failed) => failed,
+    },
+  });
+  plain.set("a", { body: "1.0" });
+  expect(await plain.send("a", () => {}, { body: "1" })).toBe(false);
 });
 
 test("send looks at each part of a nested draft only a few times", async () => {

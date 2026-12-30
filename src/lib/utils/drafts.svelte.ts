@@ -1,5 +1,4 @@
 import type { SettingCodec } from "./settings.svelte";
-import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
@@ -10,7 +9,7 @@ export function draftKey(...parts: string[]): string {
   return parts.map(encodeURIComponent).join(":");
 }
 
-/** Parses must return an independent value on each call. A value that `parse` returned must be the same after `format` and another `parse`. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
+/** Parses must return an independent value on each call. A value that `parse` returned must be the same after `format` and another `parse`, and `format` must write the same draft the same way each time. Merge combines a failed send with newer text, or a moved draft with the destination draft, in that order. */
 export interface DraftCodec<T> extends SettingCodec<T> {
   format: (value: T) => string;
   isEmpty: (value: T) => boolean;
@@ -24,11 +23,13 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
-/** Whether two texts are the same JSON, whatever the order of the fields. */
+/** Whether two texts are the same JSON object or list, whatever the order of the
+ * fields. Any other text has to match exactly: "1" and "1.0" are not the same. */
 function sameJson(a: string, b: string): boolean {
   if (a === b) return true;
   try {
-    return sameData(JSON.parse(a), JSON.parse(b));
+    const first: unknown = JSON.parse(a);
+    return isObject(first) && sameData(first, JSON.parse(b));
   } catch {
     return false;
   }
@@ -56,6 +57,8 @@ export class Drafts<T = string> {
   /** Text that storage did not take, with what storage held at that time.
    * Different text there now came from another tab. */
   #memory = new Map<string, { text: string | null; stored: string | null }>();
+  /** The stored text that a refused send last told readers about. */
+  #refused = new Map<string, string | undefined>();
   #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
 
@@ -70,7 +73,10 @@ export class Drafts<T = string> {
     this.#area = storage ?? "local";
     this.#codec = codec ?? (textCodec as unknown as DraftCodec<T>);
     if (typeof window !== "undefined") {
-      window.addEventListener("storage", () => this.#tick++);
+      window.addEventListener("storage", () => {
+        this.#refused.clear();
+        this.#tick++;
+      });
     }
   }
 
@@ -118,6 +124,11 @@ export class Drafts<T = string> {
   /** Goes back to showing what storage has. */
   #release(key: string): void {
     this.#memory.delete(this.#key(key));
+    this.#changed(key);
+  }
+
+  #changed(key: string): void {
+    this.#refused.delete(key);
     this.#tick++;
   }
 
@@ -127,7 +138,7 @@ export class Drafts<T = string> {
     const held = this.#memory.get(storageKey);
     const stored = held ? held.stored : readStored(storageKey, this.#area);
     this.#memory.set(storageKey, { text, stored });
-    this.#tick++;
+    this.#changed(key);
   }
 
   /** Whether storage has a draft here that this codec cannot read, such as
@@ -220,16 +231,18 @@ export class Drafts<T = string> {
     save: (value: T) => unknown,
     ...onScreen: [shown?: T | undefined]
   ): Promise<boolean> {
-    const checks = onScreen.length > 0;
-    const sent = checks ? untrack(() => this.#read(key)) : this.#read(key);
+    const sent = this.#read(key);
     if (this.#sending.has(key)) return false;
     // `save` can change the value it gets, so a failed send restores another.
     const value = sent === undefined ? undefined : this.#codec.parse(sent);
     const kept = sent === undefined ? undefined : this.#codec.parse(sent);
-    if (checks && !this.#isShown(sent, value, onScreen[0])) {
-      // Readers have to read again. An effect that sends must not count as one,
-      // or each refusal would run it again, so all of this is untracked.
-      untrack(() => this.#tick++);
+    if (onScreen.length > 0 && !this.#isShown(sent, value, onScreen[0])) {
+      // Readers have to read this text, but only once. An effect that sends reads
+      // it too, and would otherwise run again after each refusal, without end.
+      if (!this.#refused.has(key) || this.#refused.get(key) !== sent) {
+        this.#refused.set(key, sent);
+        this.#tick++;
+      }
       return false;
     }
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
