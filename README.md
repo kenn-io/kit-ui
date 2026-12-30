@@ -123,6 +123,9 @@ shiki → DOMPurify; peers `marked@^18`/`shiki@^4`/`dompurify@^3`),
 [theming guide](docs/theming.md#breakpoints)), and the design tokens
 ([theming guide](docs/theming.md)).
 
+[Escape](docs/escape.md) is the rule every Kenn app follows for the Escape key:
+what it closes, and how typed text is kept.
+
 ## Enforcing usage in consuming projects
 
 `kit-ui-check` scans a project for hand-rolled equivalents of these components

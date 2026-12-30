@@ -1951,6 +1951,195 @@ describe("hand-rolled-composing-key", () => {
   });
 });
 
+describe("unlayered-escape", () => {
+  const check = (source: string, filename = "Picker.svelte") =>
+    checkSource(source, filename, ["unlayered-escape"]);
+
+  test.each([
+    [
+      "svelte:window",
+      `<script>
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === "Escape") open = false;
+  }
+</script>
+<svelte:window onkeydown={onKey} />`,
+    ],
+    [
+      "svelte:document with a click handler first",
+      `<script>
+  function onKey(e: KeyboardEvent): void {
+    if (open && e.key === "Escape") { close(); }
+  }
+</script>
+<svelte:document onclick={outside} onkeydown={onKey} />`,
+    ],
+    [
+      "addEventListener inside an effect",
+      `<script>
+  $effect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+  });
+</script>`,
+    ],
+    [
+      "an inline listener",
+      `<script>
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+</script>`,
+    ],
+    [
+      "shorthand on svelte:window",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); close(); } }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
+  ])("flags a global listener that ignores a claimed key: %s", (_, src) => {
+    const findings = check(src);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain("event.defaultPrevented");
+    expect(findings[0]?.message).toContain("dismissable");
+  });
+
+  test("flags a page shortcut switch that claims the key but never yields it", () => {
+    const src = `function onKey(e: KeyboardEvent) {
+      switch (e.key) {
+        case "Escape":
+          if (drawerOpen) { e.preventDefault(); closeDrawer(); }
+          break;
+      }
+    }
+    window.addEventListener("keydown", onKey);`;
+    expect(check(src, "keys.ts").map((f) => f.line)).toEqual([3]);
+  });
+
+  test("flags a rename field that claims Enter but not Escape", () => {
+    const src = `<TextInput
+  onkeydown={(event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    } else if (event.key === "Escape") {
+      cancel();
+    }
+  }}
+/>`;
+    const findings = check(src);
+    expect(findings.map((f) => f.line)).toEqual([6]);
+    expect(findings[0]?.message).toContain("event.preventDefault()");
+  });
+
+  test.each([
+    [
+      "an inline arrow without braces",
+      `<input onkeydown={(e) => e.key === "Escape" && cancel()} />`,
+    ],
+    [
+      "a named handler",
+      `<script>
+  function onKey(e: KeyboardEvent) { if (e.key === "Escape") cancel(); }
+</script>
+<input value={name} onkeydown={onKey} />`,
+    ],
+    [
+      "code without semicolons",
+      `<input onkeydown={(e) => {
+  if (e.key === 'Escape') renaming = null
+  else if (e.key === 'Enter') e.preventDefault()
+}} />`,
+    ],
+    [
+      "a claim only after Escape has returned",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { cancel(); return; } e.preventDefault(); }} />`,
+    ],
+  ])("flags a control that does not claim the key: %s", (_, src) => {
+    expect(check(src)).toHaveLength(1);
+  });
+
+  test.each([
+    [
+      "a listener that checks defaultPrevented",
+      `<svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />`,
+    ],
+    [
+      "a listener that asks an app helper",
+      `<svelte:window onkeydown={(e) => { if (e.key !== "Escape" || ignoreShortcut(e)) return; close(); }} />`,
+    ],
+    [
+      "a capture listener that claims the key",
+      `<script>
+  function onKey(e) { if (e.key !== "Escape") return; e.stopPropagation(); close(); }
+</script>
+<svelte:window onkeydowncapture={onKey} />`,
+    ],
+    [
+      "an inline capture listener that claims the key",
+      `<script>
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }, true);
+</script>`,
+    ],
+    [
+      "a shorthand listener that checks defaultPrevented",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape" && !e.defaultPrevented) close(); }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
+    [
+      "a shorthand control that claims the key",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); cancel(); } }
+</script>
+<section {onkeydown}></section>`,
+    ],
+    [
+      "a control that claims the key in its branch",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }} />`,
+    ],
+    [
+      "a control that hands the event to a helper",
+      `<input onkeydown={(event) => { if (event.key === "Escape") cancelRename(event); }} />`,
+    ],
+    [
+      "a control that claims every key it handles",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { cancel(); } else { return; } e.preventDefault(); }} />`,
+    ],
+    [
+      "a handler that skips Escape",
+      `<svelte:window onkeydown={(e) => { if (e.key === "Escape") return; type(e.key); }} />`,
+    ],
+    [
+      "an iframe bridge that forwards the key",
+      `<script>
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; parent.postMessage("escape", origin); });
+</script>`,
+    ],
+    [
+      "an editor keymap",
+      `<script>
+  const keys = keymap.of([{ key: "Escape", run: () => { cancel(); return true; } }]);
+  terminal.attachCustomKeyEventHandler((e) => { if (e.key === "Escape") { exit(); } return true; });
+</script>`,
+    ],
+    [
+      "dismissable and comments",
+      `<script>
+  // if (e.key === "Escape") close();
+  $effect(() => dismissable({ owners: () => [panel], dismiss: close }));
+</script>`,
+    ],
+  ])("passes %s", (_, src) => {
+    expect(check(src)).toEqual([]);
+  });
+});
+
 describe("no-math-random", () => {
   test("flags Math.random() in a component and points at $props.id()", () => {
     const src = svelte(

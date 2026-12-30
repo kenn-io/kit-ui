@@ -31,6 +31,8 @@ nothing. An overlay click works the same way: when a dropdown, menu or
 suggestion list is open in the dialog, the first click closes only that, and
 what was typed stays. The second click of a double-click does not close the
 dialog, so a double-click on the button that opens it leaves it open.
+For a dialog with typed text or a save in progress, follow
+[the Escape rule](../escape.md).
 The X shows only when there is no `footer`: a footer carries its own way out,
 such as Cancel, and a dialog should not offer two controls that do the same
 thing. Pass `closable` to override.

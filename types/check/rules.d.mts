@@ -381,6 +381,15 @@ export function checkHandRolledComposingKey(source: any): {
     line: number;
     message: string;
 }[];
+/** One Escape press closes one layer only if every handler plays along. A
+ * control's own handler has to claim the key, or the press goes on to close
+ * the dialog around it. A window or document listener has to leave a press
+ * alone when something nearer the focus claimed it. */
+export function checkUnlayeredEscape(source: any, filename: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** A field bound to a rename draft that handles its own keys. Such copies
  * tend to let one Escape also close the dialog around them. */
 export function checkHandRolledInlineRename(source: any, filename: any): {
@@ -539,6 +548,7 @@ export const ALL_RULES: {
     "hand-rolled-mermaid": typeof checkHandRolledMermaid;
     "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
     "hand-rolled-composing-key": typeof checkHandRolledComposingKey;
+    "unlayered-escape": typeof checkUnlayeredEscape;
     "hand-rolled-inline-rename": typeof checkHandRolledInlineRename;
     "local-debounce": typeof checkLocalDebounce;
     "no-math-random": typeof checkMathRandom;
