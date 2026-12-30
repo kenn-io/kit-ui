@@ -109,3 +109,24 @@ test("a busy control keeps its look, and one option that is disabled stays dimme
   await expect(page.locator(".kit-checkbox")).toHaveCSS("cursor", "progress");
   await expect(page.locator(".kit-radio-group")).toHaveCSS("opacity", "1");
 });
+
+for (const { role, name, second } of [
+  { role: "switch", name: "Pause reviews", second: "Pause reviews" },
+  { role: "checkbox", name: "Weekly digest", second: "Weekly digest" },
+  { role: "radio", name: "Express", second: "Pickup" },
+] as const) {
+  test(`a ${role} saves once in a parent that takes clicks for itself`, async ({ page }) => {
+    await mountSettings(page);
+    const control = page.getByRole(role, { name });
+    await control.click();
+    await expect(control).toHaveAttribute("aria-disabled", "true");
+    const saved = (await page.getByTestId("saves").textContent())!;
+    await page.evaluate(() =>
+      document.body.addEventListener("click", (event) => event.stopPropagation(), true),
+    );
+    // Playwright would wait for a busy control.
+    await page.getByRole(role, { name: second }).click({ force: true });
+    await expect(control).toBeChecked();
+    await expect(page.getByTestId("saves")).toHaveText(saved);
+  });
+}

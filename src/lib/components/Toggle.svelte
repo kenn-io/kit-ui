@@ -82,6 +82,12 @@
       // a parent, such as a clickable row, can stop the click.
       if (busy) event.preventDefault();
     }}
+    onchangecapture={(event) => {
+      // A parent can also keep the click from getting here at all.
+      if (!busy) return;
+      event.stopImmediatePropagation();
+      presses += 1;
+    }}
     onchange={(event) => {
       onchange?.(event.currentTarget.checked);
       presses += 1;
