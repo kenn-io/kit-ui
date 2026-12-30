@@ -113,6 +113,34 @@ for (const [key, row] of [
   });
 }
 
+test("the dialog takes focus when its scrolled part is replaced after a row left", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const { trapFocus } = await import("/src/lib/utils/focus-trap.ts");
+    const surface = document.createElement("div");
+    surface.tabIndex = -1;
+    surface.id = "surface";
+    surface.style.cssText = "position: fixed; inset: 0";
+    const list = `<div class="list" style="height: 80px; overflow-y: auto">
+      <button>One</button><button>Two</button><p style="height: 900px"></p></div>`;
+    surface.innerHTML = `<button>Close</button>${list}`;
+    document.body.append(surface);
+    trapFocus(surface);
+    surface.querySelector<HTMLElement>(".list button")!.focus();
+    surface.querySelector(".list button")!.remove();
+  });
+  const surface = page.locator("#surface");
+  await expect(surface).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect(surface.locator(".list")).toBeFocused();
+  await surface.locator(".list").evaluate((list) => list.replaceWith(list.cloneNode(true)));
+  await expect(surface).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(surface.getByRole("button", { name: "Two" })).toBeFocused();
+});
+
 test("Tab goes on from a removed row in an overlay that keeps its keys", async ({ page }) => {
   await mountDialog(page, "StepsDialog", "modal");
   await page.getByRole("button", { name: "Open steps" }).press("Enter");

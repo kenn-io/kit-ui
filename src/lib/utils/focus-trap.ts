@@ -392,13 +392,10 @@ export function trapFocus(surface: HTMLElement): () => void {
   surface.addEventListener("focusin", onFocusIn);
   surface.addEventListener("focusout", onFocusOut);
   const removals = new MutationObserver((records) => {
-    if (gap) {
-      gap = gapAfter(records, null, gap);
-      return;
-    }
     const gone = focused;
-    if (!gone || surface.contains(gone)) return;
-    gap = gapAfter(records, gone);
+    const lost = gone !== null && !surface.contains(gone);
+    if (gap || lost) gap = gapAfter(records, gone, gap);
+    if (!lost) return;
     // The app, or a component such as a menu, may move focus itself once its
     // update is done.
     setTimeout(() => {
