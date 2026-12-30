@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Button from "./Button.svelte";
   import type { ButtonSize } from "./button.js";
   import Chip from "./Chip.svelte";
@@ -26,7 +27,7 @@
   }
 
   let {
-    state,
+    state: setup,
     itemNoun,
     labels = {},
     locale,
@@ -36,18 +37,33 @@
     onusebuiltin,
   }: Props = $props();
   const words = $derived({ ...DEFAULT_SEARCH_BY_MEANING_LABELS, ...labels });
-  const description = $derived(describeSearchByMeaning(state, itemNoun, words, locale));
+  const description = $derived(describeSearchByMeaning(setup, itemNoun, words, locale));
   const action = $derived(readonly ? undefined : description.action);
   // A total of 0 is unknown: the line shows a spinner, not an empty bar.
   const bar = $derived(
     description.progress && description.progress.max > 0 ? description.progress : undefined,
   );
   const percent = $derived(bar ? Math.min(100, (bar.value / bar.max) * 100) : 0);
+
+  // The button goes away once it has done its work. Focus that was on it stays
+  // in the row, or the next Tab would start at the top of the page. The app may
+  // have moved it already, for example into a dialog.
+  let nameEl = $state<HTMLElement>();
+  let actionEl = $state<HTMLElement>();
+  $effect.pre(() => {
+    if (action || !actionEl?.matches(":focus-within")) return;
+    void tick().then(() => {
+      const root = nameEl?.getRootNode() as Document | ShadowRoot | undefined;
+      if (!root?.activeElement || root.activeElement === document.body) nameEl?.focus();
+    });
+  });
 </script>
 
 <div class="kit-search-by-meaning" class:kit-search-by-meaning--no-action={!action}>
-  <span class="kit-search-by-meaning__name">{words.name}</span>
-  <Chip size="xs" uppercase={false} tone={description.tone}>{description.chip}</Chip>
+  <span bind:this={nameEl} class="kit-search-by-meaning__name" tabindex="-1">{words.name}</span>
+  <span class="kit-search-by-meaning__status" role="status">
+    <Chip size="xs" uppercase={false} tone={description.tone}>{description.chip}</Chip>
+  </span>
   {#if description.warning}
     <p class="kit-search-by-meaning__warning">{description.warning}</p>
   {/if}
@@ -72,7 +88,7 @@
     </p>
   {/if}
   {#if action}
-    <div class="kit-search-by-meaning__action">
+    <div bind:this={actionEl} class="kit-search-by-meaning__action">
       <Button
         size={actionSize}
         tone={action === "turn-on" ? "info" : "neutral"}
@@ -100,6 +116,9 @@
     font-size: var(--font-size-md);
     font-weight: 500;
     color: var(--text-primary);
+  }
+  .kit-search-by-meaning__status {
+    display: inline-flex;
   }
   .kit-search-by-meaning__action {
     grid-column: 3;

@@ -5,6 +5,9 @@ export interface RefreshScheduler {
     scheduleNext: () => void;
     /** Refresh immediately for the given reason and reset the interval. */
     refreshNow: (reason: RefreshReason) => void;
+    /** Refresh now if the interval ended while the timer stood still, as it does
+     * while the computer sleeps. Call it when the page is shown again. */
+    refreshIfDue: () => void;
     stop: () => void;
 }
 /**

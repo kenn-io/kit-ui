@@ -17,7 +17,8 @@
   interface Props {
     /** Epoch ms of the last successful fetch, or null before the first load. */
     lastUpdatedAt: number | null;
-    /** Spins the icon and disables the button while a refresh is in flight. */
+    /** Spins the icon and ignores clicks while a refresh is in flight. The button
+     * keeps the keyboard focus. */
     busy?: boolean;
     /** Refetches the data; identifies a button click or an automatic tick. */
     onRefresh: (reason: RefreshReason) => void;
@@ -92,6 +93,14 @@
     formatAge(lastUpdatedAt, lastUpdatedAt === null ? tick : Math.max(tick, lastUpdatedAt)),
   );
 
+  // Timers stand still while the computer sleeps, so look at the clock when the
+  // user is back. A window that slept while it was shown only gets the focus.
+  function catchUp(): void {
+    if (document.visibilityState === "hidden") return;
+    tick = Date.now();
+    scheduler.refreshIfDue();
+  }
+
   onMount(() => {
     scheduler.scheduleNext();
     let labelTimer: ReturnType<typeof setTimeout> | undefined;
@@ -109,12 +118,15 @@
   });
 </script>
 
+<svelte:document onvisibilitychange={catchUp} />
+<svelte:window onfocus={catchUp} />
+
 <div class={["kit-refresh-control", size === "sm" && "kit-refresh-control--sm"]}>
   <IconButton
     {size}
     class={busy ? "kit-refresh-control__btn querying" : "kit-refresh-control__btn"}
     onclick={() => scheduler.refreshNow("manual")}
-    disabled={busy}
+    ariaDisabled={busy}
     title={title ?? label}
     ariaLabel={label}
   >
@@ -161,7 +173,7 @@
    * spin lives here (kit-spin comes from theme.css). Busy keeps a lighter
    * dim than the standard disabled opacity so the spinner stays visible
    * (documented exception in docs/theming.md). */
-  .kit-refresh-control :global(.kit-refresh-control__btn:disabled) {
+  .kit-refresh-control :global(.kit-refresh-control__btn[aria-disabled="true"]) {
     opacity: 0.75;
   }
 

@@ -6,7 +6,9 @@ Extracted from agentsview.
 The page owns the initial load; this control keeps data fresh afterwards. The
 interval is armed at mount without an immediate fetch, a manual click refreshes
 now and resets the timer, and the age label ticks forward once a minute without
-refetching.
+refetching. Timers stand still while the computer sleeps, so the control looks
+at the clock when the page is shown or gets the focus again: the label is right
+at once, and a refresh that is due starts.
 
 `onRefresh` receives `"manual"` for a button click and `"auto"` for an interval
 tick. Use the reason when automatic refreshes need a different policy, such as
@@ -22,9 +24,14 @@ Import `RefreshReason` to annotate handlers with the shared reason type.
 
   async function refresh() {
     busy = true;
-    await refetch();
-    lastUpdatedAt = Date.now();
-    busy = false;
+    try {
+      await refetch();
+      lastUpdatedAt = Date.now();
+    } catch {
+      // Show the failure in the page. The label keeps the age of the last data.
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
@@ -37,7 +44,7 @@ Import `RefreshReason` to annotate handlers with the shared reason type.
 | ----------------- | -------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
 | `lastUpdatedAt`   | `number \| null`                                         | required           | Epoch ms of last successful fetch                                                      |
 | `onRefresh`       | `(reason: RefreshReason) => void`                        | required           | Click passes `"manual"`; interval passes `"auto"`                                      |
-| `busy`            | `boolean`                                                | `false`            | Spins the icon, disables the button                                                    |
+| `busy`            | `boolean`                                                | `false`            | Spins the icon, ignores clicks, keeps focus                                            |
 | `label`           | `string`                                                 | `"Refresh"`        | aria-label                                                                             |
 | `title`           | `string`                                                 | `label`            | Tooltip                                                                                |
 | `intervalMs`      | `number`                                                 | `300000` (5 min)   | Read once at mount                                                                     |

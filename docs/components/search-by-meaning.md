@@ -71,4 +71,4 @@ Set `meanwhile: ""` to omit the optional interim-search line during downloads an
 
 Other labels are `name`, `off`, `on`, `ollama`, `turningOn`, `turnOn`, `useBuiltIn`, `downloaded`, `keepsIndex`, `meanwhile`, `underMinute`, `progress`, and `hint`.
 
-The row has no outer padding or border. Place it inside a Settings section, list item, or drawer tab. At widths up to 640px, the action wraps to its own line. Progress exposes its current value, maximum, and text to assistive technology; updates don't use a live region.
+The row has no outer padding or border. Place it inside a Settings section, list item, or drawer tab. At widths up to 640px, the action wraps to its own line. Progress exposes its current value, maximum, and text to assistive technology; its updates don't use a live region. The chip does, so a screen reader hears “Turning on” and “On”. When the button with the keyboard focus goes away, the focus moves to the row's name.

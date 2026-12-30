@@ -7,6 +7,9 @@ export interface RefreshScheduler {
   scheduleNext: () => void;
   /** Refresh immediately for the given reason and reset the interval. */
   refreshNow: (reason: RefreshReason) => void;
+  /** Refresh now if the interval ended while the timer stood still, as it does
+   * while the computer sleeps. Call it when the page is shown again. */
+  refreshIfDue: () => void;
   stop: () => void;
 }
 
@@ -20,9 +23,11 @@ export function createRefreshScheduler(
   intervalMs: number = DEFAULT_REFRESH_INTERVAL_MS,
 ): RefreshScheduler {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let dueAt = 0;
 
   function scheduleNext(): void {
     stop();
+    dueAt = Date.now() + intervalMs;
     timer = setTimeout(() => {
       refresh("auto");
       scheduleNext();
@@ -34,6 +39,10 @@ export function createRefreshScheduler(
     scheduleNext();
   }
 
+  function refreshIfDue(): void {
+    if (timer !== undefined && Date.now() >= dueAt) refreshNow("auto");
+  }
+
   function stop(): void {
     if (timer !== undefined) {
       clearTimeout(timer);
@@ -41,7 +50,7 @@ export function createRefreshScheduler(
     }
   }
 
-  return { scheduleNext, refreshNow, stop };
+  return { scheduleNext, refreshNow, refreshIfDue, stop };
 }
 
 /** "Updated Xm ago" label for a refresh control. `now` is passed in so the
