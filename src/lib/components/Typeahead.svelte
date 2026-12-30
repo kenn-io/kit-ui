@@ -54,7 +54,8 @@
   import { escapeLayer } from "../utils/overlay.js";
   import { autoReposition } from "../utils/popover.js";
   import { scrollFade } from "../utils/scroll-fade.js";
-  import { batchedRows, ROW_BATCH, watchListEnd } from "./virtual.js";
+  import { RowBatches } from "./row-batches.svelte.js";
+  import { ROW_BATCH, watchListEnd } from "./virtual.js";
 
   interface Props {
     options: TypeaheadOption[];
@@ -472,15 +473,11 @@
 
   // A long list renders its first rows, and more as they are scrolled or
   // moved to. Each opening and each query starts over.
-  let rowLimit = $derived.by(() => {
-    void [open, query];
-    return ROW_BATCH;
-  });
-  const renderedCount = $derived.by(() => {
-    const active = activeIndex - clearOffset;
-    return batchedRows(rowLimit, active < rows.length ? active : 0);
-  });
-  const renderedRows = $derived(rows.length > renderedCount ? rows.slice(0, renderedCount) : rows);
+  const batches = new RowBatches(
+    () => [open, query],
+    () => (activeIndex === customOffset ? -1 : activeIndex - clearOffset),
+  );
+  const renderedRows = $derived(rows.length > batches.drawn ? rows.slice(0, batches.drawn) : rows);
   // Assistive tech counts the rows in the page unless told otherwise.
   const numbered = $derived(rows.length > ROW_BATCH);
   // The same row, as one flag per index, so that moving the highlight updates
@@ -885,24 +882,16 @@
   // The pointer marks a row when it moves, not when it enters one: rows that
   // appear or scroll under a resting pointer are not pointed at.
   function markRow(index: number): void {
-    // Keep the rendered rows when the mark moves back, or the list would shrink
-    // under the reader.
-    rowLimit = renderedCount;
     markedKey = keyAt(index);
     markedAt = index;
     markDrawn = true;
   }
 
-  // The list scrolled itself to its end, at `heldAt`, to show the custom row.
-  // More rows there would push that row out of view, so they wait for the
-  // reader to scroll.
-  let endHeld = $state(false);
-  let heldAt = 0;
-
   function scrollToMarked(): void {
     document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
-    endHeld = customValue !== "" && activeIndex === customOffset;
-    heldAt = bodyEl?.scrollTop ?? 0;
+    if (bodyEl && customValue !== "" && activeIndex === customOffset)
+      batches.hold(bodyEl.scrollTop);
+    else batches.release();
   }
 
   async function moveMark(index: number): Promise<void> {
@@ -1176,9 +1165,7 @@
       <div
         bind:this={bodyEl}
         class="kit-typeahead__body"
-        onscroll={() => {
-          if (bodyEl?.scrollTop !== heldAt) endHeld = false;
-        }}
+        onscroll={(event) => batches.scrolled(event.currentTarget.scrollTop)}
         {@attach scrollFade}
         {@attach overlayScrollbars({ axis: "both", host: panelEl })}
       >
@@ -1300,12 +1287,10 @@
               </li>
             {/if}
           </ul>
-          {#if renderedRows.length < rows.length && !endHeld}
+          {#if renderedRows.length < rows.length && batches.growsAtEnd}
             <!-- Keyed, so a batch that leaves the end in view asks again. -->
-            {#key renderedCount}
-              <div
-                {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
-              ></div>
+            {#key batches.drawn}
+              <div {@attach (node) => watchListEnd(node, () => batches.grow())}></div>
             {/key}
           {/if}
         {/if}

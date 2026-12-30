@@ -16,7 +16,8 @@
   import { scrollFade } from "../utils/scroll-fade.js";
   import { appShortcuts } from "../utils/shortcuts.js";
   import { formatShortcutKeys } from "../utils/shortcuts.js";
-  import { batchedRows, ROW_BATCH, watchListEnd } from "./virtual.js";
+  import { RowBatches } from "./row-batches.svelte.js";
+  import { ROW_BATCH, watchListEnd } from "./virtual.js";
   import KbdBadge from "./KbdBadge.svelte";
   import SearchInput from "./SearchInput.svelte";
 
@@ -199,17 +200,14 @@
 
   // A long list renders its first commands, and more as they are scrolled or
   // moved to. Each opening, query, and child list starts over.
-  let rowLimit = $derived.by(() => {
-    void [open, query, parentId];
-    return ROW_BATCH;
-  });
-  const renderedCount = $derived(
-    batchedRows(rowLimit, highlighted < flat.length ? highlighted : 0),
+  const batches = new RowBatches(
+    () => [open, query, parentId],
+    () => highlighted,
   );
   const renderedGroups = $derived.by(() => {
-    if (flat.length <= renderedCount) return groups;
+    if (flat.length <= batches.drawn) return groups;
     const out: Group[] = [];
-    let left = renderedCount;
+    let left = batches.drawn;
     for (const group of groups) {
       if (left <= 0) break;
       out.push({ ...group, commands: group.commands.slice(0, left) });
@@ -264,9 +262,6 @@
       if (!flat[next]?.disabled) break;
     }
     markedId = flat[next]!.id;
-    // Keep these rows when the highlight moves back, or the list would shrink
-    // under the reader.
-    rowLimit = renderedCount;
     // The option may not be rendered yet.
     await tick();
     document.getElementById(`${uid}-option-${next}`)?.scrollIntoView({ block: "nearest" });
@@ -392,10 +387,7 @@
               tabindex="-1"
               onpointerdown={(event) => event.preventDefault()}
               onpointermove={() => {
-                if (command.disabled) return;
-                // As in move(): an update may have pushed the highlight down.
-                rowLimit = renderedCount;
-                markedId = command.id;
+                if (!command.disabled) markedId = command.id;
               }}
               onclick={() => run(command)}
             >
@@ -419,12 +411,12 @@
             </button>
           {/each}
         {/each}
-        {#if renderedCount < flat.length}
+        {#if batches.drawn < flat.length}
           <!-- Keyed, so a batch that leaves the end in view asks again. -->
-          {#key renderedCount}
+          {#key batches.drawn}
             <div
               role="presentation"
-              {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
+              {@attach (node) => watchListEnd(node, () => batches.grow())}
             ></div>
           {/key}
         {/if}

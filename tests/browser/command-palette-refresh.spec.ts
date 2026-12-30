@@ -111,3 +111,20 @@ test("pointing at an earlier command keeps those an update brought into the list
   await expect(highlighted(page)).toHaveText("New 2");
   await expect(options).toHaveCount(300);
 });
+
+test("ArrowUp out of a batch an update filled keeps the commands below", async ({ page }) => {
+  const ids = (name: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `${name} ${i + 1}`);
+  await openPalette(page, ids("Command", 150));
+  await page.keyboard.press("ArrowDown");
+  // The highlight becomes the first command of the third batch.
+  await setCommands(page, [...ids("New", 199), ...ids("Command", 150)]);
+  const options = page.getByRole("option");
+  await expect(options).toHaveCount(300);
+
+  // Counting rows is not enough: a list that shrank could fill up again.
+  const last = await options.last().elementHandle();
+  await page.keyboard.press("ArrowUp");
+  await expect(highlighted(page)).toHaveText("Command 1");
+  expect(await last!.evaluate((row) => row.isConnected)).toBe(true);
+});
