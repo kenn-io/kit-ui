@@ -389,13 +389,13 @@
   const rows = $derived(buildRows(options, 0, filterQuery, false));
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
-  // The first option with each name, groups included.
-  const optionsByName = $derived.by(() => {
+  // The first option with each name that the user can choose, so never a group.
+  const choicesByName = $derived.by(() => {
     const found = new Map<string, TypeaheadOption>();
     const walk = (opts: TypeaheadOption[]) => {
       for (const option of opts) {
-        if (!found.has(option.name)) found.set(option.name, option);
         if (option.children) walk(option.children);
+        else if (!found.has(option.name)) found.set(option.name, option);
       }
     };
     walk(options);
@@ -404,7 +404,7 @@
   const exactOption = $derived(
     query.trim() === ""
       ? undefined
-      : (optionsByName.get(query.trim()) ?? findByLabel(options, query.trim())),
+      : (choicesByName.get(query.trim()) ?? findChoice(options, "label", query.trim())),
   );
   const customValue = $derived(
     allowCustom && query.trim() !== "" && !exactOption ? query.trim() : "",
@@ -466,7 +466,7 @@
   // The row of an option, or of the collapsed group that holds it.
   function indexOfOption(name: string): number {
     const index = rows.findIndex(({ option, group, expanded }) =>
-      group ? !expanded && findByName(option.children!, name) : option.name === name,
+      group ? !expanded && findChoice(option.children!, "name", name) : option.name === name,
     );
     return index === -1 ? -1 : index + clearOffset;
   }
@@ -489,20 +489,16 @@
     return () => (highlighted[index] = false);
   });
 
-  function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
-    for (const option of opts) {
-      if (option.name === name) return option;
-      const child = option.children && findByName(option.children, name);
-      if (child) return child;
-    }
-    return undefined;
-  }
-
-  function findByLabel(opts: TypeaheadOption[], label: string): TypeaheadOption | undefined {
+  // An option the user can choose, so never a group.
+  function findChoice(
+    opts: TypeaheadOption[],
+    key: "name" | "label",
+    text: string,
+  ): TypeaheadOption | undefined {
     for (const option of opts) {
       const found = option.children
-        ? findByLabel(option.children, label)
-        : option.label === label && option;
+        ? findChoice(option.children, key, text)
+        : option[key] === text && option;
       if (found) return found;
     }
     return undefined;
@@ -514,7 +510,7 @@
   // The one value the closed trigger names: in multiple mode, the only
   // choice, or none when there are several.
   const shownValue = $derived(multiple ? (values.length === 1 ? values[0]! : "") : value);
-  const selectedOption = $derived(shownValue === "" ? undefined : optionsByName.get(shownValue));
+  const selectedOption = $derived(shownValue === "" ? undefined : choicesByName.get(shownValue));
   // A `triggerPrefix` makes a filter chip.
   const filterChip = $derived(!trigger && triggerPrefix !== "");
   // A custom value has no matching option — show it verbatim so the closed
@@ -710,7 +706,7 @@
     if (!remote) return;
     const names = multiple ? values : selectedOption ? [selectedOption.name] : [];
     for (const name of names) {
-      const option = optionsByName.get(name);
+      const option = choicesByName.get(name);
       if (option) cacheSelectedLabel(name, option.displayLabel ?? option.label);
     }
   }
@@ -861,7 +857,7 @@
 
   async function select(name: string) {
     const seq = ++selectSeq;
-    const option = optionsByName.get(name);
+    const option = choicesByName.get(name);
     const selectedLabel = option?.displayLabel ?? option?.label;
     const selectedLabelVersion = ++labelSeq;
     try {
