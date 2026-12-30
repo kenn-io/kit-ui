@@ -103,7 +103,7 @@
       {@render children()}
     </div>
   {/if}
-  {#if footer}
+  {#if footer && layout !== "inline"}
     <div class="kit-card__footer">
       {@render footer()}
     </div>
@@ -359,9 +359,5 @@
 
   .kit-card--inline .kit-card__actions {
     order: 5;
-  }
-
-  .kit-card--inline > .kit-card__footer {
-    display: none;
   }
 </style>

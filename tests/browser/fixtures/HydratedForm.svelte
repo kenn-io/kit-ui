@@ -2,6 +2,7 @@
   // One form that hydration.spec.ts renders on the server, edits, and hydrates.
   import Button from "../../../src/lib/components/Button.svelte";
   import ColorInput from "../../../src/lib/components/ColorInput.svelte";
+  import FitStages from "../../../src/lib/components/FitStages.svelte";
   import IconButton from "../../../src/lib/components/IconButton.svelte";
   import NumberInput from "../../../src/lib/components/NumberInput.svelte";
   import PageHeader from "../../../src/lib/components/PageHeader.svelte";
@@ -23,7 +24,11 @@
   let color = $state("#222222");
 </script>
 
+{#snippet status()}<span>Draft, not sent</span>{/snippet}
+{#snippet shortStatus()}<span>Draft</span>{/snippet}
+
 <form>
+  <FitStages stages={[status, shortStatus]} />
   <PageHeader title="Order">
     {#snippet description()}Showing <TextInput ariaLabel="Channel" value="stable" /> builds{/snippet}
   </PageHeader>
