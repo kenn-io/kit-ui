@@ -58,6 +58,15 @@ test("leaving the field saves, and focus stays where the user went", async ({ pa
   await expect(saves).toHaveText("1");
 });
 
+test("coming back to the field during a save returns focus afterwards", async ({ page }) => {
+  const { menu, input, saves } = await startViewRename(page);
+  await page.keyboard.type("Later");
+  await page.getByRole("button", { name: "Edit tags" }).focus();
+  await input.focus();
+  await expect(menu).toBeFocused();
+  await expect(saves).toHaveText("1");
+});
+
 test("an unchanged name closes without a save", async ({ page }) => {
   const first = await startViewRename(page);
   await page.keyboard.press("Enter");

@@ -105,7 +105,7 @@
       result = cause instanceof Error ? cause.message : String(cause);
     }
     saving = false;
-    const keepFocus = focused && (hasFocus() || (nothingHasFocus() && !pressedOutside));
+    const keepFocus = hasFocus() || (focused && nothingHasFocus() && !pressedOutside);
     if (typeof result === "string" || result === false) {
       if (closed) return;
       error = result || "";
