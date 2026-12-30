@@ -122,3 +122,31 @@ test("a refused send in an effect shows the new draft and does not repeat", asyn
   await page.getByRole("button", { name: "Count" }).click();
   await expect(page.getByText("Sends: 2", { exact: true })).toBeVisible();
 });
+
+test("each refused send shows what is stored, also after the text changed twice", async ({
+  page,
+}) => {
+  await gotoPage(page, "drafts");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/TwoEditors.svelte"),
+    ]);
+    document.body.replaceChildren();
+    mountReactive(Fixture, document.body, {});
+  });
+  const press = (name: string) => page.getByRole("button", { name }).click();
+  const shown = page.getByRole("status");
+  await expect(shown).toHaveText("First");
+  await press("Other clears");
+  await press("Send");
+  await expect(shown).toHaveText("Empty");
+
+  await press("Switch");
+  await press("Other writes");
+  await press("Switch");
+  await expect(shown).toHaveText("Second");
+  await press("Other clears");
+  await press("Send");
+  await expect(shown).toHaveText("Empty");
+});

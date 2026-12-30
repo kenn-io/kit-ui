@@ -662,6 +662,8 @@ test("send tells apart texts that would be the same as JSON", async () => {
   });
   plain.set("a", { body: "1.0" });
   expect(await plain.send("a", () => {}, { body: "1" })).toBe(false);
+  plain.set("a", { body: "[1.0]" });
+  expect(await plain.send("a", () => {}, { body: "[1]" })).toBe(false);
 });
 
 test("send looks at each part of a nested draft only a few times", async () => {

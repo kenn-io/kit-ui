@@ -23,26 +23,23 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
-/** Whether two texts are the same JSON object or list, whatever the order of the
- * fields. Any other text has to match exactly: "1" and "1.0" are not the same. */
+/** Whether two JSON objects or lists have the same data, whatever the order of
+ * their fields. */
 function sameJson(a: string, b: string): boolean {
-  if (a === b) return true;
   try {
     const first: unknown = JSON.parse(a);
-    return isObject(first) && sameData(first, JSON.parse(b));
+    return isObject(first) && sameFields(first, JSON.parse(b));
   } catch {
     return false;
   }
 }
 
-function sameData(a: unknown, b: unknown): boolean {
+/** Whether no field that can be read differs, such as in a date, which has none. */
+function sameFields(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  const names = Object.keys(a);
-  return (
-    names.length === Object.keys(b).length &&
-    names.every((name) => Object.hasOwn(b, name) && sameData(a[name], b[name]))
-  );
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...names].every((name) => sameFields(a[name], b[name]));
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -57,7 +54,7 @@ export class Drafts<T = string> {
   /** Text that storage did not take, with what storage held at that time.
    * Different text there now came from another tab. */
   #memory = new Map<string, { text: string | null; stored: string | null }>();
-  /** The stored text that a refused send last told readers about. */
+  /** The text that a refused send told readers about, until they read another. */
   #refused = new Map<string, string | undefined>();
   #sending = new SvelteMap<string, { key: string }>();
   #tick = $state(0);
@@ -87,11 +84,12 @@ export class Drafts<T = string> {
   #read(key: string): string | undefined {
     void this.#tick;
     const storageKey = this.#key(key);
-    return (
+    const text =
       (this.#memory.has(storageKey)
         ? this.#memory.get(storageKey)?.text
-        : readStored(storageKey, this.#area)) ?? undefined
-    );
+        : readStored(storageKey, this.#area)) ?? undefined;
+    if (this.#refused.get(key) !== text) this.#refused.delete(key);
+    return text;
   }
 
   get(key: string): T | undefined {
@@ -208,13 +206,16 @@ export class Drafts<T = string> {
 
   /** Whether the value on screen is this draft: the value that was set, or the
    * one that `get` returned. A codec can tidy a value when it reads it, so
-   * those two can differ. Structured drafts are compared as the codec writes
-   * them, because only the codec knows what is in them. */
+   * those two can differ. For structured drafts the codec tells, because only it
+   * knows what is in them. When their fields are in another order, neither the
+   * JSON nor the values may differ: text in a draft can look like JSON too. */
   #isShown(sent: string | undefined, draft: T | undefined, shown: T | undefined): boolean {
     const text = this.#text(shown);
     if (draft === undefined || text === null) return draft === undefined && text === null;
     if (text === sent || draft === shown) return true;
-    return typeof draft === "object" && sameJson(text, this.#codec.format(draft));
+    if (typeof draft !== "object") return false;
+    const read = this.#codec.format(draft);
+    return text === read || (sameJson(text, read) && sameFields(draft, shown));
   }
 
   sending(key: string): boolean {
