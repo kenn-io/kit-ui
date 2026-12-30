@@ -1,5 +1,6 @@
 <script lang="ts">
   // One form that hydration.spec.ts renders on the server, edits, and hydrates.
+  import Checkbox from "../../../src/lib/components/Checkbox.svelte";
   import Button from "../../../src/lib/components/Button.svelte";
   import ColorInput from "../../../src/lib/components/ColorInput.svelte";
   import FitStages from "../../../src/lib/components/FitStages.svelte";
@@ -9,6 +10,7 @@
   import RadioGroup from "../../../src/lib/components/RadioGroup.svelte";
   import SearchInput from "../../../src/lib/components/SearchInput.svelte";
   import TextInput from "../../../src/lib/components/TextInput.svelte";
+  import Toggle from "../../../src/lib/components/Toggle.svelte";
 
   interface Props {
     /** Receives each value the components report to the app. */
@@ -60,4 +62,16 @@
   <IconButton type="submit" ariaLabel="Send" ariaDisabled>→</IconButton>
   <Button type="submit" label="Submit" />
 </form>
+<Toggle busy label="Pause reviews" onchange={(on) => report("paused", on)} />
+<Checkbox busy label="Weekly digest" onchange={(on) => report("digest", on)} />
+<RadioGroup
+  busy
+  legend="Plan"
+  value="free"
+  options={[
+    { value: "free", label: "Free" },
+    { value: "team", label: "Team" },
+  ]}
+  onchange={(value) => report("plan", value)}
+/>
 <output data-testid="state">{JSON.stringify({ name, search, quantity, shipping, color })}</output>

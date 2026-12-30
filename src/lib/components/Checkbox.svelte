@@ -45,6 +45,10 @@
     children,
   }: Props = $props();
 
+  // Until the page's code runs, nothing can stop a change, so the server sends
+  // a busy control disabled.
+  const inertOnServer = $derived(typeof window === "undefined" && busy);
+
   // The browser has already moved the check and cleared the dash. When the
   // app's binding refuses the change, the value stays the same and nothing
   // else would put them back. An effect, so that it does not read the binding
@@ -69,7 +73,7 @@
     class="kit-checkbox__input"
     type="checkbox"
     bind:checked
-    disabled={disabled && !busy}
+    disabled={(disabled && !busy) || inertOnServer}
     {id}
     {name}
     {value}
@@ -78,8 +82,9 @@
     aria-describedby={ariaDescribedby}
     aria-disabled={busy || undefined}
     aria-busy={busy || undefined}
-    onclick={(event) => {
-      // Before the change, so the browser puts the mark back at once.
+    onclickcapture={(event) => {
+      // Before the change, so the browser puts the mark back at once, and before
+      // a parent, such as a clickable row, can stop the click.
       if (busy) event.preventDefault();
     }}
     onchange={(event) => {

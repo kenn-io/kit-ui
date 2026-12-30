@@ -82,11 +82,11 @@ for (const { group, names, values } of [
     // Playwright would wait for a busy control.
     await choices.getByText(names[2]).click({ force: true });
     await expect(option(names[1])).toBeChecked();
+    await expect(option(names[1])).toBeFocused();
     await expect(saves).toHaveText(values[0]);
 
     await finish(page);
     await expect(choices).not.toHaveAttribute("aria-busy");
-    await option(names[1]).focus();
     await page.keyboard.press("ArrowDown");
     await expect(option(names[2])).toBeFocused();
     await expect(option(names[2])).toBeChecked();

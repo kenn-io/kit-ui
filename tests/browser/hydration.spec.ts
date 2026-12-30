@@ -253,3 +253,25 @@ test("unavailable buttons do nothing before or after hydration", async ({ page }
   await page.getByRole("button", { name: "Submit" }).click();
   expect((await seen(page)).submits).toBe(1);
 });
+
+test("a busy choice does not change before hydration, and can take the focus after it", async ({
+  page,
+}) => {
+  const warnings = await showServerPage(page);
+  const controls = [
+    page.getByRole("switch", { name: "Pause reviews" }),
+    page.getByRole("checkbox", { name: "Weekly digest" }),
+    page.getByRole("radio", { name: "Team" }),
+  ];
+  // Playwright would wait for a disabled control.
+  for (const control of controls) await control.click({ force: true });
+  await hydrate(page);
+  for (const control of controls) {
+    await expect(control).not.toBeChecked();
+    await expect(control).toHaveJSProperty("disabled", false);
+    await control.focus();
+    await expect(control).toBeFocused();
+  }
+  expect((await seen(page)).reports).toEqual([]);
+  expect(warnings).toEqual([]);
+});

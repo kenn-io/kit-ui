@@ -54,6 +54,10 @@
   // `checked` attribute is for native radios.
   const initialValue = untrack(() => value);
 
+  // Until the page's code runs, nothing can stop a change, so the server sends
+  // a busy control disabled.
+  const inertOnServer = $derived(typeof window === "undefined" && busy);
+
   // What bind:group reads and writes. It also takes over a choice made in
   // server-rendered markup before hydration.
   let justChosen: string | undefined;
@@ -127,7 +131,7 @@
   bind:this={fieldsetEl}
   class={["kit-radio-group", busy && "kit-radio-group--busy", className]}
   {id}
-  disabled={disabled && !busy}
+  disabled={(disabled && !busy) || inertOnServer}
   aria-busy={busy || undefined}
   aria-describedby={ariaDescribedby}
   {@attach syncOnReset}
@@ -148,11 +152,16 @@
         disabled={option.disabled}
         {required}
         aria-disabled={busy || undefined}
-        onclick={(event) => {
-          // Before the change, so the browser puts the choice back at once.
+        onclickcapture={(event) => {
+          // Before the change, so the browser puts the choice back at once, and
+          // before a parent, such as a clickable row, can stop the click.
           if (busy) event.preventDefault();
         }}
-        onkeydown={holdChoice}
+        onmousedowncapture={(event) => {
+          // Or the next arrow key would step from an option that is not chosen.
+          if (busy) event.preventDefault();
+        }}
+        onkeydowncapture={holdChoice}
       />
       <span class="kit-radio-group__mark" aria-hidden="true"></span>
       <span class="kit-radio-group__label">{option.label}</span>

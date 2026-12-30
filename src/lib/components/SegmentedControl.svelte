@@ -108,6 +108,10 @@
       title={option.title}
       disabled={(disabled && !busy) || option.disabled}
       aria-disabled={(busy && !option.disabled) || undefined}
+      onmousedowncapture={(event) => {
+        // Or the next arrow key would step from a segment that is not chosen.
+        if (busy) event.preventDefault();
+      }}
       onclick={() => select(option)}
       onkeydown={(event) => handleKeydown(event, option)}
     >

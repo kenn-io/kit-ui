@@ -25,22 +25,35 @@
     saves.push(value);
   }
 
+  function keepInside(row: HTMLElement): void {
+    for (const type of ["click", "keydown"])
+      row.addEventListener(type, (event) => event.stopPropagation());
+  }
+
   const state = $derived({ busy: saving, disabled: saving });
 </script>
 
-<Toggle {...state} label="Pause reviews" bind:checked={paused} onchange={(on) => save(`${on}`)} />
-<Checkbox {...state} label="Weekly digest" bind:checked={digest} onchange={(on) => save(`${on}`)} />
-<RadioGroup
-  {...state}
-  legend="Shipping"
-  options={[
-    { value: "ground", label: "Ground" },
-    { value: "express", label: "Express" },
-    { value: "pickup", label: "Pickup" },
-  ]}
-  bind:value={speed}
-  onchange={(value) => save(`${value}`)}
-/>
+<!-- As in a clickable row, which keeps the clicks and keys inside it. -->
+<div {@attach keepInside}>
+  <Toggle {...state} label="Pause reviews" bind:checked={paused} onchange={(on) => save(`${on}`)} />
+  <Checkbox
+    {...state}
+    label="Weekly digest"
+    bind:checked={digest}
+    onchange={(on) => save(`${on}`)}
+  />
+  <RadioGroup
+    {...state}
+    legend="Shipping"
+    options={[
+      { value: "ground", label: "Ground" },
+      { value: "express", label: "Express" },
+      { value: "pickup", label: "Pickup" },
+    ]}
+    bind:value={speed}
+    onchange={(value) => save(`${value}`)}
+  />
+</div>
 <SegmentedControl
   {...state}
   ariaLabel="Density"
