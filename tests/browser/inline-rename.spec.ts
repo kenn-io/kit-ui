@@ -175,6 +175,16 @@ test("the Save and Cancel buttons end the rename", async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
+// Safari does not focus a clicked button, so the press would count as leaving.
+test("pressing a button leaves focus in the field", async ({ page }) => {
+  const { dialog, input } = await startTagRename(page);
+  await dialog.getByRole("button", { name: "Cancel rename" }).hover();
+  await page.mouse.down();
+  await expect(input).toBeFocused();
+  await page.mouse.up();
+  await expect(input).toBeHidden();
+});
+
 test("holding Enter opens the field without closing it again", async ({ page }) => {
   const { button, input } = await startTagRename(page);
   await page.keyboard.press("Escape");

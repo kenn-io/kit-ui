@@ -84,10 +84,11 @@
     if (restoreFocus) focusAfter(target);
   }
 
-  async function save(focused = hasFocus()): Promise<void> {
+  async function save(): Promise<void> {
     if (closed || saving || disabled) return;
     // Focus moves on afterwards, and a held key must not press what gets it.
     endKeyPress();
+    const focused = hasFocus();
     const target = returnFocus;
     const next = draft.trim();
     if (draft === initial || next === initial) {
@@ -140,6 +141,14 @@
     pressedOutside = !root?.contains(event.target as Node);
   }
 
+  // Pressing Save or Cancel keeps focus in the field. Browsers that do not
+  // focus a clicked button, such as Safari, would report that the user left.
+  function keepFocusOnPress(event: MouseEvent): void {
+    if (!(event.target as Element).closest("button")) return;
+    event.preventDefault();
+    inputEl?.focus();
+  }
+
   function focusAndSelect(): void {
     inputEl?.focus();
     inputEl?.select();
@@ -148,11 +157,13 @@
 
 <svelte:document onpointerdowncapture={handlePointerDown} />
 
+<!-- svelte-ignore a11y_no_static_element_interactions (it only keeps focus where it is) -->
 <div
   bind:this={root}
   class={["kit-inline-rename", className]}
   aria-busy={saving ? "true" : undefined}
   onfocusout={handleFocusOut}
+  onmousedown={keepFocusOnPress}
   {@attach (node) => escapeLayer(() => cancel(), node)}
   {@attach () => untrack(focusAndSelect)}
 >
@@ -170,7 +181,7 @@
       onkeydown={handleKeydown}
     />
     {#if actions}
-      {@render actions({ name: draft, saving, save: () => void save(true), cancel })}
+      {@render actions({ name: draft, saving, save: () => void save(), cancel })}
     {/if}
   </div>
   {#if error}
