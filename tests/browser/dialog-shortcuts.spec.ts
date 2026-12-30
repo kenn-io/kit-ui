@@ -168,3 +168,24 @@ test("the keys of a diff stop when its dialog closes, also while it fades out", 
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
   await expect(viewed).toHaveText("1 viewed");
 });
+
+test("the keys of a diff work in a native dialog on a page made inert", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: DiffViewer }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/DiffViewer.svelte"),
+    ]);
+    const main = document.createElement("main");
+    const dialog = document.createElement("dialog");
+    dialog.style.cssText = "width: 900px; height: 300px";
+    main.append(dialog);
+    document.body.append(main);
+    const patch = "@@ -1,1 +1,1 @@\n-a\n+b\n";
+    mountReactive(DiffViewer, dialog, { files: [{ path: "a.ts", status: "modified", patch }] });
+    main.inert = true;
+    dialog.showModal();
+  });
+  await page.keyboard.press("v");
+  await expect(page.locator("dialog [data-kit-diff-progress]")).toHaveText("1 / 1 viewed");
+});

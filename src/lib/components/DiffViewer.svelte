@@ -421,6 +421,12 @@
     );
   }
 
+  /** Svelte makes content inert while it fades out, after its dialog closed. An
+   * open native dialog works on an inert page. */
+  function isInert(): boolean {
+    return rootEl?.closest("[inert], dialog[open]")?.hasAttribute("inert") ?? false;
+  }
+
   const shortcutScope = surroundingShortcutScope();
   const shortcuts = createShortcutManager();
   shortcuts.register(
@@ -458,8 +464,7 @@
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (!enableShortcuts || appShortcuts.activeScope() !== shortcutScope()) return;
-    // Svelte makes content inert while it fades out: its dialog has closed.
-    if (hasForeignOpenModal() || rootEl?.closest("[inert]")) return;
+    if (hasForeignOpenModal() || isInert()) return;
     shortcuts.handleKeydown(event);
   }
 </script>
