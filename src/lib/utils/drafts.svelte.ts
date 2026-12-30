@@ -1,4 +1,5 @@
 import type { SettingCodec } from "./settings.svelte";
+import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import { readStored, removeStored, writeStored, type StorageArea } from "./storage";
 
@@ -28,7 +29,8 @@ const textCodec: DraftCodec<string> = {
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  return [...Object.keys(a), ...Object.keys(b)].every((name) => sameValue(a[name], b[name]));
+  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...names].every((name) => sameValue(a[name], b[name]));
 }
 
 function isPlain(value: unknown): value is Record<string, unknown> {
@@ -169,8 +171,10 @@ export class Drafts<T = string> {
     const moved = this.get(from);
     if (moved !== undefined) {
       const existing = this.get(to);
-      const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
-      const text = this.#text(value);
+      const text =
+        existing === undefined
+          ? (this.#read(from) ?? null)
+          : this.#text(this.#codec.merge(moved, existing));
       // The old copy goes only once the new one is stored. A draft that was
       // never stored moves in memory.
       if (!this.#save(to, text)) {
@@ -210,13 +214,16 @@ export class Drafts<T = string> {
     save: (value: T) => unknown,
     ...onScreen: [shown?: T | undefined]
   ): Promise<boolean> {
-    const sent = this.#read(key);
+    const checks = onScreen.length > 0;
+    const sent = checks ? untrack(() => this.#read(key)) : this.#read(key);
     if (this.#sending.has(key)) return false;
     // `save` can change the value it gets, so a failed send restores another.
     const value = sent === undefined ? undefined : this.#codec.parse(sent);
     const kept = sent === undefined ? undefined : this.#codec.parse(sent);
-    if (onScreen.length > 0 && !this.#isShown(sent, value, onScreen[0])) {
-      this.#tick++;
+    if (checks && !this.#isShown(sent, value, onScreen[0])) {
+      // Readers have to read again. An effect that sends must not count as one,
+      // or each refusal would run it again, so all of this is untracked.
+      untrack(() => this.#tick++);
       return false;
     }
     if (value === undefined || kept === undefined || this.#codec.isEmpty(value)) return false;
@@ -229,11 +236,13 @@ export class Drafts<T = string> {
     } catch (error) {
       const targetKey = pending.key;
       const typed = this.get(targetKey);
-      const restored = typed === undefined ? kept : this.#codec.merge(kept, typed);
+      // Alone, the text goes back as it was stored. A codec that tidies what it
+      // reads would otherwise change it a little with every failed send.
+      const restored = typed === undefined ? sent! : this.#text(this.#codec.merge(kept, typed));
       // Text from another tab, or from a newer app, is not this tab's to replace.
       if (this.#storedUnreadable(targetKey) || this.#storedElsewhere(targetKey)) {
-        this.#hold(targetKey, this.#codec.format(restored));
-      } else this.set(targetKey, restored);
+        this.#hold(targetKey, restored);
+      } else this.#write(targetKey, restored);
       throw error;
     } finally {
       this.#sending.delete(pending.key);

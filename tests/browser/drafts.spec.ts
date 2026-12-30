@@ -105,3 +105,20 @@ test("sending reacts when a pending send moves", async ({ page }) => {
     [false, false],
   ]);
 });
+
+test("a refused send in an effect runs once and shows the new draft", async ({ page }) => {
+  await gotoPage(page, "drafts");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/RefusedSend.svelte"),
+    ]);
+    document.body.replaceChildren();
+    mountReactive(Fixture, document.body, {});
+  });
+  await expect(page.getByText("Shown text")).toBeVisible();
+  await page.getByRole("button", { name: "Go online" }).click();
+  await expect(page.getByText("Text from another editor")).toBeVisible();
+  await page.getByRole("button", { name: "Count" }).click();
+  await expect(page.getByText("Sends: 1", { exact: true })).toBeVisible();
+});

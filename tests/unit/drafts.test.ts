@@ -554,6 +554,41 @@ test("send accepts the value that get returned, also when parsing tidies it", as
   new Drafts("lines", { codec: oneNewline }).set("b", "Example");
   expect(await lines.send("b", () => {}, shown)).toBe(false);
   expect(await lines.send("a", () => {}, shown)).toBe(true);
+
+  // A failed send and a move leave the stored text as it was, so that reading
+  // it again gives the same value.
+  lines.set("a", "Example\n\n");
+  await expect(lines.send("a", () => Promise.reject(new Error("offline")))).rejects.toThrow();
+  expect(lines.get("a")).toBe("Example\n");
+  expect(lines.move("a", "c")).toBe(true);
+  const sent: string[] = [];
+  expect(await lines.send("c", (text) => void sent.push(text), shown)).toBe(true);
+  expect(sent).toEqual(["Example\n"]);
+});
+
+test("send looks at each part of a nested draft only a few times", async () => {
+  type Node = { children: Node[]; text?: string };
+  let reads = 0;
+  const leaf: Node = {
+    children: [],
+    get text() {
+      reads += 1;
+      return "x";
+    },
+  };
+  const nest = (depth: number, inner: Node): Node =>
+    depth === 0 ? inner : { children: [nest(depth - 1, inner)] };
+  const drafts = new Drafts<Node>("nested", {
+    codec: {
+      ...jsonCodec((value): value is Node => typeof value === "object"),
+      isEmpty: () => false,
+      merge: (failed) => failed,
+    },
+  });
+  drafts.set("a", { ...nest(12, leaf), text: "subject" });
+  reads = 0;
+  expect(await drafts.send("a", () => {}, { text: "subject", ...nest(12, leaf) })).toBe(true);
+  expect(reads).toBeLessThan(10);
 });
 
 test("an editor that shows no draft does not send one from another tab", async () => {
