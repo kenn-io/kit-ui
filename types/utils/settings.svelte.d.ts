@@ -11,7 +11,9 @@ export interface SettingCodec<T> {
  * library's check (`(value): value is T => schema.safeParse(value).success`)
  * or a JSON Schema validator plugs in without kit-ui depending on either.
  */
-export declare function jsonCodec<T>(valid: (value: unknown) => value is T): Required<SettingCodec<T>>;
+export declare function jsonCodec<T>(valid: (value: unknown) => value is T): Required<SettingCodec<T>> & {
+    sameText: (a: string, b: string) => boolean;
+};
 /**
  * One saved setting. `value` is the stored value when it is valid, else
  * `fallback`. When storage is blocked or full, `set` still changes `value`

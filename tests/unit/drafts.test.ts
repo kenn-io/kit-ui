@@ -647,6 +647,20 @@ test("send sees a change in a field that a class keeps out of sight", async () =
   expect(await drafts.send("a", () => {}, new Memo("1", "Other tab"))).toBe(true);
 });
 
+test("send refuses a changed draft when a codec adds to what jsonCodec writes", async () => {
+  const json = jsonCodec(isChat);
+  const drafts = new Drafts<Chat>("versioned", {
+    codec: {
+      ...codec,
+      format: (value) => `v1:${json.format(value)}`,
+      parse: (text) => json.parse(text.slice(3)),
+    },
+  });
+  drafts.set("a", { text: "stored", images: [] });
+  expect(await drafts.send("a", () => {}, { text: "shown", images: [] })).toBe(false);
+  expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
+});
+
 test("send tells apart texts that would be the same as JSON", async () => {
   const drafts = new Drafts("comments");
   drafts.set("a", '{"b": 1, "a": 2}');
@@ -664,6 +678,28 @@ test("send tells apart texts that would be the same as JSON", async () => {
   expect(await plain.send("a", () => {}, { body: "1" })).toBe(false);
   plain.set("a", { body: "[1.0]" });
   expect(await plain.send("a", () => {}, { body: "[1]" })).toBe(false);
+
+  // A class whose text is out of sight, as with a `$state` field.
+  class Snippet {
+    #body: string;
+    constructor(body: string) {
+      this.#body = body;
+    }
+    get body(): string {
+      return this.#body;
+    }
+  }
+  const snippets = new Drafts<Snippet>("snippets", {
+    codec: {
+      format: ({ body }) => body,
+      parse: (body) => new Snippet(body),
+      isEmpty: ({ body }) => body === "",
+      merge: (failed) => failed,
+    },
+  });
+  snippets.set("a", new Snippet("[1.0]"));
+  expect(await snippets.send("a", () => {}, new Snippet("[1]"))).toBe(false);
+  expect(await snippets.send("a", () => {}, new Snippet("[1.0]"))).toBe(true);
 });
 
 test("send looks at each part of a nested draft only a few times", async () => {

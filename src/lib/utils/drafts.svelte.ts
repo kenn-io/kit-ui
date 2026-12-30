@@ -14,6 +14,9 @@ export interface DraftCodec<T> extends SettingCodec<T> {
   format: (value: T) => string;
   isEmpty: (value: T) => boolean;
   merge: (failed: T, newer: T) => T;
+  /** Whether two texts that differ hold the same draft, such as JSON with its
+   * fields in another order. Without it, no two such texts do. `jsonCodec` has it. */
+  sameText?: ((a: string, b: string) => boolean) | undefined;
 }
 
 const textCodec: DraftCodec<string> = {
@@ -22,29 +25,6 @@ const textCodec: DraftCodec<string> = {
   isEmpty: (text) => text === "",
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
-
-/** Whether two JSON objects or lists have the same data, whatever the order of
- * their fields. */
-function sameJson(a: string, b: string): boolean {
-  try {
-    const first: unknown = JSON.parse(a);
-    return isObject(first) && sameFields(first, JSON.parse(b));
-  } catch {
-    return false;
-  }
-}
-
-/** Whether no field that can be read differs, such as in a date, which has none. */
-function sameFields(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  const names = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...names].every((name) => sameFields(a[name], b[name]));
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 /** Stores values as text; each get parses a fresh value. */
 export class Drafts<T = string> {
@@ -207,15 +187,14 @@ export class Drafts<T = string> {
   /** Whether the value on screen is this draft: the value that was set, or the
    * one that `get` returned. A codec can tidy a value when it reads it, so
    * those two can differ. For structured drafts the codec tells, because only it
-   * knows what is in them. When their fields are in another order, neither the
-   * JSON nor the values may differ: text in a draft can look like JSON too. */
+   * knows what is in them. */
   #isShown(sent: string | undefined, draft: T | undefined, shown: T | undefined): boolean {
     const text = this.#text(shown);
     if (draft === undefined || text === null) return draft === undefined && text === null;
     if (text === sent || draft === shown) return true;
     if (typeof draft !== "object") return false;
     const read = this.#codec.format(draft);
-    return text === read || (sameJson(text, read) && sameFields(draft, shown));
+    return text === read || (this.#codec.sameText?.(text, read) ?? false);
   }
 
   sending(key: string): boolean {

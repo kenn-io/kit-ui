@@ -13,7 +13,9 @@ export interface SettingCodec<T> {
  * library's check (`(value): value is T => schema.safeParse(value).success`)
  * or a JSON Schema validator plugs in without kit-ui depending on either.
  */
-export function jsonCodec<T>(valid: (value: unknown) => value is T): Required<SettingCodec<T>> {
+export function jsonCodec<T>(
+  valid: (value: unknown) => value is T,
+): Required<SettingCodec<T>> & { sameText: (a: string, b: string) => boolean } {
   return {
     parse(text) {
       try {
@@ -24,7 +26,30 @@ export function jsonCodec<T>(valid: (value: unknown) => value is T): Required<Se
       }
     },
     format: (value) => JSON.stringify(value),
+    // For `Drafts`: the order of the fields does not matter.
+    sameText(a, b) {
+      try {
+        return sameData(JSON.parse(a), JSON.parse(b));
+      } catch {
+        // The app kept this function but writes something else than JSON.
+        return false;
+      }
+    },
   };
+}
+
+function sameData(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!isObject(a) || !isObject(b) || Array.isArray(a) !== Array.isArray(b)) return false;
+  const names = Object.keys(a);
+  return (
+    names.length === Object.keys(b).length &&
+    names.every((name) => Object.hasOwn(b, name) && sameData(a[name], b[name]))
+  );
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 // One listener serves every local-storage setting. It holds them weakly, so

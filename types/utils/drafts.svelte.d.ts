@@ -7,6 +7,9 @@ export interface DraftCodec<T> extends SettingCodec<T> {
     format: (value: T) => string;
     isEmpty: (value: T) => boolean;
     merge: (failed: T, newer: T) => T;
+    /** Whether two texts that differ hold the same draft, such as JSON with its
+     * fields in another order. Without it, no two such texts do. `jsonCodec` has it. */
+    sameText?: ((a: string, b: string) => boolean) | undefined;
 }
 /** Stores values as text; each get parses a fresh value. */
 export declare class Drafts<T = string> {
