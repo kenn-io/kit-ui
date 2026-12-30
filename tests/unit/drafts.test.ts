@@ -543,6 +543,25 @@ test("send accepts the value that get returned, also when parsing tidies it", as
   const drafts = new Drafts("tidy", { codec: trimming });
   drafts.set("a", " padded ");
   expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
+  // The value as the user typed it is that draft too.
+  drafts.set("a", " padded ");
+  expect(await drafts.send("a", () => {}, " padded ")).toBe(true);
+
+  const oneNewline = { ...trimming, parse: (text: string) => text.replace(/\n$/, "") };
+  const lines = new Drafts("lines", { codec: oneNewline });
+  lines.set("a", "Example\n\n");
+  const shown = lines.get("a");
+  new Drafts("lines", { codec: oneNewline }).set("b", "Example");
+  expect(await lines.send("b", () => {}, shown)).toBe(false);
+  expect(await lines.send("a", () => {}, shown)).toBe(true);
+});
+
+test("an editor that shows no draft does not send one from another tab", async () => {
+  const drafts = new Drafts("comments");
+  const shown = drafts.get("a");
+  new Drafts("comments").set("a", "Written elsewhere");
+  expect(await drafts.send("a", () => {}, shown)).toBe(false);
+  expect(drafts.get("a")).toBe("Written elsewhere");
 });
 
 test("a codec can keep a draft whose stored text is empty", () => {
@@ -558,6 +577,42 @@ test("a codec can keep a draft whose stored text is empty", () => {
   expect(drafts.move("a", "b")).toBe(true);
   expect(new Drafts("cleared", { codec: cleared }).get("b")).toBe("");
   expect(drafts.get("a")).toBeUndefined();
+});
+
+test("a move leaves text that another tab stored under the new key", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "moved");
+  const save = storage.setItem.bind(storage);
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  drafts.set("b", "too long for the space left");
+  storage.setItem = save;
+  new Drafts("comments").set("b", "from the other tab");
+
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(drafts.get("a")).toBe("moved");
+  expect(drafts.get("b")).toBe("too long for the space left");
+  expect(new Drafts("comments").get("b")).toBe("from the other tab");
+});
+
+test("a failed send leaves text that another tab stored meanwhile", async () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "sent");
+  const save = storage.setItem.bind(storage);
+  const send = drafts.send("a", async () => {
+    storage.setItem = () => {
+      throw new Error("quota");
+    };
+    drafts.set("a", "typed");
+    storage.setItem = save;
+    new Drafts("comments").set("a", "from the other tab");
+    throw new Error("offline");
+  });
+  await expect(send).rejects.toThrow("offline");
+  expect(drafts.get("a")).toBe("sent\ntyped");
+  expect(drafts.inMemoryOnly("a")).toBe(true);
+  expect(new Drafts("comments").get("a")).toBe("from the other tab");
 });
 
 /** Lets storage hold this many characters of drafts in all. */
@@ -637,6 +692,20 @@ test("a move and a failed send leave a draft that the codec cannot read", async 
   expect(drafts.get("c")).toEqual({ text: "another", images: [] });
   expect(drafts.get("a")).toEqual({ text: "old app\ntyped", images: [] });
   expect(await drafts.send("a", () => {})).toBe(true);
+  expect(drafts.get("a")).toBeUndefined();
+  expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
+});
+
+test("discarding a recovered draft leaves one that the codec cannot read", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const newerFormat = '{"version":2,"body":"from a newer app"}';
+  drafts.set("a", { text: "old app", images: [] });
+  const send = drafts.send("a", async () => {
+    storage.setItem("kit-ui:draft:chat:a", newerFormat);
+    throw new Error("offline");
+  });
+  await expect(send).rejects.toThrow("offline");
+  drafts.discard("a");
   expect(drafts.get("a")).toBeUndefined();
   expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
 });

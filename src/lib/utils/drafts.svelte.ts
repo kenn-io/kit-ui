@@ -23,15 +23,12 @@ const textCodec: DraftCodec<string> = {
   merge: (failed, newer) => `${failed}\n${newer}`,
 };
 
-/** Compares plain values, whatever the order of their fields. */
+/** Compares plain values, whatever the order of their fields. A field that is
+ * undefined counts as missing, as in JSON. */
 function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  const names = Object.keys(a);
-  return (
-    names.length === Object.keys(b).length &&
-    names.every((name) => Object.hasOwn(b, name) && sameValue(a[name], b[name]))
-  );
+  return [...Object.keys(a), ...Object.keys(b)].every((name) => sameValue(a[name], b[name]));
 }
 
 function isPlain(value: unknown): value is Record<string, unknown> {
@@ -92,15 +89,24 @@ export class Drafts<T = string> {
   }
 
   #write(key: string, text: string | null): void {
+    if (!this.#save(key, text)) this.#hold(key, text);
+  }
+
+  /** Returns false, and changes nothing, if storage does not take it. */
+  #save(key: string, text: string | null): boolean {
     const storageKey = this.#key(key);
     const saved =
       text === null
         ? removeStored(storageKey, this.#area)
         : writeStored(storageKey, text, this.#area);
-    if (saved) {
-      this.#memory.delete(storageKey);
-      this.#tick++;
-    } else this.#hold(key, text);
+    if (saved) this.#release(key);
+    return saved;
+  }
+
+  /** Goes back to showing what storage has. */
+  #release(key: string): void {
+    this.#memory.delete(this.#key(key));
+    this.#tick++;
   }
 
   /** Shows this text for the visit without touching what storage has. */
@@ -113,24 +119,25 @@ export class Drafts<T = string> {
   }
 
   /** Whether storage has a draft here that this codec cannot read, such as
-   * one from a newer version of the app. Nothing but `set` replaces it. */
+   * one from a newer version of the app. Only `set` replaces or removes it. */
   #storedUnreadable(key: string): boolean {
     const stored = readStored(this.#key(key), this.#area);
     return stored !== null && this.#codec.parse(stored) === undefined;
   }
 
-  /** Clear the text being sent or moved, but leave text another tab stored
-   * while this tab showed its own from memory: that text went nowhere. */
+  /** Whether another tab stored a draft here while this tab shows its own
+   * from memory. */
+  #storedElsewhere(key: string): boolean {
+    const held = this.#memory.get(this.#key(key));
+    const stored = held ? readStored(this.#key(key), this.#area) : null;
+    return stored !== null && stored !== held?.stored;
+  }
+
+  /** Clear the text being sent or moved, but leave text from another tab:
+   * that text went nowhere. */
   #clearOwn(key: string): void {
-    const storageKey = this.#key(key);
-    const held = this.#memory.get(storageKey);
-    const stored = held ? readStored(storageKey, this.#area) : null;
-    if (held && stored !== null && (stored !== held.stored || this.#storedUnreadable(key))) {
-      this.#memory.delete(storageKey);
-      this.#tick++;
-    } else {
-      this.discard(key);
-    }
+    if (this.#storedElsewhere(key)) this.#release(key);
+    else this.discard(key);
   }
 
   set(key: string, value: T): void {
@@ -142,16 +149,21 @@ export class Drafts<T = string> {
     return value === undefined || this.#codec.isEmpty(value) ? null : this.#codec.format(value);
   }
 
+  /** Removes the draft that `get` returns. A stored draft that the codec
+   * cannot read stays. */
   discard(key: string): void {
-    this.#write(key, null);
+    if (this.#storedUnreadable(key)) this.#release(key);
+    else this.#write(key, null);
   }
 
   /** Returns false, and changes nothing, if both keys have pending sends, if
-   * storage has no room for the draft under both keys at once, or if storage
-   * has a draft under either key that the codec cannot read. */
+   * storage has no room for the draft under both keys at once, if storage has
+   * a draft under either key that the codec cannot read, or if another tab
+   * stored a draft under `to` while this one holds its own in memory. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     if (this.#storedUnreadable(from) || this.#storedUnreadable(to)) return false;
+    if (this.#storedElsewhere(to)) return false;
     const pending = this.#sending.get(from);
     if (pending && this.#sending.has(to)) return false;
     const moved = this.get(from);
@@ -161,9 +173,10 @@ export class Drafts<T = string> {
       const text = this.#text(value);
       // The old copy goes only once the new one is stored. A draft that was
       // never stored moves in memory.
-      const stored = text === null || writeStored(this.#key(to), text, this.#area);
-      if (!stored && readStored(this.#key(from), this.#area) !== null) return false;
-      this.#write(to, text);
+      if (!this.#save(to, text)) {
+        if (readStored(this.#key(from), this.#area) !== null) return false;
+        this.#hold(to, text);
+      }
       this.#clearOwn(from);
     }
     if (pending) {
@@ -174,13 +187,13 @@ export class Drafts<T = string> {
     return true;
   }
 
-  /** Whether the value on screen is this draft. It is read back the way a
-   * stored draft is, because a codec can tidy a value when it reads it. */
-  #isShown(draft: T | undefined, shown: T): boolean {
+  /** Whether the value on screen is this draft: the value that was set, or the
+   * one that `get` returned. A codec can tidy a value when it reads it, so
+   * those two can differ. */
+  #isShown(sent: string | undefined, draft: T | undefined, shown: T | undefined): boolean {
     const text = this.#text(shown);
-    const read = text === null ? undefined : this.#codec.parse(text);
-    if (draft === undefined || read === undefined) return draft === read;
-    return this.#codec.format(draft) === this.#codec.format(read) || sameValue(draft, read);
+    if (draft === undefined || text === null) return draft === undefined && text === null;
+    return text === sent || text === this.#codec.format(draft) || sameValue(draft, shown);
   }
 
   sending(key: string): boolean {
@@ -189,16 +202,20 @@ export class Drafts<T = string> {
 
   /** Resolves to false without calling `save` if there is nothing to send or a
    * send is pending. Pass the value on screen as `shown`, as you would pass it
-   * to `set`, to also refuse when another editor or tab has changed the draft;
-   * `get` then returns the new value, for the person to see before they send
-   * again. */
-  async send(key: string, save: (value: T) => unknown, shown?: T): Promise<boolean> {
+   * to `set`, or undefined for none, to also refuse when another editor or tab
+   * has changed the draft; `get` then returns the new value, for the person to
+   * see before they send again. */
+  async send(
+    key: string,
+    save: (value: T) => unknown,
+    ...onScreen: [shown?: T | undefined]
+  ): Promise<boolean> {
     const sent = this.#read(key);
     if (this.#sending.has(key)) return false;
     // `save` can change the value it gets, so a failed send restores another.
     const value = sent === undefined ? undefined : this.#codec.parse(sent);
     const kept = sent === undefined ? undefined : this.#codec.parse(sent);
-    if (shown !== undefined && !this.#isShown(value, shown)) {
+    if (onScreen.length > 0 && !this.#isShown(sent, value, onScreen[0])) {
       this.#tick++;
       return false;
     }
@@ -213,9 +230,10 @@ export class Drafts<T = string> {
       const targetKey = pending.key;
       const typed = this.get(targetKey);
       const restored = typed === undefined ? kept : this.#codec.merge(kept, typed);
-      // A stored draft that this codec cannot read is not this tab's to replace.
-      if (this.#storedUnreadable(targetKey)) this.#hold(targetKey, this.#codec.format(restored));
-      else this.set(targetKey, restored);
+      // Text from another tab, or from a newer app, is not this tab's to replace.
+      if (this.#storedUnreadable(targetKey) || this.#storedElsewhere(targetKey)) {
+        this.#hold(targetKey, this.#codec.format(restored));
+      } else this.set(targetKey, restored);
       throw error;
     } finally {
       this.#sending.delete(pending.key);
