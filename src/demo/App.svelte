@@ -51,6 +51,7 @@
   import IconButtonDemo from "./pages/IconButtonDemo.svelte";
   import ImageDiffDemo from "./pages/ImageDiffDemo.svelte";
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
+  import InlineRenameDemo from "./pages/InlineRenameDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
@@ -164,6 +165,7 @@
     { id: "icon-button", label: "IconButton", component: IconButtonDemo },
     { id: "image-diff", label: "ImageDiff", component: ImageDiffDemo },
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
+    { id: "inline-rename", label: "InlineRename", component: InlineRenameDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },

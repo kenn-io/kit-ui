@@ -27,22 +27,22 @@ closes at once, because it finds text and filters nothing.
 | Typed text                 | [`Drafts`](utilities.md#drafts), with a Discard button that calls `discard`                                                     |
 | Text that can't be a draft | A second `Modal` that asks. Escape there keeps editing. Passwords and tokens belong here, since `Drafts` must never store them. |
 | Selected rows              | `escapeLayer`, while any row is selected                                                                                        |
-| Rename field               | A `keydown` handler on the field, as below                                                                                      |
+| Rename field               | [`InlineRename`](components/inline-rename.md)                                                                                   |
 
 `escapeLayer` and `dismissable` send each press to the layer opened last,
 claim the key, and ignore keys that an input method uses. Prefer them to your
 own `keydown` listener on `document` or `window`.
 
-A handler on a field has to do that itself. Skip the key when
+A handler on a field, such as one that closes a list of suggestions, has to do
+that itself. Skip the key when
 [`isComposingKey`](utilities.md#input-method-composition) is true, and call
 `preventDefault` when you use it:
 
 ```ts
 function onkeydown(event: KeyboardEvent): void {
-  if (event.key !== "Escape" || isComposingKey(event)) return;
+  if (event.key !== "Escape" || !suggesting || isComposingKey(event)) return;
   event.preventDefault();
-  name = savedName;
-  renaming = false;
+  suggesting = false;
 }
 ```
 

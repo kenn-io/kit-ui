@@ -1612,6 +1612,27 @@ export function checkUnlayeredEscape(source, filename) {
   return findings;
 }
 
+/** A field bound to a rename draft that handles its own keys. Such copies
+ * tend to let one Escape also close the dialog around them. */
+export function checkHandRolledInlineRename(source, filename) {
+  if (!filename.endsWith(".svelte")) return [];
+  const findings = [];
+  for (const match of source.matchAll(/<(?:input|TextInput)\b/g)) {
+    const attrs = parseAttrs(
+      source.slice(match.index + match[0].length, tagEnd(source, match.index)),
+    );
+    const bound = attrs.get("bind:value");
+    if (!attrs.has("onkeydown") || typeof bound !== "string") continue;
+    if (!/renam|edit(?:ing|ed)?Name/i.test(bound)) continue;
+    findings.push({
+      rule: "hand-rolled-inline-rename",
+      line: lineOfIndex(source, match.index),
+      message: "rename field with its own key handling — use InlineRename from @kenn-io/kit-ui",
+    });
+  }
+  return findings;
+}
+
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source) {
@@ -2535,6 +2556,7 @@ export const ALL_RULES = {
   "hand-rolled-focus-trap": checkHandRolledFocusTrap,
   "hand-rolled-composing-key": checkHandRolledComposingKey,
   "unlayered-escape": checkUnlayeredEscape,
+  "hand-rolled-inline-rename": checkHandRolledInlineRename,
   "local-debounce": checkLocalDebounce,
   "no-math-random": checkMathRandom,
   "manual-color-scheme": checkManualColorScheme,

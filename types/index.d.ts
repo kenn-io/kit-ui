@@ -55,6 +55,8 @@ export type { IconButtonSize, IconButtonSurface, IconButtonTone, } from "./compo
 export { default as ImageDiff } from "./components/ImageDiff.svelte";
 export type { ImageDiffLabels, ImageDiffMode, ImageDiffSide, ImageDimensions, } from "./components/image-diff.js";
 export { default as ImagePreview } from "./components/ImagePreview.svelte";
+export { default as InlineRename } from "./components/InlineRename.svelte";
+export type { InlineRenameActions, InlineRenameResult } from "./components/inline-rename.js";
 export { default as KbdBadge } from "./components/KbdBadge.svelte";
 export { default as Markdown } from "./components/Markdown.svelte";
 export { default as MarkdownDiff } from "./components/MarkdownDiff.svelte";

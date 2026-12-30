@@ -1901,6 +1901,26 @@ describe("sticky-popover-trap", () => {
   });
 });
 
+describe("hand-rolled-inline-rename", () => {
+  test.each([
+    `<input bind:value={renameValue} onkeydown={(e) => { if (e.key === "Enter") save(); }} />`,
+    `<TextInput block bind:value={editName} onkeydown={renameKeydown} />`,
+  ])("flags %s", (markup) => {
+    const findings = checkSource(svelte(``, markup), "Row.svelte", ["hand-rolled-inline-rename"]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.message).toContain("InlineRename");
+  });
+
+  test.each([
+    `<TextInput bind:value={renameValue} block />`,
+    `<input bind:value={query} onkeydown={onKey} />`,
+  ])("leaves %s alone", (markup) => {
+    expect(checkSource(svelte(``, markup), "Row.svelte", ["hand-rolled-inline-rename"])).toEqual(
+      [],
+    );
+  });
+});
+
 describe("hand-rolled-composing-key", () => {
   test("points a key handler at the shared Safari fix by default", () => {
     const src = svelte("", "<input onkeydown={(e) => { if (!e.isComposing) submit(); }} />");

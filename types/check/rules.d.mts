@@ -405,6 +405,13 @@ export function checkUnlayeredEscape(source: any, filename: any): {
     line: number;
     message: string;
 }[];
+/** A field bound to a rename draft that handles its own keys. Such copies
+ * tend to let one Escape also close the dialog around them. */
+export function checkHandRolledInlineRename(source: any, filename: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source: any): {
@@ -559,6 +566,7 @@ export const ALL_RULES: {
     "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
     "hand-rolled-composing-key": typeof checkHandRolledComposingKey;
     "unlayered-escape": typeof checkUnlayeredEscape;
+    "hand-rolled-inline-rename": typeof checkHandRolledInlineRename;
     "local-debounce": typeof checkLocalDebounce;
     "no-math-random": typeof checkMathRandom;
     "manual-color-scheme": typeof checkManualColorScheme;
