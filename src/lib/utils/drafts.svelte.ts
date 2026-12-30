@@ -201,10 +201,9 @@ export class Drafts<T = string> {
                   this.#codec.merge(this.#codec.parse(stored)!, this.#codec.parse(destination)!),
                 );
           removed = removeStored(fromKey, this.#area);
-          if (!removed) return false;
           saved = this.#save(to, text);
           if (!saved) {
-            const kept = last !== null && last !== text && this.#save(to, last);
+            const kept = last !== null && this.#save(to, last);
             if (!kept && readStored(fromKey, this.#area) === null) {
               if (writeStored(fromKey, stored, this.#area)) return false;
             }
