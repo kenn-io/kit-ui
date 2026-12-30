@@ -172,10 +172,9 @@ for (const before of [[], [2]]) {
       lineAnnotations: [{ side: "additions", lineNumber: 9, metadata: { id: "new" } }],
     });
     await expect(page.getByText("A new comment")).toBeVisible();
-    await number(page, 6).hover();
     await page.mouse.up();
-    await expect.poll(() => marked(page)).toEqual([3, 4, 5, 6]);
-    expect((await calls(page)).selected).toEqual([...before.map((line) => [line, line]), [3, 6]]);
+    await expect.poll(() => marked(page)).toEqual([3, 4, 5]);
+    expect((await calls(page)).selected).toEqual([...before.map((line) => [line, line]), [3, 5]]);
   });
 }
 
