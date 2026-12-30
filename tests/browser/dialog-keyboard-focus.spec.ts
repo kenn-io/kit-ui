@@ -89,7 +89,7 @@ test("Tab goes on from a removed row when its neighbors leave as well", async ({
 
   await remove("two").press("Enter");
   await expect(dialog).toBeFocused();
-  await remove("one").evaluate((button) => button.click());
+  await remove("one").evaluate((button) => (button as HTMLButtonElement).click());
   await expect(remove("one")).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(remove("three")).toBeFocused();
@@ -101,7 +101,7 @@ test("Tab starts at the top when the list of the removed row is hidden", async (
   const dialog = page.getByRole("dialog", { name: "Steps" });
   await dialog.getByRole("button", { name: "Remove two" }).press("Enter");
   await expect(dialog).toBeFocused();
-  await dialog.locator("ul").evaluate((list) => (list.hidden = true));
+  await dialog.locator("ul").evaluate((list) => list.setAttribute("hidden", ""));
   await page.keyboard.press("Tab");
   await expect(dialog.getByRole("button", { name: "Next" })).toBeFocused();
   await expect(page.locator("[data-kit-focus-guard]")).toHaveCount(2);
