@@ -166,11 +166,13 @@ test("keyboard focus stays in the row, and the new status is announced, when the
     after.textContent = "After the row";
     host.after(after);
     const row = mountReactive(SearchByMeaningRow, host, {
-      state: { kind: "ollama" },
+      state: { kind: "ollama" as const },
       itemNoun: "messages",
       onturnon: () =>
-        row.update({ state: { kind: "downloading", doneBytes: 1_000_000, totalBytes: 2_000_000 } }),
-      onusebuiltin: () => row.update({ state: { kind: "downloaded" } }),
+        row.update({
+          state: { kind: "downloading" as const, doneBytes: 1_000_000, totalBytes: 2_000_000 },
+        }),
+      onusebuiltin: () => row.update({ state: { kind: "downloaded" as const } }),
     });
   });
   const row = page.getByTestId("setup-row");
