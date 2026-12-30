@@ -893,8 +893,18 @@
     markDrawn = true;
   }
 
+  // Where the list scrolled itself to its end to show the custom row. More rows
+  // there would push that row out of view, so they wait for the reader to scroll.
+  let customRowAt = -1;
+
   function scrollToMarked(): void {
     document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
+    const custom = customValue !== "" && activeIndex === customOffset;
+    customRowAt = custom && bodyEl ? bodyEl.scrollTop : -1;
+  }
+
+  function renderMore(): void {
+    if (bodyEl?.scrollTop !== customRowAt) rowLimit = renderedCount + ROW_BATCH;
   }
 
   async function moveMark(index: number): Promise<void> {
@@ -1292,9 +1302,7 @@
           {#if renderedRows.length < rows.length}
             <!-- Keyed, so a batch that leaves the end in view asks again. -->
             {#key renderedCount}
-              <div
-                {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
-              ></div>
+              <div {@attach (node) => watchListEnd(node, renderMore)}></div>
             {/key}
           {/if}
         {/if}

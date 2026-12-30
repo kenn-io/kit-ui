@@ -124,6 +124,19 @@ test("a custom typeahead value stays reachable without rendering every match", a
   await expect(options(page)).toHaveCount(101);
   await expect.poll(() => activeOption(page)).toBe('Use "option"');
   await expect(options(page).last()).toHaveAttribute("aria-posinset", "351");
+  // Showing the marked custom row must not load rows that push it away.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 5; i += 1) await new Promise(requestAnimationFrame);
+  });
+  await expect(options(page)).toHaveCount(101);
+  await expect(options(page).last()).toBeInViewport();
+
+  // The reader can still scroll for more.
+  const list = page.locator(".kit-typeahead__body");
+  await list.evaluate((el) => (el.scrollTop = 0));
+  await expect(options(page).last()).not.toBeInViewport();
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight - el.clientHeight - 20));
+  await expect(options(page)).toHaveCount(201);
 });
 
 test("a long palette renders more commands, with their headings", async ({ page }) => {
