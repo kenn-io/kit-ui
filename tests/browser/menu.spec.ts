@@ -79,6 +79,40 @@ test("menu typing ignores accents and locale and cycles repeated keys", async ({
   await expect(page.getByRole("menuitem", { name: "SS Hamburg" })).toBeFocused();
 });
 
+test("a letter typed with AltGr finds its item, and a shortcut is left to the app", async ({
+  page,
+}) => {
+  await gotoPage(page, "menu");
+  await page.evaluate(async () => {
+    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: AccentMenu } = await import("/tests/browser/fixtures/AccentMenu.svelte");
+    document.body.replaceChildren();
+    mount(AccentMenu, { target: document.body });
+  });
+  await page.getByRole("button", { name: "People" }).click();
+  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+  // As Windows may report AltGr: Ctrl and Alt held together.
+  const press = (modifierAltGraph: boolean) =>
+    page.locator(":focus").evaluate(
+      (el, altGraph) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ł",
+            ctrlKey: true,
+            altKey: true,
+            modifierAltGraph: altGraph,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      modifierAltGraph,
+    );
+  expect(await press(false)).toBe(true);
+  await expect(page.getByRole("menuitem", { name: "Adams" })).toBeFocused();
+  expect(await press(true)).toBe(false);
+  await expect(page.getByRole("menuitem", { name: "Łódź" })).toBeFocused();
+});
+
 test("an aria-disabled child trigger does not open its menu", async ({ page }) => {
   await gotoPage(page, "menu");
   const trigger = page.getByRole("button", { name: "Task actions" });

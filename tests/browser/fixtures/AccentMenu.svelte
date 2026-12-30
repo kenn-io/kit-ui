@@ -4,7 +4,7 @@
   import MenuItem from "../../../src/lib/components/MenuItem.svelte";
   import MenuTrigger from "../../../src/lib/components/MenuTrigger.svelte";
 
-  const names = ["Adams", "Istanbul", "Murray", "Müller", "SS Bremen", "SS Hamburg"];
+  const names = ["Adams", "Istanbul", "Murray", "Müller", "SS Bremen", "SS Hamburg", "Łódź"];
 </script>
 
 <Menu>

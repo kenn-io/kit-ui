@@ -385,3 +385,31 @@ for (const remote of [false, true]) {
     expect(await chosen(page)).toEqual([""]);
   });
 }
+
+test("a letter typed with AltGr opens the list, and a shortcut is left to the app", async ({
+  page,
+}) => {
+  await mountTypeahead(page, { options: named("Gdańsk", "Łódź") });
+  // As Windows may report AltGr: Ctrl and Alt held together.
+  const press = (modifierAltGraph: boolean) =>
+    page.getByRole("button", { name: "Pick one" }).evaluate(
+      (el, altGraph) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Ł",
+            ctrlKey: true,
+            altKey: true,
+            modifierAltGraph: altGraph,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      modifierAltGraph,
+    );
+  expect(await press(false)).toBe(true);
+  await expect(field(page)).toHaveCount(0);
+  expect(await press(true)).toBe(false);
+  await expect(field(page)).toHaveValue("Ł");
+  await expect(option(page, "Łódź")).toBeVisible();
+  await expect(option(page, "Gdańsk")).toHaveCount(0);
+});

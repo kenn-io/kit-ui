@@ -6,3 +6,9 @@
  * `isComposing` is false, so key code 229 counts too.
  */
 export declare function isComposingKey(event: KeyboardEvent): boolean;
+/**
+ * Whether a keydown types a character, rather than being part of a shortcut.
+ * AltGr types letters on many layouts, such as ł on a Polish one, and Windows
+ * may report it as Ctrl and Alt held together.
+ */
+export declare function isTypingKey(event: KeyboardEvent): boolean;

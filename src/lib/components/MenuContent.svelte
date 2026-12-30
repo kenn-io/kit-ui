@@ -3,6 +3,7 @@
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
+  import { isTypingKey } from "../utils/ime.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { menuContextKey, type MenuContext } from "./menu.js";
 
@@ -156,7 +157,7 @@
       menu.focusEdgeItem(event.key === "Home" ? "first" : "last");
     } else if (event.key === "Tab") {
       leaveMenu(event);
-    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    } else if (isTypingKey(event)) {
       if (event.key === " " && typeahead === "") return;
       event.preventDefault();
       // Compare unfolded keys: ß folds to two letters. İ lowercases to two code points.

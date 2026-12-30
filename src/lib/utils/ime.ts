@@ -9,3 +9,13 @@ export function isComposingKey(event: KeyboardEvent): boolean {
   // keyCode is deprecated, but it is the only signal Safari gives.
   return event.isComposing || event.keyCode === 229;
 }
+
+/**
+ * Whether a keydown types a character, rather than being part of a shortcut.
+ * AltGr types letters on many layouts, such as ł on a Polish one, and Windows
+ * may report it as Ctrl and Alt held together.
+ */
+export function isTypingKey(event: KeyboardEvent): boolean {
+  if (event.key.length !== 1 || event.metaKey) return false;
+  return event.getModifierState("AltGraph") || (!event.ctrlKey && !event.altKey);
+}
