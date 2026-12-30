@@ -679,6 +679,13 @@ test("send tells apart texts that would be the same as JSON", async () => {
   plain.set("a", { body: "[1.0]" });
   expect(await plain.send("a", () => {}, { body: "[1]" })).toBe(false);
 
+  // The same format, put in the place of the one that jsonCodec has.
+  const adapted = new Drafts<Chat>("adapted", {
+    codec: { ...codec, format: ({ text }) => text, parse: (text) => ({ text, images: [] }) },
+  });
+  adapted.set("a", { text: "[1.0]", images: [] });
+  expect(await adapted.send("a", () => {}, { text: "[1]", images: [] })).toBe(false);
+
   // A class whose text is out of sight, as with a `$state` field.
   class Snippet {
     #body: string;
