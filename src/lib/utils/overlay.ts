@@ -4,6 +4,8 @@
  * popovers. Positioning/chrome stay with the components.
  */
 
+import { tick } from "svelte";
+
 /**
  * Close on a press that starts and ends on the backdrop element itself
  * (not a child). An attachment: `{@attach backdropCloses(close)}`.
@@ -47,8 +49,13 @@ export function backdropCloses(close: () => void): (backdrop: HTMLElement) => ()
       const closedLayer = layerOver !== undefined && !layers.includes(layerOver);
       const dismiss = released && event.target === backdrop && !closedLayer && event.detail <= 1;
       released = false;
-      if (dismiss) close();
-      else if (event.target === backdrop) keepFocusInside(backdrop, focused);
+      if (dismiss) {
+        close();
+        // The app can refuse, such as during a save. The dialog is still open then.
+        void tick().then(() => {
+          if (backdrop.isConnected) keepFocusInside(backdrop, focused);
+        });
+      } else if (event.target === backdrop) keepFocusInside(backdrop, focused);
     };
     backdrop.addEventListener("pointerdown", onPointerDown);
     // Window, so the release is seen wherever it lands.

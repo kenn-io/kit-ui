@@ -169,6 +169,38 @@ describe("hand-rolled components", () => {
     expect(findings[0]!.message).toContain("Modal");
   });
 
+  test("confirm: the browser's own dialog, not a local function", () => {
+    const rules = ["native-confirm"];
+    const flagged = [
+      `if (!confirm("Delete?")) return;`,
+      `if (window.confirm("Delete?")) remove();`,
+    ];
+    for (const script of flagged) {
+      const findings = checkSource(svelte(``, ``, script), "A.svelte", rules);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]!.message).toContain("ConfirmDialog");
+    }
+    const clean = [
+      `async function confirm() {}\nvoid confirm();`,
+      `let { confirm }: Props = $props();\nawait confirm("Replace?");`,
+      `if (await dialog.confirm("Replace?")) replace();`,
+    ];
+    for (const script of clean) {
+      expect(checkSource(svelte(``, ``, script), "A.svelte", rules)).toHaveLength(0);
+    }
+  });
+
+  test("popover: anchored dialog panel, not a menu", () => {
+    const script = `
+      dismissable({ owners: () => [trigger, panel], dismiss: close });
+      style = floatingPopoverStyle({ trigger: rect, viewportWidth });`;
+    const file = (role: string) => svelte(``, `<div role="${role}" {style}>x</div>`, script);
+    const findings = checkSource(file("dialog"), "A.svelte", ["hand-rolled-popover"]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.message).toContain("Popover");
+    expect(checkSource(file("menu"), "A.svelte", ["hand-rolled-popover"])).toHaveLength(0);
+  });
+
   test("spinner: rotate keyframes", () => {
     const src = svelte(`@keyframes spin { to { transform: rotate(360deg); } }`);
     expect(checkSource(src, "A.svelte", ["hand-rolled-spinner"])).toHaveLength(1);

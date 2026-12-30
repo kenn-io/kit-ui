@@ -45,6 +45,8 @@ export { default as CommentCard } from "./components/CommentCard.svelte";
 export type { PaletteCommand, PaletteLeaf } from "./components/command-palette.js";
 export { default as CopyCommand } from "./components/CopyCommand.svelte";
 export { default as CopyValue } from "./components/CopyValue.svelte";
+export { default as ConfirmDialog } from "./components/ConfirmDialog.svelte";
+export type { ConfirmDialogTone } from "./components/confirm-dialog.js";
 export { default as CopyButton } from "./components/CopyButton.svelte";
 export { default as DetailDrawer } from "./components/DetailDrawer.svelte";
 export { default as Disclosure } from "./components/Disclosure.svelte";
@@ -124,6 +126,14 @@ export { default as ShortcutSheet } from "./components/ShortcutSheet.svelte";
 export type { ShortcutGroup, ShortcutItem } from "./components/shortcut-sheet.js";
 export { default as NumberInput } from "./components/NumberInput.svelte";
 export { default as PageHeader } from "./components/PageHeader.svelte";
+export { default as Popover } from "./components/Popover.svelte";
+export type {
+  PopoverAlign,
+  PopoverContentProps,
+  PopoverPadding,
+  PopoverPlacement,
+  PopoverTriggerProps,
+} from "./components/popover.js";
 export { default as ProviderBrandMark } from "./components/ProviderBrandMark.svelte";
 export { default as ProviderButton } from "./components/ProviderButton.svelte";
 export type { ProviderBrand } from "./components/provider-brand.js";
