@@ -36,11 +36,22 @@ surface-colored centre dot when chosen.
 | `name`            | `string`                               | unique id   | Shared input name. Set it when the group submits with a `<form>`. An empty name counts as not set                                                                            |
 | `required`        | `boolean`                              | `false`     | Native constraint validation: the form won't submit with no choice. The group shows no marker, so say "required" in the legend or in hint text linked with `ariaDescribedby` |
 | `disabled`        | `boolean`                              | `false`     | Disables every option and dims the group, legend included                                                                                                                    |
+| `busy`            | `boolean`                              | `false`     | A change is being saved; see [While a change is saved](#while-a-change-is-saved)                                                                                             |
 | `id`              | `string`                               | —           | Id of the fieldset                                                                                                                                                           |
 | `ariaDescribedby` | `string`                               | —           | Points the fieldset at hint or error text                                                                                                                                    |
 | `class`           | `string`                               | `""`        |                                                                                                                                                                              |
 
 `option.disabled` disables one option and dims it.
+
+## While a change is saved
+
+Set `busy` while the app saves a change. The group keeps its look and the
+keyboard focus, and ignores presses. `disabled` would drop the focus, so the next
+key would do nothing or scroll the page. `busy` wins over `disabled`.
+
+```svelte
+<RadioGroup legend="Update channel" {options} bind:value={() => channel, save} busy={saving} />
+```
 
 ## Form reset
 

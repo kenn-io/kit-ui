@@ -31,7 +31,7 @@ focusable and carries the shared focus ring on the drawn box.
   "on"), `required` (native constraint validation), `id` — the underlying
   element is a real `<input type="checkbox">`, so submission, validation,
   and form association via the surrounding `<form>` behave natively.
-- `disabled`, `ariaLabel` (for boxes with no visible label),
+- `disabled`, `busy` (see [While a change is saved](#while-a-change-is-saved)), `ariaLabel` (for boxes with no visible label),
   `ariaDescribedby` (hint/error text), `onchange(checked)`, `class`.
 
 ## Changes that can fail
@@ -67,6 +67,16 @@ the last saved value when the save fails:
 
 A checkbox that is not bound keeps the change until the app passes a different
 value.
+
+## While a change is saved
+
+Set `busy` while the app saves a change. The checkbox keeps its look and the
+keyboard focus, and ignores presses. `disabled` would drop the focus, so the next
+key would do nothing or scroll the page. `busy` wins over `disabled`.
+
+```svelte
+<Checkbox bind:checked={() => digest, save} busy={saving} label="Weekly digest" />
+```
 
 ## Focus
 

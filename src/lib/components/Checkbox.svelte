@@ -8,6 +8,9 @@
      * Purely visual on top of `checked`; the consumer owns clearing it. */
     indeterminate?: boolean;
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Label text after the box; use `children` for rich label content. */
     label?: string | undefined;
     id?: string;
@@ -29,6 +32,7 @@
     checked = $bindable(false),
     indeterminate = false,
     disabled = false,
+    busy = false,
     label = undefined,
     id = undefined,
     name = undefined,
@@ -55,19 +59,29 @@
   });
 </script>
 
-<label class={["kit-checkbox", className]} class:kit-checkbox--disabled={disabled}>
+<label
+  class={["kit-checkbox", className]}
+  class:kit-checkbox--disabled={disabled && !busy}
+  class:kit-checkbox--busy={busy}
+>
   <input
     bind:this={inputEl}
     class="kit-checkbox__input"
     type="checkbox"
     bind:checked
-    {disabled}
+    disabled={disabled && !busy}
     {id}
     {name}
     {value}
     {required}
     aria-label={ariaLabel}
     aria-describedby={ariaDescribedby}
+    aria-disabled={busy || undefined}
+    aria-busy={busy || undefined}
+    onclick={(event) => {
+      // Before the change, so the browser puts the mark back at once.
+      if (busy) event.preventDefault();
+    }}
     onchange={(event) => {
       onchange?.(event.currentTarget.checked);
       presses += 1;

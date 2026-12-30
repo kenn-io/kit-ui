@@ -3,6 +3,9 @@ interface Props {
     /** On/off state (bindable). */
     checked?: boolean;
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Label text after the switch; use `children` for rich content. */
     label?: string | undefined;
     id?: string;

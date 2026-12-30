@@ -22,6 +22,9 @@ interface Props {
      * selection. */
     variant?: "boxed" | "borderless";
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     class?: string;
 }
 declare const SegmentedControl: import("svelte").Component<Props, {}, "">;

@@ -26,7 +26,7 @@ track).
   blocks submission while off (the element is a real checkbox input with
   `role="switch"`, so constraint validation and form association via the
   surrounding `<form>` behave natively).
-- `disabled`, `id`, `ariaLabel`, `ariaDescribedby`, `onchange(checked)`,
+- `disabled`, `busy` (see [While a change is saved](#while-a-change-is-saved)), `id`, `ariaLabel`, `ariaDescribedby`, `onchange(checked)`,
   `class`.
 
 ## Changes that can fail
@@ -61,6 +61,16 @@ the last saved value when the save fails:
 ```
 
 A switch that is not bound keeps the change until the app passes a different value.
+
+## While a change is saved
+
+Set `busy` while the app saves a change. The switch keeps its look and the
+keyboard focus, and ignores presses. `disabled` would drop the focus, so the next
+key would do nothing or scroll the page. `busy` wins over `disabled`.
+
+```svelte
+<Toggle bind:checked={() => paused, save} busy={saving} label="Pause reviews" />
+```
 
 ## States
 

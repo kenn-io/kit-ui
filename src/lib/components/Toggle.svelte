@@ -5,6 +5,9 @@
     /** On/off state (bindable). */
     checked?: boolean;
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Label text after the switch; use `children` for rich content. */
     label?: string | undefined;
     id?: string;
@@ -25,6 +28,7 @@
   let {
     checked = $bindable(false),
     disabled = false,
+    busy = false,
     label = undefined,
     id = undefined,
     name = undefined,
@@ -49,20 +53,30 @@
   });
 </script>
 
-<label class={["kit-toggle", className]} class:kit-toggle--disabled={disabled}>
+<label
+  class={["kit-toggle", className]}
+  class:kit-toggle--disabled={disabled && !busy}
+  class:kit-toggle--busy={busy}
+>
   <input
     bind:this={inputEl}
     class="kit-toggle__input"
     type="checkbox"
     role="switch"
     bind:checked
-    {disabled}
+    disabled={disabled && !busy}
     {id}
     {name}
     {value}
     {required}
     aria-label={ariaLabel}
     aria-describedby={ariaDescribedby}
+    aria-disabled={busy || undefined}
+    aria-busy={busy || undefined}
+    onclick={(event) => {
+      // Before the change, so the browser puts the mark back at once.
+      if (busy) event.preventDefault();
+    }}
     onchange={(event) => {
       onchange?.(event.currentTarget.checked);
       presses += 1;
@@ -91,6 +105,10 @@
   .kit-toggle--disabled {
     cursor: not-allowed;
     opacity: var(--opacity-disabled);
+  }
+
+  .kit-toggle--busy {
+    cursor: progress;
   }
 
   /* Invisible but stretched over the whole label as the hit target (see
@@ -124,20 +142,25 @@
 
   /* Hover deepens the track toward ink (off) or shade (on); pressing
    * stretches the knob iOS-style along its travel direction. */
-  .kit-toggle:hover .kit-toggle__input:not(:disabled) + .kit-toggle__track {
+  .kit-toggle:hover .kit-toggle__input:not(:disabled, [aria-disabled="true"]) + .kit-toggle__track {
     background: color-mix(in srgb, var(--text-secondary) 25%, var(--border-default));
   }
 
-  .kit-toggle:hover .kit-toggle__input:checked:not(:disabled) + .kit-toggle__track {
+  .kit-toggle:hover
+    .kit-toggle__input:checked:not(:disabled, [aria-disabled="true"])
+    + .kit-toggle__track {
     background: color-mix(in srgb, var(--accent-blue) 88%, #000);
   }
 
-  .kit-toggle:active .kit-toggle__input:not(:disabled) + .kit-toggle__track .kit-toggle__knob {
+  .kit-toggle:active
+    .kit-toggle__input:not(:disabled, [aria-disabled="true"])
+    + .kit-toggle__track
+    .kit-toggle__knob {
     width: 19px;
   }
 
   .kit-toggle:active
-    .kit-toggle__input:checked:not(:disabled)
+    .kit-toggle__input:checked:not(:disabled, [aria-disabled="true"])
     + .kit-toggle__track
     .kit-toggle__knob {
     transform: translateX(13px);
