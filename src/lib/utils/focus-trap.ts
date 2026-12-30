@@ -90,6 +90,7 @@ function focusTrigger(surface: HTMLElement): HTMLElement | null {
 
 let scrollLocks = 0;
 let previousBodyOverflow = "";
+let previousRootPadding = "";
 
 function lockBodyScroll(): () => void {
   scrollLocks += 1;
@@ -97,7 +98,18 @@ function lockBodyScroll(): () => void {
     // Remember any inline overflow the app set itself so the final unlock
     // restores it instead of wiping it.
     previousBodyOverflow = document.body.style.overflow;
+    const root = document.documentElement;
+    previousRootPadding = root.style.paddingRight;
+    const style = getComputedStyle(root);
+    const width = parseFloat(style.width);
     document.body.style.setProperty("overflow", "hidden");
+    // A scrollbar that takes up space leaves with the scrolling. Keep its
+    // width free, so the page does not move sideways. On the root rather than
+    // the body, which an app may center or give a width.
+    const scrollbar = parseFloat(style.width) - width;
+    if (scrollbar > 0) {
+      root.style.paddingRight = `${parseFloat(style.paddingRight) + scrollbar}px`;
+    }
   }
   return () => {
     scrollLocks -= 1;
@@ -107,6 +119,7 @@ function lockBodyScroll(): () => void {
       } else {
         document.body.style.removeProperty("overflow");
       }
+      document.documentElement.style.paddingRight = previousRootPadding;
     }
   };
 }
@@ -253,11 +266,12 @@ function nearestStop(path: Step[], surface: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Focus the trigger, or the nearest tab stop when it cannot take focus. */
+/** Focus the trigger, or the nearest tab stop when it cannot take focus. The
+ * page stays where the user scrolled it, as with a native dialog. */
 function restoreFocus(previous: HTMLElement | null, path: Step[], surface: HTMLElement): void {
-  previous?.focus();
+  previous?.focus({ preventScroll: true });
   if (previous && document.activeElement === previous) return;
-  nearestStop(path, surface)?.focus();
+  nearestStop(path, surface)?.focus({ preventScroll: true });
 }
 
 export function trapFocus(surface: HTMLElement): () => void {

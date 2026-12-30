@@ -59,9 +59,13 @@ The panel is `role="dialog"` + `aria-modal="true"`, named by `ariaLabel`
   row's button, or the previous one's when no row follows. This holds when
   the delete also removes the rows beside it. If the app moved
   focus somewhere else while closing, the dialog leaves it there, unless the
-  same update removes that element too.
+  same update removes that element too. The page does not scroll to the
+  focused element.
 - **Scroll lock**: body scrolling is locked while any modal surface is open
-  (re-entrant across stacked surfaces).
+  (re-entrant across stacked surfaces). Where scrollbars take up space, the
+  page keeps the width of its scrollbar free, so it does not move sideways.
+  Elements with `position: fixed` that are placed from the right edge still
+  move.
 
 The overlay does not use `inert` on the rest of the page; screen-reader
 virtual cursors rely on `aria-modal` support (all evergreen browsers).
