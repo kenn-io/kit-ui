@@ -85,6 +85,27 @@ for (const kind of ["modal", "drawer"] as const) {
     expect(await runs()).toEqual({ e: 0, x: 3 });
   });
 
+  test(`shortcuts work in a ${kind} that opens while another fades out`, async ({ page }) => {
+    await gotoPage(page, "modal");
+    const app = await page.evaluateHandle(async (kind) => {
+      const [{ appShortcuts, initShortcuts }, { mountReactive }, { default: Fixture }] =
+        await Promise.all([
+          import("/src/lib/utils/shortcuts.ts"),
+          import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+          import("/tests/browser/fixtures/FadingDialogs.svelte"),
+        ]);
+      initShortcuts();
+      const runs = { x: 0 };
+      appShortcuts.register("x", () => (runs.x += 1), { scope: "item" });
+      mountReactive(Fixture, document.body, { kind });
+      return runs;
+    }, kind);
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("dialog", { name: "Second" })).toBeVisible();
+    await page.keyboard.press("x");
+    expect(await app.evaluate(({ x }) => x)).toBe(1);
+  });
+
   test(`a ${kind} can start and stop pausing while it is open`, async ({ page }) => {
     const { runs, update } = await openDialog(page, { kind });
     await update({ pauseShortcuts: false });

@@ -11,7 +11,7 @@
   import { tick, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { MEDIA } from "../breakpoints.js";
-  import { surroundingShortcutScope } from "../utils/dialog-shortcuts.js";
+  import { surroundingShortcutScope } from "../utils/dialog-shortcuts.svelte.js";
   import type { DiffViewMode } from "../utils/diff.js";
   import {
     buildMarkdownRichPreview,

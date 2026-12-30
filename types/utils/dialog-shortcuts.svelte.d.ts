@@ -2,5 +2,6 @@
  * component when nothing is open over that dialog: the root scope outside
  * every dialog that pauses shortcuts. Call it while the component starts. */
 export declare function surroundingShortcutScope(): () => string;
-/** Tells the content of a dialog which scope the dialog pushes, if any. */
-export declare function provideShortcutScope(own: () => string | undefined): void;
+/** Suspends the app's shortcuts while the calling dialog is mounted and `wanted`
+ * returns true. Call it while the dialog starts. */
+export declare function pauseAppShortcuts(scope: string, wanted: () => boolean): void;

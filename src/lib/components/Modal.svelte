@@ -7,11 +7,10 @@
 <script lang="ts">
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
-  import { provideShortcutScope } from "../utils/dialog-shortcuts.js";
+  import { pauseAppShortcuts } from "../utils/dialog-shortcuts.svelte.js";
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses, escapeLayer } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
-  import { appShortcuts } from "../utils/shortcuts.js";
   import IconButton from "./IconButton.svelte";
 
   interface Props {
@@ -62,13 +61,8 @@
   }: Props = $props();
 
   const uid = $props.id();
-  const shortcutScope = `kit-modal-${uid}`;
 
-  // Once, before the content starts, so that a scope which the content or a
-  // component around this dialog pushes when it mounts lands on top and stays
-  // there. `pauseShortcuts` is read at each key press, not here.
-  provideShortcutScope(() => (pauseShortcuts ? shortcutScope : undefined));
-  $effect.pre(() => appShortcuts.pushScope(shortcutScope, () => pauseShortcuts));
+  pauseAppShortcuts(`kit-modal-${uid}`, () => pauseShortcuts);
 
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);
