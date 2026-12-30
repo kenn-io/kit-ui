@@ -94,6 +94,23 @@ function focusTrigger(surface: HTMLElement): HTMLElement | null {
 
 let scrollLocks = 0;
 let previousBodyOverflow = "";
+let releaseScrollbarWidth: (() => void) | undefined;
+
+/** Keep the space of the page's scrollbar free. In a style sheet of its own,
+ * so the root's own styles stay as the app has them. On the root rather than
+ * the body, which an app may center or give a width. */
+function reserveScrollbarWidth(width: number): () => void {
+  const root = document.documentElement;
+  const padding = parseFloat(getComputedStyle(root).paddingRight) + width;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `html { box-sizing: border-box !important; padding-right: ${padding}px !important; }`,
+  );
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return () => {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet);
+  };
+}
 
 function lockBodyScroll(): () => void {
   scrollLocks += 1;
@@ -101,7 +118,14 @@ function lockBodyScroll(): () => void {
     // Remember any inline overflow the app set itself so the final unlock
     // restores it instead of wiping it.
     previousBodyOverflow = document.body.style.overflow;
-    document.body.style.setProperty("overflow", "hidden");
+    const { style } = document.body;
+    const root = getComputedStyle(document.documentElement);
+    const width = parseFloat(root.width);
+    style.setProperty("overflow", "hidden");
+    // A scrollbar that takes up space leaves with the scrolling, and the page
+    // would move sideways.
+    const scrollbar = parseFloat(root.width) - width;
+    if (scrollbar > 0) releaseScrollbarWidth = reserveScrollbarWidth(scrollbar);
   }
   return () => {
     scrollLocks -= 1;
@@ -111,6 +135,8 @@ function lockBodyScroll(): () => void {
       } else {
         document.body.style.removeProperty("overflow");
       }
+      releaseScrollbarWidth?.();
+      releaseScrollbarWidth = undefined;
     }
   };
 }
@@ -340,8 +366,10 @@ function topSurface(): HTMLElement | undefined {
 
 /** Focus the trigger, or the nearest tab stop when it cannot take focus. */
 function restoreFocus(previous: HTMLElement | null, path: Step[], surface: HTMLElement): void {
-  previous?.focus();
+  // As with a native dialog, the page stays where the user scrolled it.
+  previous?.focus({ preventScroll: true });
   if (previous && document.activeElement === previous) return;
+  // The one that stands in for the trigger may be out of view, so show it.
   nearestStop(path, surface)?.focus();
 }
 
