@@ -88,7 +88,7 @@ bun run svelte-mcp <cmd>   # Svelte 5 docs lookup / autofixer (see skills/)
 - `types/` — generated declarations (`bun run generate:types`); never edit
   by hand
 - `docs/` — per-component reference (`docs/components/*.md`), `theming.md`,
-  `utilities.md`
+  `utilities.md`, `escape.md` (what Escape does in every Kenn app)
 - `skills/` — Svelte 5 skills replicated from Forge, symlinked into
   `.claude/skills/`
 

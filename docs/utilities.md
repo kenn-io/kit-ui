@@ -220,7 +220,8 @@ Typeahead). `dismissable` closes on `mousedown` outside the owners
 (mousedown, not click — the popover yields at press, and a
 press-inside-release-outside drag doesn't dismiss) or on Escape, optionally
 restoring focus to the trigger. When popovers nest, only the most recently
-opened one answers Escape, so each press closes the innermost first.
+opened one answers Escape, so each press closes the innermost first
+([the Escape rule](escape.md)).
 `autoReposition` re-runs your positioning
 on window resize, any ancestor scroll (capture phase), and panel size
 changes (ResizeObserver), coalesced to one call per animation frame. Both
@@ -343,7 +344,8 @@ dialog that opens already holding another dialog stay beneath it. A handler
 nearer the focus that already used Escape (a clearing search field) calls
 `preventDefault`, and the stack leaves that press alone, as it does an
 Escape that cancels an input method's candidate list. Pair with `trapFocus`
-below for a complete custom overlay.
+below for a complete custom overlay. [Escape](escape.md) says what Escape
+should do in an app, and when to use this helper.
 
 ## Focus trap
 
@@ -845,7 +847,7 @@ them against your own surfaces where contrast matters.
 
 ## Drafts
 
-`Drafts` keeps unsent drafts per item in local storage by default, with session storage as an option. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. For text, a failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text.
+`Drafts` keeps unsent drafts per item in local storage by default, with session storage as an option. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. For text, a failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text. [Escape](escape.md#an-editor-that-keeps-its-draft) shows an editor that keeps its draft when it closes.
 
 For structured drafts, provide a codec. Its `parse` must return an independent value on every call; rejected stored values read as no draft. Each `get` returns a fresh value. If storage is full or blocked, a draft stays in memory for the visit; reloading restores the last draft that fit. Sending that draft leaves newer text from another tab in storage. A codec that must refuse newer formats can do so in its validator.
 
