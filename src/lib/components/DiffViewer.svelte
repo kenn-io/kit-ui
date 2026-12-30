@@ -458,7 +458,8 @@
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     if (!enableShortcuts || appShortcuts.activeScope() !== shortcutScope()) return;
-    if (hasForeignOpenModal()) return;
+    // Svelte makes content inert while it fades out: its dialog has closed.
+    if (hasForeignOpenModal() || rootEl?.closest("[inert]")) return;
     shortcuts.handleKeydown(event);
   }
 </script>

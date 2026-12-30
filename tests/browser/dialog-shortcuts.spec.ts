@@ -144,3 +144,27 @@ for (const kind of ["modal", "drawer"] as const) {
     });
   }
 }
+
+test("the keys of a diff stop when its dialog closes, also while it fades out", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Fixture }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/tests/browser/fixtures/FadingDiff.svelte"),
+    ]);
+    mountReactive(Fixture, document.body, {});
+  });
+  await page.getByRole("button", { name: "Open diff" }).click();
+  const viewed = page.getByRole("status").filter({ hasText: "viewed" });
+  await page.keyboard.press("v");
+  await expect(viewed).toHaveText("1 viewed");
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("fading")).toHaveAttribute("inert");
+  await page.keyboard.press("v");
+  // Long enough for a key that did count to show.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  await expect(viewed).toHaveText("1 viewed");
+});
