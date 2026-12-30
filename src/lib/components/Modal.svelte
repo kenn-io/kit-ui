@@ -58,6 +58,21 @@
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);
   let panelEl = $state<HTMLDivElement>();
+
+  // Marks a body with no text of its own. CSS cannot tell the white space
+  // between two conditions from text.
+  function marksBlank(body: HTMLElement): () => void {
+    const mark = () => {
+      const hasText = Array.from(body.childNodes).some(
+        (node) => node instanceof Text && /[^ \t\n\r\f]/.test(node.data),
+      );
+      body.toggleAttribute("data-kit-blank", !hasText);
+    };
+    const observer = new MutationObserver(mark);
+    observer.observe(body, { childList: true, characterData: true, subtree: true });
+    mark();
+    return () => observer.disconnect();
+  }
 </script>
 
 <div
@@ -98,7 +113,11 @@
       </div>
     {/if}
     {#if children}
-      <div class="kit-modal-body" {@attach overlayScrollbars({ axis: "both", host: panelEl })}>
+      <div
+        class="kit-modal-body"
+        {@attach marksBlank}
+        {@attach overlayScrollbars({ axis: "both", host: panelEl })}
+      >
         {@render children()}
       </div>
     {/if}
@@ -240,7 +259,7 @@
   /* A title-only confirmation has nothing to say in its body, and a body whose
    * content is all conditional can render nothing; either way no empty band
    * sits between the header and the footer. */
-  .kit-modal-body:empty {
+  .kit-modal-body:global([data-kit-blank]):not(:has(> :global(*))) {
     display: none;
   }
 
@@ -259,7 +278,8 @@
     border-top-right-radius: calc(var(--radius-lg) - var(--border-width));
   }
 
-  .kit-modal-body:last-child {
+  /* The footer, if any, comes after it, and so do the scrollbars. */
+  .kit-modal-body:not(:has(~ .kit-modal-footer)) {
     border-bottom-left-radius: calc(var(--radius-lg) - var(--border-width));
     border-bottom-right-radius: calc(var(--radius-lg) - var(--border-width));
   }

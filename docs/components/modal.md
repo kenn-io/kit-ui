@@ -39,7 +39,8 @@ thing. Pass `closable` to override.
 
 When the title says everything, leave the body out; the dialog is then the
 header and the footer. A body whose content is all conditional, such as an
-error message that has not happened, renders no empty band either.
+error message that has not happened, renders no empty band either, also with
+several conditions one after the other.
 Set `closeLabel` when the default English close-button label is not appropriate,
 including localized interfaces.
 

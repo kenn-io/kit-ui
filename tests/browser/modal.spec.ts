@@ -50,6 +50,51 @@ test("a narrow modal wraps its footer instead of pushing it past the edge", asyn
   }
 });
 
+test("a body whose conditions are all false leaves no empty band", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ConditionalBody.svelte"),
+    ]);
+    mount(Fixture, { target: document.body });
+  });
+  const dialog = page.getByRole("dialog", { name: "Delete session" });
+  const body = dialog.locator(".kit-modal-body");
+  const toggle = (name: string) => dialog.getByRole("button", { name }).click();
+  await expect(body).toBeHidden();
+
+  // An element, and text without one, each show it, and hide it again.
+  await toggle("Warn");
+  await expect(body).toBeVisible();
+  await toggle("Warn");
+  await expect(body).toBeHidden();
+  await toggle("Fail");
+  await expect(body).toBeVisible();
+  await toggle("Fail");
+  await expect(body).toBeHidden();
+});
+
+test("the body follows the dialog's round corners only where it meets them", async ({ page }) => {
+  await gotoPage(page, "modal");
+  const corners = async (open: string) => {
+    await page.getByRole("button", { name: open }).click();
+    const body = page.getByRole("dialog").locator(".kit-modal-body");
+    const radii = await body.evaluate((el) => {
+      const { borderTopLeftRadius, borderBottomLeftRadius, borderBottomRightRadius } =
+        getComputedStyle(el);
+      return [borderTopLeftRadius, borderBottomLeftRadius, borderBottomRightRadius].map(parseFloat);
+    });
+    await page.keyboard.press("Escape");
+    return radii;
+  };
+  expect(await corners("Open status footer")).toEqual([0, 0, 0]);
+  const [top, left, right] = await corners("Open modal");
+  expect(top).toBe(0);
+  expect(left).toBeGreaterThan(0);
+  expect(right).toBe(left);
+});
+
 // A phone gives a page two heights: the large one it has when the URL bar is
 // hidden, which 100vh reports, and the smaller one visible whenever the bar is
 // shown. A panel capped with the first can be taller than the screen, and the
