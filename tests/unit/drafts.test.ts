@@ -815,7 +815,7 @@ test("a draft and pending send move when storage holds only one copy", async () 
     expect(store.get("a")).toBeUndefined();
     expect(store.get("b")).toBe("newer");
   }
-  await expect(send).rejects.toThrow("offline");
+  expect(await send.catch((error: Error) => error.message)).toBe("offline");
   expect(drafts.get("b")).toBe("sent\nnewer");
 });
 
@@ -832,6 +832,66 @@ test("moving a draft too large to store also moves the last text that fit", () =
   expect(reloaded.get("a")).toBeUndefined();
   expect(reloaded.get("b")).toBe("short");
   expect(reloaded.inMemoryOnly("b")).toBe(false);
+});
+
+test("a move merges the saved drafts when the destination grew too large to store", () => {
+  const drafts = new Drafts("comments");
+  limitStorage(3);
+  drafts.set("a", "a");
+  drafts.set("b", "b");
+  drafts.set("b", "long");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("b")).toBe("a\nlong");
+  expect(drafts.inMemoryOnly("b")).toBe(true);
+  const reloaded = new Drafts("comments");
+  expect(reloaded.get("a")).toBeUndefined();
+  expect(reloaded.get("b")).toBe("a\nb");
+});
+
+test("a move in memory leaves another tab's draft under the old key", () => {
+  const drafts = new Drafts("comments");
+  limitStorage(5);
+  drafts.set("a", "too long");
+  new Drafts("comments").set("a", "other");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBe("other");
+  expect(drafts.get("b")).toBe("too long");
+  expect(new Drafts("comments").get("b")).toBeUndefined();
+});
+
+test("a move leaves text written under the old key after it freed space", () => {
+  const drafts = new Drafts("comments");
+  drafts.set("a", "moved");
+  limitStorage(9);
+  const save = storage.setItem.bind(storage);
+  storage.setItem = (key, value) => {
+    save(key, value);
+    if (key === "kit-ui:draft:comments:b") save("kit-ui:draft:comments:a", "next");
+  };
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(drafts.get("a")).toBe("next");
+  expect(drafts.get("b")).toBe("moved");
+});
+
+test("a codec writing during a merge cannot take the saved draft's space", () => {
+  const other = new Drafts("other");
+  const drafts = new Drafts("comments", {
+    codec: {
+      parse: (text) => text,
+      format: (text) => text,
+      isEmpty: (text) => !text,
+      merge: (first, second) => {
+        other.set("c", "c");
+        return first + "\n" + second;
+      },
+    },
+  });
+  limitStorage(2);
+  drafts.set("a", "a");
+  drafts.set("b", "b");
+  drafts.set("a", "long");
+  expect(drafts.move("a", "b")).toBe(false);
+  expect(new Drafts("comments").get("a")).toBe("a");
 });
 
 test("a move waits until the last saved text fits alongside the destination draft", () => {

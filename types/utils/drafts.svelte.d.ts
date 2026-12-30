@@ -30,7 +30,9 @@ export declare class Drafts<T = string> {
     /** Returns false, and changes nothing, if both keys have pending sends, if
      * storage cannot keep the last saved text under `to` even after removing the
      * old copy, if storage has a draft under either key that the codec cannot read,
-     * or if another tab stored a draft under `to` while this one holds its own in memory. */
+     * or if another tab stored a draft under `to` while this one holds its own in memory.
+     * If another tab replaced the draft under `from`, its text stays there and
+     * this tab's unsaved draft moves in memory if it cannot be stored. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
     /** Resolves to false without calling `save` if there is nothing to send or a

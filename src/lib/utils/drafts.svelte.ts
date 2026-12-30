@@ -166,7 +166,9 @@ export class Drafts<T = string> {
   /** Returns false, and changes nothing, if both keys have pending sends, if
    * storage cannot keep the last saved text under `to` even after removing the
    * old copy, if storage has a draft under either key that the codec cannot read,
-   * or if another tab stored a draft under `to` while this one holds its own in memory. */
+   * or if another tab stored a draft under `to` while this one holds its own in memory.
+   * If another tab replaced the draft under `from`, its text stays there and
+   * this tab's unsaved draft moves in memory if it cannot be stored. */
   move(from: string, to: string): boolean {
     if (from === to) return true;
     if (this.#storedUnreadable(from) || this.#storedUnreadable(to)) return false;
@@ -180,6 +182,7 @@ export class Drafts<T = string> {
         existing === undefined
           ? (this.#read(from) ?? null)
           : this.#text(this.#codec.merge(moved, existing));
+      let removed = false;
       if (!this.#save(to, text)) {
         // Storage may hold only one copy, so the old one makes way. It goes back
         // unless its text, or the new draft, can be stored under `to`.
@@ -189,23 +192,25 @@ export class Drafts<T = string> {
         if (stored !== null) {
           // Writing the old copy over itself shows that storage takes writes.
           if (!writeStored(fromKey, stored, this.#area)) return false;
-          const inMemory = this.inMemoryOnly(from);
-          removeStored(fromKey, this.#area);
+          // Merge the saved copies before freeing space: a codec can itself write to storage.
+          const destination = readStored(this.#key(to), this.#area);
+          const last =
+            destination === null
+              ? stored
+              : this.#text(
+                  this.#codec.merge(this.#codec.parse(stored)!, this.#codec.parse(destination)!),
+                );
+          removed = removeStored(fromKey, this.#area);
           saved = this.#save(to, text);
           if (!saved) {
-            // For a draft held in memory, the last text that fit moves in storage.
-            const last = !inMemory
-              ? null
-              : existing === undefined
-                ? stored
-                : this.#text(this.#codec.merge(this.#codec.parse(stored)!, existing));
-            const kept = last !== null && this.#save(to, last);
+            const kept = last !== null && last !== text && this.#save(to, last);
             if (!kept && writeStored(fromKey, stored, this.#area)) return false;
           }
         }
         if (!saved) this.#hold(to, text);
       }
-      this.discard(from);
+      if (removed) this.#release(from);
+      else this.discard(from);
     }
     if (pending) {
       this.#sending.delete(from);
