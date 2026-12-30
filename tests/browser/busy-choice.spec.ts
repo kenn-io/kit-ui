@@ -7,9 +7,9 @@ declare global {
   }
 }
 
-async function mountSettings(page: Page): Promise<void> {
+async function mountSettings(page: Page, disables = true): Promise<void> {
   await gotoPage(page, "toggle");
-  await page.evaluate(async () => {
+  await page.evaluate(async (disables) => {
     const [{ mountReactive }, { default: Fixture }] = await Promise.all([
       import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
       import("/tests/browser/fixtures/BusyChoices.svelte"),
@@ -18,8 +18,9 @@ async function mountSettings(page: Page): Promise<void> {
     document.body.replaceChildren(host);
     mountReactive(Fixture, host, {
       onready: (finish: () => void) => (window.__finishSave = finish),
+      disables,
     });
-  });
+  }, disables);
 }
 
 const finish = (page: Page) => page.evaluate(() => window.__finishSave!());
@@ -28,28 +29,32 @@ for (const { role, name } of [
   { role: "switch", name: "Pause reviews" },
   { role: "checkbox", name: "Weekly digest" },
 ] as const) {
-  test(`a ${role} keeps the focus and its value while a change is saved`, async ({ page }) => {
-    await mountSettings(page);
-    const control = page.getByRole(role, { name });
-    const saves = page.getByTestId("saves");
-    await control.focus();
-    await page.keyboard.press("Space");
-    await expect(control).toHaveAttribute("aria-disabled", "true");
-    await expect(control).toBeFocused();
+  for (const disables of [false, true]) {
+    test(`a ${role} keeps the focus and its value while ${disables ? "busy and disabled" : "busy"}`, async ({
+      page,
+    }) => {
+      await mountSettings(page, disables);
+      const control = page.getByRole(role, { name });
+      const saves = page.getByTestId("saves");
+      await control.focus();
+      await page.keyboard.press("Space");
+      await expect(control).toHaveAttribute("aria-disabled", "true");
+      await expect(control).toBeFocused();
 
-    await page.keyboard.press("Space");
-    // Playwright would wait for a busy control.
-    await page.getByText(name).click({ force: true });
-    await expect(control).toBeChecked();
-    await expect(saves).toHaveText("true");
+      await page.keyboard.press("Space");
+      // Playwright would wait for a busy control.
+      await page.getByText(name).click({ force: true });
+      await expect(control).toBeChecked();
+      await expect(saves).toHaveText("true");
 
-    await finish(page);
-    await expect(control).not.toHaveAttribute("aria-disabled");
-    await expect(control).toBeFocused();
-    await page.keyboard.press("Space");
-    await expect(control).not.toBeChecked();
-    await expect(saves).toHaveText("true, false");
-  });
+      await finish(page);
+      await expect(control).not.toHaveAttribute("aria-disabled");
+      await expect(control).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(control).not.toBeChecked();
+      await expect(saves).toHaveText("true, false");
+    });
+  }
 }
 
 for (const { group, names, values } of [
@@ -64,34 +69,38 @@ for (const { group, names, values } of [
     values: ["compact", "dense"],
   },
 ] as const) {
-  test(`the ${group} choice keeps the focus and its value while a change is saved`, async ({
-    page,
-  }) => {
-    await mountSettings(page);
-    const choices = page.getByRole(group === "Shipping" ? "group" : "radiogroup", { name: group });
-    const option = (name: string) => choices.getByRole("radio", { name });
-    const saves = page.getByTestId("saves");
-    await option(names[0]).focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(choices).toHaveAttribute("aria-busy", "true");
-    await expect(option(names[1])).toBeFocused();
-    await expect(option(names[1])).toBeChecked();
+  for (const disables of [false, true]) {
+    test(`the ${group} choice keeps the focus and its value while ${disables ? "busy and disabled" : "busy"}`, async ({
+      page,
+    }) => {
+      await mountSettings(page, disables);
+      const choices = page.getByRole(group === "Shipping" ? "group" : "radiogroup", {
+        name: group,
+      });
+      const option = (name: string) => choices.getByRole("radio", { name });
+      const saves = page.getByTestId("saves");
+      await option(names[0]).focus();
+      await page.keyboard.press("ArrowDown");
+      await expect(choices).toHaveAttribute("aria-busy", "true");
+      await expect(option(names[1])).toBeFocused();
+      await expect(option(names[1])).toBeChecked();
 
-    await page.keyboard.press("ArrowDown");
-    await expect(option(names[1])).toBeFocused();
-    // Playwright would wait for a busy control.
-    await choices.getByText(names[2]).click({ force: true });
-    await expect(option(names[1])).toBeChecked();
-    await expect(option(names[1])).toBeFocused();
-    await expect(saves).toHaveText(values[0]);
+      await page.keyboard.press("ArrowDown");
+      await expect(option(names[1])).toBeFocused();
+      // Playwright would wait for a busy control.
+      await choices.getByText(names[2]).click({ force: true });
+      await expect(option(names[1])).toBeChecked();
+      await expect(option(names[1])).toBeFocused();
+      await expect(saves).toHaveText(values[0]);
 
-    await finish(page);
-    await expect(choices).not.toHaveAttribute("aria-busy");
-    await page.keyboard.press("ArrowDown");
-    await expect(option(names[2])).toBeFocused();
-    await expect(option(names[2])).toBeChecked();
-    await expect(saves).toHaveText(values.join(", "));
-  });
+      await finish(page);
+      await expect(choices).not.toHaveAttribute("aria-busy");
+      await page.keyboard.press("ArrowDown");
+      await expect(option(names[2])).toBeFocused();
+      await expect(option(names[2])).toBeChecked();
+      await expect(saves).toHaveText(values.join(", "));
+    });
+  }
 }
 
 test("a busy control keeps its look, and one option that is disabled stays dimmed", async ({

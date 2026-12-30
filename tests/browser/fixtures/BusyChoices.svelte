@@ -8,11 +8,13 @@
   interface Props {
     /** Gets the function that ends the save. */
     onready: (finish: () => void) => void;
+    /** Also disables the controls during a save, as apps did before `busy`. */
+    disables?: boolean;
   }
-  const { onready }: Props = $props();
+  const { onready, disables = true }: Props = $props();
   onMount(() => onready(() => (saving = false)));
 
-  // Settings that are busy, and also disabled as apps do it, during each save.
+  // Settings that are busy during each save.
   let saving = $state(false);
   let saves = $state<string[]>([]);
   let paused = $state(false);
@@ -30,7 +32,7 @@
       row.addEventListener(type, (event) => event.stopPropagation());
   }
 
-  const state = $derived({ busy: saving, disabled: saving });
+  const state = $derived({ busy: saving, disabled: saving && disables });
 </script>
 
 <!-- As in a clickable row, which keeps the clicks and keys inside it. -->
