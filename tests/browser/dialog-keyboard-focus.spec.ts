@@ -81,16 +81,96 @@ test("Tab goes on from a row that was removed, in both directions", async ({ pag
   await expect(remove("one")).toBeFocused();
 });
 
+test("Tab goes on from a removed row when its neighbors leave as well", async ({ page }) => {
+  await mountDialog(page, "StepsDialog", "modal");
+  await page.getByRole("button", { name: "Open steps" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Steps" });
+  const remove = (row: string) => dialog.getByRole("button", { name: `Remove ${row}` });
+
+  await remove("two").press("Enter");
+  await expect(dialog).toBeFocused();
+  await remove("one").evaluate((button) => button.click());
+  await expect(remove("one")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(remove("three")).toBeFocused();
+});
+
+test("Tab starts at the top when the list of the removed row is hidden", async ({ page }) => {
+  await mountDialog(page, "StepsDialog", "modal");
+  await page.getByRole("button", { name: "Open steps" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Steps" });
+  await dialog.getByRole("button", { name: "Remove two" }).press("Enter");
+  await expect(dialog).toBeFocused();
+  await dialog.locator("ul").evaluate((list) => (list.hidden = true));
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Next" })).toBeFocused();
+  await expect(page.locator("[data-kit-focus-guard]")).toHaveCount(2);
+});
+
+test("a dialog inside an open drawer keeps the focus, and Escape gives it back", async ({
+  page,
+}) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fixture }, { trapFocus }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/StepsDialog.svelte"),
+      import("/src/lib/utils/focus-trap.ts"),
+    ]);
+    const drawer = document.createElement("div");
+    drawer.tabIndex = -1;
+    document.body.append(drawer);
+    trapFocus(drawer);
+    mount(Fixture, { target: drawer, props: { surface: "modal" } });
+  });
+  await page.getByRole("button", { name: "Open steps" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Steps" });
+  await dialog.getByRole("button", { name: "Next" }).press("Enter");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open steps" })).toBeFocused();
+});
+
+test("a dialog scrolls although the page around it can scroll", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.getByRole("button", { name: "Open tall modal" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => dialog.locator(".kit-modal-body").evaluate((body) => body.scrollTop))
+    .toBeGreaterThan(0);
+});
+
+test("a scroll key does not reach an editor", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const { trapFocus } = await import("/src/lib/utils/focus-trap.ts");
+    const surface = document.createElement("div");
+    surface.tabIndex = -1;
+    surface.id = "surface";
+    surface.style.cssText = "position: fixed; inset: 0";
+    surface.innerHTML = `<div id="editor" contenteditable="true" style="height: 80px; overflow-y: auto">
+      <p style="height: 900px">Draft</p></div>`;
+    document.body.append(surface);
+    trapFocus(surface);
+  });
+  await page.keyboard.press("Space");
+  await expect(page.locator("#surface")).toBeFocused();
+  expect((await page.locator("#editor").textContent())!.trim()).toBe("Draft");
+});
+
 test("an app that uses a scroll key itself keeps the focus on the dialog", async ({ page }) => {
   await mountDialog(page, "LongTextDialog", "drawer");
+  await page.getByRole("button", { name: "Open terms" }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Terms" });
+  await expect(dialog.getByText("The long text.")).toBeAttached();
+  // Added after the dialog opened, as the content of a dialog can do.
   await page.evaluate(() =>
     window.addEventListener("keydown", (event) => {
       if (event.key === "ArrowDown") event.preventDefault();
     }),
   );
-  await page.getByRole("button", { name: "Open terms" }).press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Terms" });
-  await expect(dialog.getByText("The long text.")).toBeAttached();
   await page.keyboard.press("ArrowDown");
   await expect(dialog).toBeFocused();
 });

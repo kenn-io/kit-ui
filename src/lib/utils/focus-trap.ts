@@ -266,45 +266,54 @@ function scrollsDown(el: HTMLElement): boolean {
 }
 
 /** The part of the surface to scroll while the surface itself has focus: the
- * largest one that can. None when the browser already finds something to
- * scroll, in the surface or around it. */
+ * largest one that can, text fields and editors aside. None when the browser
+ * already finds something to scroll, in the surface or in the overlay around
+ * it. */
 function scrollingPart(surface: HTMLElement): HTMLElement | undefined {
   for (let el: HTMLElement | null = surface; el && el !== document.body; el = el.parentElement) {
     if (scrollsDown(el)) return undefined;
+    // What is around a fixed overlay scrolls the page behind it.
+    if (getComputedStyle(el).position === "fixed") break;
   }
   const area = (el: HTMLElement) => el.clientWidth * el.clientHeight;
   return Array.from(surface.querySelectorAll<HTMLElement>("*"))
-    .filter((el) => !el.matches("textarea, select") && scrollsDown(el))
+    .filter((el) => !el.matches("textarea, select") && !el.isContentEditable && scrollsDown(el))
     .sort((a, b) => area(b) - area(a))[0];
 }
 
 /** Focus an element that takes no focus of its own, until focus moves on. */
 function focusForNow(el: HTMLElement): void {
-  if (!el.hasAttribute("tabindex")) {
-    el.tabIndex = -1;
-    const onBlur = () => {
-      // The window lost focus, not the element.
-      if (document.activeElement === el) return;
-      el.removeEventListener("blur", onBlur);
-      el.removeAttribute("tabindex");
-    };
-    el.addEventListener("blur", onBlur);
+  if (el.hasAttribute("tabindex")) {
+    el.focus({ preventScroll: true });
+    return;
   }
+  const release = () => {
+    // On blur, still focused means that the window lost focus, not the element.
+    if (document.activeElement === el) return;
+    el.removeEventListener("blur", release);
+    el.removeAttribute("tabindex");
+  };
+  el.tabIndex = -1;
+  el.addEventListener("blur", release);
   el.focus({ preventScroll: true });
+  // It may not take focus, such as inside an inert part.
+  release();
 }
 
 /** Where a removed element was: right after `previous`, or first in `parent`. */
 type Gap = { parent: Node; previous: Node | null };
 
-function gapLeftBy(el: Element, records: MutationRecord[], surface: HTMLElement): Gap | undefined {
-  let gone: Node = el;
+/** The gap that `focused` left, or where `gap` is after more removals. */
+function gapAfter(records: MutationRecord[], focused: Element | null, gap?: Gap): Gap | undefined {
   for (const { target, removedNodes, previousSibling } of records) {
-    if (!Array.from(removedNodes).some((node) => node.contains(gone))) continue;
-    if (surface.contains(target)) return { parent: target, previous: previousSibling };
-    // Its parent left as well, in a later record.
-    gone = target;
+    const removed = (node: Node | null) =>
+      Array.from(removedNodes).some((other) => other.contains(node));
+    const moved = gap
+      ? (gap.previous && removed(gap.previous)) || removed(gap.parent)
+      : removed(focused);
+    if (moved) gap = { parent: target, previous: previousSibling };
   }
-  return undefined;
+  return gap;
 }
 
 /** Put focus in the gap, so the browser's own Tab goes on from there. */
@@ -315,6 +324,18 @@ function focusGap({ parent, previous }: Gap): void {
   const next = previous ? previous.nextSibling : parent.firstChild;
   parent.insertBefore(marker, next?.parentNode === parent ? next : null);
   marker.focus({ preventScroll: true });
+  // The gap may be hidden by now. Tab then starts at the surface.
+  if (document.activeElement !== marker) marker.remove();
+}
+
+/** The surface the user is in: the last one opened. Svelte mounts a child
+ * before its parent, so one inside another is above it in any order. */
+function topSurface(): HTMLElement | undefined {
+  let top: HTMLElement | undefined;
+  for (const surface of openSurfaces) {
+    if (!top || !surface.contains(top)) top = surface;
+  }
+  return top;
 }
 
 /** Focus the trigger, or the nearest tab stop when it cannot take focus. */
@@ -369,21 +390,25 @@ export function trapFocus(surface: HTMLElement): () => void {
   surface.addEventListener("focusin", onFocusIn);
   surface.addEventListener("focusout", onFocusOut);
   const removals = new MutationObserver((records) => {
+    if (gap) {
+      gap = gapAfter(records, null, gap);
+      return;
+    }
     const gone = focused;
     if (!gone || surface.contains(gone)) return;
-    const left = gapLeftBy(gone, records, surface);
+    gap = gapAfter(records, gone);
     // The app, or a component such as a menu, may move focus itself once its
     // update is done.
     setTimeout(() => {
-      if (!openSurfaces.has(surface) || focused !== gone) return;
+      if (focused !== gone || topSurface() !== surface) return;
       if (document.activeElement && document.activeElement !== document.body) return;
+      const left = gap;
       surface.focus({ preventScroll: true });
       gap = left;
     });
   });
   removals.observe(surface, { childList: true, subtree: true });
 
-  // On the window, after the app's own handlers, which may use the key.
   const onKeydown = (event: KeyboardEvent) => {
     if (event.target !== surface || event.defaultPrevented) return;
     if (event.ctrlKey || event.altKey || event.metaKey) return;
@@ -395,12 +420,19 @@ export function trapFocus(surface: HTMLElement): () => void {
       if (part) focusForNow(part);
     }
   };
-  window.addEventListener("keydown", onKeydown);
+  // Last on the window for each press, after the app's own handlers, which may
+  // use the key and may have been added later than this surface.
+  const listenLast = () => {
+    window.removeEventListener("keydown", onKeydown);
+    window.addEventListener("keydown", onKeydown);
+  };
+  window.addEventListener("keydown", listenLast, true);
 
   return () => {
     removals.disconnect();
     surface.removeEventListener("focusin", onFocusIn);
     surface.removeEventListener("focusout", onFocusOut);
+    window.removeEventListener("keydown", listenLast, true);
     window.removeEventListener("keydown", onKeydown);
     startGuard.remove();
     endGuard.remove();
