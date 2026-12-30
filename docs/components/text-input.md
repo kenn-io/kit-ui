@@ -60,6 +60,18 @@ error message. Large inputs and buttons share a 36px minimum height and grow
 with the user's type size. Use `TextInput` directly when the surrounding form
 owns those elements.
 
+## Form reset and server rendering
+
+The value at mount is the field's default, as the `value` attribute is for a
+native input. Resetting the surrounding form returns the field to it, updates
+the bound `value` and calls `oninput`. This also holds for `SearchInput`,
+[`NumberInput`](number-input.md) and [`ColorInput`](color-input.md), which
+calls `onchange` instead.
+
+Text typed into a server-rendered field before the page's code has loaded stays
+in the field, updates the bound `value` and calls `oninput` on hydration. If
+the user has already left the field, `onchange` is not called for that edit.
+
 ## SearchInput props
 
 Forwarded from TextInput: `value`, `placeholder`, `size`, `invalid`,

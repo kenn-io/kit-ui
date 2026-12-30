@@ -5,10 +5,11 @@
 </script>
 
 <script lang="ts">
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { isComposingKey } from "../utils/ime.js";
   import { choosesOption } from "../utils/option-press.js";
+  import { escapeLayer } from "../utils/overlay.js";
   import { autoReposition } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
@@ -107,6 +108,10 @@
   let searching = $state(false);
   let queryStart = -1;
   let searchVersion = 0;
+  // The lookup the highlight belongs to, and the option it is on. An app that
+  // passes a new `search` while the menu is open repeats the same lookup.
+  let lookupKey = "";
+  let highlightedId: string | undefined;
   // The single-trigger props are shorthand for a one-entry list.
   const triggerList = $derived<MentionTrigger[]>(
     triggers ?? (search ? [{ char: trigger, search, hideEmpty, searchingLabel, emptyLabel }] : []),
@@ -128,11 +133,17 @@
       searchVersion++;
       results = [];
       searching = false;
+      lookupKey = "";
       return;
     }
     const q = query;
     const lookup = active?.search;
     const version = ++searchVersion;
+    const key = `${activeIndex} ${q}`;
+    const shown = untrack(() => results[highlight]?.id);
+    if (key !== lookupKey) highlightedId = undefined;
+    else if (shown !== undefined) highlightedId = shown;
+    lookupKey = key;
     // Drop the previous query's results up front: while the new search is
     // pending there must be nothing stale to navigate to or insert.
     results = [];
@@ -143,7 +154,10 @@
         const found = await lookup(q);
         if (version !== searchVersion) return;
         results = found.slice(0, maxResults);
-        highlight = 0;
+        highlight = Math.max(
+          0,
+          results.findIndex((item) => item.id === highlightedId),
+        );
       } catch {
         if (version !== searchVersion) return;
         results = [];
@@ -173,6 +187,13 @@
     if (!visible) return;
     positionMenu();
     return autoReposition(() => [menuEl, wrapEl], positionMenu);
+  });
+
+  // The menu closes on blur and takes its own Escape. As a layer, it keeps the
+  // press that closes it from also closing the dialog around it.
+  $effect(() => {
+    if (!visible) return;
+    return escapeLayer(() => (open = false), wrapEl);
   });
 
   /** The trigger governing the caret: the word holding the caret (text
@@ -258,6 +279,15 @@
     const before = text.slice(0, queryStart);
     const after = text.slice(caret);
     const replacement = `${active?.char ?? trigger}${item.insert} `;
+    // Type the mention where the browser can, so undo still works: setting
+    // the value drops the undo steps for everything typed before.
+    textarea.focus();
+    textarea.setSelectionRange(queryStart, caret);
+    if (document.execCommand?.("insertText", false, replacement)) {
+      open = false;
+      query = "";
+      return;
+    }
     value = before + replacement + after;
     oninput?.(value);
     open = false;
@@ -280,6 +310,15 @@
     }
     const current = caretEndsQuery();
     if (open && !current) refreshMention();
+    const picks =
+      (event.key === "Enter" && !event.metaKey && !event.ctrlKey) ||
+      (event.key === "Tab" && !event.shiftKey);
+    // A reader who presses these before the results arrive means to pick one,
+    // so a composer must not send the unfinished text.
+    if (visible && current && searching && picks) {
+      event.preventDefault();
+      return;
+    }
     if (open && current && results.length > 0) {
       if (event.key === "ArrowDown") {
         event.preventDefault();
@@ -291,10 +330,7 @@
         highlight = (highlight - 1 + results.length) % results.length;
         return;
       }
-      if (
-        (event.key === "Enter" && !event.metaKey && !event.ctrlKey) ||
-        (event.key === "Tab" && !event.shiftKey)
-      ) {
+      if (picks) {
         event.preventDefault();
         const item = results[highlight];
         if (item) void selectOption(item);

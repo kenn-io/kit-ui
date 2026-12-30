@@ -79,9 +79,11 @@
   {#if hasHeader}
     <div class="kit-card__header">
       {#if eyebrow !== undefined}
-        <span class={["kit-card__eyebrow", eyebrowTone && `kit-card__eyebrow--tone-${eyebrowTone}`]}
-          >{eyebrow}</span
+        <span
+          class={["kit-card__eyebrow", eyebrowTone && `kit-card__eyebrow--tone-${eyebrowTone}`]}
         >
+          {eyebrow}
+        </span>
       {/if}
       {#if title !== undefined}
         <span class="kit-card__title">{title}</span>
@@ -101,7 +103,7 @@
       {@render children()}
     </div>
   {/if}
-  {#if footer}
+  {#if footer && layout !== "inline"}
     <div class="kit-card__footer">
       {@render footer()}
     </div>
@@ -109,17 +111,19 @@
 {/snippet}
 
 {#if href !== undefined}
-  <a class={classes} {href} aria-current={selected ? "true" : undefined} aria-label={ariaLabel}
-    >{@render inner()}</a
-  >
+  <a class={classes} {href} aria-current={selected ? "true" : undefined} aria-label={ariaLabel}>
+    {@render inner()}
+  </a>
 {:else if onclick !== undefined}
   <button
     type="button"
     class={[classes, "kit-control-states"]}
     {onclick}
     aria-pressed={selected}
-    aria-label={ariaLabel}>{@render inner()}</button
+    aria-label={ariaLabel}
   >
+    {@render inner()}
+  </button>
 {:else}
   <div class={classes} aria-label={ariaLabel}>{@render inner()}</div>
 {/if}
@@ -355,9 +359,5 @@
 
   .kit-card--inline .kit-card__actions {
     order: 5;
-  }
-
-  .kit-card--inline > .kit-card__footer {
-    display: none;
   }
 </style>

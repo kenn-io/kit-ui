@@ -220,7 +220,8 @@ Typeahead). `dismissable` closes on `mousedown` outside the owners
 (mousedown, not click — the popover yields at press, and a
 press-inside-release-outside drag doesn't dismiss) or on Escape, optionally
 restoring focus to the trigger. When popovers nest, only the most recently
-opened one answers Escape, so each press closes the innermost first.
+opened one answers Escape, so each press closes the innermost first
+([the Escape rule](escape.md)).
 `autoReposition` re-runs your positioning
 on window resize, any ancestor scroll (capture phase), and panel size
 changes (ResizeObserver), coalesced to one call per animation frame. Both
@@ -331,7 +332,9 @@ The dialog-shell plumbing Modal, DetailDrawer, and CommandPalette share.
 and ends on the backdrop itself, so a drag between the panel and the
 backdrop, in either direction, doesn't dismiss. It closes on the click rather than the press: on touch, a tap's
 click arrives after the finger lifts, and closing earlier would let that
-click activate the page control under the backdrop.
+click activate the page control under the backdrop. A press that closes a
+layer open over the backdrop, such as a `dismissable` dropdown in the dialog,
+does not dismiss as well, and neither does the second click of a double-click.
 `escapeLayer` puts the overlay on the Escape stack it shares with every
 popover's `dismissable`, and returns the function that takes it off. Escape
 goes only to the layer opened last, one per press, so a dialog opened over a
@@ -341,7 +344,8 @@ dialog that opens already holding another dialog stay beneath it. A handler
 nearer the focus that already used Escape (a clearing search field) calls
 `preventDefault`, and the stack leaves that press alone, as it does an
 Escape that cancels an input method's candidate list. Pair with `trapFocus`
-below for a complete custom overlay.
+below for a complete custom overlay. [Escape](escape.md) says what Escape
+should do in an app, and when to use this helper.
 
 ## Focus trap
 
@@ -394,7 +398,7 @@ composes, Enter confirms a candidate, Escape cancels it, and the arrows move
 between candidates. `isComposingKey` is true for those keydowns: it checks
 `isComposing`, and key code 229 for the keydown Safari sends as a
 composition ends. Typeahead, MentionTextarea, CommandPalette, FindBar,
-SearchInput, and NumberInput ignore composing keys. An Escape one of them
+SearchInput, NumberInput, and InlineRename ignore composing keys. An Escape one of them
 would have claimed still stops at the field, so a Modal around it stays
 open. MentionTextarea, SearchInput, and NumberInput pass composing keys to
 your `onkeydown`, so check it there before acting on Enter, such as to send a
@@ -843,11 +847,11 @@ them against your own surfaces where contrast matters.
 
 ## Drafts
 
-`Drafts` keeps unsent drafts per item in local storage by default, with session storage as an option. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. `send` also returns `false`, without calling `save`, when another tab or another `Drafts` instance changed the draft since this one last returned it. `get` then returns the new text, so the user sees it before sending again. For text, a failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text.
+`Drafts` keeps unsent drafts per item in local storage by default, with session storage as an option. Create one store at module scope: `const drafts = new Drafts("comments")`. Use `get`, `set`, and `discard` to manage text, and `await drafts.send(key, save)` to clear it while saving. `sending(key)` tracks an active save; another send for that item returns `false`. When two tabs or two `Drafts` instances can edit the same draft, pass the text on screen as a third argument: `drafts.send(key, save, text)`. If the draft is no longer that text, `send` returns `false` without calling `save`, and `get` returns the new text for the user to see before they send again. For text, a failed save restores its text before any newer text, separated by a newline. Reloading during a save loses the held text. [Escape](escape.md#an-editor-that-keeps-its-draft) shows an editor that keeps its draft when it closes.
 
 For structured drafts, provide a codec. Its `parse` must return an independent value on every call; rejected stored values read as no draft. Each `get` returns a fresh value. If storage is full or blocked, a draft stays in memory for the visit; reloading restores the last draft that fit. `inMemoryOnly(key)` tells you so, for a warning beside the field. Sending that draft leaves newer text from another tab in storage. A codec that must refuse newer formats can do so in its validator.
 
-Use `move(from, to)` when an item's key changes. The draft and any pending send follow the new key, including a failed send's restore. If the destination has a draft, the codec's `merge` puts the moved draft first. If a pending send fails after the move, `merge` puts the failed send first, followed by the moved and destination drafts. The method returns `false` and changes nothing if both keys have pending sends, if storage has no room for the moved draft, or if storage has a draft under either key that the codec cannot read, such as one from a newer version of the app; otherwise it returns `true`. With storage blocked, the draft moves in memory. A failed send leaves an unreadable draft in storage too, and keeps the text in memory. Pending sends are local to the `Drafts` instance.
+Use `move(from, to)` when an item's key changes. The draft and any pending send follow the new key, including a failed send's restore. If the destination has a draft, the codec's `merge` puts the moved draft first. If a pending send fails after the move, `merge` puts the failed send first, followed by the moved and destination drafts. The method returns `false` and changes nothing if both keys have pending sends, if storage has no room for the draft under both keys at once, or if storage has a draft under either key that the codec cannot read, such as one from a newer version of the app; otherwise it returns `true`. Keep using the old key after `false`. With storage blocked, the draft moves in memory. A failed send leaves an unreadable draft in storage too, and keeps the text in memory. Pending sends are local to the `Drafts` instance.
 
 ```ts
 import { Drafts, jsonCodec } from "@kenn-io/kit-ui";
@@ -872,6 +876,12 @@ const drafts = new Drafts<Chat>("chat", {
     }),
   },
 });
+```
+
+Connect a text field with a function binding. It also keeps text that somebody typed into a server-rendered page before its code had loaded, which `value` with `oninput` overwrites:
+
+```svelte
+<textarea bind:value={() => drafts.get(item) ?? "", (text) => drafts.set(item, text)}></textarea>
 ```
 
 For forms with multiple fields, use a separate key for each field, built with `draftKey(item, field)`. Whitespace is preserved; check `trim()` before sending if needed. By default, tabs use last-writer-wins on each keystroke, and other tabs see the new text on their next read. Pass `{ storage: "session" }` to keep drafts in the current tab through reloads until it closes. A duplicated tab starts with a copy and keeps its own edits. If storage is blocked, drafts last only for the current page. Never store passwords, tokens, or keys.

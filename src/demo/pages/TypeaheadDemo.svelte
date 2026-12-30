@@ -315,7 +315,7 @@
 
 <DemoSection
   title="Clear row, custom values, meta"
-  description="allowClear prepends a row that selects the empty value; allowCustom lets Enter submit non-empty free text that is not an exact option name, even alongside partial matches; option meta is searched and rendered dim; triggerPrefix makes a filter chip that shows its label until you pick, then the pick."
+  description="allowClear prepends a row that selects the empty value; allowCustom lets Enter submit non-empty free text that is not exactly the name or label of an option, even alongside partial matches; option meta is searched and rendered dim; triggerPrefix makes a filter chip that shows its label until you pick, then the pick."
   code={`<Typeahead
   options={owners}
   value={owner}

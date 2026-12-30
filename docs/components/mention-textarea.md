@@ -117,7 +117,10 @@ reopen it.
 
 While the menu is open with results: ArrowDown/ArrowUp cycle, Enter (without
 Cmd/Ctrl, so submit shortcuts pass through) or Tab inserts the highlighted
-result, Escape dismisses. Everything else — including Enter when the menu is
+result, Escape dismisses. While the menu shows "Searching…", Enter and Tab do
+nothing, so a composer that sends on Enter does not send an unfinished mention;
+Escape ends the search. Undo removes an inserted mention like typed text.
+Everything else — including Enter when the menu is
 closed, and Shift+Tab, which moves to the previous control — reaches the
 textarea and the `onkeydown` prop. Caret movement (arrows, Home/End, clicks)
 re-evaluates whether the caret sits in a mention query. The menu closes when

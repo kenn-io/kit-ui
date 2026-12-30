@@ -578,8 +578,10 @@ table.refresh();`}
                 onclick={(event) => {
                   event.stopPropagation();
                   toggleFile(file.id);
-                }}>{file.path}</button
+                }}
               >
+                {file.path}
+              </button>
             </td>
             <td class="num">{file.edits.length}</td>
             <td class="num">{file.edits[0]!.ago}</td>

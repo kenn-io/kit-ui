@@ -116,9 +116,9 @@
 >
   <p class="note">
     Stages are ordered richest → most compact; the last stage is the unconditional fallback.
-    Flexible stage content (e.g. a full-width input) should declare its floor with <code
-      >min-width</code
-    > — that's what the probe measures.
+    Flexible stage content (e.g. a full-width input) should declare its floor with <code>
+      min-width
+    </code> — that's what the probe measures.
   </p>
 </DemoSection>
 

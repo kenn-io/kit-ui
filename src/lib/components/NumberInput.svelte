@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { isComposingKey } from "../utils/ime.js";
   import TextInput from "./TextInput.svelte";
   import type { TextInputSize } from "./text-input.js";
@@ -153,12 +153,16 @@
     inputEl?.setCustomValidity(problem);
   });
 
+  // What a form reset returns to.
+  const initialValue = untrack(() => value);
+  const initialText = untrack(() => text);
+
   // The value when the field was entered or last committed, so onchange
   // fires only for real changes.
-  let committed: number | null = null;
+  let committed = untrack(() => value);
   // The value this field last had or wrote, to notice when the app sets
   // another one during an edit, and that newer value.
-  let known: number | null = null;
+  let known = untrack(() => value);
   let supplied: number | null | undefined;
 
   function markCommitted(): void {
@@ -236,6 +240,13 @@
   // beyond the safe-integer limit may still be shortened, so Backspace can
   // bring it back into range.
   function handleText(raw: string): void {
+    // A form reset writes the original text back. The app chose that number,
+    // so it need not be one that the user could type.
+    if (raw === initialText) {
+      setValue(initialValue);
+      if (value === initialValue) draft = raw;
+      return;
+    }
     const cleaned = normalizeNumberDraft(raw, separator);
     const shortensUnsafe =
       value !== null &&

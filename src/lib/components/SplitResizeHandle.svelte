@@ -148,7 +148,7 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
-    if (disabled) return;
+    if (disabled || event.defaultPrevented) return;
     if (event.key === "Enter" && onActivate) {
       // A button turns Enter into a click; the handle has no click action.
       event.preventDefault();

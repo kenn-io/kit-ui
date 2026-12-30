@@ -58,6 +58,7 @@ Dark mode: add the `dark` class to `<html>` (`document.documentElement.classList
 | [ColorInput](docs/components/color-input.md)                  | new (agentsview message colors)     | Color picker well, hex field, and quick-pick swatches                                                               |
 | [ColorLabel](docs/components/color-label.md)                  | consumer app `GitHubLabels`         | Hex-colored pill with WCAG contrast-picked text                                                                     |
 | [CommandPalette](docs/components/command-palette.md)          | new                                 | ⌘K overlay: filtered commands, sections, recents; pairs with the shortcut system                                    |
+| [ConfirmDialog](docs/components/confirm-dialog.md)            | new (Forge `ConfirmDialog`)         | Yes-or-no question before an action; stays open while it runs and shows why it failed                               |
 | [CopyButton](docs/components/copy-button.md)                  | agentsview                          | Copy-to-clipboard icon button with success feedback                                                                 |
 | [CopyCommand](docs/components/copy-command.md)                | both                                | Shell commands, one per row, each copied on click                                                                   |
 | [CopyValue](docs/components/copy-value.md)                    | both                                | Inline value that copies on click                                                                                   |
@@ -79,8 +80,10 @@ Dark mode: add the `dark` class to `<html>` (`document.documentElement.classList
 | [Menu](docs/components/menu.md)                               | consumer app action menus           | Compositional action and single-choice menus with APG keyboard behavior                                             |
 | [Modal](docs/components/modal.md)                             | both (consolidated)                 | Dialog primitive: overlay, header, body, footer snippet                                                             |
 | [NumberInput](docs/components/number-input.md)                | new (TextInput preset)              | Numeric field: min/max/step, arrow-key stepping, number-or-null value                                               |
+| [InlineRename](docs/components/inline-rename.md)              | agentsview, docbank, kata, msgvault | Rename a name in place: Enter saves, Escape restores, saving and error states                                       |
 | [PageHeader](docs/components/page-header.md)                  | new                                 | Page title block: back link, title and status, description, actions; no rule under the title                        |
 | [DateRangePicker](docs/components/date-range-picker.md)       | agentsview                          | Relative / calendar / custom date-range popover with `resolveRange()`                                               |
+| [Popover](docs/components/popover.md)                         | new (Forge, kata popovers)          | Small panel anchored to its trigger, closed by Escape or a press outside                                            |
 | [RadioGroup](docs/components/radio-group.md)                  | new                                 | Labelled list of 2–4 exclusive choices, drawn to the Checkbox recipe                                                |
 | [RefreshControl](docs/components/refresh-control.md)          | agentsview                          | Refresh button + "Updated Xm ago" label with auto-refresh                                                           |
 | [ScrollBox](docs/components/scroll-box.md)                    | consumer app `ScrollBox`            | Labelled keyboard-accessible vertical scroller with the native scrollbar                                            |
@@ -121,6 +124,9 @@ shiki → DOMPurify; peers `marked@^18`/`shiki@^4`/`dompurify@^3`),
 (`BREAKPOINTS`/`MEDIA` — see the
 [theming guide](docs/theming.md#breakpoints)), and the design tokens
 ([theming guide](docs/theming.md)).
+
+[Escape](docs/escape.md) is the rule every Kenn app follows for the Escape key:
+what it closes, and how typed text is kept.
 
 ## Enforcing usage in consuming projects
 
@@ -168,3 +174,10 @@ bun run svelte-mcp list-sections   # Svelte 5 docs lookup (see skills/)
 Conventions live in [CLAUDE.md](CLAUDE.md); Svelte 5 guidance lives in
 [skills/svelte-core-bestpractices](skills/svelte-core-bestpractices/SKILL.md)
 and [skills/svelte-code-writer](skills/svelte-code-writer/SKILL.md).
+
+## Contributing
+
+We welcome bug reports and feature requests from everyone. To protect our users'
+security, we accept pull requests only from trusted collaborators, so please do
+not send unsolicited ones. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to
+report a problem, request a feature, or become a collaborator.

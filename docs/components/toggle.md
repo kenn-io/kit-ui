@@ -29,6 +29,39 @@ track).
 - `disabled`, `id`, `ariaLabel`, `ariaDescribedby`, `onchange(checked)`,
   `class`.
 
+## Changes that can fail
+
+A switch moves as soon as it is pressed. To show only what the app has saved,
+bind it to the saved value with a [function binding](https://svelte.dev/docs/svelte/bind#Function-bindings):
+
+```svelte
+<Toggle bind:checked={() => paused, save} label="Pause reviews" />
+```
+
+`save` stores the new value in `paused` when the save succeeds. Until then, and
+after a failed save, the switch shows the old value, so one press tries again.
+
+To show the new value while it is being saved, bind the state and go back to
+the last saved value when the save fails:
+
+```svelte
+<script lang="ts">
+  let paused = $state(false);
+  let saved = false;
+</script>
+
+<Toggle
+  bind:checked={paused}
+  label="Pause reviews"
+  onchange={async (next) => {
+    if (await save(next)) saved = next;
+    else paused = saved;
+  }}
+/>
+```
+
+A switch that is not bound keeps the change until the app passes a different value.
+
 ## States
 
 Hover deepens the track (ink-mixed off, shaded accent on); pressing

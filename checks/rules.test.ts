@@ -169,6 +169,38 @@ describe("hand-rolled components", () => {
     expect(findings[0]!.message).toContain("Modal");
   });
 
+  test("confirm: the browser's own dialog, not a local function", () => {
+    const rules = ["native-confirm"];
+    const flagged = [
+      `if (!confirm("Delete?")) return;`,
+      `if (window.confirm("Delete?")) remove();`,
+    ];
+    for (const script of flagged) {
+      const findings = checkSource(svelte(``, ``, script), "A.svelte", rules);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]!.message).toContain("ConfirmDialog");
+    }
+    const clean = [
+      `async function confirm() {}\nvoid confirm();`,
+      `let { confirm }: Props = $props();\nawait confirm("Replace?");`,
+      `if (await dialog.confirm("Replace?")) replace();`,
+    ];
+    for (const script of clean) {
+      expect(checkSource(svelte(``, ``, script), "A.svelte", rules)).toHaveLength(0);
+    }
+  });
+
+  test("popover: anchored dialog panel, not a menu", () => {
+    const script = `
+      dismissable({ owners: () => [trigger, panel], dismiss: close });
+      style = floatingPopoverStyle({ trigger: rect, viewportWidth });`;
+    const file = (role: string) => svelte(``, `<div role="${role}" {style}>x</div>`, script);
+    const findings = checkSource(file("dialog"), "A.svelte", ["hand-rolled-popover"]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.message).toContain("Popover");
+    expect(checkSource(file("menu"), "A.svelte", ["hand-rolled-popover"])).toHaveLength(0);
+  });
+
   test("spinner: rotate keyframes", () => {
     const src = svelte(`@keyframes spin { to { transform: rotate(360deg); } }`);
     expect(checkSource(src, "A.svelte", ["hand-rolled-spinner"])).toHaveLength(1);
@@ -1866,6 +1898,277 @@ describe("sticky-popover-trap", () => {
 
     const explicitAuto = src.replace("var(--app-z-header)", "auto");
     expect(checkSource(explicitAuto, "CustomToken.svelte", rule).map((f) => f.line)).toEqual([1]);
+  });
+});
+
+describe("hand-rolled-inline-rename", () => {
+  test.each([
+    `<input bind:value={renameValue} onkeydown={(e) => { if (e.key === "Enter") save(); }} />`,
+    `<TextInput block bind:value={editName} onkeydown={renameKeydown} />`,
+  ])("flags %s", (markup) => {
+    const findings = checkSource(svelte(``, markup), "Row.svelte", ["hand-rolled-inline-rename"]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]!.message).toContain("InlineRename");
+  });
+
+  test.each([
+    `<TextInput bind:value={renameValue} block />`,
+    `<input bind:value={query} onkeydown={onKey} />`,
+  ])("leaves %s alone", (markup) => {
+    expect(checkSource(svelte(``, markup), "Row.svelte", ["hand-rolled-inline-rename"])).toEqual(
+      [],
+    );
+  });
+});
+
+describe("hand-rolled-composing-key", () => {
+  test("points a key handler at the shared Safari fix by default", () => {
+    const src = svelte("", "<input onkeydown={(e) => { if (!e.isComposing) submit(); }} />");
+    const finding = checkSource(src, "Search.svelte").find(
+      (f) => f.rule === "hand-rolled-composing-key",
+    );
+    expect(finding?.line).toBe(2);
+    expect(finding?.message).toContain("isComposingKey");
+  });
+
+  test.each([
+    "event.isComposing || event.keyCode === 229",
+    "event.keyCode === 229",
+    "event?.isComposing",
+    "(event as KeyboardEvent).isComposing",
+    "(event as KeyboardEvent).isComposing || (event as KeyboardEvent).keyCode === 229",
+  ])("reports one finding for %s", (guard) => {
+    const src = `function composing(event: KeyboardEvent) { return ${guard}; }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test.each([
+    "function key(e: KeyboardEvent | null) { return e?.isComposing; }",
+    "function key(e?: KeyboardEvent) { return e?.isComposing; }",
+    "const handlers = { onkeydown(e) { return e.isComposing; } };",
+  ])("reports a key check after a same-named input parameter: %s", (handler) => {
+    const src = `const input = (e: InputEvent) => update(e.data);
+      ${handler}`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test.each(["InputEvent", "KeyboardEvent"])("reports a read after returning on %s", (type) => {
+    const src = `function handle(e: KeyboardEvent | InputEvent) {
+      if (e instanceof ${type}) return;
+      if (e.isComposing) return;
+      submit();
+    }`;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toHaveLength(1);
+  });
+
+  test("reports input reads consistently across a nested callback", () => {
+    const src = svelte(
+      "",
+      `<input oninput={(e) => {
+        if (e.isComposing) return;
+        rows.forEach(e => update(e));
+        if (!e.isComposing) search();
+      }} />`,
+    );
+    expect(checkSource(src, "Search.svelte", ["hand-rolled-composing-key"])).toHaveLength(2);
+  });
+
+  test("ignores comments, explicit input casts, and the shared helper", () => {
+    const src = `
+      // event.isComposing misses Safari
+      const composing = (e as InputEvent).isComposing;
+      if (isComposingKey(event)) return;
+    `;
+    expect(checkSource(src, "keys.ts", ["hand-rolled-composing-key"])).toEqual([]);
+  });
+});
+
+describe("unlayered-escape", () => {
+  const check = (source: string, filename = "Picker.svelte") =>
+    checkSource(source, filename, ["unlayered-escape"]);
+
+  test.each([
+    [
+      "svelte:window",
+      `<script>
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === "Escape") open = false;
+  }
+</script>
+<svelte:window onkeydown={onKey} />`,
+    ],
+    [
+      "svelte:document with a click handler first",
+      `<script>
+  function onKey(e: KeyboardEvent): void {
+    if (open && e.key === "Escape") { close(); }
+  }
+</script>
+<svelte:document onclick={outside} onkeydown={onKey} />`,
+    ],
+    [
+      "addEventListener inside an effect",
+      `<script>
+  $effect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+  });
+</script>`,
+    ],
+    [
+      "an inline listener",
+      `<script>
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+  });
+</script>`,
+    ],
+    [
+      "shorthand on svelte:window",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); close(); } }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
+  ])("flags a global listener that ignores a claimed key: %s", (_, src) => {
+    const findings = check(src);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toContain("event.defaultPrevented");
+    expect(findings[0]?.message).toContain("dismissable");
+  });
+
+  test("flags a page shortcut switch that claims the key but never yields it", () => {
+    const src = `function onKey(e: KeyboardEvent) {
+      switch (e.key) {
+        case "Escape":
+          if (drawerOpen) { e.preventDefault(); closeDrawer(); }
+          break;
+      }
+    }
+    window.addEventListener("keydown", onKey);`;
+    expect(check(src, "keys.ts").map((f) => f.line)).toEqual([3]);
+  });
+
+  test("flags a rename field that claims Enter but not Escape", () => {
+    const src = `<TextInput
+  onkeydown={(event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    } else if (event.key === "Escape") {
+      cancel();
+    }
+  }}
+/>`;
+    const findings = check(src);
+    expect(findings.map((f) => f.line)).toEqual([6]);
+    expect(findings[0]?.message).toContain("event.preventDefault()");
+  });
+
+  test.each([
+    [
+      "an inline arrow without braces",
+      `<input onkeydown={(e) => e.key === "Escape" && cancel()} />`,
+    ],
+    [
+      "a named handler",
+      `<script>
+  function onKey(e: KeyboardEvent) { if (e.key === "Escape") cancel(); }
+</script>
+<input value={name} onkeydown={onKey} />`,
+    ],
+    [
+      "code without semicolons",
+      `<input onkeydown={(e) => {
+  if (e.key === 'Escape') renaming = null
+  else if (e.key === 'Enter') e.preventDefault()
+}} />`,
+    ],
+    [
+      "a claim only after Escape has returned",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { cancel(); return; } e.preventDefault(); }} />`,
+    ],
+  ])("flags a control that does not claim the key: %s", (_, src) => {
+    expect(check(src)).toHaveLength(1);
+  });
+
+  test.each([
+    [
+      "a listener that checks defaultPrevented",
+      `<svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />`,
+    ],
+    [
+      "a listener that asks an app helper",
+      `<svelte:window onkeydown={(e) => { if (e.key !== "Escape" || ignoreShortcut(e)) return; close(); }} />`,
+    ],
+    [
+      "a capture listener that claims the key",
+      `<script>
+  function onKey(e) { if (e.key !== "Escape") return; e.stopPropagation(); close(); }
+</script>
+<svelte:window onkeydowncapture={onKey} />`,
+    ],
+    [
+      "an inline capture listener that claims the key",
+      `<script>
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }, true);
+</script>`,
+    ],
+    [
+      "a shorthand listener that checks defaultPrevented",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape" && !e.defaultPrevented) close(); }
+</script>
+<svelte:window {onkeydown} />`,
+    ],
+    [
+      "a shorthand control that claims the key",
+      `<script>
+  function onkeydown(e: KeyboardEvent) { if (e.key === "Escape") { e.preventDefault(); cancel(); } }
+</script>
+<section {onkeydown}></section>`,
+    ],
+    [
+      "a control that claims the key in its branch",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } }} />`,
+    ],
+    [
+      "a control that hands the event to a helper",
+      `<input onkeydown={(event) => { if (event.key === "Escape") cancelRename(event); }} />`,
+    ],
+    [
+      "a control that claims every key it handles",
+      `<input onkeydown={(e) => { if (e.key === "Escape") { cancel(); } else { return; } e.preventDefault(); }} />`,
+    ],
+    [
+      "a handler that skips Escape",
+      `<svelte:window onkeydown={(e) => { if (e.key === "Escape") return; type(e.key); }} />`,
+    ],
+    [
+      "an iframe bridge that forwards the key",
+      `<script>
+  document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; parent.postMessage("escape", origin); });
+</script>`,
+    ],
+    [
+      "an editor keymap",
+      `<script>
+  const keys = keymap.of([{ key: "Escape", run: () => { cancel(); return true; } }]);
+  terminal.attachCustomKeyEventHandler((e) => { if (e.key === "Escape") { exit(); } return true; });
+</script>`,
+    ],
+    [
+      "dismissable and comments",
+      `<script>
+  // if (e.key === "Escape") close();
+  $effect(() => dismissable({ owners: () => [panel], dismiss: close }));
+</script>`,
+    ],
+  ])("passes %s", (_, src) => {
+    expect(check(src)).toEqual([]);
   });
 });
 

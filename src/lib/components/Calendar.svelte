@@ -1,8 +1,9 @@
 <script lang="ts">
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import {
     dayGridKeyTarget,
     formatDayCellLabel,
@@ -155,7 +156,26 @@
     }));
   });
 
+  // Changing the view removes the button that was pressed, and the browser would
+  // drop focus to the page. A press that did not have focus in the calendar,
+  // such as a tap while the user types elsewhere, leaves it where it is.
+  let rootEl = $state<HTMLDivElement>();
+  async function keepFocus(): Promise<void> {
+    if (!rootEl?.contains(document.activeElement)) return;
+    await tick();
+    // The app may have closed the calendar, or moved focus to its next field.
+    if (!rootEl || (document.activeElement ?? document.body) !== document.body) return;
+    if (dayView) {
+      focus();
+      return;
+    }
+    const units = rootEl.querySelectorAll<HTMLElement>(".kit-calendar__unit:not(:disabled)");
+    const current = Array.from(units).find((unit) => unit.classList.contains("current"));
+    (current ?? units[0])?.focus();
+  }
+
   function pickUnit(value: number): void {
+    void keepFocus();
     if (view === "months") {
       month = `${monthKey(zoomYear, value)}-01`;
       view = "days";
@@ -166,6 +186,7 @@
   }
 
   function headerZoomOut(): void {
+    void keepFocus();
     if (view === "days") {
       zoomYear = year;
       view = "months";
@@ -175,6 +196,7 @@
   }
 
   function navStep(delta: 1 | -1): void {
+    if (delta === 1 && nav.nextDisabled) return;
     if (dayView) {
       month = stepAnchor("month", month, delta);
       view = "days";
@@ -298,6 +320,14 @@
   // shown; paging away with the arrow buttons falls back to the default.
   let focusedDate = $state<string | null>(null);
 
+  // A selection made elsewhere on the page takes the tab stop. One made in the
+  // grid leaves it on the focused day, such as the end of a range.
+  const selectedDays = $derived(selected && `${selected.from} ${selected.to}`);
+  $effect(() => {
+    void selectedDays;
+    if (!untrack(() => gridEl)?.contains(document.activeElement)) focusedDate = null;
+  });
+
   const weeks = $derived(Array.from({ length: 6 }, (_, w) => cells.slice(w * 7, w * 7 + 7)));
 
   function isDisabled(date: string): boolean {
@@ -353,7 +383,7 @@
   }
 </script>
 
-<div class={["kit-calendar", className]} class:kit-calendar--strip={strip}>
+<div class={["kit-calendar", className]} class:kit-calendar--strip={strip} bind:this={rootEl}>
   <div class="kit-calendar__header">
     <button
       class="kit-calendar__nav kit-control-states"
@@ -374,15 +404,19 @@
         type="button"
         aria-live="polite"
         aria-label="{nav.headerLabel}. {nav.headerHint}"
-        onclick={headerZoomOut}
+        onclick={() => {
+          endKeyPress();
+          headerZoomOut();
+        }}
       >
         {nav.headerLabel}
       </button>
     {/if}
+    <!-- Not disabled: the press that reaches the last month would lose focus. -->
     <button
       class="kit-calendar__nav kit-control-states"
       type="button"
-      disabled={nav.nextDisabled}
+      aria-disabled={nav.nextDisabled || undefined}
       onclick={() => navStep(1)}
       aria-label={nav.nextLabel}
     >
@@ -407,7 +441,10 @@
         aria-label={dayLabel(date, index, count, matched)}
         aria-pressed={selectedDay}
         aria-current={date === today ? "date" : undefined}
-        onclick={() => onpick?.(date)}
+        onclick={() => {
+          endKeyPress();
+          onpick?.(date);
+        }}
       >
         <span class="kit-calendar__day-weekday">{narrowWeekdays[index % 7]}</span>
         <span class="kit-calendar__day-number">{dayNumber}</span>
@@ -467,6 +504,7 @@
               aria-current={date === today ? "date" : undefined}
               aria-disabled={disabledDay ? "true" : undefined}
               onclick={() => {
+                endKeyPress();
                 if (!disabledDay) onpick?.(date);
               }}
               onfocus={() => (focusedDate = date)}
@@ -490,7 +528,10 @@
           type="button"
           disabled={cell.disabled}
           aria-label={cell.aria}
-          onclick={() => pickUnit(cell.value)}
+          onclick={() => {
+            endKeyPress();
+            pickUnit(cell.value);
+          }}
         >
           {cell.label}
         </button>
@@ -556,12 +597,12 @@
       color var(--transition-fast) var(--transition-ease, ease);
   }
 
-  .kit-calendar__nav:hover:not(:disabled) {
+  .kit-calendar__nav:hover:not([aria-disabled="true"]) {
     background: var(--bg-surface-hover);
     color: var(--text-primary);
   }
 
-  .kit-calendar__nav:disabled {
+  .kit-calendar__nav[aria-disabled="true"] {
     opacity: var(--opacity-disabled);
     cursor: default;
   }

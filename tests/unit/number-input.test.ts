@@ -65,7 +65,22 @@ describe("isNumberDraft", () => {
     expect(isNumberDraft("-9007199254740991.1", bounds)).toBe(false);
     expect(isNumberDraft("9007199254740991.", bounds)).toBe(true);
     expect(isNumberDraft("9007199254740991.00", bounds)).toBe(true);
-    expect(isNumberDraft("9007199254740990.9", bounds)).toBe(true);
+    // Below the limit, but no number holds the .9 either.
+    expect(isNumberDraft("9007199254740990.9", bounds)).toBe(false);
+  });
+
+  test("decimals with more digits than a number holds are refused", () => {
+    const bounds = { step: 0.00000001 };
+    expect(isNumberDraft("10000000.00000002", bounds)).toBe(true);
+    expect(isNumberDraft("100000000.00000002", bounds)).toBe(false);
+    expect(isNumberDraft("-100000000.00000002", bounds)).toBe(false);
+    expect(isNumberDraft("1234567.123456789012", bounds)).toBe(false);
+    expect(isNumberDraft("100000000,00000002", bounds, ",")).toBe(false);
+    // Zeros add digits but no value, and a small number is not a long one.
+    expect(isNumberDraft("0001.1000000000000000000", bounds)).toBe(true);
+    expect(isNumberDraft("0.00000000000000000001", bounds)).toBe(true);
+    // Every digit here is needed to tell the number from its neighbours.
+    expect(isNumberDraft("0.30000000000000004", bounds)).toBe(true);
   });
 
   test("a bound in exponent form counts only its real decimals", () => {

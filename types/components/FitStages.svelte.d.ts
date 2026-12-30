@@ -1,4 +1,4 @@
-import type { Snippet } from "svelte";
+import { type Snippet } from "svelte";
 interface Props {
     /** Renderings of the same control at decreasing widths, ordered richest
      * first, most compact last. The last stage is the unconditional

@@ -40,6 +40,10 @@
       "types": "./types/check/rules.d.mts",
       "default": "./checks/rules.mjs"
     },
+    "./vite": {
+      "types": "./types/vite/theme-first-paint.d.mts",
+      "default": "./vite/theme-first-paint.mjs"
+    },
     "./playwright": {
       "types": "./types/playwright/capture.d.ts",
       "default": "./src/lib/playwright/capture.ts"
@@ -164,7 +168,8 @@
     "src/lib",
     "types",
     "bin",
-    "checks/rules.mjs"
+    "checks/rules.mjs",
+    "vite/theme-first-paint.mjs"
   ],
   "scripts": {
     "dev": "vp dev",
@@ -200,8 +205,8 @@
     "svelte-check": "4.7.7",
     "svelte2tsx": "0.7.62",
     "typescript": "^6.0.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1"
   },
   "peerDependencies": {
     "@lucide/svelte": ">=1.0.0",
@@ -227,7 +232,7 @@
   },
   "packageManager": "bun@1.4.4",
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
   },
   "dependencies": {
     "github-slugger": "^2.0.0"

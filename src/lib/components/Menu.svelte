@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { setContext, type Snippet } from "svelte";
+  import { setContext, tick, type Snippet } from "svelte";
   import {
     menuContextKey,
     type MenuAlign,
@@ -8,6 +8,7 @@
     type MenuInitialFocus,
     type MenuItemRegistration,
   } from "./menu.js";
+  import { endKeyPress } from "../utils/held-key.js";
   import { foldText } from "../utils/text-match.js";
 
   interface Props {
@@ -40,6 +41,7 @@
 
   function setOpen(next: boolean): void {
     if (open === next) return;
+    endKeyPress();
     open = next;
     onopenchange?.(next);
   }
@@ -77,6 +79,17 @@
     else if (box.right > view.right) list.scrollLeft += (box.right - view.right) / zoom;
   }
 
+  // An update that removes the focused item drops focus to the page, where the
+  // menu's keys do nothing. The menu itself takes it, and not another item: an
+  // Enter meant for the removed one must not run an action nobody chose.
+  async function keepFocus(): Promise<void> {
+    await tick();
+    // No content when the menu closed, or went away with what it belongs to.
+    if (contentElement && document.activeElement === document.body) {
+      contentElement.focus({ preventScroll: true });
+    }
+  }
+
   const context: MenuContext = {
     id,
     get open() {
@@ -105,7 +118,10 @@
     },
     registerItem(item) {
       items.add(item);
-      return () => items.delete(item);
+      return () => {
+        items.delete(item);
+        void keepFocus();
+      };
     },
     focusInitialItem() {
       const ordered = orderedItems();

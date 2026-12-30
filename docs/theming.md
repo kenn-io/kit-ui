@@ -28,7 +28,7 @@ document.documentElement.classList.toggle("dark", prefersDark);
 | Shadows     | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay-bg`                                                                                                                                                                                |
 | Cards       | `--card-border` (the default Card edge: midway between `--border-muted` and `--border-default` in light, `--border-muted` in dark)                                                                                                         |
 | Popovers    | `--bg-popover`, `--border-popover` (popover fill and edge; lighter in dark), `--bg-modal` (Modal fill, plain in dark), `--border-modal` (Modal edges when an app sets it), `--text-muted-popover` (dark: their own muted ink)              |
-| Controls    | `--border-control` (checkbox, radio, text field, and calendar today edge; stronger in dark popovers)                                                                                                                                       |
+| Controls    | `--border-control` (text field and calendar today edge; stronger in dark popovers), `--border-choice` (checkbox and radio edge)                                                                                                            |
 | Layout      | `--control-height`, `--row-pad-block`, `--edge-divider`, … (see Layout roles)                                                                                                                                                              |
 | Spacing     | `--space-1` … `--space-8` (see Spacing)                                                                                                                                                                                                    |
 | Radii       | `--radius-sm` (4px), `--radius-md` (6px), `--radius-lg` (8px)                                                                                                                                                                              |
@@ -238,12 +238,12 @@ a border token set on any ancestor (a popover, a dialog, a wrapper) still
 reaches it. An app sets a role to pick another source; CSS of its own that
 reads a role should give the same fallback.
 
-| Token            | Default            | Used for                                                                                                        |
-| ---------------- | ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `--edge-box`     | `--card-border`    | A Card's outline and a SettingsSection's                                                                        |
-| `--edge-divider` | `--border-muted`   | Rules between rows and sections                                                                                 |
-| `--edge-field`   | `--border-control` | Text fields, selects, typeaheads, date triggers, checkboxes, radios, and a ColorInput's well                    |
-| `--edge-control` | `--border-default` | Buttons, outline icon buttons, menu triggers, FilterDropdown triggers, and borderless SegmentedControl segments |
+| Token            | Default                                                            | Used for                                                                                                        |
+| ---------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `--edge-box`     | `--card-border`                                                    | A Card's outline and a SettingsSection's                                                                        |
+| `--edge-divider` | `--border-muted`                                                   | Rules between rows and sections                                                                                 |
+| `--edge-field`   | `--border-control`, or `--border-choice` for checkboxes and radios | Text fields, selects, typeaheads, date triggers, checkboxes, radios, and a ColorInput's well                    |
+| `--edge-control` | `--border-default`                                                 | Buttons, outline icon buttons, menu triggers, FilterDropdown triggers, and borderless SegmentedControl segments |
 
 A component whose edge differed before the roles keeps its old color as its own
 fallback: SettingsSection and the ColorInput well fall back to `--border-default`,
@@ -378,11 +378,20 @@ while a row rests, and at least 4.5:1 on the hover fill. A theme that wants
 a different muted ink in popovers sets `--text-muted-popover` in its
 `:root.dark` block.
 
-The dark card redefines `--border-control` as well, the edge of a checkbox,
-radio, or text field and the calendar's today ring: `--text-primary` mixed
+An unchecked checkbox or radio is nothing but its outline, so its edge has a
+token of its own. `--border-choice` mixes `--text-primary` 58% over
+`--bg-surface`, or over `--bg-popover` in the dark card. That is at least 3:1 in
+every built-in theme on a card, the page, an inset area and a hovered row. In
+zine and in high contrast, outside the dark card, it is `--border-control`,
+which is well above 3:1 there. A theme can set it in its `:root` block. A theme or popover that sets
+`--border-control` to change these edges must now set `--border-choice` too.
+
+The dark card redefines `--border-control` as well, the edge of a text field
+and the calendar's today ring: `--text-primary` mixed
 50% over `--bg-popover`. The
 default border sits at about 1.1:1 on the popover and its hover fill, under
-the 3:1 a control's edge needs; the mix clears 3:1 on both.
+the 3:1 a control's edge needs; the mix clears 3:1 on the popover and comes
+within 0.1 of it on the hover fill.
 
 Outside high contrast, the dark card also redefines `--border-muted` and
 `--border-default`, to `--border-muted-popover` and
@@ -419,7 +428,8 @@ can retune them in one place; `AppSidebar` and its narrow bar sit one below
 only to the layer opened last: a dropdown inside a modal closes before the
 modal, and a modal opened over a drawer or a dropdown closes before them. A
 search field that clears itself claims the key with `preventDefault` first,
-and the stack leaves that press alone.
+and the stack leaves that press alone. [Escape](escape.md) has the full rule
+for apps, including drafts, saves, and selected rows.
 
 Chrome and positioning are separate contracts. _Trigger-anchored_ popovers
 (SelectDropdown, Typeahead, FilterDropdown, DateRangePicker, Tooltip)
@@ -863,6 +873,30 @@ so no other tab changes this one. In `system` mode a
 explicitly. The getters are reactive (`$state`-backed), so they can drive
 templates directly. Storage-blocked contexts (private mode, sandboxed
 iframes) degrade gracefully — the choice holds for the session in memory.
+
+### Before the first paint
+
+`initTheme` runs with the app's scripts, so a saved dark theme can open on a
+light screen until they load. If the app builds with Vite, add this plugin:
+
+```ts
+// vite.config.ts
+import { themeFirstPaint } from "@kenn-io/kit-ui/vite";
+
+export default defineConfig({
+  plugins: [svelte(), themeFirstPaint()],
+});
+```
+
+It adds a small script file to the page's `<head>` that sets the saved mode,
+high contrast, and theme name on `<html>` before the page is drawn. If the
+host sets `__KIT_UI_HOST_THEME__`, it uses that name when no name is saved, or
+when the host also offers a live choice through `__KIT_UI_HOST_THEME_CHOICE__`.
+
+If you pass `storageKey` or `storage` to `initTheme`, pass the same values to
+`themeFirstPaint`. A Content Security Policy must allow the script's origin in
+`script-src`: `'self'` when the app serves its own files. It needs no hash. The
+plugin runs only in builds, so the dev server can still show the light screen.
 
 ### Host theme
 

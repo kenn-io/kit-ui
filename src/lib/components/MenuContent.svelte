@@ -37,6 +37,7 @@
     void tick().then(() => {
       if (!active) return;
       positionContent();
+      if (!active) return;
       menu.focusInitialItem();
       cleanups = [
         dismissable({
@@ -59,7 +60,8 @@
   function dismissOnOutsideScroll(): () => void {
     function handleScroll(event: Event): void {
       if (event.target instanceof Node && element?.contains(event.target)) return;
-      menu.closeMenu(false);
+      // Focus elsewhere already, such as in a field the user clicked, stays there.
+      menu.closeMenu(element?.contains(document.activeElement) ?? false);
     }
     window.addEventListener("scroll", handleScroll, true);
     return () => window.removeEventListener("scroll", handleScroll, true);
@@ -77,6 +79,8 @@
     if (maxHeight !== limit) {
       maxHeight = limit;
       flushSync();
+      // The same update can close the menu.
+      if (!element) return;
     }
     const anchor = menu.anchor;
     if (anchor) {
@@ -128,6 +132,8 @@
     ).filter(
       (candidate) =>
         candidate.tabIndex >= 0 &&
+        // Also catches controls inside a disabled fieldset.
+        !candidate.matches(":disabled") &&
         candidate.getClientRects().length > 0 &&
         getComputedStyle(candidate).visibility !== "hidden",
     );
@@ -141,6 +147,7 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       menu.focusRelativeItem(event.key === "ArrowDown" ? 1 : -1);

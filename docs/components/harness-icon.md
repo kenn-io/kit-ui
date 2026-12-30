@@ -46,7 +46,7 @@ on the consumer side.
 | Id                 | Brand            | Agents                                 |
 | ------------------ | ---------------- | -------------------------------------- |
 | `claude`           | Claude           | Claude Code, OpenClaude, Claude Cowork |
-| `openai`           | OpenAI           | Codex                                  |
+| `openai`           | OpenAI           | Codex, Codex Cloud                     |
 | `gemini`           | Gemini           | Gemini                                 |
 | `copilot`          | Copilot          | Copilot                                |
 | `vscode`           | VS Code          | VS Code Copilot                        |
@@ -72,7 +72,7 @@ on the consumer side.
 | `hermes`           | Hermes           | Hermes                                 |
 | `xiaomi`           | Xiaomi           | MiMoCode                               |
 | `openclaw`         | OpenClaw         | OpenClaw                               |
-| `pi`               | Pi               | Pi                                     |
+| `pi`               | Pi               | Pi, Pi Roam                            |
 | `poolside`         | Poolside         | Poolside                               |
 | `qoder`            | Qoder            | Qoder                                  |
 | `roocode`          | RooCode          | RooCode                                |
@@ -82,7 +82,7 @@ on the consumer side.
 | `omnigent`         | Omnigent         | Omnigent                               |
 | `zai`              | Z.ai             | ZCode                                  |
 | `commandcode`      | Command Code     | Command Code                           |
-| `codebuff`         | Codebuff         | Codebuff, Freebuff                     |
+| `codebuff`         | Codebuff         | Codebuff                               |
 | `forge`            | Forge            | Forge                                  |
 | `iflow`            | iFlow            | iFlow                                  |
 | `omp`              | OhMyPi           | OhMyPi                                 |
@@ -94,7 +94,7 @@ on the consumer side.
 | `workbuddy`        | WorkBuddy        | WorkBuddy                              |
 | `windsurf`         | Windsurf         | Windsurf                               |
 | `devin`            | Devin            | Devin CLI                              |
-| `cline`            | Cline            | Cline                                  |
+| `cline`            | Cline            | Cline, Cline CLI                       |
 | `crush`            | Crush            | Crush                                  |
 | `evener`           | Evener           | Evener                                 |
 | `opencodereview`   | Open Code Review | Open Code Review                       |
@@ -110,6 +110,10 @@ on the consumer side.
 | `open-interpreter` | Open Interpreter | Open Interpreter                       |
 | `muse-personal`    | Muse Personal    | Muse Personal                          |
 | `t3code`           | T3 Code          | T3 Code                                |
+| `alma`             | Alma             | Alma                                   |
+| `freebuff`         | Freebuff         | Freebuff, Freebuff Desktop             |
+| `octop`            | Octop            | Octop                                  |
+| `rovo`             | Rovo             | Rovo CLI                               |
 
 ## Provenance
 

@@ -197,6 +197,8 @@
  * cream stock; dark is neon inks on black paper.
  * ──────────────────────────────────────────────────────────────────────── */
 :root[data-kit-theme="zine"] {
+  /* Zine's own ink border is far stronger than the shared mix. */
+  --border-choice: var(--border-control);
   --kit-theme-name: zine;
   --radius-sm: 0px;
   --radius-md: 0px;

@@ -24,14 +24,14 @@ export declare class Drafts<T = string> {
     inMemoryOnly(key: string): boolean;
     set(key: string, value: T): void;
     discard(key: string): void;
-    /** Returns false, and moves nothing, if both keys have pending sends, if
-     * storage has no room for the moved draft, or if storage has a draft under
-     * either key that the codec cannot read. */
+    /** Returns false, and changes nothing, if both keys have pending sends, if
+     * storage has no room for the draft under both keys at once, or if storage
+     * has a draft under either key that the codec cannot read. */
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
-    /** Resolves to false without calling `save` if there is nothing to send,
-     * a send is pending, or another editor or tab has changed the draft since
-     * this store last returned it. In the last case `get` now returns the new
-     * text, and `send` accepts it once `get` or `set` has been called. */
-    send(key: string, save: (value: T) => unknown): Promise<boolean>;
+    /** Resolves to false without calling `save` if there is nothing to send or a
+     * send is pending. Pass the value on screen as `shown` to also refuse when
+     * another editor or tab has changed the draft; `get` then returns the new
+     * value, for the person to see before they send again. */
+    send(key: string, save: (value: T) => unknown, shown?: T): Promise<boolean>;
 }

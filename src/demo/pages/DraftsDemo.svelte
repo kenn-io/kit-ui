@@ -32,7 +32,7 @@
     const sent = item;
     result = null;
     try {
-      if (await drafts.send(sent, fakeSave)) result = { item: sent, ok: true };
+      if (await drafts.send(sent, fakeSave, text)) result = { item: sent, ok: true };
     } catch {
       result = { item: sent, ok: false };
     }
@@ -45,9 +45,8 @@
   code={`const drafts = new Drafts("comments");
 
 <textarea
-  value={drafts.get(item) ?? ""}
-  oninput={(e) => drafts.set(item, e.currentTarget.value)}
-/>
+  bind:value={() => drafts.get(item) ?? "", (text) => drafts.set(item, text)}
+></textarea>
 <Button
   label="Send"
   disabled={drafts.sending(item) || !drafts.get(item)?.trim()}
@@ -66,11 +65,13 @@
         id="drafts-demo-message"
         class="drafts-demo__box"
         rows="4"
-        value={text}
-        oninput={(event) => {
-          result = null;
-          drafts.set(item, event.currentTarget.value);
-        }}></textarea>
+        bind:value={
+          () => text,
+          (next) => {
+            result = null;
+            drafts.set(item, next);
+          }
+        }></textarea>
     </FormField>
     <div class="drafts-demo__row">
       <Button

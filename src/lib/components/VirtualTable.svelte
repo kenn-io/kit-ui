@@ -1085,12 +1085,19 @@
       if (sized) followWidth();
       refresh();
     };
+    const fontsLoaded = () => {
+      // New font metrics can leave the wrapper's width unchanged. Invalidate
+      // automatic widths so they refit now, or when a hidden table appears.
+      sizedFor = 0;
+      resized();
+    };
     untrack(updateWindow);
     // The window updates in the scroll event itself, before the next paint,
     // so overscan only has to cover what the compositor scrolls ahead.
     target.addEventListener("scroll", updateWindow, { passive: true });
     target.addEventListener("scroll", followEnd, { passive: true });
     window.addEventListener("resize", resized);
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
     // Re-laying out inside an observer's callback would resize what it
     // observes in the same frame (a "ResizeObserver loop" error), so the work
     // waits for the next frame.
@@ -1160,6 +1167,7 @@
       target.removeEventListener("scroll", updateWindow);
       target.removeEventListener("scroll", followEnd);
       window.removeEventListener("resize", resized);
+      document.fonts?.removeEventListener("loadingdone", fontsLoaded);
       sizes.disconnect();
       columnsChanged.disconnect();
       cellsChanged.disconnect();

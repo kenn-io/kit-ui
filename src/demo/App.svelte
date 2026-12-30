@@ -35,6 +35,7 @@
   import CommandPaletteDemo from "./pages/CommandPaletteDemo.svelte";
   import CopyCommandDemo from "./pages/CopyCommandDemo.svelte";
   import CopyValueDemo from "./pages/CopyValueDemo.svelte";
+  import ConfirmDialogDemo from "./pages/ConfirmDialogDemo.svelte";
   import CopyButtonDemo from "./pages/CopyButtonDemo.svelte";
   import DetailDrawerDemo from "./pages/DetailDrawerDemo.svelte";
   import DiffViewerDemo from "./pages/DiffViewerDemo.svelte";
@@ -50,6 +51,7 @@
   import IconButtonDemo from "./pages/IconButtonDemo.svelte";
   import ImageDiffDemo from "./pages/ImageDiffDemo.svelte";
   import ImagePreviewDemo from "./pages/ImagePreviewDemo.svelte";
+  import InlineRenameDemo from "./pages/InlineRenameDemo.svelte";
   import KbdBadgeDemo from "./pages/KbdBadgeDemo.svelte";
   import LoadErrorDemo from "./pages/LoadErrorDemo.svelte";
   import LoadOnScrollDemo from "./pages/LoadOnScrollDemo.svelte";
@@ -68,6 +70,7 @@
   import SearchByMeaningDemo from "./pages/SearchByMeaningDemo.svelte";
   import NumberInputDemo from "./pages/NumberInputDemo.svelte";
   import PageFrameDemo from "./pages/PageFrameDemo.svelte";
+  import PopoverDemo from "./pages/PopoverDemo.svelte";
   import PageHeaderDemo from "./pages/PageHeaderDemo.svelte";
   import PanZoomDemo from "./pages/PanZoomDemo.svelte";
   import PierreFileDiffDemo from "./pages/PierreFileDiffDemo.svelte";
@@ -162,6 +165,7 @@
     { id: "icon-button", label: "IconButton", component: IconButtonDemo },
     { id: "image-diff", label: "ImageDiff", component: ImageDiffDemo },
     { id: "image-preview", label: "ImagePreview", component: ImagePreviewDemo },
+    { id: "inline-rename", label: "InlineRename", component: InlineRenameDemo },
     { id: "kbd-badge", label: "KbdBadge", component: KbdBadgeDemo },
     { id: "load-error", label: "LoadError", component: LoadErrorDemo },
     { id: "load-on-scroll", label: "Load on scroll", component: LoadOnScrollDemo },
@@ -177,6 +181,8 @@
     { id: "search-by-meaning", label: "Search by meaning", component: SearchByMeaningDemo },
     { id: "number-input", label: "NumberInput", component: NumberInputDemo },
     { id: "page-frame", label: "PageFrame", component: PageFrameDemo },
+    { id: "confirm-dialog", label: "ConfirmDialog", component: ConfirmDialogDemo },
+    { id: "popover", label: "Popover", component: PopoverDemo },
     { id: "page-header", label: "PageHeader", component: PageHeaderDemo },
     { id: "palette", label: "Palette", component: PaletteDemo },
     { id: "pan-zoom", label: "Pan and zoom", component: PanZoomDemo },

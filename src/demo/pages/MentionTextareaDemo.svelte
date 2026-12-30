@@ -185,10 +185,10 @@
     </div>
     <span id="composer-help">Type / for a command or @ for a file, anywhere in the message.</span>
     <span>value: <code data-demo="command-value">{commandValue || "(empty)"}</code></span>
-    <span
-      >edits: <code data-demo="command-edits">{edits}</code> · pasted files:
-      <code data-demo="command-pastes">{pastes}</code></span
-    >
+    <span>
+      edits: <code data-demo="command-edits">{edits}</code> · pasted files:
+      <code data-demo="command-pastes">{pastes}</code>
+    </span>
     <div><Button size="sm" onclick={() => commandField?.focus()}>Focus the composer</Button></div>
   </div>
 </DemoSection>

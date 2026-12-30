@@ -115,6 +115,12 @@
     }
   });
 
+  // The second click of a double-click lands on whatever row the first one
+  // brought under the pointer, so it opens nothing.
+  function handleRowClick(event: MouseEvent, path: string): void {
+    if (event.detail <= 1) open(path);
+  }
+
   // Opening a folder moves focus to the list, which never unmounts, so
   // keyboard focus survives the app swapping `folders`.
   function open(path: string): void {
@@ -189,7 +195,7 @@
                     "kit-control-states",
                     folder.name.startsWith(".") && "kit-folder-browser__row--hidden",
                   ]}
-                  onclick={() => open(folder.path)}
+                  onclick={(event) => handleRowClick(event, folder.path)}
                 >
                   <FolderIcon size={16} class="kit-folder-browser__icon" aria-hidden="true" />
                   <span class="kit-folder-browser__name">{folder.name}</span>

@@ -8,7 +8,8 @@ views.
 Like `Modal`, it dismisses on Escape, overlay click (unless disabled), or the
 built-in close button, and renders as an `aria-modal` dialog. Escape closes
 the drawer only when nothing opened after it is still open: a modal or menu
-over the drawer closes first, one per press. Mount it
+over the drawer closes first, one per press. An overlay click also closes an
+open dropdown or menu before it closes the drawer. Mount it
 conditionally — rendering it means it is open:
 
 ```svelte

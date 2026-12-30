@@ -49,7 +49,8 @@ children and the text in `label` to keep the text aligned with other buttons:
 Set `focusableWhenDisabled` with `disabled` when keyboard users need to reach
 an explanation, such as text referenced by `ariaDescribedby`. The button uses
 `aria-disabled`, keeps its disabled appearance, and blocks clicks and the form
-submission they trigger. While the button is not busy, clicks do not propagate
+submission they trigger, also in server-rendered HTML before the page's code has
+loaded. While the button is not busy, clicks do not propagate
 to ancestors. A direct `form.requestSubmit()` still submits the form. When
 `busy` is set, the busy state takes precedence and clicks propagate.
 

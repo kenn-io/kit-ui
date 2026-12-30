@@ -80,6 +80,12 @@
   const restingLabel = $derived(ariaLabel ?? (label && shortLabel ? label : undefined));
   const busyName = $derived(busyLabel ?? ariaLabel ?? label);
 
+  // Until the page's code runs, nothing can stop the click on an unavailable
+  // button that stays focusable, so the server sends one that does nothing.
+  const inertOnServer = $derived(
+    typeof window === "undefined" && (busy || (disabled && focusableWhenDisabled)),
+  );
+
   // Runs in the capture phase: a parent's DOM listener can stop the click
   // before Svelte's delegated onclick sees it, and the button's own submit or
   // reset would still happen. A busy click still reaches a clickable parent; a
@@ -110,7 +116,7 @@
 </script>
 
 <button
-  {type}
+  type={inertOnServer ? "button" : type}
   class={classes}
   disabled={disabled && !busy && !focusableWhenDisabled}
   {title}
@@ -125,9 +131,9 @@
   onpointermove={trackPointer}
 >
   {#if children && !label && !shortLabel}
-    <span class="kit-button__children"
-      ><span class="kit-button__children-text">{@render children()}</span></span
-    >
+    <span class="kit-button__children">
+      <span class="kit-button__children-text">{@render children()}</span>
+    </span>
   {:else if children}
     {@render children()}
   {/if}
@@ -135,9 +141,9 @@
     <span class="kit-button__label"><span class="kit-button__label-text">{label}</span></span>
   {/if}
   {#if shortLabel}
-    <span class="kit-button__short-label"
-      ><span class="kit-button__label-text">{shortLabel}</span></span
-    >
+    <span class="kit-button__short-label">
+      <span class="kit-button__label-text">{shortLabel}</span>
+    </span>
   {/if}
   {#if trailing}
     {@render trailing()}

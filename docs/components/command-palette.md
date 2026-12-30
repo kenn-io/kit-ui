@@ -42,9 +42,13 @@ const off = appShortcuts.register("mod+k", openPalette, {
   shifted-symbol resolution, so `cmd+k` vs `meta+k`, `option+up` vs
   `alt+arrowup`, `mod+k` vs `ctrl+k`-on-PC, and `shift+/` vs `?` are all
   caught.
-- **Inputs**: plain-key shortcuts don't fire while an
-  input/textarea/select/contenteditable has focus; modifier combos do.
-  Opt a plain key back in with `allowInInput: true` (e.g. `escape`).
+- **Focused controls**: a plain-key shortcut doesn't fire while the focused
+  control uses that key itself. A text field, select or contenteditable uses
+  every key. A button, checkbox or `<summary>` uses Enter and Space, a link
+  Enter, and a radio or slider the arrows, Home, End and Page Up/Down as well.
+  Controls inside an open shadow root count too. Combos with Ctrl, Cmd or Alt
+  always fire; Shift alone, as in `shift+enter`, is treated like the plain key.
+  Opt a key back in with `allowInInput: true` (e.g. `escape`).
 - **Skipped events**: the manager ignores a keydown whose default is
   already prevented, so a key a component handled (Escape closing a Menu,
   ArrowDown moving through it) doesn't also fire an app shortcut. It also
@@ -90,22 +94,22 @@ const off = appShortcuts.register("mod+k", openPalette, {
 
 ### Props
 
-| Prop            | Type                                               | Default                  | Notes                                                                                    |
-| --------------- | -------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------- |
-| `open`          | `boolean` (bindable)                               | `false`                  |                                                                                          |
-| `commands`      | `PaletteCommand[]`                                 | required                 | `{ id, label, section?, keywords?, combo?, disabled?, icon?, children?: PaletteLeaf[] }` |
-| `onrun`         | `(command: PaletteCommand, query: string) => void` | required                 | Palette closes, then runs the leaf command                                               |
-| `initialQuery`  | `string`                                           | `""`                     | Seeds the search on every open; typing stays local                                       |
-| `fallbacks`     | `(query: string) => PaletteLeaf[]`                 |                          | Receives the trimmed, non-empty query                                                    |
-| `recentIds`     | `string[]`                                         | `[]`                     | Shown under `recentLabel` while the query is empty (app owns recency)                    |
-| `placeholder`   | `string`                                           | `"Type a command…"`      |                                                                                          |
-| `emptyLabel`    | `string`                                           | `"No matching commands"` |                                                                                          |
-| `recentLabel`   | `string`                                           | `"Recent"`               |                                                                                          |
-| `navigateLabel` | `string`                                           | `"navigate"`             | Footer navigation label                                                                  |
-| `runLabel`      | `string`                                           | `"run"`                  | Footer run label                                                                         |
-| `closeLabel`    | `string`                                           | `"close"`                | Footer close label                                                                       |
-| `ariaLabel`     | `string`                                           | `"Command palette"`      | Dialog + listbox label                                                                   |
-| `class`         | `string`                                           | `""`                     |                                                                                          |
+| Prop            | Type                                               | Default                  | Notes                                                                                         |
+| --------------- | -------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `open`          | `boolean` (bindable)                               | `false`                  |                                                                                               |
+| `commands`      | `PaletteCommand[]`                                 | required                 | `{ id, label, section?, keywords?, combo?, disabled?, icon?, children?: PaletteLeaf[] }`      |
+| `onrun`         | `(command: PaletteCommand, query: string) => void` | required                 | Palette closes, then runs the leaf command                                                    |
+| `initialQuery`  | `string`                                           | `""`                     | Seeds the search on every open; typing stays local                                            |
+| `fallbacks`     | `(query: string) => PaletteLeaf[]`                 |                          | Receives the trimmed, non-empty query                                                         |
+| `recentIds`     | `string[]`                                         | `[]`                     | Shown under `recentLabel` while the query is empty (app owns recency). Repeated ids show once |
+| `placeholder`   | `string`                                           | `"Type a command…"`      |                                                                                               |
+| `emptyLabel`    | `string`                                           | `"No matching commands"` |                                                                                               |
+| `recentLabel`   | `string`                                           | `"Recent"`               |                                                                                               |
+| `navigateLabel` | `string`                                           | `"navigate"`             | Footer navigation label                                                                       |
+| `runLabel`      | `string`                                           | `"run"`                  | Footer run label                                                                              |
+| `closeLabel`    | `string`                                           | `"close"`                | Footer close label                                                                            |
+| `ariaLabel`     | `string`                                           | `"Command palette"`      | Dialog + listbox label                                                                        |
+| `class`         | `string`                                           | `""`                     |                                                                                               |
 
 ### Behavior
 
@@ -138,9 +142,12 @@ const off = appShortcuts.register("mod+k", openPalette, {
 - `initialQuery` seeds the search on every open. `onrun` receives the trimmed
   search text as its second argument.
 - ↑/↓ move (skipping disabled), Enter runs, pointer movement highlights,
-  click runs. On every open and when results change, the highlight lands on the **first
+  click runs. On every open and after typing, the highlight lands on the **first
   enabled** command (disabled leading results are skipped so Enter always
-  has a runnable target). Escape follows SearchInput semantics: clears
+  has a runnable target). When `commands` change while the palette is open, a
+  command the user moved to stays highlighted; if it is gone, nothing is
+  highlighted and Enter does nothing. A press anywhere in the palette leaves
+  the cursor in the search field. Escape follows SearchInput semantics: clears
   the query first, returns to the root from a child list, then closes.
   Backspace in an empty search returns from a child list to the root and keeps focus in the search field.
 - Keys an input method uses while it composes a query (Enter, Escape, the

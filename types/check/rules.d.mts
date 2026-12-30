@@ -39,6 +39,21 @@ export function checkHandRolledModal(source: any, filename: any): {
     line: number;
     message: string;
 }[];
+/** The browser's own confirm() blocks the page and cannot name its answers or
+ * show a request that is running. A file that has a confirm of its own means
+ * that one. */
+export function checkNativeConfirm(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
+/** dismissable + floatingPopoverStyle around a role="dialog" panel is what
+ * Popover does. Menus and listboxes use the same helpers with other roles. */
+export function checkHandRolledPopover(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** A rotate-to-360 keyframe is a hand-rolled spinner. */
 export function checkHandRolledSpinner(source: any, filename: any): {
     rule: string;
@@ -376,6 +391,27 @@ export function checkHandRolledFocusTrap(source: any): {
     line: number;
     message: string;
 }[];
+export function checkHandRolledComposingKey(source: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
+/** One Escape press closes one layer only if every handler plays along. A
+ * control's own handler has to claim the key, or the press goes on to close
+ * the dialog around it. A window or document listener has to leave a press
+ * alone when something nearer the focus claimed it. */
+export function checkUnlayeredEscape(source: any, filename: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
+/** A field bound to a rename draft that handles its own keys. Such copies
+ * tend to let one Escape also close the dialog around them. */
+export function checkHandRolledInlineRename(source: any, filename: any): {
+    rule: string;
+    line: number;
+    message: string;
+}[];
 /** Local debounce implementations (a relative debounce module or an inline
  * function) duplicate the library util, which also ships .cancel(). */
 export function checkLocalDebounce(source: any): {
@@ -481,6 +517,8 @@ export const ALL_RULES: {
     "hand-rolled-disabled-state": typeof checkHandRolledDisabledState;
     "hand-rolled-press-state": typeof checkHandRolledPressState;
     "hand-rolled-modal": typeof checkHandRolledModal;
+    "native-confirm": typeof checkNativeConfirm;
+    "hand-rolled-popover": typeof checkHandRolledPopover;
     "hand-rolled-spinner": typeof checkHandRolledSpinner;
     "hand-rolled-clipboard": typeof checkClipboard;
     "hand-rolled-dropdown": typeof checkCombobox;
@@ -526,6 +564,9 @@ export const ALL_RULES: {
     "hand-rolled-markdown": typeof checkHandRolledMarkdown;
     "hand-rolled-mermaid": typeof checkHandRolledMermaid;
     "hand-rolled-focus-trap": typeof checkHandRolledFocusTrap;
+    "hand-rolled-composing-key": typeof checkHandRolledComposingKey;
+    "unlayered-escape": typeof checkUnlayeredEscape;
+    "hand-rolled-inline-rename": typeof checkHandRolledInlineRename;
     "local-debounce": typeof checkLocalDebounce;
     "no-math-random": typeof checkMathRandom;
     "manual-color-scheme": typeof checkManualColorScheme;

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { contrastOf, gotoPage, setTheme } from "./helpers.js";
+import { colorContrast, contrastOf, gotoPage, setTheme } from "./helpers.js";
 
 // WCAG AA contrast for the tone system, computed from real rendered
 // colors (alpha-composited over the actual page background) — the tone
@@ -302,4 +302,56 @@ test("dark neutral surfaces, inset wells, and hairlines stay distinct", async ({
     );
     expect(await contrastOf(probe), `${fg} vs ${bg}`).toBeGreaterThanOrEqual(min);
   }
+});
+
+// The fills these controls sit on: a card, the page, a toolbar or file header,
+// and a hovered row.
+const CHOICE_FILLS = ["--bg-surface", "--bg-primary", "--bg-inset", "--bg-surface-hover"];
+
+test("the edge of an unchecked checkbox and radio reaches 3:1 in every theme", async ({ page }) => {
+  await gotoPage(page, "checkbox");
+  const measured = await page.evaluate(async (fills) => {
+    const [{ mountReactive }, { default: Checkbox }, { default: RadioGroup }, { KIT_THEMES }] =
+      await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/Checkbox.svelte"),
+        import("/src/lib/components/RadioGroup.svelte"),
+        import("/src/lib/stores/theme.svelte.ts"),
+      ]);
+    const hosts = ["page", "popover"].map((place) => {
+      const host = document.createElement("div");
+      if (place === "popover") host.className = "kit-popover-card";
+      mountReactive(Checkbox, host, { label: "Box" });
+      mountReactive(RadioGroup, host, { legend: "Choice", options: [{ value: "a", label: "A" }] });
+      const marks = [...host.querySelectorAll(".kit-checkbox__box, .kit-radio-group__mark")];
+      const swatch = host.appendChild(document.createElement("i"));
+      return { place, host, marks, swatch };
+    });
+    document.body.replaceChildren(...hosts.map(({ host }) => host));
+    const root = document.documentElement;
+    root.style.setProperty("--transition-fast", "0s");
+    return ["", ...KIT_THEMES.map((theme) => theme.name)].flatMap((theme) =>
+      ["", "dark", "high-contrast", "dark high-contrast"].flatMap((mode) => {
+        root.className = mode;
+        root.dataset["kitTheme"] = theme;
+        return hosts.flatMap(({ place, marks, swatch }) =>
+          (place === "page" ? fills : ["--bg-popover", "--bg-surface-hover"]).flatMap((fill) => {
+            swatch.style.backgroundColor = `var(${fill})`;
+            const behind = getComputedStyle(swatch).backgroundColor;
+            return marks.map((mark) => ({
+              at: `${theme || "default"} ${mode || "light"} ${mark.className.split(" ")[0]} on the ${place}'s ${fill}`,
+              edge: getComputedStyle(mark).borderTopColor,
+              behind,
+            }));
+          }),
+        );
+      }),
+    );
+  }, CHOICE_FILLS);
+  expect(measured.length).toBeGreaterThan(600);
+  const faint = measured
+    .map(({ at, edge, behind }) => ({ at, ratio: colorContrast(edge, behind) }))
+    .filter(({ ratio }) => !(ratio >= 3))
+    .map(({ at, ratio }) => `${at}: ${ratio.toFixed(2)}`);
+  expect(faint).toEqual([]);
 });

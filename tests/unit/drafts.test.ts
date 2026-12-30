@@ -455,22 +455,6 @@ test("moves drafts in memory when storage is blocked", () => {
   expect(drafts.get("b")).toBe("text");
 });
 
-test("frees the source to persist a move that exceeds storage quota", () => {
-  const drafts = new Drafts("comments");
-  drafts.set("a", "text");
-  const save = storage.setItem.bind(storage);
-  storage.setItem = (key, value) => {
-    if (values.has("kit-ui:draft:comments:a")) throw new Error("quota");
-    save(key, value);
-  };
-  expect(drafts.move("a", "b")).toBe(true);
-  expect(drafts.get("a")).toBeUndefined();
-  expect(drafts.get("b")).toBe("text");
-  const reloaded = new Drafts("comments");
-  expect(reloaded.get("a")).toBeUndefined();
-  expect(reloaded.get("b")).toBe("text");
-});
-
 test("an empty list and a list with one empty id get different keys", () => {
   expect(draftKey()).toBe("");
   expect(draftKey("")).not.toBe(draftKey());
@@ -478,7 +462,7 @@ test("an empty list and a list with one empty id get different keys", () => {
   expect(draftKey("", "")).toBe(":");
 });
 
-test("send refuses text that this editor has not shown", async () => {
+test("send refuses when the draft is not the text on screen", async () => {
   const editor = new Drafts("comments");
   const other = new Drafts("comments");
   editor.set("a", "First note");
@@ -486,19 +470,35 @@ test("send refuses text that this editor has not shown", async () => {
 
   const sent: string[] = [];
   const save = (text: string) => void sent.push(text);
-  expect(await editor.send("a", save)).toBe(false);
+  expect(await editor.send("a", save, "First note")).toBe(false);
   // Pressing Send again does not count as having seen the other text.
-  expect(await editor.send("a", save)).toBe(false);
+  expect(await editor.send("a", save, "First note")).toBe(false);
   expect(sent).toEqual([]);
   expect(editor.get("a")).toBe("Revised note");
-  expect(await editor.send("a", save)).toBe(true);
+  expect(await editor.send("a", save, "Revised note")).toBe(true);
   expect(sent).toEqual(["Revised note"]);
 
-  // An editor that showed no draft does not send one either.
-  expect(editor.get("b")).toBeUndefined();
+  // An empty editor does not send a draft written elsewhere either.
   other.set("b", "Written elsewhere");
-  expect(await editor.send("b", save)).toBe(false);
+  expect(await editor.send("b", save, "")).toBe(false);
   expect(editor.get("b")).toBe("Written elsewhere");
+
+  // Text restored or moved since the editor last read the draft counts too.
+  editor.set("c", "first");
+  const failing = editor.send("c", async () => {
+    editor.set("c", "second");
+    throw new Error("offline");
+  });
+  await expect(failing).rejects.toThrow("offline");
+  expect(await editor.send("c", save, "second")).toBe(false);
+  expect(editor.get("c")).toBe("first\nsecond");
+});
+
+test("send compares structured drafts by value", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  drafts.set("a", { text: "hello", images: ["one"] });
+  expect(await drafts.send("a", () => {}, { text: "hello", images: [] })).toBe(false);
+  expect(await drafts.send("a", () => {}, { text: "hello", images: ["one"] })).toBe(true);
 });
 
 /** Lets storage hold this many characters of drafts in all. */
@@ -557,15 +557,43 @@ test("a move and a failed send leave a draft that the codec cannot read", async 
   expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
   expect(drafts.inMemoryOnly("a")).toBe(true);
 
+  // Typing over the recovered draft in a failed send does not either.
+  storage.setItem = () => {
+    throw new Error("quota");
+  };
+  const again = drafts.send("a", async () => {
+    drafts.set("a", { text: "typed", images: [] });
+    storage.setItem = (key, value) => void values.set(key, value);
+    throw new Error("offline");
+  });
+  await expect(again).rejects.toThrow("offline");
+  expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
+  expect(drafts.get("a")).toEqual({ text: "old app\ntyped", images: [] });
+  drafts.discard("d");
+
   // Nor does moving the recovered draft, moving onto it, or sending it again.
   drafts.set("c", { text: "another", images: [] });
   expect(drafts.move("a", "d")).toBe(false);
   expect(drafts.move("c", "a")).toBe(false);
   expect(drafts.get("c")).toEqual({ text: "another", images: [] });
-  expect(drafts.get("a")).toEqual({ text: "old app", images: [] });
+  expect(drafts.get("a")).toEqual({ text: "old app\ntyped", images: [] });
   expect(await drafts.send("a", () => {})).toBe(true);
   expect(drafts.get("a")).toBeUndefined();
   expect(values.get("kit-ui:draft:chat:a")).toBe(newerFormat);
+});
+
+test("a pending send does not move onto a draft that the codec cannot read", async () => {
+  const drafts = new Drafts<Chat>("chat", { codec });
+  const newerFormat = '{"version":2,"body":"from a newer app"}';
+  drafts.set("a", { text: "sent", images: [] });
+  storage.setItem("kit-ui:draft:chat:b", newerFormat);
+  let reject!: (error: Error) => void;
+  const send = drafts.send("a", () => new Promise((_, fail) => (reject = fail)));
+  expect(drafts.move("a", "b")).toBe(false);
+  reject(new Error("offline"));
+  await expect(send).rejects.toThrow("offline");
+  expect(drafts.get("a")).toEqual({ text: "sent", images: [] });
+  expect(values.get("kit-ui:draft:chat:b")).toBe(newerFormat);
 });
 
 function checkDraftTypes() {

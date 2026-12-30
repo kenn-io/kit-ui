@@ -166,7 +166,7 @@ test("a required field holding only a minus sign blocks form submission", async 
 
 type FieldProps = Pick<
   ComponentProps<typeof NumberInput>,
-  "value" | "min" | "max" | "required" | "requiredMessage"
+  "value" | "min" | "max" | "step" | "required" | "requiredMessage"
 >;
 
 /** Mounts a NumberInput in a form that Ctrl+S saves with requestSubmit(),
@@ -245,6 +245,29 @@ test("an edit back to the old number after a refresh is reported", async ({ page
   await field.blur();
   await expect(field).toHaveValue("25");
   expect((await formLog(page)).changed).toEqual([25]);
+});
+
+for (const [reason, value] of [
+  ["with decimals the step does not allow", 1.5],
+  ["beyond the safe integers", 2 ** 53 + 2],
+] as const) {
+  test(`a form reset restores an original number ${reason}`, async ({ page }) => {
+    const field = await mountInForm(page, { value });
+    await field.fill("5");
+    await field.blur();
+    await expect(field).toHaveAttribute("aria-valuenow", "5");
+    await page.evaluate(() => document.querySelector<HTMLFormElement>("body > form")!.reset());
+    await expect(field).toHaveAttribute("aria-valuenow", String(value));
+    await expect(field).toHaveValue(String(value));
+  });
+}
+
+test("typing the original number again is still checked against the range", async ({ page }) => {
+  const field = await mountInForm(page, { value: 30, max: 25 });
+  await field.fill("3");
+  await field.pressSequentially("0");
+  await page.keyboard.press("Control+s");
+  expect((await formLog(page)).submitted).toEqual([]);
 });
 
 test("a value set from outside replaces in-progress text", async ({ page }) => {
@@ -386,4 +409,13 @@ test.describe("in a browser set to de-DE", () => {
     await ratio.press("ArrowUp");
     await expect(ratio).toHaveValue("0,6");
   });
+});
+
+test("a decimal digit the number cannot hold is refused as it is typed", async ({ page }) => {
+  const field = await mountInForm(page, { step: 0.00000001 });
+  await field.pressSequentially("100000000.00000002");
+  await expect(field).toHaveValue("100000000.0000000");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("100000000");
+  expect((await formLog(page)).submitted).toEqual(["100000000"]);
 });

@@ -167,7 +167,7 @@ function edgeStop(surface: HTMLElement, last: boolean): HTMLElement | null {
 }
 
 /** An invisible, focusable element at one edge of the surface. */
-function focusGuard(onFocus: () => void): HTMLSpanElement {
+export function focusGuard(onFocus: (event: FocusEvent) => void): HTMLSpanElement {
   const guard = document.createElement("span");
   guard.tabIndex = 0;
   guard.setAttribute("aria-hidden", "true");

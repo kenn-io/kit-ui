@@ -24,9 +24,10 @@ export declare function allowsNegative({ min }: NumberBounds): boolean;
  * allowed), digits, and one decimal separator (when the precision allows
  * decimals). The separator is `separator` or ".", which is accepted in
  * every locale so a number copied from elsewhere still pastes. "-", the
- * separator alone and "" are accepted as in-progress text. Numbers beyond
- * Number.MAX_SAFE_INTEGER are refused, since past it the parsed value
- * would no longer match the digits typed. */
+ * separator alone and "" are accepted as in-progress text. Digits that a
+ * JavaScript number cannot hold are refused, since the parsed value would no
+ * longer match them: numbers beyond Number.MAX_SAFE_INTEGER, and decimals
+ * with too many digits, about 16 in all. */
 export declare function isNumberDraft(text: string, bounds: NumberBounds, separator?: string): boolean;
 /** Whether `text` has the shape of a number draft, whatever its size:
  * isNumberDraft without the safe-integer limit. The separator is a single

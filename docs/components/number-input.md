@@ -56,9 +56,11 @@ is a `number`, or `null` while the field is empty; it is never a string.
   separator when `step`, `min` or `max` has decimal places. The default `step` of
   1 takes integers only. Whitespace around a pasted number is dropped. Any
   other edit, including a paste with grouping such as `1,000,000` or `1 2`,
-  is rejected whole. Numbers beyond `Number.MAX_SAFE_INTEGER` are refused,
-  since past it the value would no longer match the digits typed; a larger
-  value set from outside can still be shortened with Backspace.
+  is rejected whole. Digits that a JavaScript number cannot hold are refused,
+  since the value would no longer match them: numbers beyond
+  `Number.MAX_SAFE_INTEGER`, and decimals with more than about 16 digits in
+  all, so a pasted `3.14159265358979323846` is rejected. A larger value set
+  from outside can still be shortened with Backspace.
 - **Decimal separator.** The field shows and accepts the separator of
   `locale` (default: the browser's locale), taken from
   `Intl.NumberFormat`: `.` for `en-US`, `,` for `de-DE` and `fr-FR`. It is
