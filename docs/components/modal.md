@@ -33,6 +33,13 @@ what was typed stays. The second click of a double-click does not close the
 dialog, so a double-click on the button that opens it leaves it open.
 For a dialog with typed text or a save in progress, follow
 [the Escape rule](../escape.md).
+While the dialog is open, the shortcuts that the app registered with
+[`appShortcuts`](command-palette.md#shortcut-system-utilsshortcuts) are
+paused, so a key cannot act on the page behind it. For shortcuts of the dialog
+itself, register them with a `scope` and push that scope in the `onMount` of a
+component inside or around the dialog. Set `pauseShortcuts={false}` to keep the
+app's shortcuts on. An app with its own `keydown` listener or its own shortcut
+manager has to pause those itself.
 The X shows only when there is no `footer`: a footer carries its own way out,
 such as Cancel, and a dialog should not offer two controls that do the same
 thing. Pass `closable` to override.
@@ -88,6 +95,7 @@ edge; otherwise they follow `--border-popover`.
 | `closable`            | `boolean`                                                   | `!footer`                          | Show the X button                                                                                                                                                                                                                                                                                                         |
 | `closeLabel`          | `string`                                                    | `"Close"`                          | Accessible label for the X button; localize this in non-English interfaces                                                                                                                                                                                                                                                |
 | `closeOnOverlayClick` | `boolean`                                                   | `true`                             |                                                                                                                                                                                                                                                                                                                           |
+| `pauseShortcuts`      | `boolean`                                                   | `true`                             | Suspend the app's `appShortcuts` while the dialog is open                                                                                                                                                                                                                                                                 |
 | `width`               | `string`                                                    | `"auto"`                           |                                                                                                                                                                                                                                                                                                                           |
 | `maxWidth`            | `string`                                                    | `"min(480px, calc(100vw - 32px))"` |                                                                                                                                                                                                                                                                                                                           |
 | `maxHeight`           | `string`                                                    | `"calc(100svh - 64px)"`            | Cap on the panel's height. svh, not vh: on a phone `100vh` is the height the page gets when the URL bar is hidden, so a panel capped with it can be taller than the screen and the footer is what goes. dvh would resize the dialog as the bar hides and reappears                                                        |

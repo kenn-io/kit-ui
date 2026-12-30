@@ -7,9 +7,11 @@
 <script lang="ts">
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
+  import { provideShortcutScope } from "../utils/dialog-shortcuts.js";
   import { trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses, escapeLayer } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
+  import { appShortcuts } from "../utils/shortcuts.js";
   import IconButton from "./IconButton.svelte";
 
   interface Props {
@@ -28,6 +30,9 @@
     closeLabel?: string;
     /** Dismiss when the overlay backdrop is clicked (default true). */
     closeOnOverlayClick?: boolean;
+    /** Suspend the app's `appShortcuts` while the dialog is open (default
+     * true), so a key cannot act on the page behind it. */
+    pauseShortcuts?: boolean;
     width?: string;
     maxWidth?: string;
     /** Cap on the panel's height. Defaults to the small viewport height less
@@ -47,6 +52,7 @@
     closable = undefined,
     closeLabel = "Close",
     closeOnOverlayClick = true,
+    pauseShortcuts = true,
     width = "auto",
     maxWidth = "min(480px, calc(100vw - 32px))",
     maxHeight = "calc(100svh - 64px)",
@@ -54,6 +60,16 @@
     children,
     footer,
   }: Props = $props();
+
+  const uid = $props.id();
+  const shortcutScope = `kit-modal-${uid}`;
+
+  // Before the content starts, so that a scope which the content or a component
+  // around this dialog pushes when it mounts lands on top and stays active.
+  provideShortcutScope(() => (pauseShortcuts ? shortcutScope : undefined));
+  $effect.pre(() => {
+    if (pauseShortcuts) return appShortcuts.pushScope(shortcutScope);
+  });
 
   const close = () => onclose?.();
   const showClose = $derived(closable ?? !footer);

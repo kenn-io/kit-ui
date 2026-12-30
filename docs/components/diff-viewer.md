@@ -23,7 +23,7 @@ Reusable multi-file diff viewer shell for reviewing code and documentation chang
 - **Responsive sidebar overlay**: built on `CollapsibleSidebar` (`overlayOnNarrow`), auto-collapsing at `<= 900px` and collapsing again after selecting a file or opening `customPane` on narrow viewports.
 - **Directory grouping & bulk-deleted auto-collapse**: `groupDiffFiles()` groups changed files first and deleted files separately by directory, collapsing deleted directories with 5+ files by default (e.g. folded `changelog.d` fragments) until searched or filtered to Deleted.
 - **Per-file Rendered / Diff view & stepping**: files with `markdownSource` or `markdownPreview` get a per-file Rendered / Diff toggle, change stepping (including optional `leadingChangeCount` for frontmatter strips), and source hunk stepping.
-- **Keyboard shortcuts** (when `enableShortcuts` is true and no foreign modal or non-root shortcut scope is active): `/` focus file filter, `[` / `]` previous/next file, `v` toggle viewed, `d` toggle Rendered/Diff, `s` toggle Unified/Split, `w` toggle word wrap, `n` / `p` next/previous change or hunk.
+- **Keyboard shortcuts** (when `enableShortcuts` is true and no other modal or shortcut scope is active; the dialog that the viewer is in does not count): `/` focus file filter, `[` / `]` previous/next file, `v` toggle viewed, `d` toggle Rendered/Diff, `s` toggle Unified/Split, `w` toggle word wrap, `n` / `p` next/previous change or hunk.
 
 ## Props (`DiffViewer`)
 

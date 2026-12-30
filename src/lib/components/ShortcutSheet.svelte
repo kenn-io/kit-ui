@@ -7,7 +7,6 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
   import { MEDIA } from "../breakpoints.js";
-  import { appShortcuts } from "../utils/shortcuts.js";
   import { filterShortcutGroups } from "./shortcut-sheet.js";
   import EmptyState from "./EmptyState.svelte";
   import KbdBadge from "./KbdBadge.svelte";
@@ -46,14 +45,10 @@
     emptyTitle = "No shortcuts match",
   }: Props = $props();
 
-  const uid = $props.id();
   let query = $state("");
   const shown = $derived(filterShortcutGroups(groups, query));
   // On touch devices the on-screen keyboard would cover the shortcuts.
   const touch = new MediaQuery(MEDIA.touch);
-
-  // Suspend page-level shortcuts while the sheet is up.
-  $effect(() => appShortcuts.pushScope(`kit-shortcut-sheet-${uid}`));
 </script>
 
 <!-- Extends Modal with a search box and a two-column list. KbdBadge hides on

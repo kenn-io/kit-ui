@@ -1,0 +1,91 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { ComponentProps } from "svelte";
+import type Fixture from "./fixtures/DialogShortcuts.svelte";
+import { gotoPage } from "./helpers.js";
+
+type Props = ComponentProps<typeof Fixture>;
+
+/** Opens the dialog in an app where "e" archives the selected item, and "x"
+ * works on the item in the dialog. Returns how often each has run. */
+async function openDialog(page: Page, props: Props) {
+  await gotoPage(page, "modal");
+  const runs = await page.evaluateHandle(async (props) => {
+    const [{ appShortcuts, initShortcuts }, { mountReactive }, { default: Fixture }] =
+      await Promise.all([
+        import("/src/lib/utils/shortcuts.ts"),
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/tests/browser/fixtures/DialogShortcuts.svelte"),
+      ]);
+    initShortcuts();
+    const runs = { e: 0, x: 0 };
+    appShortcuts.register("e", () => (runs.e += 1));
+    appShortcuts.register("x", () => (runs.x += 1), { scope: "item" });
+    const host = document.createElement("div");
+    host.style.cssText = "position: fixed; left: 4px; top: 4px; z-index: 5";
+    document.body.append(host);
+    mountReactive(Fixture, host, props);
+    return runs;
+  }, props);
+  await page.getByRole("button", { name: "Open dialog" }).click();
+  const dialog = page.getByRole("dialog", { name: "Item" });
+  await expect(dialog).toBeVisible();
+  return { dialog, runs: () => runs.evaluate((counts) => ({ ...counts })) };
+}
+
+for (const kind of ["modal", "drawer", "confirm"] as const) {
+  test(`a key leaves the page behind a ${kind} alone`, async ({ page }) => {
+    const { dialog, runs } = await openDialog(page, { kind });
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 0, x: 0 });
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 1, x: 0 });
+  });
+}
+
+for (const kind of ["modal", "drawer"] as const) {
+  test(`a ${kind} can leave the app's shortcuts on`, async ({ page }) => {
+    const { runs } = await openDialog(page, { kind, pauseShortcuts: false });
+    await page.keyboard.press("e");
+    expect(await runs()).toEqual({ e: 1, x: 0 });
+  });
+
+  for (const scoped of ["around", "inside"] as const) {
+    test(`shortcuts that an app adds ${scoped} its ${kind} work there`, async ({ page }) => {
+      const { runs } = await openDialog(page, { kind, scoped });
+      await page.keyboard.press("e");
+      await page.keyboard.press("x");
+      expect(await runs()).toEqual({ e: 0, x: 1 });
+    });
+  }
+
+  for (const pauseShortcuts of [true, false]) {
+    test(`the keys of a diff in a ${kind} work with pauseShortcuts ${pauseShortcuts}`, async ({
+      page,
+    }) => {
+      const { dialog } = await openDialog(page, {
+        kind,
+        pauseShortcuts,
+        diff: true,
+        nested: true,
+      });
+      const viewed = dialog.locator("[data-kit-diff-progress]");
+      await expect(viewed).toHaveText("0 / 2 viewed");
+      await page.keyboard.press("v");
+      await expect(viewed).toHaveText("1 / 2 viewed");
+
+      // A dialog over this one takes the keys, and gives them back.
+      await page.getByRole("button", { name: "Open nested" }).click();
+      const nested = page.getByRole("dialog", { name: "Nested" });
+      await expect(nested).toBeVisible();
+      await page.keyboard.press("v");
+      await page.keyboard.press("Escape");
+      await expect(nested).toBeHidden();
+      await expect(viewed).toHaveText("1 / 2 viewed");
+      await page.keyboard.press("v");
+      await expect(viewed).toHaveText("0 / 2 viewed");
+    });
+  }
+}

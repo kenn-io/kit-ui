@@ -11,6 +11,7 @@
   import { tick, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { MEDIA } from "../breakpoints.js";
+  import { surroundingShortcutScope } from "../utils/dialog-shortcuts.js";
   import type { DiffViewMode } from "../utils/diff.js";
   import {
     buildMarkdownRichPreview,
@@ -18,7 +19,7 @@
   } from "../utils/markdown-rich-preview.js";
   import { escapeLayer } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
-  import { appShortcuts, createShortcutManager, ROOT_SCOPE } from "../utils/shortcuts.js";
+  import { appShortcuts, createShortcutManager } from "../utils/shortcuts.js";
   import Button from "./Button.svelte";
   import Checkbox from "./Checkbox.svelte";
   import Chip from "./Chip.svelte";
@@ -420,6 +421,7 @@
     );
   }
 
+  const shortcutScope = surroundingShortcutScope();
   const shortcuts = createShortcutManager();
   shortcuts.register(
     "/",
@@ -455,9 +457,8 @@
   });
 
   function handleWindowKeydown(event: KeyboardEvent): void {
-    if (!enableShortcuts || appShortcuts.activeScope() !== ROOT_SCOPE || hasForeignOpenModal()) {
-      return;
-    }
+    if (!enableShortcuts || appShortcuts.activeScope() !== shortcutScope()) return;
+    if (hasForeignOpenModal()) return;
     shortcuts.handleKeydown(event);
   }
 </script>
