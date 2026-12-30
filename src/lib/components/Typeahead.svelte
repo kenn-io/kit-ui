@@ -893,18 +893,16 @@
     markDrawn = true;
   }
 
-  // Where the list scrolled itself to its end to show the custom row. More rows
-  // there would push that row out of view, so they wait for the reader to scroll.
-  let customRowAt = -1;
+  // The list scrolled itself to its end, at `heldAt`, to show the custom row.
+  // More rows there would push that row out of view, so they wait for the
+  // reader to scroll.
+  let endHeld = $state(false);
+  let heldAt = 0;
 
   function scrollToMarked(): void {
     document.getElementById(`${listId}-row-${activeIndex}`)?.scrollIntoView?.({ block: "nearest" });
-    const custom = customValue !== "" && activeIndex === customOffset;
-    customRowAt = custom && bodyEl ? bodyEl.scrollTop : -1;
-  }
-
-  function renderMore(): void {
-    if (bodyEl?.scrollTop !== customRowAt) rowLimit = renderedCount + ROW_BATCH;
+    endHeld = customValue !== "" && activeIndex === customOffset;
+    heldAt = bodyEl?.scrollTop ?? 0;
   }
 
   async function moveMark(index: number): Promise<void> {
@@ -1178,6 +1176,9 @@
       <div
         bind:this={bodyEl}
         class="kit-typeahead__body"
+        onscroll={() => {
+          if (bodyEl?.scrollTop !== heldAt) endHeld = false;
+        }}
         {@attach scrollFade}
         {@attach overlayScrollbars({ axis: "both", host: panelEl })}
       >
@@ -1299,10 +1300,12 @@
               </li>
             {/if}
           </ul>
-          {#if renderedRows.length < rows.length}
+          {#if renderedRows.length < rows.length && !endHeld}
             <!-- Keyed, so a batch that leaves the end in view asks again. -->
             {#key renderedCount}
-              <div {@attach (node) => watchListEnd(node, renderMore)}></div>
+              <div
+                {@attach (node) => watchListEnd(node, () => (rowLimit = renderedCount + ROW_BATCH))}
+              ></div>
             {/key}
           {/if}
         {/if}

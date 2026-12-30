@@ -131,11 +131,8 @@ test("a custom typeahead value stays reachable without rendering every match", a
   await expect(options(page)).toHaveCount(101);
   await expect(options(page).last()).toBeInViewport();
 
-  // The reader can still scroll for more.
-  const list = page.locator(".kit-typeahead__body");
-  await list.evaluate((el) => (el.scrollTop = 0));
-  await expect(options(page).last()).not.toBeInViewport();
-  await list.evaluate((el) => (el.scrollTop = el.scrollHeight - el.clientHeight - 20));
+  // Any scroll by the reader asks for more, even one that stays near the end.
+  await page.locator(".kit-typeahead__body").evaluate((el) => (el.scrollTop -= 20));
   await expect(options(page)).toHaveCount(201);
 });
 

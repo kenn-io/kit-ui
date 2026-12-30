@@ -392,7 +392,10 @@
               tabindex="-1"
               onpointerdown={(event) => event.preventDefault()}
               onpointermove={() => {
-                if (!command.disabled) markedId = command.id;
+                if (command.disabled) return;
+                // As in move(): an update may have pushed the highlight down.
+                rowLimit = renderedCount;
+                markedId = command.id;
               }}
               onclick={() => run(command)}
             >

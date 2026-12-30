@@ -93,3 +93,21 @@ for (const [place, selector] of [
     await expect(search(page)).toHaveValue("set");
   });
 }
+
+test("pointing at an earlier command keeps those an update brought into the list", async ({
+  page,
+}) => {
+  const ids = (name: string, count: number) =>
+    Array.from({ length: count }, (_, i) => `${name} ${i + 1}`);
+  await openPalette(page, ids("Command", 150));
+  await page.keyboard.press("ArrowDown");
+  await setCommands(page, [...ids("New", 200), ...ids("Command", 150)]);
+  const options = page.getByRole("option");
+  await expect(highlighted(page)).toHaveText("Command 2");
+  await expect(options).toHaveCount(300);
+
+  await page.locator(".kit-command-palette__list").evaluate((el) => (el.scrollTop = 0));
+  await options.nth(1).hover();
+  await expect(highlighted(page)).toHaveText("New 2");
+  await expect(options).toHaveCount(300);
+});
