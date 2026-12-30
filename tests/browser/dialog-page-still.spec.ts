@@ -28,7 +28,7 @@ async function mountTallPage(page: Page, surface: "modal" | "drawer", css = ""):
 const pageBox = (page: Page) =>
   page.evaluate(() => {
     const { left, width } = document.body.firstElementChild!.getBoundingClientRect();
-    return { left, width, padding: document.documentElement.style.paddingRight };
+    return { left, width };
   });
 
 for (const surface of ["modal", "drawer"] as const) {
@@ -54,6 +54,7 @@ for (const [name, css] of [
   ["a full-width page", ""],
   ["a centered page", "body { max-width: 600px; margin: 0 auto; }"],
   ["a page with its own padding", "html { padding-right: 20px; }"],
+  ["a page with a set width", "html { box-sizing: content-box; width: 100%; }"],
   ["a page that keeps the space itself", "html { scrollbar-gutter: stable; }"],
 ] as const) {
   test(`${name} keeps its place and width while a dialog is open`, async ({ page }) => {
@@ -63,11 +64,56 @@ for (const [name, css] of [
 
     await page.getByRole("button", { name: "Open row one" }).click();
     await expect(page.getByRole("dialog", { name: "Row" })).toBeVisible();
-    const { padding: _, ...open } = await pageBox(page);
-    expect(open).toEqual({ left: before.left, width: before.width });
+    expect(await pageBox(page)).toEqual(before);
 
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Row" })).toHaveCount(0);
     expect(await pageBox(page)).toEqual(before);
   });
 }
+
+test("closing leaves the page's own styles as the app has them", async ({ page }) => {
+  await mountTallPage(page, "modal");
+  const dialog = page.getByRole("dialog", { name: "Row" });
+  const padding = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).paddingRight);
+  const openAndClose = async (whileOpen?: () => Promise<void>) => {
+    await page.getByRole("button", { name: "Open row one" }).click();
+    await expect(dialog).toBeVisible();
+    await whileOpen?.();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  };
+  await page.evaluate(() =>
+    document.documentElement.setAttribute("style", "--pad: 20px; padding: var(--pad)"),
+  );
+  await openAndClose();
+  expect(await padding()).toBe("20px");
+
+  await openAndClose(() =>
+    page.evaluate(() => void (document.documentElement.style.paddingRight = "44px")),
+  );
+  expect(await padding()).toBe("44px");
+});
+
+test("focus that moves to a neighbor on close scrolls to it", async ({ page }) => {
+  await gotoPage(page, "modal");
+  const scrollTop = await page.evaluate(async () => {
+    const { trapFocus } = await import("/src/lib/utils/focus-trap.ts");
+    document.body.innerHTML = `<style>html, body { height: auto; overflow: visible; }</style>
+      <button id="previous">Previous</button><div style="height: 3000px"></div>
+      <button id="trigger">Delete</button>`;
+    document.querySelector<HTMLElement>("#trigger")!.focus();
+    const surface = document.createElement("div");
+    surface.tabIndex = -1;
+    surface.style.cssText = "position: fixed; inset: 0";
+    document.body.append(surface);
+    const release = trapFocus(surface);
+    surface.remove();
+    document.querySelector("#trigger")!.remove();
+    release();
+    return window.scrollY;
+  });
+  await expect(page.getByRole("button", { name: "Previous" })).toBeFocused();
+  expect(scrollTop).toBe(0);
+});

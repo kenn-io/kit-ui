@@ -59,8 +59,9 @@ The panel is `role="dialog"` + `aria-modal="true"`, named by `ariaLabel`
   row's button, or the previous one's when no row follows. This holds when
   the delete also removes the rows beside it. If the app moved
   focus somewhere else while closing, the dialog leaves it there, unless the
-  same update removes that element too. The page does not scroll to the
-  focused element.
+  same update removes that element too. The page does not scroll
+  back to the element that had the focus, but it does scroll to one that
+  takes its place.
 - **Scroll lock**: body scrolling is locked while any modal surface is open
   (re-entrant across stacked surfaces). Where scrollbars take up space, the
   page keeps the width of its scrollbar free, so it does not move sideways.
