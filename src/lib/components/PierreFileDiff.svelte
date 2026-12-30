@@ -940,8 +940,11 @@
   }
 
   function applyActiveRange(): void {
-    // The app has already heard of the reader's own selection.
-    pierreDiff?.setSelectedLines(activeRange, { notify: selectedRange !== undefined });
+    // The app has already heard of the reader's own selection, but not that a
+    // switch to another view dropped it.
+    pierreDiff?.setSelectedLines(activeRange, {
+      notify: selectedRange !== undefined || activeRange === null,
+    });
   }
 
   // A touch on a line number selects at once. When it turns out to scroll the

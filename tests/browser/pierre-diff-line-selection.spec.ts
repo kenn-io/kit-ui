@@ -159,6 +159,23 @@ test("the + button is there after a switch from the split to the unified view", 
   await expect(page.getByRole("button", { name: "Add comment to selected lines" })).toBeVisible();
 });
 
+test("the app hears when a switch of view or of selecting drops the selection", async ({
+  page,
+}) => {
+  await mountDiff(page, ["select"]);
+  await number(page, 3).click();
+  await expect.poll(() => marked(page)).toEqual([3]);
+  await update(page, { viewMode: "split" });
+  await expect(diff(page).locator("pre[data-diff-type='split']")).toBeVisible();
+  await expect.poll(async () => (await calls(page)).selected).toEqual([[3, 3], null]);
+
+  await number(page, 4).last().click();
+  await expect.poll(() => marked(page)).toContain(4);
+  await update(page, { enableLineSelection: false });
+  await expect.poll(() => marked(page)).toEqual([]);
+  expect((await calls(page)).selected).toEqual([[3, 3], null, [4, 4], null]);
+});
+
 for (const callbacks of [["add"], ["select", "add"]] as const) {
   test(`the + button works from the keyboard with ${callbacks.join(" and ")} callbacks`, async ({
     page,
