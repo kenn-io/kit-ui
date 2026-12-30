@@ -31,9 +31,8 @@ test("Enter saves the trimmed name once and returns focus", async ({ page }) => 
   await page.keyboard.type("  Later ");
   await page.keyboard.press("Enter");
   await expect(input).toHaveAttribute("readonly", "");
-  // Neither a second Enter nor Escape acts on a save under way.
+  // A second Enter does not save again.
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Escape");
   await expect(row.getByText("Later", { exact: true })).toBeVisible();
   await expect(menu).toBeFocused();
   await expect(saves).toHaveText("1");
@@ -81,6 +80,9 @@ test("a refused name keeps the typed text, says why, and can be retried", async 
   const { row, input } = await startViewRename(page);
   await page.keyboard.type("Archive");
   await page.keyboard.press("Enter");
+  await expect(input).toHaveAttribute("readonly", "");
+  // Escape does not cancel a save under way, which would hide its failure.
+  await page.keyboard.press("Escape");
   await expect(row.getByRole("alert")).toHaveText("Another view has this name.");
   await expect(input).toHaveValue("Archive");
   await expect(input).toHaveAccessibleDescription("Another view has this name.");
