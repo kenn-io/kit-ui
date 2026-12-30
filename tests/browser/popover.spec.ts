@@ -222,7 +222,7 @@ test("one class of the app's own sets the panel's height limit", async ({ page }
   const panel = page.getByRole("dialog", { name: "Sort" });
   await mountOpenPopover(page, { class: "app-short" });
   await expect(panel).toHaveCSS("max-height", "90px");
-  expect(await panel.evaluate((node) => node.offsetHeight)).toBeLessThanOrEqual(90);
+  expect((await panel.boundingBox())!.height).toBeLessThanOrEqual(90);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 
