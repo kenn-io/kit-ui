@@ -59,14 +59,13 @@
   const showClose = $derived(closable ?? !footer);
   let panelEl = $state<HTMLDivElement>();
 
-  // Marks a body with no text of its own. CSS cannot tell the white space
-  // between two conditions from text.
+  // Marks a body that has only white space, such as the line break between two
+  // conditions that are both false. CSS cannot tell that from text.
   function marksBlank(body: HTMLElement): () => void {
     const mark = () => {
-      const hasText = Array.from(body.childNodes).some(
-        (node) => node instanceof Text && /[^ \t\n\r\f]/.test(node.data),
-      );
-      body.toggleAttribute("data-kit-blank", !hasText);
+      // The style below looks for elements itself.
+      if (body.firstElementChild) return;
+      body.toggleAttribute("data-kit-blank", /^[ \t\n\r\f]+$/.test(body.textContent));
     };
     const observer = new MutationObserver(mark);
     observer.observe(body, { childList: true, characterData: true, subtree: true });
@@ -259,6 +258,7 @@
   /* A title-only confirmation has nothing to say in its body, and a body whose
    * content is all conditional can render nothing; either way no empty band
    * sits between the header and the footer. */
+  .kit-modal-body:empty,
   .kit-modal-body:global([data-kit-blank]):not(:has(> :global(*))) {
     display: none;
   }

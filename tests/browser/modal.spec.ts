@@ -75,6 +75,26 @@ test("a body whose conditions are all false leaves no empty band", async ({ page
   await expect(body).toBeHidden();
 });
 
+test("a text that arrives late can take the focus at once", async ({ page }) => {
+  await gotoPage(page, "modal");
+  await page.evaluate(async () => {
+    const [{ createRawSnippet, mount }, { default: Modal }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/Modal.svelte"),
+    ]);
+    const children = createRawSnippet(() => ({ render: () => "<!---->" }));
+    mount(Modal, { target: document.body, props: { title: "Log", children } });
+  });
+  const body = page.getByRole("dialog", { name: "Log" }).locator(".kit-modal-body");
+  await expect(body).toBeHidden();
+  // In one go, as an effect of the app does right after an update.
+  const shown = await body.evaluate((el) => {
+    el.append("A long text");
+    return el.checkVisibility();
+  });
+  expect(shown).toBe(true);
+});
+
 test("the body follows the dialog's round corners only where it meets them", async ({ page }) => {
   await gotoPage(page, "modal");
   const corners = async (open: string) => {
