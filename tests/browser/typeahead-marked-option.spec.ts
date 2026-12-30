@@ -311,6 +311,10 @@ test("a group's hidden name can be chosen as a custom value", async ({ page }) =
   await expect.poll(() => marked(page)).toBe('Use "produce"');
   await page.keyboard.press("Enter");
   expect(await chosen(page)).toEqual(["produce"]);
+
+  // The closed button names what was chosen, not the group.
+  await update(page, { value: "produce" });
+  await expect(page.getByRole("button", { name: "Pick one: produce" })).toBeVisible();
 });
 
 test("with no match, the clear row is left without the mark", async ({ page }) => {

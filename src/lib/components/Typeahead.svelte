@@ -451,18 +451,9 @@
   // The row of an option, or of the collapsed group that holds it.
   function indexOfOption(name: string): number {
     const index = rows.findIndex(({ option, group, expanded }) =>
-      group ? !expanded && findByName(option.children!, name) : option.name === name,
+      group ? !expanded && findChoice(option.children!, "name", name) : option.name === name,
     );
     return index === -1 ? -1 : index + clearOffset;
-  }
-
-  function findByName(opts: TypeaheadOption[], name: string): TypeaheadOption | undefined {
-    for (const option of opts) {
-      if (option.name === name) return option;
-      const child = option.children && findByName(option.children, name);
-      if (child) return child;
-    }
-    return undefined;
   }
 
   // An option the user can choose, so never a group.
@@ -487,7 +478,9 @@
   // The one value the closed trigger names: in multiple mode, the only
   // choice, or none when there are several.
   const shownValue = $derived(multiple ? (values.length === 1 ? values[0]! : "") : value);
-  const selectedOption = $derived(shownValue === "" ? undefined : findByName(options, shownValue));
+  const selectedOption = $derived(
+    shownValue === "" ? undefined : findChoice(options, "name", shownValue),
+  );
   // A `triggerPrefix` makes a filter chip.
   const filterChip = $derived(!trigger && triggerPrefix !== "");
   // A custom value has no matching option — show it verbatim so the closed
@@ -681,7 +674,7 @@
     if (!remote) return;
     const chosen = multiple ? values : selectedOption ? [selectedOption.name] : [];
     for (const name of chosen) {
-      const option = findByName(options, name);
+      const option = findChoice(options, "name", name);
       if (option) cacheSelectedLabel(name, option.displayLabel ?? option.label);
     }
   }
@@ -830,7 +823,7 @@
 
   async function select(name: string) {
     const seq = ++selectSeq;
-    const option = findByName(options, name);
+    const option = findChoice(options, "name", name);
     const selectedLabel = option?.displayLabel ?? option?.label;
     const selectedLabelVersion = ++labelSeq;
     try {
