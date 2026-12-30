@@ -163,7 +163,10 @@ test("Tab past the end of a portalled panel returns to the trigger", async ({ pa
   await expect(panel).toBeVisible();
 });
 
-async function mountOpenPopover(page: Page, props: { asking?: boolean; busy?: boolean }) {
+async function mountOpenPopover(
+  page: Page,
+  props: { asking?: boolean; busy?: boolean; class?: string },
+) {
   await page.evaluate(async (props) => {
     const [{ mountReactive }, { default: Fixture }] = await Promise.all([
       import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
@@ -205,4 +208,32 @@ test("Tab leaves a portalled panel for the trigger from a radio group", async ({
   await panel.getByRole("radio", { name: "Size" }).focus();
   await page.keyboard.press("Shift+Tab");
   await expect(trigger).toBeFocused();
+});
+
+test("one class of the app's own sets the panel's height limit", async ({ page }) => {
+  // First in the document, so only a stronger rule could win, not a later one.
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = `
+      .app-short { max-height: 90px; }
+      .app-capped { max-height: min(320px, var(--kit-popover-max-height)); }`;
+    document.head.prepend(style);
+  });
+  const panel = page.getByRole("dialog", { name: "Sort" });
+  await mountOpenPopover(page, { class: "app-short" });
+  await expect(panel).toHaveCSS("max-height", "90px");
+  expect(await panel.evaluate((node) => node.offsetHeight)).toBeLessThanOrEqual(90);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+
+  // With the variable, the limit also follows a short window.
+  await mountOpenPopover(page, { class: "app-capped" });
+  await expect(panel).toHaveCSS("max-height", "320px");
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await expect(panel).toHaveCSS("max-height", "240px");
+});
+
+test("the panel is at most 80% of the window high by default", async ({ page }) => {
+  await mountOpenPopover(page, {});
+  await expect(page.getByRole("dialog", { name: "Sort" })).toHaveCSS("max-height", "640px");
 });

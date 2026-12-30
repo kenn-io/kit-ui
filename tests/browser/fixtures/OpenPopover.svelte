@@ -3,11 +3,15 @@
   import Popover from "../../../src/lib/components/Popover.svelte";
 
   // Mounts with the popover open, and with a question open in it if asked.
-  let { asking = false, busy = false }: { asking?: boolean; busy?: boolean } = $props();
+  let {
+    asking = false,
+    busy = false,
+    class: className = "",
+  }: { asking?: boolean; busy?: boolean; class?: string } = $props();
   let question = $derived(asking);
 </script>
 
-<Popover open portal ariaLabel="Sort">
+<Popover open portal ariaLabel="Sort" class={className}>
   {#snippet trigger({ toggle })}
     <button type="button" onclick={toggle}>Sort by</button>
   {/snippet}

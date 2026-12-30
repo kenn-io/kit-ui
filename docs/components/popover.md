@@ -57,20 +57,33 @@ or popover around it. It is a fixed choice for the layout: a change while the
 popover is open is not supported. Tab past either end of the panel then returns to the
 trigger.
 
+## Height
+
+The panel scrolls when it is taller than 80% of the window. A `max-height` in
+the `class` you pass replaces that limit. A fixed one can reach past the edge
+of a short window, so combine it with `--kit-popover-max-height`, which holds
+the default limit:
+
+```css
+:global(.repo-picker-panel) {
+  max-height: min(320px, var(--kit-popover-max-height));
+}
+```
+
 ## Props
 
-| Prop           | Type                                 | Default                            | Notes                                                                         |
-| -------------- | ------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------- |
-| `open`         | `boolean`                            | `false`                            | Bindable                                                                      |
-| `ariaLabel`    | `string`                             | required                           | Names the panel, a `role="dialog"`                                            |
-| `align`        | `"start" \| "center" \| "end"`       | `"start"`                          | Which edge of the trigger the panel lines up with                             |
-| `placement`    | `"auto" \| "below" \| "above"`       | `"auto"`                           | `auto` opens below and flips above when there is no room                      |
-| `busy`         | `boolean`                            | `false`                            | Keep the popover open while a save runs                                       |
-| `portal`       | `boolean`                            | `false`                            | See above                                                                     |
-| `padding`      | `"none" \| "md"`                     | `"md"`                             | `none` for lists that reach the edge                                          |
-| `width`        | `string`                             | `"max-content"`                    |                                                                               |
-| `maxWidth`     | `string`                             | `"min(320px, calc(100vw - 16px))"` |                                                                               |
-| `class`        | `string`                             | —                                  | On the panel. A `max-height` set there replaces the default 80% of the window |
-| `onopenchange` | `(open: boolean) => void`            | —                                  | Called when the popover itself opens or closes                                |
-| `trigger`      | `Snippet<[{ open, toggle, close }]>` | required                           |                                                                               |
-| `children`     | `Snippet<[{ close }]>`               | required                           | The panel scrolls when it is taller than the window allows                    |
+| Prop           | Type                                 | Default                            | Notes                                                      |
+| -------------- | ------------------------------------ | ---------------------------------- | ---------------------------------------------------------- |
+| `open`         | `boolean`                            | `false`                            | Bindable                                                   |
+| `ariaLabel`    | `string`                             | required                           | Names the panel, a `role="dialog"`                         |
+| `align`        | `"start" \| "center" \| "end"`       | `"start"`                          | Which edge of the trigger the panel lines up with          |
+| `placement`    | `"auto" \| "below" \| "above"`       | `"auto"`                           | `auto` opens below and flips above when there is no room   |
+| `busy`         | `boolean`                            | `false`                            | Keep the popover open while a save runs                    |
+| `portal`       | `boolean`                            | `false`                            | See above                                                  |
+| `padding`      | `"none" \| "md"`                     | `"md"`                             | `none` for lists that reach the edge                       |
+| `width`        | `string`                             | `"max-content"`                    |                                                            |
+| `maxWidth`     | `string`                             | `"min(320px, calc(100vw - 16px))"` |                                                            |
+| `class`        | `string`                             | —                                  | On the panel. See [Height](#height)                        |
+| `onopenchange` | `(open: boolean) => void`            | —                                  | Called when the popover itself opens or closes             |
+| `trigger`      | `Snippet<[{ open, toggle, close }]>` | required                           |                                                            |
+| `children`     | `Snippet<[{ close }]>`               | required                           | The panel scrolls when it is taller than the window allows |

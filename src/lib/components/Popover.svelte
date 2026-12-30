@@ -242,13 +242,17 @@
     position: fixed;
     z-index: var(--z-popover);
     box-sizing: border-box;
-    /* A variable, not an inline max-height, so an app's class rule still wins. */
-    max-height: var(--kit-popover-max-height, 80vh);
     padding: var(--card-pad-block) var(--card-pad-inline);
     overflow-y: auto;
     overflow-wrap: anywhere;
     color: var(--text-primary);
     font-size: var(--font-size-sm);
+  }
+
+  /* :where() and a variable instead of an inline max-height, so that one class
+   * of the app's own replaces the limit. */
+  :where(.kit-popover) {
+    max-height: var(--kit-popover-max-height, 80vh);
   }
 
   .kit-popover--flush {
