@@ -5,7 +5,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { untrack } from "svelte";
   import type { MediaViewerItem, MediaViewerVideoItem } from "../utils/media-gallery.js";
-  import { trapFocus } from "../utils/focus-trap.js";
+  import { SCROLL_KEYS, trapFocus } from "../utils/focus-trap.js";
   import { backdropCloses } from "../utils/overlay.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { attachPanZoom, type PanZoom } from "../utils/pan-zoom.js";
@@ -78,6 +78,9 @@
   const dialogLabel = $derived(
     paged ? formatLabel(itemLabel, position + 1, items.length) : itemLabel,
   );
+
+  // The scrolling area of an image diff. Reactive only for `bind:this`.
+  let viewportEl = $state<HTMLElement>();
 
   // Set by the viewport attachment; not reactive, only called from the
   // reset button.
@@ -167,6 +170,11 @@
       !event.altKey &&
       !target?.closest("input, textarea, select")
     ) {
+      // Focus is on the dialog, around the scrolling area. The browser scrolls
+      // whatever has focus once this handler is done.
+      if (SCROLL_KEYS.has(event.key) && target === event.currentTarget) {
+        viewportEl?.focus({ preventScroll: true });
+      }
       const picked = IMAGE_DIFF_MODES[Number(event.key) - 1];
       if (picked) {
         event.preventDefault();
@@ -280,7 +288,10 @@
         {#key current}
           <!-- Video players and image diffs own their own pointer input, so they
             get no pan, zoom, double-tap zoom, or swipe paging. -->
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
           <div
+            bind:this={viewportEl}
+            tabindex={current?.kind === "image-diff" ? -1 : undefined}
             class={[
               "kit-media-viewer__viewport",
               current?.kind === "video" && "kit-media-viewer__viewport--video",
@@ -496,6 +507,7 @@
     touch-action: auto;
     align-items: flex-start;
     overflow-y: auto;
+    outline: none;
   }
 
   .kit-media-viewer__pan--diff {

@@ -283,7 +283,15 @@ function nearestStop(path: Step[], surface: HTMLElement): HTMLElement | null {
   return null;
 }
 
-const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+export const SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
 
 function scrollsDown(el: HTMLElement): boolean {
   return (

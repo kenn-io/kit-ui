@@ -580,3 +580,47 @@ test("diffLabels localizes ImageDiff without overriding before, after, mode, or 
     "true",
   );
 });
+
+test("keys scroll a tall image diff as soon as it opens, and still page", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { mountMediaViewer } =
+      await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
+    const image = (alt: string) => ({
+      src:
+        "data:image/svg+xml," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="4000"><rect width="400" height="4000" fill="#3b82f6"/></svg>',
+        ),
+      alt,
+    });
+    const item = (label: string) =>
+      ({
+        kind: "image-diff",
+        label,
+        before: image("Before"),
+        after: image("After"),
+      }) as const;
+    mountMediaViewer([item("first.png"), item("second.png")], 0);
+  });
+  const dialog = viewer(page);
+  const viewport = viewer(page).locator(".kit-media-viewer__viewport");
+  const top = () => viewport.evaluate((el) => el.scrollTop);
+  await expect
+    .poll(() => viewport.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(1000);
+  await expect(dialog).toBeFocused();
+
+  await page.keyboard.press("PageDown");
+  await expect.poll(top).toBeGreaterThan(200);
+  await page.keyboard.press("Home");
+  await expect.poll(top).toBe(0);
+  await page.keyboard.press("Space");
+  await expect.poll(top).toBeGreaterThan(200);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog).toHaveAccessibleName("second.png (2 of 2)");
+  await expect(dialog).toBeFocused();
+  await expect.poll(top).toBe(0);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(top).toBeGreaterThan(0);
+});
