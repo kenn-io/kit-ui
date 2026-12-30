@@ -30,8 +30,9 @@ export declare class Drafts<T = string> {
     move(from: string, to: string): boolean;
     sending(key: string): boolean;
     /** Resolves to false without calling `save` if there is nothing to send or a
-     * send is pending. Pass the value on screen as `shown` to also refuse when
-     * another editor or tab has changed the draft; `get` then returns the new
-     * value, for the person to see before they send again. */
+     * send is pending. Pass the value on screen as `shown`, as you would pass it
+     * to `set`, to also refuse when another editor or tab has changed the draft;
+     * `get` then returns the new value, for the person to see before they send
+     * again. */
     send(key: string, save: (value: T) => unknown, shown?: T): Promise<boolean>;
 }

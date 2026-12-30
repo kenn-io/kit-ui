@@ -118,12 +118,12 @@ export class Drafts<T = string> {
   }
 
   set(key: string, value: T): void {
-    this.#write(key, this.#text(value) || null);
+    this.#write(key, this.#text(value));
   }
 
-  /** The text to store for a value, or "" for an empty one. */
-  #text(value: T): string {
-    return this.#codec.isEmpty(value) ? "" : this.#codec.format(value);
+  /** The text to store for a value, or null for an empty one. */
+  #text(value: T | undefined): string | null {
+    return value === undefined || this.#codec.isEmpty(value) ? null : this.#codec.format(value);
   }
 
   discard(key: string): void {
@@ -142,7 +142,7 @@ export class Drafts<T = string> {
     if (moved !== undefined) {
       const existing = this.get(to);
       const value = existing === undefined ? moved : this.#codec.merge(moved, existing);
-      const text = this.#text(value) || null;
+      const text = this.#text(value);
       // The old copy goes only once the new one is stored. A draft that was
       // never stored moves in memory.
       const stored = text === null || writeStored(this.#key(to), text, this.#area);
@@ -163,13 +163,14 @@ export class Drafts<T = string> {
   }
 
   /** Resolves to false without calling `save` if there is nothing to send or a
-   * send is pending. Pass the value on screen as `shown` to also refuse when
-   * another editor or tab has changed the draft; `get` then returns the new
-   * value, for the person to see before they send again. */
+   * send is pending. Pass the value on screen as `shown`, as you would pass it
+   * to `set`, to also refuse when another editor or tab has changed the draft;
+   * `get` then returns the new value, for the person to see before they send
+   * again. */
   async send(key: string, save: (value: T) => unknown, shown?: T): Promise<boolean> {
     const sent = this.#read(key);
     if (this.#sending.has(key)) return false;
-    if (shown !== undefined && (sent ?? "") !== this.#text(shown)) {
+    if (shown !== undefined && this.#text(this.get(key)) !== this.#text(shown)) {
       this.#tick++;
       return false;
     }

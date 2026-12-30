@@ -501,6 +501,33 @@ test("send compares structured drafts by value", async () => {
   expect(await drafts.send("a", () => {}, { text: "hello", images: ["one"] })).toBe(true);
 });
 
+test("send accepts the value that get returned, also when parsing tidies it", async () => {
+  const trimming: DraftCodec<string> = {
+    parse: (text) => text.trim(),
+    format: (text) => text,
+    isEmpty: (text) => text === "",
+    merge: (failed, newer) => `${failed} ${newer}`,
+  };
+  const drafts = new Drafts("tidy", { codec: trimming });
+  drafts.set("a", " padded ");
+  expect(await drafts.send("a", () => {}, drafts.get("a"))).toBe(true);
+});
+
+test("a codec can keep a draft whose stored text is empty", () => {
+  const cleared: DraftCodec<string> = {
+    parse: (text) => text,
+    format: (text) => text,
+    isEmpty: () => false,
+    merge: (failed, newer) => failed + newer,
+  };
+  const drafts = new Drafts("cleared", { codec: cleared });
+  drafts.set("a", "");
+  expect(new Drafts("cleared", { codec: cleared }).get("a")).toBe("");
+  expect(drafts.move("a", "b")).toBe(true);
+  expect(new Drafts("cleared", { codec: cleared }).get("b")).toBe("");
+  expect(drafts.get("a")).toBeUndefined();
+});
+
 /** Lets storage hold this many characters of drafts in all. */
 function limitStorage(characters: number): void {
   storage.setItem = (key, value) => {
