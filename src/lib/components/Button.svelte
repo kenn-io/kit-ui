@@ -159,6 +159,22 @@
     inherits: false;
     initial-value: 0px;
   }
+  /* The documented properties. Zero specificity, so one class of the app's own
+   * sets them. */
+  :where(.kit-button) {
+    --kit-button-radius: var(--kit-control-radius, var(--radius-sm));
+    --kit-button-radius-start: var(--kit-button-radius);
+    --kit-button-radius-end: var(--kit-button-radius);
+    /* Assumed size of a leading or trailing icon, used as the concentric floor
+     * so an edge icon never sits closer to the side edge than to the top and
+     * bottom. Override it for icons of another size. */
+    --kit-button-icon-size: 14px;
+  }
+
+  :where(.kit-button--sm) {
+    --kit-button-radius: var(--kit-control-radius, var(--radius-md));
+  }
+
   .kit-button {
     /* The fill of the neutral and danger outline and the neutral soft
      * surfaces: a theme's raised fill at rest, so the button stands lighter
@@ -167,13 +183,6 @@
     --kit-button-py: 5px;
     --kit-button-px: 14px;
     --kit-button-min-height: var(--kit-control-height, var(--control-height));
-    --kit-button-radius: var(--kit-control-radius, var(--radius-sm));
-    --kit-button-radius-start: var(--kit-button-radius);
-    --kit-button-radius-end: var(--kit-button-radius);
-    /* Assumed size of a leading or trailing icon, used as the concentric floor
-     * so an edge icon never sits closer to the side edge than to the top and
-     * bottom. Override it for icons of another size. */
-    --kit-button-icon-size: 14px;
     /* Rounded-end optical balance. A corner of radius r on a control of
      * half-height H removes r²(1 − π/4)/H of horizontal room on average
      * (0 for square corners, ~3px on a 28px pill). A label touching that end
@@ -256,7 +265,6 @@
     --kit-button-min-height: var(--control-height-sm);
     --kit-button-py: 2px;
     --kit-button-px: 12px;
-    --kit-button-radius: var(--kit-control-radius, var(--radius-md));
     font-size: var(--font-size-sm);
   }
 

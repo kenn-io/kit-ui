@@ -151,6 +151,15 @@ with one, and `multipleLabel` with more.
 />
 ```
 
+## Long lists
+
+A list of more than 100 rows renders the first 100, and 100 more each time the
+end of those comes near, by scrolling or by arrow keys. Each opening and each
+query starts over. Search always covers every option, and the `aria-setsize` and
+`aria-posinset` of each row count the whole list. Tests and scripts that look
+for an option far down the list need to search for it or scroll first. A filter
+chip's list can widen as longer rows render.
+
 ## Grouped options
 
 Give an option `children` to render it as a group row. Groups expand and

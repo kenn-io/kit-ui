@@ -11,12 +11,13 @@
  * (CodeBlock, Markdown) switch on `html.dark`, so code follows the
  * kit-ui theme without re-rendering.
  *
- * Security model: rendered HTML is DOMPurify-sanitized. Inline `style`
- * attributes are stripped everywhere EXCEPT on shiki-generated nodes,
- * which are tagged with a per-render nonce and only allowed to carry
- * `--shiki-*` custom-property declarations with hex-color values — a
- * crafted markdown document can't smuggle arbitrary CSS through the
- * highlighter's style channel.
+ * Security model: rendered HTML is DOMPurify-sanitized, and inline `style`
+ * attributes are stripped from it. Highlighted fences are sanitized on their
+ * own, where only `--shiki-*` custom-property declarations with hex-color
+ * values survive. The document pass sees an empty `<pre>` tagged with a
+ * per-render nonce in place of each fence, and the fence goes in afterwards,
+ * so a crafted document can't smuggle CSS through the highlighter's style
+ * channel and a long fence is sanitized once instead of on every render.
  *
  * Strict Content Security Policies work too. Shiki uses its JavaScript
  * regex engine, so no WebAssembly compiles, and `applyShikiStyles`
@@ -51,6 +52,8 @@ const SHIKI_THEMES = { light: SHIKI_LIGHT_THEME, dark: SHIKI_DARK_THEME } as con
 const SHIKI_PLAINTEXT_LANG = "text";
 const SHIKI_GENERATED_ATTR = "data-kit-shiki";
 const MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS = 8 * 1024 * 1024;
+// Highlighted HTML is many times longer than its source.
+const FENCE_CACHE_MAX_SOURCE_CHARACTERS = 1024 * 1024;
 
 // Highlighting budgets per document — beyond these, remaining fences
 // render as escaped plain text instead of stalling the main thread or
@@ -160,9 +163,50 @@ export function allowedShikiStyle(value: string): string {
  * widen what sanitization let through. Call it after inserting highlighted
  * markup; `Markdown` and `CodeBlock` do. */
 export function applyShikiStyles(root: ParentNode): void {
-  for (const element of root.querySelectorAll<HTMLElement>("pre.shiki[style], pre.shiki [style]")) {
-    const value = allowedShikiStyle(element.getAttribute("style") ?? "");
-    if (value) element.style.cssText = value;
+  for (const block of root.querySelectorAll<HTMLElement>("pre.shiki[style]")) {
+    // The policy allows the attributes, or an earlier call did this block.
+    if (block.style.length > 0) continue;
+    for (const element of [block, ...block.querySelectorAll<HTMLElement>("[style]")]) {
+      const value = allowedShikiStyle(element.getAttribute("style") ?? "");
+      if (value) element.style.cssText = value;
+    }
+  }
+}
+
+/** Least recently used entries, bounded by the total length of their keys. */
+class SourceCache<V> {
+  private entries = new Map<string, V>();
+  private characters = 0;
+
+  constructor(private readonly maxCharacters: number) {}
+
+  get(source: string): V | undefined {
+    const value = this.entries.get(source);
+    if (value !== undefined) {
+      this.entries.delete(source);
+      this.entries.set(source, value);
+    }
+    return value;
+  }
+
+  has(source: string): boolean {
+    return this.entries.has(source);
+  }
+
+  /** A source over the whole budget is left out, keeping the working set. */
+  set(source: string, value: V): void {
+    this.delete(source);
+    if (source.length > this.maxCharacters) return;
+    for (const oldest of this.entries.keys()) {
+      if (this.characters + source.length <= this.maxCharacters) break;
+      this.delete(oldest);
+    }
+    this.entries.set(source, value);
+    this.characters += source.length;
+  }
+
+  delete(source: string): void {
+    if (this.entries.delete(source)) this.characters -= source.length;
   }
 }
 
@@ -257,8 +301,7 @@ async function loadCodeFenceLanguages(languages: string[]): Promise<void> {
  * Highlight one code block (dual-theme, budgeted) for direct component
  * use (CodeBlock). Resolves to the shiki `<pre class="shiki">…` HTML, or
  * null for unknown languages / over-budget content — callers fall back
- * to escaped plain text. Shiki escapes the code text itself, so the
- * output is safe for `{@html}` without a DOMPurify pass.
+ * to escaped plain text. The HTML is sanitized, so it is safe for `{@html}`.
  */
 export async function highlightCode(code: string, lang: string): Promise<string | null> {
   const language = codeFenceLanguage(lang);
@@ -273,14 +316,27 @@ export async function highlightCode(code: string, lang: string): Promise<string 
     if (!highlighter.getLoadedLanguages().includes(resolved)) {
       await highlighter.loadLanguage(language as BundledLanguage);
     }
-    return highlighter.codeToHtml(code, {
-      lang: language,
-      themes: SHIKI_THEMES,
-      defaultColor: false,
-    });
+    return highlightedFence(highlighter, code, language);
   } catch {
     return null;
   }
+}
+
+const fenceCache = new SourceCache<string>(FENCE_CACHE_MAX_SOURCE_CHARACTERS);
+
+/** Sanitized shiki HTML for one fence whose grammar is loaded. Highlighting
+ * is the slowest step of a render, and a document that streams in repeats its
+ * finished fences on every update. */
+function highlightedFence(highlighter: Highlighter, code: string, lang: string): string {
+  const key = `${lang}\n${code}`;
+  let html = fenceCache.get(key);
+  if (html === undefined) {
+    html = sanitizeFence(
+      highlighter.codeToHtml(code, { lang, themes: SHIKI_THEMES, defaultColor: false }),
+    );
+    fenceCache.set(key, html);
+  }
+  return html;
 }
 
 /** GitHub alert kinds: a blockquote whose first line is `[!NOTE]`,
@@ -521,13 +577,10 @@ export interface MarkdownBlockRenderer {
 let renderState: {
   highlightedCodeTokens: WeakSet<Tokens.Code> | undefined;
   nonce: string;
+  /** Sanitized HTML of each highlighted fence, by placeholder number. */
+  fences: string[];
   codeFence: MarkdownRendererOptions["codeFence"];
-} = { highlightedCodeTokens: undefined, nonce: "", codeFence: undefined };
-
-function markTrustedShikiHtml(html: string): string {
-  const marker = `${SHIKI_GENERATED_ATTR}="${renderState.nonce}"`;
-  return html.replace("<pre ", `<pre ${marker} `).replaceAll("<span ", `<span ${marker} `);
-}
+} = { highlightedCodeTokens: undefined, nonce: "", fences: [], codeFence: undefined };
 
 const codeRenderer: RendererObject = {
   checkbox(token: Tokens.Checkbox): string {
@@ -541,28 +594,18 @@ const codeRenderer: RendererObject = {
       return plainCodeBlock(token.text);
     }
     try {
-      return markTrustedShikiHtml(
-        shikiHighlighter.codeToHtml(token.text, {
-          lang,
-          themes: SHIKI_THEMES,
-          defaultColor: false,
-        }),
-      );
+      const fence = highlightedFence(shikiHighlighter, token.text, lang);
+      const id = `${renderState.nonce}:${renderState.fences.push(fence) - 1}`;
+      return `<pre ${SHIKI_GENERATED_ATTR}="${id}"></pre>`;
     } catch {
       return plainCodeBlock(token.text);
     }
   },
 };
 
-const shikiStyleSanitizer: UponSanitizeAttributeHook = (node, data) => {
+const shikiStyleSanitizer: UponSanitizeAttributeHook = (_node, data) => {
   if (data.attrName !== "style") return;
-  const tagName = node.tagName.toLowerCase();
-  const trustedShikiNode = node.getAttribute(SHIKI_GENERATED_ATTR) === renderState.nonce;
-  const isStyledShikiNode =
-    trustedShikiNode &&
-    ((tagName === "pre" && node.classList.contains("shiki")) ||
-      (tagName === "span" && node.closest("pre.shiki")));
-  const allowed = isStyledShikiNode ? allowedShikiStyle(data.attrValue) : "";
+  const allowed = allowedShikiStyle(data.attrValue);
   if (allowed) data.attrValue = allowed;
   else data.keepAttr = false;
 };
@@ -576,6 +619,15 @@ const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
   else data.keepAttr = false;
 };
 
+function sanitizeFence(html: string): string {
+  DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
+  try {
+    return DOMPurify.sanitize(html);
+  } finally {
+    DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
+  }
+}
+
 // Any element that keeps a target (e.g. target="_blank" emitted by an
 // extension) must not leak an opener reference to the linked page.
 export function hardenMarkdownLinkRel(node: Element): void {
@@ -584,9 +636,10 @@ export function hardenMarkdownLinkRel(node: Element): void {
   }
 }
 
-// The nonce value differs per render but the attribute shape doesn't, so
-// the stripper is built once. Sharing a `g`-flagged regex is safe with
-// replaceAll: Symbol.replace resets lastIndex before matching.
+// Serialized HTML escapes `<` in text and `"` in attributes, so this matches
+// only real elements. Sharing a `g`-flagged regex is safe with replaceAll:
+// Symbol.replace resets lastIndex before matching.
+const FENCE_PLACEHOLDER = new RegExp(`<pre ${SHIKI_GENERATED_ATTR}="([^":]*):(\\d+)"></pre>`, "g");
 const SHIKI_GENERATED_ATTR_STRIPPER = new RegExp(`\\s${SHIKI_GENERATED_ATTR}="[^"]*"`, "g");
 
 export const allowKennLinkAttribute: UponSanitizeAttributeHook = (node, data) => {
@@ -615,7 +668,9 @@ export function filterAllowedDataAttributes(
   });
 }
 
-const markdownPolicy = { FORBID_TAGS: ["style"] };
+// <style> elements pass DOMPurify defaults but would let untrusted markdown
+// inject document-wide CSS, and so would style attributes for their own element.
+const markdownPolicy = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
 
 // Scan whole HTML blocks. Consume unfinished declarations and comments to
 // the end so each nested opener doesn't rescan the rest of the block.
@@ -728,22 +783,17 @@ function sanitizeMarkdownHtml(
   allowedAttributes: string[],
   { afterSanitize }: MarkdownPerRender = {},
 ): string {
-  DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
   DOMPurify.addHook("uponSanitizeAttribute", taskIndexSanitizer);
   DOMPurify.addHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   let root: Element | null;
   try {
     root = DOMPurify.sanitize(html, {
-      // <style> elements pass DOMPurify defaults but would let untrusted
-      // markdown inject document-wide CSS; the only sanctioned style
-      // channel is the nonce-gated --shiki-* attribute allowlist.
       ...markdownPolicy,
       ADD_ATTR: ["target", "rel", SHIKI_GENERATED_ATTR, ...allowedAttributes],
       RETURN_DOM: true,
     });
   } finally {
-    DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
     DOMPurify.removeHook("uponSanitizeAttribute", allowKennLinkAttribute);
     DOMPurify.removeHook("uponSanitizeAttribute", taskIndexSanitizer);
     DOMPurify.removeHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
@@ -751,8 +801,25 @@ function sanitizeMarkdownHtml(
   if (!(root instanceof HTMLElement)) {
     throw new Error("DOMPurify returned a non-element document root");
   }
-  afterSanitize?.(root);
-  return root.innerHTML.replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, "");
+  const { nonce, fences } = renderState;
+  if (afterSanitize) {
+    // The app's code sees the fences as they will show, not their markers.
+    for (const marker of root.querySelectorAll(`pre[${SHIKI_GENERATED_ATTR}^="${nonce}:"]`)) {
+      const index = marker.getAttribute(SHIKI_GENERATED_ATTR)!.slice(nonce.length + 1);
+      marker.outerHTML = fences[Number(index)] ?? "";
+    }
+    afterSanitize(root);
+  }
+  return insertFences(root.innerHTML, nonce, fences);
+}
+
+/** Put the highlighted fences where the sanitized document marks them, and
+ * drop any marker the document's author wrote. */
+function insertFences(html: string, nonce: string, fences: string[]): string {
+  if (!html.includes(SHIKI_GENERATED_ATTR)) return html;
+  return html
+    .replaceAll(SHIKI_GENERATED_ATTR_STRIPPER, (marker) => (marker.includes(nonce) ? marker : ""))
+    .replaceAll(FENCE_PLACEHOLDER, (_placeholder, _nonce, index) => fences[Number(index)] ?? "");
 }
 
 function visibleTokenLineCount(raw: string): number {
@@ -859,8 +926,8 @@ export function createMarkdownRenderer(
   // widen the sanitizer. URL-bearing or style attributes here would
   // reopen exactly the holes sanitization exists to close.
   const allowedAttributes = filterAllowedDataAttributes(options.allowedAttributes);
-  const cache = new Map<string, Promise<string>>();
-  let cacheSourceCharacters = 0;
+  const cache = new SourceCache<Promise<string>>(MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS);
+  let latestSource = "";
 
   function lexDocument(raw: string) {
     if (typeof window === "undefined") {
@@ -887,6 +954,7 @@ export function createMarkdownRenderer(
     renderState = {
       highlightedCodeTokens,
       nonce: shikiNonce(),
+      fences: [],
       codeFence: options.codeFence,
     };
     return sanitizeMarkdownHtml(marked.parser(tokens) as string, allowedAttributes, perRender);
@@ -896,11 +964,7 @@ export function createMarkdownRenderer(
     async render(raw: string): Promise<string> {
       if (!raw) return "";
       const cached = cache.get(raw);
-      if (cached !== undefined) {
-        cache.delete(raw);
-        cache.set(raw, cached);
-        return cached;
-      }
+      if (cached !== undefined) return cached;
       const html = (async () => {
         const doc = lexDocument(raw);
         const skip = options.codeFence
@@ -910,25 +974,15 @@ export function createMarkdownRenderer(
         await loadCodeFenceLanguages(plan.languages);
         return renderTokens(doc, doc.tokens, plan.tokens);
       })();
-      // Count source characters using string.length, in UTF-16 code units.
-      // Oversized sources still render, but leave the working set intact.
-      const sourceCharacters = raw.length;
-      if (sourceCharacters <= MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS) {
-        while (cacheSourceCharacters + sourceCharacters > MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS) {
-          const oldest = cache.keys().next().value!;
-          cache.delete(oldest);
-          cacheSourceCharacters -= oldest.length;
-        }
-        cache.set(raw, html);
-        cacheSourceCharacters += sourceCharacters;
-        html.catch(() => {
-          // An evicted render may fail after the same source was cached again.
-          if (cache.get(raw) === html) {
-            cache.delete(raw);
-            cacheSourceCharacters -= sourceCharacters;
-          }
-        });
-      }
+      // A document that streams in replaces its previous state, which would
+      // otherwise fill the cache with copies nobody asks for again.
+      if (latestSource && raw.startsWith(latestSource)) cache.delete(latestSource);
+      cache.set(raw, html);
+      latestSource = cache.has(raw) ? raw : "";
+      html.catch(() => {
+        // An evicted render may fail after the same source was cached again.
+        if (cache.get(raw) === html) cache.delete(raw);
+      });
       return html;
     },
 

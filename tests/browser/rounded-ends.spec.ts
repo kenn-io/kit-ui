@@ -217,3 +217,33 @@ test("a tall FilterDropdown badge floors on the inherited half-height", async ({
   const end = await badge.evaluate((n) => parseFloat(getComputedStyle(n).marginInlineEnd));
   expect(end).toBeCloseTo(0, 1);
 });
+
+test("one class of the app's own sets a button's documented radius", async ({ page }) => {
+  await gotoPage(page, "button");
+  await page.evaluate(async () => {
+    // First in the document, so only a stronger rule could win, not a later one.
+    const style = document.createElement("style");
+    style.textContent = `
+      .app-flat-end { --kit-button-radius-end: 0px; }
+      .app-round { --kit-button-radius: 9px; }`;
+    document.head.prepend(style);
+    const [{ mount }, { default: Button }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/Button.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.body.replaceChildren(host);
+    for (const size of ["sm", "md"] as const) {
+      for (const name of ["app-flat-end", "app-round"]) {
+        mount(Button, { target: host, props: { size, class: name, label: `${size} ${name}` } });
+      }
+    }
+  });
+  for (const size of ["sm", "md"]) {
+    const flat = page.getByRole("button", { name: `${size} app-flat-end` });
+    await expect(flat).toHaveCSS("border-top-right-radius", "0px");
+    await expect(flat).not.toHaveCSS("border-top-left-radius", "0px");
+    const round = page.getByRole("button", { name: `${size} app-round` });
+    await expect(round).toHaveCSS("border-radius", "9px");
+  }
+});

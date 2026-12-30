@@ -83,6 +83,25 @@ test("head mutations recheck the host theme", async ({ page }) => {
   await expect(root(page)).toHaveAttribute("data-kit-theme", "special");
 });
 
+test("title changes do not recheck the host theme", async ({ page }) => {
+  await hostChoice(page, "missing");
+  await gotoPage(page, "chip");
+  const changes = await page.evaluate(async () => {
+    let count = 0;
+    const observer = new MutationObserver((records) => (count += records.length));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-kit-theme"],
+    });
+    document.title = "(1) Inbox";
+    const text = document.querySelector("title")?.firstChild as Text;
+    text.data = "(2) Inbox";
+    await new Promise((resolve) => setTimeout(resolve));
+    return count;
+  });
+  expect(changes).toBe(0);
+});
+
 test("the host choice applies when loaded and follows changes", async ({ page }) => {
   await hostChoice(page, "slate");
   await gotoPage(page, "chip");

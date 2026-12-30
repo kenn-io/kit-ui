@@ -437,3 +437,36 @@ test("arrow keys keep the focused item in view inside a long menu", async ({ pag
   expect(item!.y + item!.height).toBeLessThanOrEqual(list!.y + list!.height + 1);
   expect(item!.y).toBeGreaterThanOrEqual(list!.y - 1);
 });
+
+test("one class of the app's own sets or lifts the menu's height limit", async ({ page }) => {
+  await gotoPage(page, "menu");
+  // First in the document, so only a stronger rule could win, not a later one.
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = `
+      .app-short { max-height: 120px; }
+      .app-uncapped { max-height: none; }`;
+    document.head.prepend(style);
+  });
+  const menu = page.getByRole("menu", { name: "Model" });
+  for (const [className, limit] of [
+    ["", "640px"],
+    ["app-short", "120px"],
+    ["app-uncapped", "none"],
+  ] as const) {
+    await page.evaluate(async (className) => {
+      const [{ mount }, { default: Fixture }] = await Promise.all([
+        import("/node_modules/.vite/deps/svelte.js"),
+        import("/tests/browser/fixtures/ZoomedMenu.svelte"),
+      ]);
+      const host = document.createElement("div");
+      document.body.replaceChildren(host);
+      const props = { onchange: () => {}, extraModels: 60, class: className };
+      mount(Fixture, { target: host, props });
+    }, className);
+    await page.getByRole("button", { name: /^Model/ }).click();
+    await expect(menu).toHaveCSS("max-height", limit);
+  }
+  // Every row fits without scrolling once the limit is gone.
+  expect(await menu.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+});

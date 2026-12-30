@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { tick, untrack } from "svelte";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
-  import { offsetOfIndex, RowHeights, virtualSlice } from "./virtual.js";
+  import { RowHeights, virtualSlice } from "./virtual.js";
 
   interface Props {
     items: T[];
@@ -67,31 +67,31 @@
   // push or splice on a reactive array), so measured heights follow their rows.
   const rowKeys = $derived(rowKey ? items.map((item, i) => rowKey(item, i)) : undefined);
 
-  // Guard against nonsensical sizing props: zero/negative heights would
-  // degenerate the windowing math, fractional/negative overscan the loops.
-  const heightOf = (index: number): number => {
-    const h = itemHeight ?? measured.get(index) ?? estimateHeight;
-    return h > 0 ? h : 1;
-  };
+  // Zero or negative heights and overscan would break the windowing math.
+  const positive = (height: number): number => (height > 0 ? height : 1);
+  const rowsBeyond = $derived(Math.max(0, Math.floor(overscan)));
 
-  // `itemHeight` is a uniform-height guarantee, so windowing math runs in
-  // O(1) instead of walking every row (same zero/negative guard as
-  // heightOf, which the fast path bypasses).
-  const fixedHeight = $derived(
-    itemHeight === undefined ? undefined : itemHeight > 0 ? itemHeight : 1,
-  );
+  // Bring the height cache up to date with the rows before reading it.
+  function heights(): RowHeights<T> {
+    measured.sync(items, rowKeys);
+    measured.estimate(positive(itemHeight ?? estimateHeight));
+    return measured;
+  }
 
   const slice = $derived.by(() => {
+    if (itemHeight !== undefined) {
+      const fixedHeight = positive(itemHeight);
+      return virtualSlice({
+        scrollTop,
+        viewport,
+        count: items.length,
+        overscan: rowsBeyond,
+        heightOf: () => fixedHeight,
+        fixedHeight,
+      });
+    }
     void measureVersion;
-    measured.sync(items, rowKeys);
-    return virtualSlice({
-      scrollTop,
-      viewport,
-      count: items.length,
-      overscan: Math.max(0, Math.floor(overscan)),
-      heightOf,
-      fixedHeight,
-    });
+    return heights().slice(scrollTop, viewport, rowsBeyond);
   });
 
   $effect(() => {
@@ -137,15 +137,29 @@
     return () => observer.disconnect();
   });
 
+  // One observer reports every row a render brought in together, so the
+  // window moves once for them all rather than once for each.
+  const rowIndexes = new WeakMap<Element, number>();
+  let rowObserver: ResizeObserver | undefined;
+
   function measureRow(index: number) {
     return (node: HTMLElement) => {
       if (itemHeight !== undefined) return;
-      const observer = new ResizeObserver(() => {
-        const h = node.offsetHeight;
-        if (h > 0 && measured.set(index, h)) measureVersion += 1;
+      rowObserver ??= new ResizeObserver((entries) => {
+        const rows = entries.map(({ target }) => ({
+          index: rowIndexes.get(target)!,
+          height: (target as HTMLElement).offsetHeight,
+        }));
+        let changed = false;
+        for (const { index, height } of rows) {
+          if (height > 0 && measured.set(index, height)) changed = true;
+        }
+        if (changed) measureVersion += 1;
       });
+      const observer = rowObserver;
+      rowIndexes.set(node, index);
       observer.observe(node);
-      return () => observer.disconnect();
+      return () => observer.unobserve(node);
     };
   }
 
@@ -153,8 +167,9 @@
   export async function scrollToIndex(index: number): Promise<void> {
     if (!containerEl || items.length === 0) return;
     const i = Math.min(Math.max(0, index), items.length - 1);
-    const top = offsetOfIndex(i, items.length, heightOf, fixedHeight);
-    const bottom = top + heightOf(i);
+    const rows = heights();
+    const top = itemHeight === undefined ? rows.offsetOf(i) : i * positive(itemHeight);
+    const bottom = itemHeight === undefined ? rows.offsetOf(i + 1) : top + positive(itemHeight);
     if (top < containerEl.scrollTop) {
       containerEl.scrollTop = top;
     } else if (bottom > containerEl.scrollTop + viewport) {
