@@ -119,8 +119,19 @@
   });
   $effect(() => {
     void measureVersion;
-    if (revealed >= 0) untrack(() => void scrollToIndex(revealed));
+    untrack(() => {
+      if (scrolledAway()) revealed = -1;
+      if (revealed >= 0) void scrollToIndex(revealed);
+    });
   });
+
+  /** Whether something moved the list after it scrolled to `revealed`. Rows
+   * that turn out shorter can also move it, up to its new end. */
+  function scrolledAway(): boolean {
+    if (!containerEl) return true;
+    const end = containerEl.scrollHeight - containerEl.clientHeight;
+    return Math.abs(containerEl.scrollTop - Math.min(revealedAt, end)) >= 1;
+  }
 
   // aria-activedescendant can only reference a rendered row, so an
   // activeIndex set from outside the rendered slice (controlled usage,
@@ -133,6 +144,7 @@
     const measured = viewport > 0;
     untrack(() => {
       if (index === lastActive) return;
+      if (index !== revealed) revealed = -1;
       if (index >= 0 && index < items.length && (index < slice.start || index >= slice.end)) {
         if (!measured) return; // leave unhandled — retry when viewport lands
         lastActive = index;
@@ -161,15 +173,7 @@
     return (node: HTMLElement) => {
       if (itemHeight !== undefined) return;
       rowObserver ??= new ResizeObserver((entries) => {
-        const rows = entries.map(({ target }) => ({
-          index: rowIndexes.get(target)!,
-          height: (target as HTMLElement).offsetHeight,
-        }));
-        let changed = false;
-        for (const { index, height } of rows) {
-          if (height > 0 && measured.set(index, height)) changed = true;
-        }
-        if (changed) measureVersion += 1;
+        measure(entries.map(({ target }) => target as HTMLElement));
       });
       const observer = rowObserver;
       rowIndexes.set(node, index);
@@ -178,20 +182,51 @@
     };
   }
 
+  /** Take over the heights of drawn rows. Returns whether any was new. */
+  function measure(nodes: HTMLElement[]): boolean {
+    const rows = nodes.map((node) => ({
+      index: rowIndexes.get(node)!,
+      height: node.offsetHeight,
+    }));
+    let changed = false;
+    for (const { index, height } of rows) {
+      if (height > 0 && measured.set(index, height)) changed = true;
+    }
+    if (changed) measureVersion += 1;
+    return changed;
+  }
+
   function rowTop(index: number): number {
     return itemHeight === undefined ? heights().offsetOf(index) : index * positive(itemHeight);
   }
 
-  /** The row one page below (`step` 1) or above (-1) `from`, at least one row
-   * away and at most the height of the viewport. */
+  /** The row one page below (`step` 1) or above (-1) `from`: the last one that
+   * fits in view together with every row up to it, and at least the next. */
   function pageFrom(from: number, step: 1 | -1): number {
     const last = step === 1 ? items.length - 1 : 0;
-    const start = rowTop(from);
+    const far = (row: number): number => (step === 1 ? rowTop(row + 1) : rowTop(row));
     let next = from;
-    while (next !== last && (next === from || Math.abs(rowTop(next + step) - start) <= viewport)) {
+    while (next !== last && (next === from || Math.abs(far(next + step) - far(from)) <= viewport)) {
       next += step;
     }
     return next;
+  }
+
+  /** Draw and measure the page next to `from`. By the estimate alone, a page of
+   * taller rows would skip some of them. */
+  async function measurePage(from: number, step: 1 | -1): Promise<void> {
+    if (itemHeight !== undefined) return;
+    revealed = -1;
+    // Each pass can move the page a little. The limit only guards against rows
+    // that never settle.
+    for (let pass = 0; pass < 5 && containerEl; pass++) {
+      containerEl.scrollTop = step === 1 ? rowTop(from + 1) : rowTop(from) - viewport;
+      handleScroll();
+      await tick();
+      if (!containerEl) return;
+      if (!measure([...containerEl.querySelectorAll<HTMLElement>(`[id^="${uid}-row-"]`)])) return;
+      await tick();
+    }
   }
 
   /** Scroll a row into view (aligned to the nearest edge). */
@@ -224,7 +259,11 @@
     else if (event.key === "ArrowUp") next = Math.max(0, current - 1);
     else if (event.key === "PageDown" || event.key === "PageUp") {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
-      next = pageFrom(Math.max(0, current), event.key === "PageDown" ? 1 : -1);
+      event.preventDefault();
+      const from = Math.max(0, current);
+      const step = event.key === "PageDown" ? 1 : -1;
+      await measurePage(from, step);
+      next = pageFrom(from, step);
     } else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = items.length - 1;
     else if (event.key === "Enter" && current >= 0) {
@@ -256,16 +295,21 @@
   }
 
   // A touch screen has no Enter key, and nothing there tells people to tap
-  // twice. A double tap is two clicks, which must not open the row twice.
+  // twice. A double tap must not open the row twice. Firefox counts each of its
+  // taps as a first click, so go by the time between them.
   let touched = false;
+  let lastTap = { index: -1, time: 0 };
 
   function handleClick(event: MouseEvent, item: T, index: number): void {
-    if (touched && event.detail <= 1 && !onInteractiveContent(event)) onactivate?.(item, index);
+    if (!touched || onInteractiveContent(event)) return;
+    const again = index === lastTap.index && event.timeStamp - lastTap.time < 500;
+    lastTap = { index, time: event.timeStamp };
+    if (!again) onactivate?.(item, index);
   }
 
   function handleScroll(): void {
     scrollTop = containerEl?.scrollTop ?? 0;
-    if (scrollTop !== revealedAt) revealed = -1;
+    if (scrolledAway()) revealed = -1;
   }
 </script>
 
@@ -289,6 +333,7 @@
     }
     onscroll={handleScroll}
     onkeydown={handleKeydown}
+    onpointerdown={() => (revealed = -1)}
     {@attach overlayScrollbars({ axis: "both" })}
   >
     <div class="kit-virtual-list__spacer" style:height="{slice.totalHeight}px">

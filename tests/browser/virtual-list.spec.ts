@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
 // VirtualList acceptance (docs/components/virtual-list.md): windowing,
@@ -105,28 +105,6 @@ test("Page keys move the active row by a page and keep it in view", async ({ pag
   }
 });
 
-test("Page Down in rows of different heights goes no further than one page", async ({ page }) => {
-  await gotoPage(page, "virtual-list");
-  const list = page.getByRole("listbox", { name: "Sessions" });
-  await list.focus();
-  await page.keyboard.press("Home");
-  const top = () =>
-    list.evaluate((el) => {
-      const row = el.querySelector("[aria-selected='true']")!.getBoundingClientRect();
-      return row.top - el.getBoundingClientRect().top + el.scrollTop;
-    });
-  const height = await list.evaluate((el) => el.clientHeight);
-  let before = await top();
-  for (let i = 0; i < 3; i++) {
-    await page.keyboard.press("PageDown");
-    await expect.poll(top).toBeGreaterThan(before);
-    const now = await top();
-    expect(now - before).toBeLessThanOrEqual(height + 1);
-    expect(now - before).toBeGreaterThan(height / 2);
-    before = now;
-  }
-});
-
 test("a key keeps its row in view when the rows turn out taller than estimated", async ({
   page,
 }) => {
@@ -176,6 +154,104 @@ test("a key keeps its row in view when the rows turn out taller than estimated",
   await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
   await settled();
   expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+});
+
+/** Mounts 300 rows of 40 to 80px that the list takes for 32px ones, in a 480px
+ * box. */
+async function mountUnderestimated(page: Page) {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:480px";
+    document.body.append(host);
+    mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        ariaLabel: "Tall rows",
+        row: createRawSnippet((item: () => number) => ({
+          render: () =>
+            `<div data-n="${item()}" style="height:${40 + (item() % 3) * 20}px">Row ${item()}</div>`,
+        })),
+      },
+    });
+  });
+  return page.getByRole("listbox", { name: "Tall rows" });
+}
+
+const frames = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  });
+
+/** The rows fully in view, first and last. */
+const shown = (list: Locator) =>
+  list.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const rows = [...el.querySelectorAll<HTMLElement>("[data-n]")].filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return top >= box.top - 1 && bottom <= box.bottom + 1;
+    });
+    return [rows[0], rows.at(-1)].map((row) => Number(row?.dataset["n"]));
+  });
+
+test("paging shows every row, also those not measured yet", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  const active = async () =>
+    Number((await list.getAttribute("aria-activedescendant"))?.match(/-row-(\d+)$/)?.[1]);
+  await list.focus();
+  // Up starts at the end, where nothing above has been measured.
+  for (const [edge, key, step] of [
+    ["Home", "PageDown", 1],
+    ["End", "PageUp", -1],
+  ] as const) {
+    await page.keyboard.press(edge);
+    await frames(page);
+    let before = await shown(list);
+    let row = await active();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press(key);
+      await frames(page);
+      const now = await shown(list);
+      const next = await active();
+      expect((next - row) * step).toBeGreaterThan(4);
+      expect(next).toBeGreaterThanOrEqual(now[0]!);
+      expect(next).toBeLessThanOrEqual(now[1]!);
+      // No row between the two views.
+      if (step === 1) expect(now[0]).toBeLessThanOrEqual(before[1]! + 1);
+      else expect(now[1]).toBeGreaterThanOrEqual(before[0]! - 1);
+      [before, row] = [now, next];
+    }
+  }
+});
+
+test("a row that grows does not bring back a row chosen before", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  await list.focus();
+  await page.keyboard.press("End");
+  await frames(page);
+  await list.getByRole("option", { name: "Row 293" }).click();
+  await list.locator("[data-n='296']").evaluate((row) => (row.style.height = "300px"));
+  await frames(page);
+  expect((await shown(list))[0]).toBeLessThanOrEqual(293);
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-293$/);
+});
+
+test("a row that grows does not undo the app's own scrolling", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  await list.focus();
+  await page.keyboard.press("PageDown");
+  await frames(page);
+  // Within a frame, the row is measured before the list hears of the scroll.
+  await list.evaluate(async (el) => {
+    await new Promise(requestAnimationFrame);
+    el.scrollTop = 3200;
+    el.querySelector<HTMLElement>("[data-n]")!.style.height = "90px";
+  });
+  await frames(page);
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(3000);
 });
 
 test("the keys work after a click on a row", async ({ page }) => {
@@ -248,7 +324,8 @@ test.describe("on a touch screen", () => {
     await host.getByText("Row 4", { exact: true }).evaluate((el) => {
       const send = (type: string, detail: number) =>
         el.dispatchEvent(new MouseEvent(type, { bubbles: true, detail }));
-      for (const detail of [1, 2]) {
+      // Firefox counts each tap as a first click.
+      for (const detail of [1, 1]) {
         el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
         send("click", detail);
       }
