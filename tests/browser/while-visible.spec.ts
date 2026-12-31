@@ -73,3 +73,30 @@ test("hidden tabs release their streams so more tabs can load", async ({ context
     server.closeAllConnections();
   }
 });
+
+test("state read only when starting work does not restart the effect", async ({ page }) => {
+  await page.goto("/#while-visible");
+  const starts = await page.evaluate(async () => {
+    const { observeStarts } = await import("/tests/browser/fixtures/while-visible.svelte.ts");
+    return observeStarts();
+  });
+  expect(starts).toEqual(["all"]);
+});
+
+test("disposing during startup stops the work exactly once", async ({ page }) => {
+  await page.goto("/#while-visible");
+  await setTabHidden(page, true);
+  const tab = await page.evaluateHandle(async () => {
+    const { whileVisible } = await import("/src/lib/utils/while-visible.ts");
+    let stops = 0;
+    const dispose = whileVisible(() => {
+      dispose();
+      return () => stops++;
+    });
+    return { dispose, stops: () => stops };
+  });
+  await setTabHidden(page, false);
+  expect(await tab.evaluate((t) => t.stops())).toBe(1);
+  await tab.evaluate((t) => t.dispose());
+  expect(await tab.evaluate((t) => t.stops())).toBe(1);
+});
