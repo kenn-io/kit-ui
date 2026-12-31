@@ -28,6 +28,26 @@ test("refresh scheduler forwards immediate reasons and resets automatic ticks", 
   }
 });
 
+test("refresh scheduler disables automatic ticks when intervalMs is null", () => {
+  jest.useFakeTimers();
+  const reasons: string[] = [];
+  const scheduler = createRefreshScheduler((reason) => reasons.push(reason), null);
+  try {
+    scheduler.scheduleNext();
+    jest.advanceTimersByTime(HOUR);
+    expect(reasons).toEqual([]);
+
+    scheduler.refreshNow("manual");
+    expect(reasons).toEqual(["manual"]);
+
+    jest.advanceTimersByTime(HOUR);
+    expect(reasons).toEqual(["manual"]);
+  } finally {
+    scheduler.stop();
+    jest.useRealTimers();
+  }
+});
+
 // formatRefreshAge is RefreshControl's default `formatAge`; consumers swap in
 // their own formatter to localize, so the default English strings are the
 // contract under test.

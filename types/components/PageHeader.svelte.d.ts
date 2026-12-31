@@ -18,6 +18,8 @@ interface Props {
     trailing?: Snippet;
     /** Trailing controls or status, aligned with the bottom of the title block. */
     actions?: Snippet;
+    /** Full-width sub-navigation row beneath the title and actions, such as page tabs. */
+    nav?: Snippet;
 }
 declare const PageHeader: import("svelte").Component<Props, {}, "titleElement">;
 type PageHeader = ReturnType<typeof PageHeader>;
