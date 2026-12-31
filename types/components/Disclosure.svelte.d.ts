@@ -25,7 +25,9 @@ interface Props extends Omit<HTMLDetailsAttributes, "title" | "children" | "open
      * use, such as a collapsible tool call in a transcript. `bare` drops
      * the chevron, padding, and type styles and renders the header and body
      * without wrappers, so the summary can be laid out as a data row.
-     * Ignored inside an Accordion, which draws its own frame. */
+     * Ignored inside an Accordion, which draws its own frame. Changing to or
+     * from `bare` creates the content again, so keep form values in your own
+     * state. */
     variant?: DisclosureVariant;
     ontoggle?: (open: boolean) => void;
     /** Extra attributes and handlers for the summary, such as `aria-label`,

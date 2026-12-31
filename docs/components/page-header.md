@@ -48,6 +48,10 @@ text needs inline code, a monospace ID, or a field such as an inline title
 editor. The heading element and its styles stay the component's, so keep a
 snippet title to content that belongs inside a heading.
 
+Changing `level` creates the heading and everything in it again. Keep the text
+of a title editor in your own state with `bind:value`, and move focus back to
+the field if someone was typing in it. Changing `size` keeps the field.
+
 ```svelte
 <PageHeader>
   {#snippet title()}Run <code>a1b2c3d</code>{/snippet}
