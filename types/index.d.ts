@@ -152,6 +152,7 @@ export { contrastRatio, mixHexColors, parseHexColor, readableInk, relativeLumina
 export { DEFAULT_HASH_PALETTE, hashColor } from "./utils/color-hash.js";
 export { createPalette, PALETTES, seriesDashArray, seriesPattern, seriesSwatchBackground, type Palette, type PaletteName, type PaletteOptions, type PaletteOrder, type SeriesDash, type SeriesFill, type SeriesMarker, type SeriesPattern, type SeriesStyle, } from "./utils/palette.js";
 export { debounce, type DebouncedFn } from "./utils/debounce.js";
+export { whileVisible } from "./utils/while-visible.js";
 export { parseUnifiedDiffHunks, type DiffFileInput, type DiffFileStatus, type DiffHunk, type DiffLine, type DiffViewMode, type NormalizedDiffFile, } from "./utils/diff.js";
 export { trapFocus } from "./utils/focus-trap.js";
 export { foldText, matchesWords } from "./utils/text-match.js";

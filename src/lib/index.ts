@@ -367,6 +367,7 @@ export {
   type SeriesStyle,
 } from "./utils/palette.js";
 export { debounce, type DebouncedFn } from "./utils/debounce.js";
+export { whileVisible } from "./utils/while-visible.js";
 export {
   parseUnifiedDiffHunks,
   type DiffFileInput,
