@@ -29,29 +29,6 @@
   });
 });`}
 >
-  <dl class="while-visible-demo">
-    <dt>Starts</dt>
-    <dd>{starts}</dd>
-    <dt>Stops</dt>
-    <dd>{stops}</dd>
-  </dl>
+  <p>Starts: {starts}</p>
+  <p>Stops: {stops}</p>
 </DemoSection>
-
-<style>
-  .while-visible-demo {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: var(--space-3) var(--space-6);
-    font-size: var(--font-size-sm);
-  }
-
-  .while-visible-demo dt {
-    color: var(--text-secondary);
-  }
-
-  .while-visible-demo dd {
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    text-align: right;
-  }
-</style>
