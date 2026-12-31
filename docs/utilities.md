@@ -205,8 +205,7 @@ hidden. `whileVisible` returns a function that stops the work for good.
 
 - `start` must also load what changed while the tab was hidden.
 - In an `$effect`, read the state the connection depends on before calling
-  `whileVisible`. A tab opened in the background runs `start` later, so the
-  effect doesn't track state read only there.
+  `whileVisible`. The effect never tracks state read only inside `start`.
 - Each visible window keeps its connection, so six windows on screen can still
   use them all.
 
