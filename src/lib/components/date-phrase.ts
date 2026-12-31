@@ -532,38 +532,39 @@ function joinPair(leftText: string, rightText: string, ctx: Ctx): Span | null {
 
 function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
   const startYear = yearOf(left.from);
-  // A relative start can already be in the next year ("tomorrow to Jan 5").
-  let year = left.explicitYear ? yearOf(left.to) : Math.max(ctx.year, startYear);
+  let year = left.explicitYear ? yearOf(left.to) : ctx.year;
   let right = parseSpan(rightText, ctx, year, false);
-  // Or still in an earlier one ("3 days ago to Dec 31" on January 2): then the
-  // end is the latest such date up to today, if the start does not follow it.
-  if (left.single && !left.explicitYear && !right?.explicitYear) {
-    for (let y = ctx.year; startYear < ctx.year && y >= startYear; y--) {
-      const past = parseSpan(rightText, ctx, y);
-      if (!past || past.from > ctx.today || past.from < left.from) continue;
-      right = past;
+  // A relative start can be in an earlier year ("3 days ago to Dec 31" on
+  // January 2). Then the end is the latest such date that has begun by today,
+  // unless it is over before the start.
+  let past = false;
+  if (left.single && !left.explicitYear && !right?.explicitYear && startYear < year) {
+    for (let y = year; y >= startYear && !past; y--) {
+      const end = parseSpan(rightText, ctx, y);
+      if (!end || end.from > ctx.today || end.to < left.from) continue;
+      right = end;
       year = y;
-      break;
+      past = true;
     }
   }
   // "Sep 10 to 20": a bare day continues the left end's month.
   const day = right ? null : dayNumber(rightText);
   if (day !== null) {
     right = single(makeDate(yearOf(left.to), Number(left.to.slice(5, 7)) - 1, day));
-  } else if (!right || (right.from < left.from && !right.explicitYear)) {
+  } else if (!past && (!right || (right.from < left.from && !right.explicitYear))) {
     // An end without a year that falls before the start (or doesn't exist,
-    // Feb 29) either crosses into the next year ("Dec 20 to Jan 5") or was
-    // typed backwards ("Oct 20 to Sep 10"). Take the shorter reading.
-    const rolledYear = startYear + 1;
-    const rolled = parseSpan(rightText, ctx, rolledYear, false);
-    if (
-      rolled &&
-      !rolled.explicitYear &&
-      rolled.from >= left.from &&
-      (!right || daysBetween(left.from, rolled.to) < daysBetween(right.from, left.to))
-    ) {
-      right = rolled;
-      year = rolledYear;
+    // Feb 29) either belongs to a later year ("Dec 20 to Jan 5", or "tomorrow
+    // to Jan 5" on December 31) or was typed backwards ("Oct 20 to Sep 10").
+    // Take the shorter reading.
+    for (const later of [startYear, startYear + 1]) {
+      if (later <= year) continue;
+      const rolled = parseSpan(rightText, ctx, later, false);
+      if (!rolled || rolled.explicitYear || rolled.from < left.from) continue;
+      if (!right || daysBetween(left.from, rolled.to) < daysBetween(right.from, left.to)) {
+        right = rolled;
+        year = later;
+      }
+      break;
     }
   }
   if (!right) return null;

@@ -192,6 +192,10 @@ describe("ranges", () => {
     ["2026-12-31", "a year ago to Dec 31", "2025-12-31", "2026-12-31"],
     ["2027-01-02", "2 years ago to December", "2025-01-02", "2026-12-31"],
     ["2026-11-12", "2 weeks ago to Dec 5", "2026-10-29", "2026-12-05"],
+    ["2027-01-02", "3 days ago to December", "2026-12-30", "2026-12-31"],
+    // Typed backwards, when that is the shorter range.
+    ["2026-12-31", "tomorrow to Dec 31", "2026-12-31", "2027-01-01"],
+    ["2026-12-31", "tomorrow to Thu Dec 31", "2026-12-31", "2027-01-01"],
   ])("on %s, %p ends in the year of a relative start", (today, text, from, to) => {
     expect(parse(text, { today })).toEqual(range(from, to));
   });
