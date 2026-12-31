@@ -415,7 +415,9 @@
         <TableHeaderCell label="Path" fill minWidth={320} />
       {/snippet}
       {#snippet row(file)}
-        <tr><td>{file.name}</td></tr>
+        <tr>
+          <td>{file.name}</td>
+        </tr>
       {/snippet}
     </VirtualTable>
   </div>
@@ -506,7 +508,9 @@ table.refresh();`}
         </tr>
       {/snippet}
       {#snippet empty()}
-        <tr><td colspan="2">No reviews</td></tr>
+        <tr>
+          <td colspan="2">No reviews</td>
+        </tr>
       {/snippet}
     </VirtualTable>
   </div>

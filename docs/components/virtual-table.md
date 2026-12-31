@@ -119,7 +119,9 @@ the header for navigation and resizing without changing the value. Set
 >
   {#snippet header()}…{/snippet}
   {#snippet row(message, index, active)}
-    <tr class:unread={!message.read}>…</tr>
+    <tr class:unread={!message.read}>
+      …
+    </tr>
   {/snippet}
 </VirtualTable>
 ```
@@ -257,7 +259,11 @@ in the table's box; several filling columns share it:
     <TableHeaderCell label="Modified" sort={sorter} column="modified" />
   {/snippet}
   {#snippet row(file)}
-    <tr><td>{file.name}</td><td>{file.size}</td><td>{file.modified}</td></tr>
+    <tr>
+      <td>{file.name}</td>
+      <td>{file.size}</td>
+      <td>{file.modified}</td>
+    </tr>
   {/snippet}
 </VirtualTable>
 ```

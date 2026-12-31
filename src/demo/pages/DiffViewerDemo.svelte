@@ -124,7 +124,8 @@ export function queueStatus(n: number): string {
       onSelectFile={() => (showOverview = false)}
       leadingChangeCount={(file) => (file.path === "docs/release-notes.md" ? 1 : 0)}
       onStepLeadingChange={() =>
-        document.getElementById("demo-frontmatter-row")?.scrollIntoView({ block: "center" })}
+        document.getElementById("demo-frontmatter-row")?.scrollIntoView({ block: "center" })
+      }
       pierreProps={(file) =>
         file.path === "src/scheduler.ts"
           ? {
@@ -134,7 +135,8 @@ export function queueStatus(n: number): string {
               }),
               enableLineSelection: true,
             }
-          : undefined}
+          : undefined
+      }
     >
       {#snippet toolbarMeta()}
         <Chip size="sm" uppercase={false} tone="info">Ready</Chip>
@@ -180,9 +182,8 @@ export function queueStatus(n: number): string {
             <pre
               id="demo-frontmatter-row"
               class={["demo-fm-line", ctx.activeChangeIndex === 0 && "demo-fm-line--active"]}
-              data-kit-diff-frontmatter-active={ctx.activeChangeIndex === 0
-                ? "true"
-                : undefined}>version: <del>2.5.0</del><ins>2.6.0</ins></pre>
+              data-kit-diff-frontmatter-active={ctx.activeChangeIndex === 0 ? "true" : undefined}
+            >version: <del>2.5.0</del><ins>2.6.0</ins></pre>
           </div>
         {/if}
       {/snippet}

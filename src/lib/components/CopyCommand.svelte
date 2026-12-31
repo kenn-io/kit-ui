@@ -130,11 +130,19 @@
         onkeydown={(event) => keydown(event, text, key)}
       >
         <code class={["kit-copy-command__text", { "kit-copy-command__text--nowrap": !wrap }]}>
-          {#if wrap}{#each text.split(/(\s+)/) as word, i (i)}{#if /\s+/.test(word)}{word}{:else if word}<span
-                  class:first={i === 0}
-                >
+          {#if wrap}
+            {#each text.split(/(\s+)/) as word, i (i)}
+              {#if /\s+/.test(word)}
+                {word}
+              {:else if word}
+                <span class:first={i === 0}>
                   {word}
-                </span>{/if}{/each}{:else}{text}{/if}
+                </span>
+              {/if}
+            {/each}
+          {:else}
+            {text}
+          {/if}
         </code>
         <span
           class:active={flashes.has(key) || copied.has(key)}
@@ -143,11 +151,13 @@
           class="kit-copy-command__status"
           aria-hidden="true"
         >
-          {#if flashes.get(key) === false}<CircleAlertIcon
-              size="0.75em"
-            />{:else if copied.has(key)}<CheckIcon size="0.75em" />{:else}<CopyIcon
-              size="0.75em"
-            />{/if}
+          {#if flashes.get(key) === false}
+            <CircleAlertIcon size="0.75em" />
+          {:else if copied.has(key)}
+            <CheckIcon size="0.75em" />
+          {:else}
+            <CopyIcon size="0.75em" />
+          {/if}
         </span>
       </div>
     {/each}

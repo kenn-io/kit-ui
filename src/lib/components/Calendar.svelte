@@ -510,10 +510,9 @@
               onfocus={() => (focusedDate = date)}
               onkeydown={(event) => moveFocus(event, date)}
             >
-              {Number.parseInt(date.slice(8), 10)}{#if matched}<span
-                  class="kit-calendar__match"
-                  aria-hidden="true"
-                ></span>{/if}
+              {Number.parseInt(date.slice(8), 10)}{#if matched}
+                <span class="kit-calendar__match" aria-hidden="true"></span>
+              {/if}
             </button>
           {/each}
         </div>

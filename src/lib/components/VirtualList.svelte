@@ -237,9 +237,11 @@
     tabindex="0"
     role="listbox"
     aria-label={ariaLabel}
-    aria-activedescendant={activeIndex >= slice.start && activeIndex < slice.end
-      ? `${uid}-row-${activeIndex}`
-      : undefined}
+    aria-activedescendant={
+      activeIndex >= slice.start && activeIndex < slice.end
+        ? `${uid}-row-${activeIndex}`
+        : undefined
+    }
     onscroll={handleScroll}
     onkeydown={handleKeydown}
     {@attach overlayScrollbars({ axis: "both" })}

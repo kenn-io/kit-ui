@@ -149,17 +149,19 @@ appShortcuts.register("mod+k", () => openPalette());
     bind:open
     {commands}
     {initialQuery}
-    fallbacks={fallbackCommands
-      ? (q) => [
-          {
-            id: "search",
-            label: `Search for "${q}"`,
-            icon: Search,
-            section: "Search",
-            combo: "enter",
-          },
-        ]
-      : undefined}
+    fallbacks={
+      fallbackCommands
+        ? (q) => [
+            {
+              id: "search",
+              label: `Search for "${q}"`,
+              icon: Search,
+              section: "Search",
+              combo: "enter",
+            },
+          ]
+        : undefined
+    }
     recentIds={recent}
     onrun={run}
   />

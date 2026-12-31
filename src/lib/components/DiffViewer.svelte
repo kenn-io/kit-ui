@@ -637,7 +637,9 @@
                               <CheckIcon size={13} aria-hidden="true" />
                             </span>
                           {/if}
-                          {#if entry.file.additions !== undefined || entry.file.deletions !== undefined}
+                          {#if
+                            entry.file.additions !== undefined || entry.file.deletions !== undefined
+                          }
                             <DiffStats
                               additions={entry.file.additions ?? 0}
                               deletions={entry.file.deletions ?? 0}
@@ -798,12 +800,14 @@
               preview={resolvedMarkdownPreview}
               viewMode={effectiveViewMode}
               stackBreakpoint={narrowLayoutBreakpoint}
-              activeChangeIndex={activeStepIndex !== null &&
-              activeStepIndex >= resolvedLeadingChanges
-                ? activeStepIndex - resolvedLeadingChanges
-                : null}
+              activeChangeIndex={
+                activeStepIndex !== null && activeStepIndex >= resolvedLeadingChanges
+                  ? activeStepIndex - resolvedLeadingChanges
+                  : null
+              }
               onChangeClick={(entry) =>
-                (activeStepIndex = resolvedLeadingChanges + entry.changeIndex)}
+                (activeStepIndex = resolvedLeadingChanges + entry.changeIndex)
+              }
             />
           {:else if activeFile.isBinary}
             <p class="kit-diff-viewer__empty">{binaryFileLabel}</p>

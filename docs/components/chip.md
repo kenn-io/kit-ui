@@ -30,9 +30,7 @@ Never place focusable content (buttons, links, inputs) in `children` or
 interactive elements are invalid HTML with broken keyboard behavior.
 
 ```svelte
-<Chip tone="warning">
-  <TriangleAlertIcon size={12} aria-hidden="true" /> Attention
-</Chip>
+<Chip tone="warning"><TriangleAlertIcon size={12} aria-hidden="true" /> Attention</Chip>
 
 <Chip tone="danger" interactive expanded={open} onclick={toggle}>
   Changes requested

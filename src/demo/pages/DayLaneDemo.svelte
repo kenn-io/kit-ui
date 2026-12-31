@@ -335,7 +335,8 @@
           lastEvent = `overflow ${ids.length} from ${clock(startMinute)}`;
         }}
         onfoldchange={({ startMinute, endMinute, expanded }) =>
-          (lastEvent = `${expanded ? "open" : "fold"} ${clock(startMinute)} – ${clock(endMinute)}`)}
+          (lastEvent = `${expanded ? "open" : "fold"} ${clock(startMinute)} – ${clock(endMinute)}`)
+        }
       >
         {#snippet item({ item, compact, columns: cols })}
           {@const e = byId.get(item.id)!}
@@ -447,9 +448,11 @@
     >
       {#snippet item({ item, compact })}
         <span class="card-line"><span class="card-title">Item {item.id.slice(1)}</span></span>
-        {#if !compact}<span class="card-meta" aria-hidden="true">
+        {#if !compact}
+          <span class="card-meta" aria-hidden="true">
             {wallClock(item.startMinute ?? 0)}
-          </span>{/if}
+          </span>
+        {/if}
       {/snippet}
     </DayLane>
   </div>

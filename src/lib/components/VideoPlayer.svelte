@@ -307,7 +307,8 @@
 
             <div class="kit-video-player__corner">
               <!-- Cycles through Video.js's speeds; the label is the speed. -->
-              <media-playback-rate-button class="kit-video-player__button kit-video-player__rate"
+              <media-playback-rate-button
+                class="kit-video-player__button kit-video-player__rate"
               ></media-playback-rate-button>
               {#if expandable}
                 <button

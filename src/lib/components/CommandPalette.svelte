@@ -347,9 +347,11 @@
           ariaExpanded={true}
           ariaControls="{uid}-listbox"
           ariaAutocomplete="list"
-          ariaActivedescendant={highlighted >= 0 && highlighted < flat.length
-            ? `${uid}-option-${highlighted}`
-            : undefined}
+          ariaActivedescendant={
+            highlighted >= 0 && highlighted < flat.length
+              ? `${uid}-option-${highlighted}`
+              : undefined
+          }
         />
       </div>
       <div
@@ -397,11 +399,15 @@
                 {/if}
               </span>
               <span class="kit-command-palette__label">
-                {#if !parent && matchedIds.has(command.id) && parentLabels.has(command.id)}{parentLabels.get(
-                    command.id,
-                  )} ›
+                {#if !parent && matchedIds.has(command.id) && parentLabels.has(command.id)}
+                  {parentLabels.get(command.id)} ›
                 {/if}
-                {#each highlightSegments(command.label, matchedIds.has(command.id) ? query.trim() : "") as segment, si (si)}
+                {#each
+                  highlightSegments(
+                    command.label,
+                    matchedIds.has(command.id) ? query.trim() : "",
+                  ) as segment, si (si)
+                }
                   {#if segment.match}<mark>{segment.text}</mark>{:else}{segment.text}{/if}
                 {/each}
               </span>
