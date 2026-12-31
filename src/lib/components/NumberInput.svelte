@@ -150,11 +150,13 @@
   });
 
   // The app can set a message of its own through `inputEl`, so clear only ours.
-  // A disabled or read-only field hides which message it has.
   let ownMessage = "";
   function showProblem(): void {
-    if (!inputEl) return;
+    // A field that cannot be edited is not validated and hides which message it
+    // has, so look again when it can be.
+    if (!inputEl || disabled || readonly) return;
     const { validity, validationMessage: shown } = inputEl;
+    // Inside a disabled fieldset, the message is hidden too.
     const others =
       validity.customError && (ownMessage === "" || (shown !== "" && shown !== ownMessage));
     if (problem || !others) inputEl.setCustomValidity(problem);

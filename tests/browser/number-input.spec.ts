@@ -326,6 +326,23 @@ test("a number that arrives while the field is disabled clears its message", asy
   }
 });
 
+test("the app's message stays when the field is disabled for a while", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  const update = (props: FieldProps & { disabled?: boolean }) =>
+    page.evaluate((next) => window.__numberForm!.update(next), props);
+  await field.fill("300");
+  await field.evaluate((el) => (el as HTMLInputElement).setCustomValidity("Only 25 in stock"));
+  await update({ disabled: true });
+  await expect(field).toBeDisabled();
+  await update({ value: 50 });
+  await expect(field).toHaveValue("50");
+  await update({ disabled: false });
+  await expect(field).toBeEnabled();
+  expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    "Only 25 in stock",
+  );
+});
+
 test("a number that onchange puts back is reported each time", async ({ page }) => {
   await gotoPage(page, "number-input");
   await page.evaluate(async () => {
