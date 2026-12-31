@@ -28,6 +28,30 @@ test("refresh scheduler forwards immediate reasons and resets automatic ticks", 
   }
 });
 
+test("refresh scheduler catches up once after its timer stood still", () => {
+  jest.useFakeTimers();
+  jest.setSystemTime(NOW);
+  const reasons: string[] = [];
+  const scheduler = createRefreshScheduler((reason) => reasons.push(reason), 1000);
+  try {
+    scheduler.refreshIfDue();
+    scheduler.scheduleNext();
+    scheduler.refreshIfDue();
+    expect(reasons).toEqual([]);
+    jest.setSystemTime(NOW + 9 * HOUR);
+    scheduler.refreshIfDue();
+    scheduler.refreshIfDue();
+    expect(reasons).toEqual(["auto"]);
+    scheduler.stop();
+    jest.setSystemTime(NOW + 18 * HOUR);
+    scheduler.refreshIfDue();
+    expect(reasons).toEqual(["auto"]);
+  } finally {
+    scheduler.stop();
+    jest.useRealTimers();
+  }
+});
+
 // formatRefreshAge is RefreshControl's default `formatAge`; consumers swap in
 // their own formatter to localize, so the default English strings are the
 // contract under test.

@@ -166,6 +166,7 @@ import { createRefreshScheduler, formatRefreshAge } from "@kenn-io/kit-ui";
 const scheduler = createRefreshScheduler(() => refetch(), 60_000);
 scheduler.scheduleNext(); // arm without an immediate refresh
 scheduler.refreshNow("manual"); // refresh + reset the timer
+scheduler.refreshIfDue(); // refresh if the interval ended while the computer slept
 scheduler.stop();
 
 formatRefreshAge(lastUpdatedAt, Date.now()); // "Updated 3m ago" / "—"

@@ -47,6 +47,71 @@ test("onRefresh receives manual clicks and automatic ticks", async ({ page }) =>
   await expect(reason).toHaveText("auto");
 });
 
+for (const wake of ["the page is shown", "the window gets the focus"]) {
+  test(`after sleep the age is right and a due refresh starts when ${wake}`, async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-01-15T22:00:00Z") });
+    await gotoPage(page, "refresh-control");
+    await page.clock.pauseAt(new Date("2026-01-15T22:00:30Z"));
+    const age = page.getByTestId("fixed-width-row").locator(".kit-refresh-control__text");
+    const reason = page.getByTestId("refresh-reason");
+    await expect(age).toHaveText("Updated just now");
+
+    // The clock goes on while the timers stand still.
+    await page.clock.setSystemTime(new Date("2026-01-16T07:00:30Z"));
+    await page.evaluate((shown) => {
+      if (shown) document.dispatchEvent(new Event("visibilitychange"));
+      else window.dispatchEvent(new Event("focus"));
+    }, wake === "the page is shown");
+    await expect(age).toHaveText("Updated 540m ago");
+    await expect(reason).toHaveText("auto");
+  });
+}
+
+test("waking up starts no second refresh while one is running", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T22:00:00Z") });
+  await gotoPage(page, "refresh-control");
+  await page.clock.pauseAt(new Date("2026-01-15T22:00:30Z"));
+  const button = page.getByRole("button", { name: "Refresh usage data", exact: true });
+  const reason = page.getByTestId("refresh-reason");
+  await button.click();
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+
+  await page.clock.setSystemTime(new Date("2026-01-16T07:00:30Z"));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    page.getByTestId("fixed-width-row").locator(".kit-refresh-control__text"),
+  ).toHaveText("Updated 540m ago");
+  await expect(reason).toHaveText("manual");
+});
+
+test("the button keeps the focus and ignores presses while a refresh runs", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-15T08:00:00Z") });
+  await gotoPage(page, "refresh-control");
+  await page.clock.pauseAt(new Date("2026-01-15T08:01:00Z"));
+  const button = page.getByRole("button", { name: "Refresh usage data", exact: true });
+  await button.evaluate((el) => {
+    const presses = { count: 0 };
+    el.addEventListener("click", () => presses.count++);
+    Object.assign(window, { presses });
+  });
+  const presses = () =>
+    page.evaluate(() => (window as unknown as { presses: { count: number } }).presses.count);
+
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toHaveCSS("opacity", "0.75");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await presses()).toBe(1);
+
+  await page.clock.runFor(800);
+  await expect(button).not.toHaveAttribute("aria-disabled");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await presses()).toBe(2);
+});
+
 test("age box keeps one width across the narrowest, widest, and overlong labels", async ({
   page,
 }) => {
