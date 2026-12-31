@@ -1,0 +1,17 @@
+# Tools for maintainers. mise.lock records the version and checksum of each;
+# run `mise lock` after changing this file.
+min_version = "2026.11.16" # reads this mise.lock format
+
+[tool_config]
+locked = true
+
+[settings]
+lockfile = true
+# Lock only versions published at least 7 days ago, like bunfig.toml.
+minimum_release_age = "7d"
+lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
+
+[tasks.deploy-demo]
+description = "Deploy the current worktree to kit-ui.vercel.app"
+tools = { "npm:vercel" = "latest" }
+run = "vercel deploy --prod --yes --scope kenn-software --project kit-ui"

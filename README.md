@@ -159,7 +159,9 @@ Deploy the current worktree to [kit-ui.vercel.app](https://kit-ui.vercel.app):
 bun run deploy:demo
 ```
 
-The command requires a Vercel login with deployment access.
+The command requires [mise](https://mise.jdx.dev/getting-started.html) and a
+Vercel login with deployment access. Run `mise trust` once in a new clone.
+`mise.lock` sets the Vercel CLI version.
 
 ## Development
 
