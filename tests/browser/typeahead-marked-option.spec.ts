@@ -95,10 +95,7 @@ for (const highlightFirstOption of [false, true]) {
 test("Enter waits for remote results instead of taking a row of the last list", async ({
   page,
 }) => {
-  await mountTypeahead(page, {
-    remote: true,
-    options: named("KATA-3", "KATA-7"),
-  });
+  await mountTypeahead(page, { remote: true, options: named("KATA-3", "KATA-7") });
   await page.keyboard.press("ArrowDown");
   await page.keyboard.type("KATA-42");
   await expect.poll(() => marked(page)).toBeNull();
@@ -113,10 +110,7 @@ test("Enter waits for remote results instead of taking a row of the last list", 
 });
 
 test("a remote row the user moves to or names in full can be chosen at once", async ({ page }) => {
-  await mountTypeahead(page, {
-    remote: true,
-    options: named("KATA-3", "KATA-7"),
-  });
+  await mountTypeahead(page, { remote: true, options: named("KATA-3", "KATA-7") });
   await page.keyboard.type("K");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
@@ -179,10 +173,7 @@ test("opening marks the current choice and shows it, so Enter keeps it", async (
 });
 
 test("Enter takes nothing in place of a current choice that left the list", async ({ page }) => {
-  await mountTypeahead(page, {
-    options: named("docs", "server"),
-    value: "server",
-  });
+  await mountTypeahead(page, { options: named("docs", "server"), value: "server" });
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => marked(page)).toBe("server");
   await update(page, { options: named("docs", "web") });
@@ -193,11 +184,7 @@ test("Enter takes nothing in place of a current choice that left the list", asyn
 });
 
 test("Enter takes nothing when a remote refresh drops the current choice", async ({ page }) => {
-  await mountTypeahead(page, {
-    remote: true,
-    options: named("docs", "server"),
-    value: "server",
-  });
+  await mountTypeahead(page, { remote: true, options: named("docs", "server"), value: "server" });
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => marked(page)).toBe("server");
   await update(page, { options: named("docs", "web") });
@@ -209,10 +196,7 @@ test("Enter takes nothing when a remote refresh drops the current choice", async
 
 test("Enter never replaces a choice that the list does not show", async ({ page }) => {
   // The choice was never listed, then arrives from the app, and leaves again.
-  await mountTypeahead(page, {
-    remote: true,
-    options: named("docs", "server"),
-  });
+  await mountTypeahead(page, { remote: true, options: named("docs", "server") });
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => marked(page)).toBe("docs");
   await update(page, { value: "server" });
@@ -239,11 +223,7 @@ test("Enter never replaces a choice that the list does not show", async ({ page 
 
 test("a marked option that leaves and returns is in view again", async ({ page }) => {
   const zones = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
-  await mountTypeahead(page, {
-    allowClear: true,
-    options: named(...zones),
-    value: "Zone 45",
-  });
+  await mountTypeahead(page, { allowClear: true, options: named(...zones), value: "Zone 45" });
   await page.keyboard.press("ArrowDown");
   await expect(option(page, "Zone 45")).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("ArrowDown");
@@ -255,11 +235,7 @@ test("a marked option that leaves and returns is in view again", async ({ page }
 });
 
 test("a search typed and cleared again still protects the current choice", async ({ page }) => {
-  await mountTypeahead(page, {
-    remote: true,
-    options: named("docs", "server"),
-    value: "server",
-  });
+  await mountTypeahead(page, { remote: true, options: named("docs", "server"), value: "server" });
   await page.keyboard.press("ArrowDown");
   await page.keyboard.type("w");
   await page.keyboard.press("Backspace");
@@ -271,11 +247,7 @@ test("a search typed and cleared again still protects the current choice", async
 
 test("the marked option stays in view when the list changes", async ({ page }) => {
   const zones = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
-  await mountTypeahead(page, {
-    remote: true,
-    options: named(...zones),
-    value: "Zone 45",
-  });
+  await mountTypeahead(page, { remote: true, options: named(...zones), value: "Zone 45" });
   await page.keyboard.press("ArrowDown");
   await expect(option(page, "Zone 45")).toBeInViewport({ ratio: 1 });
   await page.keyboard.type("city");
@@ -309,11 +281,7 @@ test("a refresh that moves nothing leaves the scroll position alone", async ({ p
 
 test("a refresh does not scroll back to a row the pointer passed", async ({ page }) => {
   const names = Array.from({ length: 60 }, (_, index) => `Zone ${index}`);
-  await mountTypeahead(page, {
-    remote: true,
-    options: named(...names),
-    value: "elsewhere",
-  });
+  await mountTypeahead(page, { remote: true, options: named(...names), value: "elsewhere" });
   await page.keyboard.press("ArrowDown");
   await expect(option(page, "Zone 2")).toBeVisible();
   await option(page, "Zone 2").hover();
