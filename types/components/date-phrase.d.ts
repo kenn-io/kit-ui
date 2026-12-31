@@ -36,8 +36,8 @@ export type DatePhraseResult = {
  * - single dates: today, yesterday, tomorrow; Friday, this/last/next
  *   Friday (in the current/previous/next week); Sep 10, 10 Sep,
  *   Sep 10 2026, Sep 10 '26, 10th September, Fri Sep 11 (the weekday must
- *   agree); 2026-09-10; 10/9 and 10/9/26 in the locale's day/month order;
- *   3 days ago, in 2 weeks.
+ *   agree); 10-Sep-2026, 10-Sep-26; 2026-09-10; 10/9 and 10/9/26 in the
+ *   locale's day/month order; 3 days ago, in 2 weeks.
  * - ranges: X to/until/through/- Y, from X to Y, between X and Y,
  *   Sep 10-20; since X (through today); this/last/next week/month/year;
  *   last/past N days/weeks/months/years (ending today); next N days

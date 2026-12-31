@@ -81,6 +81,55 @@ describe("single dates", () => {
   });
 });
 
+describe("day-month-year with hyphens, as spreadsheets write it", () => {
+  test.each([
+    ["15-Aug-2025", "2025-08-15"],
+    ["5-aug-2025", "2025-08-05"],
+    ["15-August-2025", "2025-08-15"],
+    ["15-Aug-25", "2025-08-15"],
+    ["15-Aug-99", "1999-08-15"],
+    ["Fri 15-Aug-2025", "2025-08-15"],
+  ])("%p", (text, expected) => {
+    expect(parse(text)).toEqual(date(expected));
+  });
+
+  test("month names of the locale, with or without a period", () => {
+    expect(parse("3-févr.-2025", { locale: "fr-FR" })).toEqual(date("2025-02-03"));
+    expect(parse("3-Okt-25", { locale: "de-DE" })).toEqual(date("2025-10-03"));
+  });
+
+  test("both ends of a range", () => {
+    expect(parse("15-Aug-2025 to 3-Sep-2025")).toEqual(range("2025-08-15", "2025-09-03"));
+    expect(parse("15-Aug-25 – 3-Sep-25")).toEqual(range("2025-08-15", "2025-09-03"));
+    expect(parse("15-Aug-2025-3-Sep-2025")).toEqual(range("2025-08-15", "2025-09-03"));
+    expect(parse("from 15-Aug-25-3-Sep-25")).toEqual(range("2025-08-15", "2025-09-03"));
+  });
+
+  test("an impossible date is no match, never a range", () => {
+    // In a leap year, "29-Feb" alone would be a real start for a range.
+    for (const today of ["2026-11-12", "2028-11-12"]) {
+      for (const text of [
+        "29-Feb-2025",
+        "29-Feb-25",
+        "31-Sep-2025",
+        "0-Aug-2025",
+        "15-Foo-2025",
+        "29-Feb-2025-3-Mar-2025",
+        "15-Aug-2025-31-Sep-2025",
+        "10-Sep-20-Oct",
+      ]) {
+        expect(parse(text, { today })).toEqual(none);
+      }
+    }
+    expect(parse("Mon 15-Aug-2025")).toEqual(none);
+  });
+
+  test("a hyphen between two month names still joins a range", () => {
+    expect(parse("Sep 10-Oct 20")).toEqual(range("2026-09-10", "2026-10-20"));
+    expect(parse("10 Sep-20 Oct 2025")).toEqual(range("2025-09-10", "2025-10-20"));
+  });
+});
+
 describe("numeric dates follow the locale's day/month order", () => {
   test("month first in en-US, day first in en-GB and de-DE", () => {
     expect(parse("10/9", { locale: "en-US" })).toEqual(date("2026-10-09"));

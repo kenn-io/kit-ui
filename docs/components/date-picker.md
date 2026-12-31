@@ -32,10 +32,10 @@ the field names it. Enter picks that date, the same as a click. Enter on text
 that is not a date shows `noMatchLabel`. A date after `maxDate` is no match.
 
 The field reads `today`, `yesterday`, `tomorrow`, `Friday`, `last Friday`,
-`next Fri`, `Sep 10`, `10 Sep 2026`, `Sep 10 '26`, `2026-09-10`, `10/9` (in
-the locale's day and month order), `3 days ago`, and `in 2 weeks`. Month and
-weekday names come from `locale`, and English names always work. Words such as
-`ago` and `last` are English only.
+`next Fri`, `Sep 10`, `10 Sep 2026`, `10-Sep-2026`, `10-Sep-26`, `Sep 10 '26`,
+`2026-09-10`, `10/9` (in the locale's day and month order), `3 days ago`, and
+`in 2 weeks`. Month and weekday names come from `locale`, and English names
+always work. Words such as `ago` and `last` are English only.
 
 ```svelte
 <DatePicker value={start} onchange={(date) => (start = date)} textEntry />
