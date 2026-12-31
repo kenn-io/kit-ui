@@ -341,8 +341,9 @@
     return autoReposition(() => [panelEl, triggerEl, containerEl, panelAnchor], positionPanel);
   });
 
-  const filterQuery = $derived(remote ? "" : query.trim());
-  const matches = $derived(matchesWords(filterQuery));
+  function matches(option: TypeaheadOption): boolean {
+    return matchesQuery([option.label, option.name, option.meta]);
+  }
 
   function isExpanded(option: TypeaheadOption): boolean {
     return expansionOverrides[option.name] ?? option.expanded ?? true;
@@ -351,22 +352,21 @@
   /** Flatten the option tree into visible rows. While filtering, groups are
    * forced open and shown only when they (or a descendant) match; a group
    * whose own label matches keeps all its descendants. */
-  function buildRows(opts: TypeaheadOption[], depth: number, force: boolean): Row[] {
+  function buildRows(opts: TypeaheadOption[], depth: number, q: string, force: boolean): Row[] {
     const visible: {
       option: TypeaheadOption;
       group: boolean;
       expanded: boolean;
       children: Row[];
     }[] = [];
-    const filtering = filterQuery !== "" && !force;
     for (const option of opts) {
-      const selfMatch = filtering && matches([option.label, option.name, option.meta]);
       if (option.children) {
-        const kids = buildRows(option.children, depth + 1, force || selfMatch);
-        if (filtering && !selfMatch && kids.length === 0) continue;
-        const expanded = filterQuery !== "" || isExpanded(option);
+        const selfMatch = q !== "" && matches(option);
+        const kids = buildRows(option.children, depth + 1, selfMatch ? "" : q, force || selfMatch);
+        if (q !== "" && !selfMatch && kids.length === 0) continue;
+        const expanded = q !== "" || force ? true : isExpanded(option);
         visible.push({ option, group: true, expanded, children: kids });
-      } else if (!filtering || selfMatch) {
+      } else if (q === "" || matches(option)) {
         visible.push({ option, group: false, expanded: false, children: [] });
       }
     }
@@ -383,7 +383,9 @@
     });
   }
 
-  const rows = $derived(buildRows(options, 0, false));
+  const filterQuery = $derived(remote ? "" : query.trim());
+  const matchesQuery = $derived(matchesWords(filterQuery));
+  const rows = $derived(buildRows(options, 0, filterQuery, false));
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
   // The first option with each name that the user can choose, so never a group.
