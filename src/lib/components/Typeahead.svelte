@@ -48,7 +48,7 @@
   import { SvelteMap } from "svelte/reactivity";
   import { floatingPopoverPosition } from "../utils/floating-position.js";
   import { highlightSegments } from "../utils/highlight.js";
-  import { isComposingKey } from "../utils/ime.js";
+  import { isComposingKey, isTypingKey } from "../utils/ime.js";
   import { choosesOption } from "../utils/option-press.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { escapeLayer } from "../utils/overlay.js";
@@ -777,14 +777,7 @@
       void openDropdown();
       return;
     }
-    if (
-      event.key.length !== 1 ||
-      event.key === " " ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey
-    )
-      return;
+    if (event.key === " " || !isTypingKey(event)) return;
     event.preventDefault();
     event.stopPropagation();
     void openDropdown(event.key);
