@@ -35,7 +35,10 @@ The field reads `today`, `yesterday`, `tomorrow`, `Friday`, `last Friday`,
 `next Fri`, `Sep 10`, `10 Sep 2026`, `10-Sep-2026`, `10-Sep-26`, `Sep 10 '26`,
 `2026-09-10`, `10/9` (in the locale's day and month order), `3 days ago`, and
 `in 2 weeks`. Month and weekday names come from `locale`, and English names
-always work. Words such as `ago` and `last` are English only.
+always work. The field also reads a date as the browser writes it in that
+language, such as `10. 9. 2026`, `4 de março de 2026` or `2026年9月10日`, so
+the text of the picker's own button can be pasted. Words such as `ago` and
+`last` are English only.
 
 ```svelte
 <DatePicker value={start} onchange={(date) => (start = date)} textEntry />

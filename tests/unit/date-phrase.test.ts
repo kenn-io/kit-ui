@@ -175,6 +175,20 @@ describe("ranges", () => {
     expect(parse("Dec 31 2027 to Sat Jan 1")).toEqual(range("2027-12-31", "2028-01-01"));
   });
 
+  test.each([
+    ["2026-12-31", "tomorrow to Jan 5", "2027-01-01", "2027-01-05"],
+    ["2026-12-31", "tomorrow to Tue Jan 5", "2027-01-01", "2027-01-05"],
+    ["2026-12-30", "next week to Jan 20", "2027-01-04", "2027-01-20"],
+    ["2026-12-15", "in 3 weeks to Jan 20", "2027-01-05", "2027-01-20"],
+    // Next week is Dec 28 to Jan 3.
+    ["2026-12-25", "next week to Dec 30", "2026-12-28", "2026-12-30"],
+    ["2026-12-25", "next week to Jan 20", "2026-12-28", "2027-01-20"],
+    ["2027-01-02", "3 days ago to Nov 5", "2026-12-30", "2027-11-05"],
+    ["2026-11-12", "last year to Mar 5", "2025-01-01", "2026-03-05"],
+  ])("on %s, %p ends in the year of a relative start", (today, text, from, to) => {
+    expect(parse(text, { today })).toEqual(range(from, to));
+  });
+
   test("a year written only on the end applies to the start", () => {
     expect(parse("jan to mar 2025")).toEqual(range("2025-01-01", "2025-03-31"));
     expect(parse("Sep 10 to 2025-10-20")).toEqual(range("2025-09-10", "2025-10-20"));
@@ -248,6 +262,92 @@ describe("locale names", () => {
     expect(parse("10 сентября", { locale: "ru-RU" })).toEqual(date("2026-09-10"));
     expect(parse("กันยายน 10", { locale: "th-TH" })).toEqual(date("2026-09-10"));
     expect(parse("10 سبتمبر", { locale: "ar-SA-u-ca-islamic" })).toEqual(date("2026-09-10"));
+  });
+
+  test("names that differ only in an accent", () => {
+    const sk = { locale: "sk-SK" };
+    expect(parse("št", sk)).toEqual(date("2026-11-12"));
+    expect(parse("ŠT", sk)).toEqual(date("2026-11-12"));
+    expect(parse("s\u030Ct", sk)).toEqual(date("2026-11-12"));
+    expect(parse("st", sk)).toEqual(date("2026-11-11"));
+    expect(parse("stvrtok", sk)).toEqual(date("2026-11-12"));
+    expect(parse("št 10. 9. 2026", sk)).toEqual(date("2026-09-10"));
+    expect(parse("st 10. 9. 2026", sk)).toEqual(none);
+  });
+
+  test.each([
+    ["cs-CZ", "10. 9. 2026"],
+    ["cs-CZ", "10.9. 2026"],
+    ["sl-SI", "10. 09. 2026"],
+    ["hr-HR", "10. 09. 2026."],
+    ["ko-KR", "2026. 9. 10."],
+    ["es-ES", "10 de septiembre de 2026"],
+    ["pt-BR", "qui., 10 de set. de 2026"],
+    ["ru-RU", "10 сентября 2026 г."],
+    ["ja-JP", "2026年09月10日"],
+    ["zh-CN", "2026年9月10日"],
+    ["ko-KR", "2026년 9월 10일"],
+  ])("%s reads %p", (locale, text) => {
+    expect(parse(text, { locale })).toEqual(date("2026-09-10"));
+  });
+
+  test.each([
+    "cs",
+    "sk",
+    "hu",
+    "hr",
+    "pt-BR",
+    "ja",
+    "zh-CN",
+    "zh-TW",
+    "ko",
+    "es",
+    "ru",
+    "uk",
+    "bg",
+    "sr",
+    "lt",
+    "lv",
+    "he",
+    "th",
+    "vi",
+    "ca",
+    "de",
+    "fr",
+    "pl",
+    "ar",
+    "en-US",
+  ])("%s reads every date as the browser writes it", (locale) => {
+    for (const month of ["short", "long"] as const) {
+      for (const iso of ["2025-01-02", "2025-05-12", "2025-10-11", "2025-12-31"]) {
+        const write = (options: Intl.DateTimeFormatOptions) =>
+          new Intl.DateTimeFormat(locale, {
+            ...options,
+            month,
+            day: "numeric",
+            calendar: "gregory",
+            numberingSystem: "latn",
+            timeZone: "UTC",
+          }).format(new Date(`${iso}T00:00:00Z`));
+        expect(parse(write({ year: "numeric" }), { locale })).toEqual(date(iso));
+        expect(parse(write({}), { locale })).toEqual(date(iso.replace("2025", "2026")));
+      }
+    }
+  });
+
+  test("a range between two dates as the language writes them", () => {
+    expect(parse("10. 9. – 20. 10. 2025", { locale: "cs-CZ" })).toEqual(
+      range("2025-09-10", "2025-10-20"),
+    );
+    expect(parse("10 de set. - 20 de out. de 2025", { locale: "pt-BR" })).toEqual(
+      range("2025-09-10", "2025-10-20"),
+    );
+  });
+
+  test("spaced dots join only a day and a month", () => {
+    expect(parse("Sep 10. 2025")).toEqual(date("2025-09-10"));
+    expect(parse("31. 2. 2026", { locale: "cs-CZ" })).toEqual(none);
+    expect(parse("10 9 2026", { locale: "cs-CZ" })).toEqual(none);
   });
 
   test("a malformed locale tag falls back to English", () => {
