@@ -8,9 +8,11 @@
     onsave: (color: string) => void;
     oncolor: (color: string) => void;
     onamount: (amount: number | null) => void;
+    /** What the app makes of a picked color. */
+    correct?: (color: string) => string;
   }
 
-  const { onsave, oncolor, onamount }: Props = $props();
+  const { onsave, oncolor, onamount, correct = (color) => color }: Props = $props();
 
   let color = $state("#222222");
   let amount = $state<number | null>(25);
@@ -30,7 +32,7 @@
     form?.requestSubmit();
   }}
 >
-  <ColorInput bind:value={color} onchange={oncolor} />
+  <ColorInput bind:value={() => color, (next) => (color = correct(next))} onchange={oncolor} />
   <!-- The app allows no other amount. -->
   <NumberInput
     ariaLabel="Amount"

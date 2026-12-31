@@ -294,6 +294,38 @@ test("a form sent on leaving the field holds the corrected number", async ({ pag
   expect((await formLog(page)).submitted.slice(2)).toEqual(["blur 3"]);
 });
 
+test("a form can be submitted as soon as the field corrects its number", async ({ page }) => {
+  const field = await mountInForm(page, { value: 2, max: 3 });
+  await field.evaluate((el) => {
+    const form = el.closest("form")!;
+    window.__numberForm!.update({
+      onchange: () => form.requestSubmit(),
+      onblur: () => form.requestSubmit(),
+    });
+  });
+  await field.fill("7");
+  await field.blur();
+  expect((await formLog(page)).submitted).toEqual(["3", "3"]);
+});
+
+test("a number that arrives while the field is disabled clears its message", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  const update = (props: FieldProps & { disabled?: boolean; readonly?: boolean }) =>
+    page.evaluate((next) => window.__numberForm!.update(next), props);
+  const message = () => field.evaluate((el) => (el as HTMLInputElement).validationMessage);
+  for (const off of ["disabled", "readonly"] as const) {
+    await field.fill("300");
+    await expect.poll(message).toBe("Enter 100 or less.");
+    await update({ [off]: true });
+    await expect.poll(message).toBe("");
+    await update({ value: off === "disabled" ? 50 : 60 });
+    await expect(field).toHaveValue(off === "disabled" ? "50" : "60");
+    await update({ [off]: false });
+    await expect(field).toBeEditable();
+    expect(await field.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(true);
+  }
+});
+
 test("a number that onchange puts back is reported each time", async ({ page }) => {
   await gotoPage(page, "number-input");
   await page.evaluate(async () => {

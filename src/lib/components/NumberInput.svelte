@@ -150,13 +150,17 @@
   });
 
   // The app can set a message of its own through `inputEl`, so clear only ours.
+  // A disabled or read-only field hides which message it has.
   let ownMessage = "";
-  $effect(() => {
+  function showProblem(): void {
     if (!inputEl) return;
-    const others = inputEl.validity.customError && inputEl.validationMessage !== ownMessage;
+    const { validity, validationMessage: shown } = inputEl;
+    const others =
+      validity.customError && (ownMessage === "" || (shown !== "" && shown !== ownMessage));
     if (problem || !others) inputEl.setCustomValidity(problem);
     ownMessage = problem;
-  });
+  }
+  $effect(showProblem);
 
   // What a form reset returns to.
   const initialValue = untrack(() => value);
@@ -193,8 +197,9 @@
   /** Drop in-progress text and report a change from `previous`. */
   function settle(previous: number | null): void {
     draft = null;
-    // A handler that sends the form reads the text, which Svelte updates later.
+    // A handler can submit the form before Svelte updates the field.
     if (inputEl && inputEl.value !== text) inputEl.value = text;
+    showProblem();
     // An edit back to `previous` is still a change from what the app set.
     if (value === previous && (supplied === undefined || value === supplied)) return;
     markCommitted();

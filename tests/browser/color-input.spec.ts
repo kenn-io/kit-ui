@@ -57,7 +57,14 @@ async function mountSavedForm(page: Page) {
       void (host.dataset[name] = `${host.dataset[name] ?? ""}${color};`);
     mount(Fields, {
       target: host,
-      props: { onsave: note("saved"), oncolor: note("changes"), onamount: () => {} },
+      props: {
+        onsave: note("saved"),
+        oncolor: note("changes"),
+        onamount: () => {},
+        // The app does not allow black, and replaces white.
+        correct: (color: string) =>
+          color === "#000000" ? "#222222" : color === "#ffffff" ? "#eeeeee" : color,
+      },
     });
   });
   const host = page.locator("#saved");
@@ -82,6 +89,17 @@ test("a shortcut saves the color that the field shows", async ({ page }) => {
   await expect(hex).toHaveValue("#00ff00");
   await hex.blur();
   await expect(host).toHaveAttribute("data-changes", "#ff0000;#00ff00;");
+});
+
+test("the field shows what the app makes of a typed color", async ({ page }) => {
+  const { hex } = await mountSavedForm(page);
+  await hex.fill("");
+  await hex.pressSequentially("#000000");
+  await expect(hex).toHaveValue("#222222");
+  await hex.fill("");
+  await hex.pressSequentially("#FFFFFF");
+  await expect(hex).toHaveValue("#eeeeee");
+  await expect(page.getByTestId("color")).toHaveText("#eeeeee");
 });
 
 test("editing one digit of a full color keeps the caret in place", async ({ page }) => {

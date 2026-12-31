@@ -94,7 +94,8 @@
       value = parsed;
       onchange?.(parsed);
     }
-    draft = next;
+    // Keep the text as typed, unless the app made another color of it.
+    draft = parsed === null || parsed === normalized ? next : normalized;
     draftRejected = false;
   }
 
