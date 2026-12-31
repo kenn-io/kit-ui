@@ -185,8 +185,19 @@ describe("ranges", () => {
     ["2026-12-25", "next week to Jan 20", "2026-12-28", "2027-01-20"],
     ["2027-01-02", "3 days ago to Nov 5", "2026-12-30", "2027-11-05"],
     ["2026-11-12", "last year to Mar 5", "2025-01-01", "2026-03-05"],
+    ["2027-01-02", "3 days ago to Dec 31", "2026-12-30", "2026-12-31"],
+    // December 31 is a Friday in 2027 only.
+    ["2027-01-02", "3 days ago to Fri Dec 31", "2026-12-30", "2027-12-31"],
+    ["2025-12-31", "2 years ago to Feb 29", "2023-12-31", "2024-02-29"],
+    ["2026-12-31", "a year ago to Dec 31", "2025-12-31", "2026-12-31"],
+    ["2027-01-02", "2 years ago to December", "2025-01-02", "2026-12-31"],
+    ["2026-11-12", "2 weeks ago to Dec 5", "2026-10-29", "2026-12-05"],
   ])("on %s, %p ends in the year of a relative start", (today, text, from, to) => {
     expect(parse(text, { today })).toEqual(range(from, to));
+  });
+
+  test("a relative start does not reach for a leap day years away", () => {
+    expect(parse("yesterday to Feb 29", { today: "2027-01-01" })).toEqual(none);
   });
 
   test("a year written only on the end applies to the start", () => {
@@ -273,6 +284,12 @@ describe("locale names", () => {
     expect(parse("stvrtok", sk)).toEqual(date("2026-11-12"));
     expect(parse("št 10. 9. 2026", sk)).toEqual(date("2026-09-10"));
     expect(parse("st 10. 9. 2026", sk)).toEqual(none);
+  });
+
+  test("months that differ only in an accent never swap", () => {
+    // Jola writes "Su" for June and "Sú" for July; June has 30 days.
+    expect(parse("31 Su 2026", { locale: "dyo-SN" })).toEqual(none);
+    expect(parse("30 Su 2026", { locale: "dyo-SN" })).toEqual(date("2026-06-30"));
   });
 
   test.each([

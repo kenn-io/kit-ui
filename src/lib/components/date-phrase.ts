@@ -201,7 +201,8 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
       for (let m = 0; m < 12; m++) {
         // 23 can only be the day.
         const text = normalizePhrase(format.format(new Date(Date.UTC(2024, m, 23))));
-        written.set(datePattern(text, text.indexOf("23")), m);
+        const pattern = datePattern(text, text.indexOf("23"));
+        if (!written.has(pattern)) written.set(pattern, m);
       }
     }
   }
@@ -530,9 +531,21 @@ function joinPair(leftText: string, rightText: string, ctx: Ctx): Span | null {
 }
 
 function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
+  const startYear = yearOf(left.from);
   // A relative start can already be in the next year ("tomorrow to Jan 5").
-  let year = left.explicitYear ? yearOf(left.to) : Math.max(ctx.year, yearOf(left.from));
+  let year = left.explicitYear ? yearOf(left.to) : Math.max(ctx.year, startYear);
   let right = parseSpan(rightText, ctx, year, false);
+  // Or still in an earlier one ("3 days ago to Dec 31" on January 2): then the
+  // end is the latest such date up to today, if the start does not follow it.
+  if (left.single && !left.explicitYear && !right?.explicitYear) {
+    for (let y = ctx.year; startYear < ctx.year && y >= startYear; y--) {
+      const past = parseSpan(rightText, ctx, y);
+      if (!past || past.from > ctx.today || past.from < left.from) continue;
+      right = past;
+      year = y;
+      break;
+    }
+  }
   // "Sep 10 to 20": a bare day continues the left end's month.
   const day = right ? null : dayNumber(rightText);
   if (day !== null) {
@@ -541,7 +554,7 @@ function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
     // An end without a year that falls before the start (or doesn't exist,
     // Feb 29) either crosses into the next year ("Dec 20 to Jan 5") or was
     // typed backwards ("Oct 20 to Sep 10"). Take the shorter reading.
-    const rolledYear = year + 1;
+    const rolledYear = startYear + 1;
     const rolled = parseSpan(rightText, ctx, rolledYear, false);
     if (
       rolled &&

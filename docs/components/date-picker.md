@@ -37,7 +37,8 @@ The field reads `today`, `yesterday`, `tomorrow`, `Friday`, `last Friday`,
 `in 2 weeks`. Month and weekday names come from `locale`, and English names
 always work. The field also reads a date as the browser writes it in that
 language, such as `10. 9. 2026`, `4 de março de 2026` or `2026年9月10日`, so
-the text of the picker's own button can be pasted. Words such as `ago` and
+the text of the picker's own button can be pasted. This does not cover other
+calendars, as in Thai, or other digits than 0 to 9, as in Persian. Words such as `ago` and
 `last` are English only.
 
 ```svelte
