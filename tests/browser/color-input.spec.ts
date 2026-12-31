@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mixHexColors } from "../../src/lib/utils/color-contrast.js";
 import { gotoPage } from "./helpers.js";
 
@@ -41,6 +41,59 @@ test("a new value from the app replaces a rejected draft", async ({ page }) => {
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(hex).toHaveValue("#0072b2");
   await expect(hex).not.toHaveAttribute("aria-invalid");
+});
+
+async function mountSavedForm(page: Page) {
+  await gotoPage(page, "color-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fields }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/SavedFields.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.id = "saved";
+    document.body.append(host);
+    const note = (name: string) => (color: string) =>
+      void (host.dataset[name] = `${host.dataset[name] ?? ""}${color};`);
+    mount(Fields, {
+      target: host,
+      props: { onsave: note("saved"), oncolor: note("changes"), onamount: () => {} },
+    });
+  });
+  const host = page.locator("#saved");
+  return { host, hex: host.getByRole("textbox", { name: "Hex color" }) };
+}
+
+test("a shortcut saves the color that the field shows", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  await hex.fill("");
+  await hex.pressSequentially("#FF0000");
+  // Taken as typed, with the colors on the way there left out.
+  await expect(hex).toHaveValue("#FF0000");
+  await expect(page.getByTestId("color")).toHaveText("#ff0000");
+  await expect(host).toHaveAttribute("data-changes", "#ff0000;");
+  await page.keyboard.press("Control+s");
+  await expect(host).toHaveAttribute("data-saved", "#ff0000;");
+
+  await hex.fill("#0f0");
+  await expect(page.getByTestId("color")).toHaveText("#ff0000");
+  await page.keyboard.press("Control+s");
+  await expect(host).toHaveAttribute("data-saved", "#ff0000;#00ff00;");
+  await expect(hex).toHaveValue("#00ff00");
+  await hex.blur();
+  await expect(host).toHaveAttribute("data-changes", "#ff0000;#00ff00;");
+});
+
+test("editing one digit of a full color keeps the caret in place", async ({ page }) => {
+  const { hex } = await mountSavedForm(page);
+  await hex.fill("222222");
+  await hex.evaluate((el) => (el as HTMLInputElement).setSelectionRange(1, 1));
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("b");
+  await expect(hex).toHaveValue("2ab222");
+  await expect(page.getByTestId("color")).toHaveText("#2ab222");
 });
 
 test("an external label names the hex field", async ({ page }) => {

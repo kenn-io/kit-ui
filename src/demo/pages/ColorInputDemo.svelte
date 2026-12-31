@@ -23,7 +23,7 @@
 
 <DemoSection
   title="Picker, hex field, and quick picks"
-  description="The well opens the platform picker, the field takes a typed hex (committed on Enter or blur), and swatches set a color in one click. A ring, not a hue, marks the current swatch."
+  description="The well opens the platform picker, the field takes a typed hex, and swatches set a color in one click. A ring, not a hue, marks the current swatch."
   code={`<ColorInput bind:value={accent} ariaLabel="Accent color" swatches={okabeIto} />`}
 >
   <div class="col">

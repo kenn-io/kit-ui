@@ -149,8 +149,13 @@
     return "";
   });
 
+  // The app can set a message of its own through `inputEl`, so clear only ours.
+  let ownMessage = "";
   $effect(() => {
-    inputEl?.setCustomValidity(problem);
+    if (!inputEl) return;
+    const others = inputEl.validity.customError && inputEl.validationMessage !== ownMessage;
+    if (problem || !others) inputEl.setCustomValidity(problem);
+    ownMessage = problem;
   });
 
   // What a form reset returns to.
@@ -188,6 +193,8 @@
   /** Drop in-progress text and report a change from `previous`. */
   function settle(previous: number | null): void {
     draft = null;
+    // A handler that sends the form reads the text, which Svelte updates later.
+    if (inputEl && inputEl.value !== text) inputEl.value = text;
     // An edit back to `previous` is still a change from what the app set.
     if (value === previous && (supplied === undefined || value === supplied)) return;
     markCommitted();

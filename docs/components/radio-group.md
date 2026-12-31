@@ -58,7 +58,9 @@ key would do nothing or scroll the page. `busy` wins over `disabled`.
 The value at mount is the group's default. Resetting the surrounding form
 returns the radios to it, as the `checked` attribute does for native
 radios, then updates the bound `value` and calls `onchange`. A group that
-started with no choice resets to `undefined`.
+started with no choice resets to `undefined`. The value follows a moment
+after the reset, so code that submits in the same step should read the form
+data instead.
 
 ## Keyboard
 

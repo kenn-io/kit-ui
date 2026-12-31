@@ -1,0 +1,44 @@
+<script lang="ts">
+  // An app that saves its form with Ctrl+S, without leaving the field first.
+  import ColorInput from "../../../src/lib/components/ColorInput.svelte";
+  import NumberInput from "../../../src/lib/components/NumberInput.svelte";
+
+  interface Props {
+    /** Receives each color that is saved. */
+    onsave: (color: string) => void;
+    oncolor: (color: string) => void;
+    onamount: (amount: number | null) => void;
+  }
+
+  const { onsave, oncolor, onamount }: Props = $props();
+
+  let color = $state("#222222");
+  let amount = $state<number | null>(25);
+  let form = $state<HTMLFormElement>();
+</script>
+
+<form
+  bind:this={form}
+  aria-label="Saved"
+  onsubmit={(event) => {
+    event.preventDefault();
+    onsave(color);
+  }}
+  onkeydown={(event) => {
+    if (event.key !== "s" || !event.ctrlKey) return;
+    event.preventDefault();
+    form?.requestSubmit();
+  }}
+>
+  <ColorInput bind:value={color} onchange={oncolor} />
+  <!-- The app allows no other amount. -->
+  <NumberInput
+    ariaLabel="Amount"
+    bind:value={amount}
+    onchange={(value) => {
+      onamount(value);
+      amount = 25;
+    }}
+  />
+</form>
+<output data-testid="color">{color}</output>

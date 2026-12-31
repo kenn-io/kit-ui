@@ -4,8 +4,9 @@ interface Props {
     /** Current color as `#rrggbb` (bindable). */
     value?: string;
     /** Called with the normalized `#rrggbb` color for every pick: while
-     * the native picker is open, on a swatch click, and when a valid hex
-     * typed into the field is committed with Enter or blur. */
+     * the native picker is open, on a swatch click, and when a hex color is
+     * typed into the field: at the sixth digit, or on Enter, blur or a form
+     * submit for a three-digit one. */
     onchange?: (value: string) => void;
     /** Quick picks shown as swatch buttons after the field. */
     swatches?: readonly ColorInputSwatch[];
