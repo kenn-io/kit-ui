@@ -43,7 +43,8 @@ and ranges: `Sep 10 to Oct 20`, `from Sep 10 until Oct 20`,
 `September`, `Sep 2026`, and `2025`. An end without a year takes the other
 end's year, or the next year when the range crosses New Year
 (`Dec 20 to Jan 5`). After a single day in an earlier year, such as
-`3 days ago` on January 2, it is the latest such date up to today. Ends typed
+`3 days ago` on January 2, it is the latest such date up to today, if
+that is not before the start. Ends typed
 in the wrong order are swapped. Sets of
 separate days (`last 3 Fridays`) and times of day are no match.
 

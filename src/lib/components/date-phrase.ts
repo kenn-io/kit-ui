@@ -115,8 +115,8 @@ interface LocaleWords {
   months: Map<string, number>;
   /** Folded weekday name or abbreviation → getUTCDay() index (0 = Sunday). */
   weekdays: Map<string, number>;
-  /** Weekday names that mean another day without their accents (Slovak "št"
-   * is Thursday, "st" Wednesday) → a name that does not. */
+  /** Short names that mean another day or month without their accents (Slovak
+   * "št" is Thursday, "st" Wednesday) → the long name. */
   accented: Map<string, string>;
   /** How the locale writes each month in a date ("D de setembro de Y",
    * "Y年9月D日"; see datePattern) → month index. */
@@ -180,13 +180,22 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
         add(weekdays, weekday.format(new Date(Date.UTC(2024, 0, 7 + w))), w);
     }
   }
-  const shortWeekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const longWeekday = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
-  for (let w = 0; w < 7; w++) {
-    const date = new Date(Date.UTC(2024, 0, 7 + w));
-    const name = accentedWord(shortWeekday.format(date).replace(/\.$/, ""));
-    const taken = weekdays.get(foldText(name));
-    if (taken !== undefined && taken !== w) accented.set(name, longWeekday.format(date));
+  for (const [part, map, count] of [
+    ["weekday", weekdays, 7],
+    ["month", months, 12],
+  ] as const) {
+    const options = { calendar: "gregory", timeZone: "UTC" };
+    const short = new Intl.DateTimeFormat(locale, { ...options, [part]: "short" });
+    const long = new Intl.DateTimeFormat(locale, { ...options, [part]: "long" });
+    for (let value = 0; value < count; value++) {
+      // January 7, 2024 is a Sunday.
+      const date = new Date(
+        part === "month" ? Date.UTC(2024, value, 1) : Date.UTC(2024, 0, 7 + value),
+      );
+      const name = accentedWord(short.format(date).replace(/\.$/, ""));
+      const taken = map.get(foldText(name));
+      if (taken !== undefined && taken !== value) accented.set(name, long.format(date));
+    }
   }
   for (const month of ["short", "long"] as const) {
     for (const year of ["numeric", undefined] as const) {
@@ -555,23 +564,31 @@ function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
     // An end without a year that falls before the start (or doesn't exist,
     // Feb 29) either belongs to a later year ("Dec 20 to Jan 5", or "tomorrow
     // to Jan 5" on December 31) or was typed backwards ("Oct 20 to Sep 10").
-    // Take the shorter reading.
+    // Take the shortest reading.
     for (const later of [startYear, startYear + 1]) {
       if (later <= year) continue;
       const rolled = parseSpan(rightText, ctx, later, false);
-      if (!rolled || rolled.explicitYear || rolled.from < left.from) continue;
-      if (!right || daysBetween(left.from, rolled.to) < daysBetween(right.from, left.to)) {
+      if (!rolled || rolled.explicitYear) continue;
+      if (!right || spanDays(left, rolled) < spanDays(left, right)) {
         right = rolled;
         year = later;
       }
-      break;
     }
   }
   if (!right) return null;
   // A weekday prefix must agree in the year the range settled on.
   if (day === null && !parseSpan(rightText, ctx, year)) return null;
-  // Typed backwards ("Oct 20 to Sep 10", "today to yesterday") swaps ends.
+  return between(left, right);
+}
+
+/** Typed backwards ("Oct 20 to Sep 10", "today to yesterday") swaps ends. */
+function between(left: Span, right: Span): Span {
   return left.from <= right.to ? period(left.from, right.to) : period(right.from, left.to);
+}
+
+function spanDays(left: Span, right: Span): number {
+  const { from, to } = between(left, right);
+  return daysBetween(from, to);
 }
 
 function parseExpr(text: string, ctx: Ctx): Span | null {
