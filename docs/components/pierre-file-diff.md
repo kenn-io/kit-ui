@@ -57,6 +57,8 @@ Install the peer dependency in consuming apps: `bun add @pierre/diffs`.
 | `gutterUtilityLabel`          | `string`                                                                | `"Add comment to selected lines"` | Accessible label + title on Pierre's gutter utility button                                                                                                                                                 |
 | `lineSelectLabel`             | `(side: "old" \| "new", lineNumber: number) => string`                  | `"Select {side} line {n}"`        | Accessible label for keyboard-focusable line numbers                                                                                                                                                       |
 | `expandLabel`                 | `(direction: "up" \| "down" \| "both") => string`                       | see [Hidden lines](#hidden-lines) | Accessible label for the buttons that show unmodified lines                                                                                                                                                |
+| `hiddenAnnotationsLabel`      | `(count: number) => string`                                             | `"1 comment"`, `"{n} comments"`   | On a bar of unmodified lines, how many annotations those lines have                                                                                                                                        |
+| `loadingLinesLabel`           | `string`                                                                | `"Loading lines"`                 | On a bar of unmodified lines, while the file loads                                                                                                                                                         |
 | `header` / `footer` / `empty` | `Snippet`                                                               | `undefined`                       | Extension slots around the diff surface                                                                                                                                                                    |
 
 ## Hidden lines
@@ -72,6 +74,10 @@ Opening lines with the mouse does not move focus onto them.
 change above ("Show more lines after the change above"), `down` adds lines
 before the change below ("Show more lines before the change below"), and `both`
 does both ("Show unmodified lines").
+
+A bar says how many of the `lineAnnotations` are on the lines behind it, and
+that the lines are loading after a press. If your annotations are not comments,
+set `hiddenAnnotationsLabel`.
 
 ## Selecting lines
 
@@ -94,6 +100,12 @@ with every `diffIndicators` style.
 - `scrollToHunk(hunkIndex: number, behavior?: ScrollBehavior): boolean`
 - `scrollToLine(lineNumber: number, side?: "deletions" | "additions", behavior?: ScrollBehavior): boolean`
 - `getHunkCount(): number`
+
+With `loadFileContext`, `scrollToLine` also reaches a line between the changes.
+It loads the file, opens the lines around that one, then scrolls, and returns
+`true` at once. If the file cannot be loaded, the message and its Retry button
+appear as they do after a press. With a `virtualizer`, `scrollToLine` reaches
+only lines that are drawn, and returns `false` for others.
 
 ## Subpath exports
 

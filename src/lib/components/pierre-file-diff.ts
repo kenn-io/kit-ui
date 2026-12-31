@@ -37,7 +37,9 @@ export interface DiffContextScheduler {
 export interface PierreFileDiffHandle {
   /** Scroll the `hunkIndex`-th hunk into view. Returns `false` if unavailable. */
   scrollToHunk(hunkIndex: number, behavior?: ScrollBehavior): boolean;
-  /** Scroll a specific 1-based line number into view. Returns `false` if unavailable. */
+  /** Scroll a specific 1-based line number into view. With `loadFileContext`, a
+   * line between two changes is shown first, which can take a moment. Returns
+   * `false` if unavailable, also for a virtualized line that is not drawn. */
   scrollToLine(lineNumber: number, side?: RenderedCodeSide, behavior?: ScrollBehavior): boolean;
   /** Number of hunks in the current diff. */
   getHunkCount(): number;

@@ -35,7 +35,7 @@
     Virtualizer,
   } from "@pierre/diffs";
   import type { WorkerPoolManager } from "@pierre/diffs/worker";
-  import { onMount, untrack, type Snippet } from "svelte";
+  import { onMount, tick, untrack, type Snippet } from "svelte";
   import Button from "./Button.svelte";
   import Spinner from "./Spinner.svelte";
   import { beginCapturePending } from "../utils/capture.js";
@@ -117,6 +117,10 @@
      * lines after the change above, `down` adds lines before the change
      * below, and `both` does both. */
     expandLabel?: ((direction: "up" | "down" | "both") => string) | undefined;
+    /** Says on a bar of unmodified lines how many annotations those lines have. */
+    hiddenAnnotationsLabel?: ((count: number) => string) | undefined;
+    /** Shown on a bar of unmodified lines while the file loads to open it. */
+    loadingLinesLabel?: string | undefined;
     /** Extension snippets around the diff surface. */
     header?: Snippet | undefined;
     footer?: Snippet | undefined;
@@ -146,6 +150,8 @@
     expansionLineCount: number | undefined;
     fileKey: string;
     hunkIndex: number;
+    /** Opens the gap just far enough to show this line, then scrolls to it. */
+    reveal?: { line: number; side: RenderedCodeSide; newLine: number; behavior: ScrollBehavior };
   };
 
   interface FrameScheduler {
@@ -289,6 +295,8 @@
         down: "Show more lines before the change below",
         both: "Show unmodified lines",
       })[direction],
+    hiddenAnnotationsLabel = (count: number) => (count === 1 ? "1 comment" : `${count} comments`),
+    loadingLinesLabel = "Loading lines",
     header = undefined,
     footer = undefined,
     empty = undefined,
@@ -330,6 +338,9 @@
   let lineAnnotationWrappers = new Map<string, HTMLElement>();
   let transientAnnotationRow: TransientAnnotationRow | undefined;
   let pendingContextExpansion: PendingContextExpansion | undefined;
+  // The gap that waits for the file. Plain, so that drawing does not depend on it.
+  let loadingGap: number | undefined;
+  let loadingLines = $state(false);
   // The expand button or line number that a keyboard user is on. Every drawing
   // replaces these elements, so focus is put back on the new one.
   let keyboardPlace: KeyboardPlace | undefined;
@@ -483,6 +494,11 @@
       [data-expand-button] {
         cursor: pointer;
       }
+      [data-kit-gap-note] {
+        flex: none;
+        margin-right: 2ch;
+        color: var(--text-primary);
+      }
       /* A swipe over the line numbers scrolls; a tap still selects a line. */
       [data-interactive-line-numbers] [data-column-number] {
         touch-action: pan-y pinch-zoom;
@@ -505,6 +521,47 @@
     lineNumber: number,
     side: RenderedCodeSide = "additions",
     behavior: ScrollBehavior = "smooth",
+  ): boolean {
+    if (scrollToRenderedLine(lineNumber, side, behavior)) return true;
+    // A virtualized line can also be missing because it is out of view.
+    if (virtualizer || !loadFileContext || !pierreDiff) return false;
+    const gap = gapAt(lineNumber, side);
+    if (!gap) return false;
+    openGap({
+      direction: "both",
+      expansionLineCount: undefined,
+      fileKey,
+      hunkIndex: gap.hunkIndex,
+      reveal: { line: lineNumber, side, newLine: gap.newLine, behavior },
+    });
+    return true;
+  }
+
+  /** The unmodified lines between two changes that hold a line, by the change
+   * after them, and the line's number in the new file. */
+  function gapAt(
+    line: number,
+    side: RenderedCodeSide,
+  ): { hunkIndex: number; newLine: number } | undefined {
+    if (line < 1) return undefined;
+    let newLine = line;
+    for (const [hunkIndex, hunk] of fileHunks.entries()) {
+      // A side without lines names the line before the change.
+      const oldFirst = hunk.old_start + (hunk.old_count === 0 ? 1 : 0);
+      const newFirst = hunk.new_start + (hunk.new_count === 0 ? 1 : 0);
+      const [first, count] =
+        side === "deletions" ? [oldFirst, hunk.old_count] : [newFirst, hunk.new_count];
+      if (line < first) return { hunkIndex, newLine: line - first + newFirst };
+      if (line < first + count) return undefined;
+      newLine = line - (first + count) + newFirst + hunk.new_count;
+    }
+    return fileHunks.length > 0 ? { hunkIndex: fileHunks.length, newLine } : undefined;
+  }
+
+  function scrollToRenderedLine(
+    lineNumber: number,
+    side: RenderedCodeSide,
+    behavior: ScrollBehavior,
   ): boolean {
     const root = host?.shadowRoot;
     if (!root) return false;
@@ -618,6 +675,7 @@
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
+    markLoadingGap(undefined);
     keyboardPlace = undefined;
     failedContextExpansion = undefined;
     rendered = emptyTextualDiff;
@@ -1092,7 +1150,10 @@
   }
 
   function handleDemandContextClick(event: Event): void {
-    const target = closestFromEvent(event, "[data-expand-button], [data-unmodified-lines]");
+    const target = closestFromEvent(
+      event,
+      "[data-expand-button], [data-unmodified-lines], [data-kit-gap-note]",
+    );
     if (!target) return;
     const separator = target.closest("[data-separator][data-expand-index]");
     const hunkIndex = Number(separator?.getAttribute("data-expand-index"));
@@ -1112,12 +1173,11 @@
       fullContextRendered,
       sparseCacheKey: pierreFile?.cacheKey,
     });
-    pendingContextExpansion = {
-      direction,
-      expansionLineCount,
-      fileKey,
-      hunkIndex,
-    };
+    openGap({ direction, expansionLineCount, fileKey, hunkIndex });
+  }
+
+  function openGap(expansion: PendingContextExpansion): void {
+    pendingContextExpansion = expansion;
     if (fullContext && fullContextFileKey === fileKey) {
       contextReadyVersion += 1;
       return;
@@ -1242,13 +1302,15 @@
     );
   }
 
-  function expandRenderedHunk(
-    hunkIndex: number,
-    direction: ExpansionDirections,
-    expansionLineCount: number | undefined,
-  ): void {
+  function expandRenderedHunk({
+    hunkIndex,
+    direction,
+    expansionLineCount,
+    reveal,
+  }: PendingContextExpansion): void {
     clearRenderedDomState();
-    pierreDiff?.expandHunk(hunkIndex, direction, expansionLineCount);
+    if (reveal) pierreDiff?.revealLine(reveal.newLine);
+    else pierreDiff?.expandHunk(hunkIndex, direction, expansionLineCount);
     if (fullContext && fullContextFileDiff) {
       const didRender = renderFullContextRange(fullContext, fullContextFileDiff);
       debugPierreDiff("expand rerendered full context range", {
@@ -1270,6 +1332,10 @@
     scheduleSelectedRangesApplication();
     restoreAnnotationFocus();
     restoreKeyboardPlace();
+    // The diff can still be hidden for loading until Svelte updates the page.
+    if (reveal) {
+      void tick().then(() => scrollToRenderedLine(reveal.line, reveal.side, reveal.behavior));
+    }
   }
 
   function renderFullContext(context: { oldFile: FileContents; newFile: FileContents }): boolean {
@@ -1303,7 +1369,7 @@
     const pending = pendingContextExpansion;
     if (!pending || pending.fileKey !== fileKey) return;
     pendingContextExpansion = undefined;
-    expandRenderedHunk(pending.hunkIndex, pending.direction, pending.expansionLineCount);
+    expandRenderedHunk(pending);
   }
 
   function renderFullContextRange(
@@ -1519,8 +1585,11 @@
     manualContextController?.abort();
     const controller = new AbortController();
     manualContextController = controller;
+    markLoadingGap(pendingContextExpansion?.hunkIndex);
     void runFullContextLoad(requestFileKey, controller.signal, () => "foreground").finally(() => {
-      if (manualContextController === controller) manualContextController = undefined;
+      if (manualContextController !== controller) return;
+      manualContextController = undefined;
+      markLoadingGap(undefined);
     });
   }
 
@@ -2211,6 +2280,67 @@
       if (button.hasAttribute("data-expand-all-button")) continue;
       button.setAttribute("aria-label", expandLabel(expansionDirection(button)));
     }
+    untrack(markGapBars);
+  }
+
+  function markLoadingGap(hunkIndex: number | undefined): void {
+    loadingGap = hunkIndex;
+    loadingLines = hunkIndex !== undefined;
+    untrack(markGapBars);
+  }
+
+  /** The change after a bar of unmodified lines. A bar that cannot be opened
+   * does not name it, so look at the line below. */
+  function gapIndexOf(label: HTMLElement): number | undefined {
+    const separator = label.closest("[data-separator]");
+    const index = separator?.getAttribute("data-expand-index");
+    if (index != null) return Number(index);
+    for (let row = separator?.nextElementSibling; row; row = row.nextElementSibling) {
+      const newLine = Number(row.getAttribute("data-diff-new-line") ?? Number.NaN);
+      const oldLine = Number(row.getAttribute("data-diff-old-line") ?? Number.NaN);
+      const hunkIndex = fileHunks.findIndex(
+        (hunk) =>
+          (newLine >= hunk.new_start && newLine < hunk.new_start + hunk.new_count) ||
+          (oldLine >= hunk.old_start && oldLine < hunk.old_start + hunk.old_count),
+      );
+      if (hunkIndex >= 0) return hunkIndex;
+    }
+    return undefined;
+  }
+
+  /** Says on each bar of unmodified lines that it is loading, or how many
+   * annotations are on the lines behind it. */
+  function markGapBars(): void {
+    const labels = host?.shadowRoot?.querySelectorAll<HTMLElement>("[data-unmodified-lines]") ?? [];
+    if (labels.length === 0) return;
+    const hidden = new Map<number, number>();
+    for (const { lineNumber, side } of lineAnnotations) {
+      const gap = gapAt(lineNumber, side);
+      if (!gap || (fullContextRendered && pierreDiff?.isLineRenderable(gap.newLine))) continue;
+      hidden.set(gap.hunkIndex, (hidden.get(gap.hunkIndex) ?? 0) + 1);
+    }
+    for (const label of labels) {
+      const hunkIndex = gapIndexOf(label);
+      const count = hunkIndex === undefined ? undefined : hidden.get(hunkIndex);
+      const text =
+        loadingGap !== undefined && hunkIndex === loadingGap
+          ? loadingLinesLabel
+          : count
+            ? hiddenAnnotationsLabel(count)
+            : "";
+      let note = label.parentElement?.querySelector("[data-kit-gap-note]");
+      if (!text) {
+        note?.remove();
+        continue;
+      }
+      if (!note) {
+        note = document.createElement("span");
+        note.setAttribute("data-kit-gap-note", "");
+        // First, since a long heading or a narrow split view cuts the bar off.
+        label.before(note);
+      }
+      note.textContent = text;
+    }
   }
 
   function nextRenderedSeparatorHunkIndex(fileDiff: FileDiffMetadata, startIndex: number): number {
@@ -2255,6 +2385,8 @@
       </div>
     {/if}
   </div>
+
+  <span class="kit-sr-only" role="status">{loadingLines ? loadingLinesLabel : ""}</span>
 
   {#if contextError}
     <div class="kit-pierre-diff__context-error" role="alert">
