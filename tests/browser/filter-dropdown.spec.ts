@@ -454,18 +454,21 @@ async function mountInForm(page: Page) {
   };
 }
 
-test("search matches label words in any order", async ({ page }) => {
-  const { trigger } = await mountInForm(page);
+async function openSortSearch(page: Page) {
+  const { form, trigger } = await mountInForm(page);
   await trigger.click();
-  await page.getByPlaceholder("Search…").fill("cost by");
+  return { form, search: page.getByPlaceholder("Search…") };
+}
+
+test("search matches label words in any order", async ({ page }) => {
+  const { search } = await openSortSearch(page);
+  await search.fill("cost by");
   await expect(page.getByRole("button", { name: "By cost" })).toBeVisible();
   await expect(page.getByRole("button", { name: "By date" })).toBeHidden();
 });
 
 test("Enter in the search field does not submit a form around the dropdown", async ({ page }) => {
-  const { form, trigger } = await mountInForm(page);
-  await trigger.click();
-  const search = page.getByPlaceholder("Search…");
+  const { form, search } = await openSortSearch(page);
   await search.fill("cost");
   await search.press("Enter");
   await expect(form).toHaveAttribute("data-submits", "0");
