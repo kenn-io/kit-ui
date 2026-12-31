@@ -6,16 +6,18 @@ test("search ranks label and keyword phrases ahead of separate words", async ({ 
   await page.evaluate(async () => {
     const { mountCommandPalette } =
       await import("/tests/browser/fixtures/mount-command-palette.svelte.ts");
-    mountCommandPalette({
+    const { host } = mountCommandPalette({
       open: true,
       commands: [
-        { id: "keyword", label: "Send invoice", keywords: "Acme" },
+        { id: "keyword", label: "Send invoice", keywords: "Acme", section: "Sales" },
         { id: "label", label: "Invoice, Acme" },
         { id: "other", label: "Invoice, Other" },
-        { id: "alias", label: "Billing", keywords: "Acme invoice" },
-        { id: "phrase", label: "Create Acme invoice" },
+        { id: "alias", label: "Billing", keywords: "Acme invoice", section: "Accounts" },
+        { id: "phrase", label: "Create Acme invoice", section: "Sales", disabled: true },
       ],
-      onrun: () => {},
+      onrun: (command) => {
+        host.dataset["ran"] = command.id;
+      },
     });
   });
   await page.getByRole("combobox", { name: "Command palette" }).fill("acme invoice");
@@ -25,6 +27,8 @@ test("search ranks label and keyword phrases ahead of separate words", async ({ 
     "Send invoice",
     "Invoice, Acme",
   ]);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("mounted-palette")).toHaveAttribute("data-ran", "alias");
 });
 
 for (const entry of ["search", "Recent"]) {

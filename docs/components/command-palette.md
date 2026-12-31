@@ -126,9 +126,9 @@ const off = appShortcuts.register("mod+k", openPalette, {
 - Search matches every word in any order across the label and keywords.
   The full query ranks first at the start of a label, then elsewhere in a label,
   then in keywords. Separate word matches come last. Search ignores case and accents as
-  [`foldText`](../utilities.md#text-matching) does. Each section then appears **once**, ordered by its
-  best-ranked match, with ranking preserved within the section — a
-  section never repeats across rank buckets.
+  [`foldText`](../utilities.md#text-matching) does. Sections appear in order of their
+  best match and preserve ranking within each section. A section with both kinds
+  of matches appears again for separate words after all phrase matches.
 - Running a parent opens its children and keeps the palette open without calling `onrun`.
   Its label stays visible in a truncated chip and becomes the listbox name. The search placeholder is empty while the group is open.
   Clicking or tapping the chip returns to the root; it stays out of the tab order.
