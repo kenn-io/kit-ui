@@ -256,13 +256,23 @@ function yearNumber(token: string, thisYear: number, bareTwoDigits: boolean): nu
   return year > thisYear + 20 ? year - 100 : year;
 }
 
+/** "15-aug-2025" or "15-aug-25", as spreadsheets write dates. */
+const HYPHENATED_DATE = /(^|\s)(\d{1,2})-([\p{L}\p{M}]+)\.?-(\d{4}|\d{2})(?=\s|$)/gu;
+
 /** Fold case and diacritics, drop commas, ordinals, filler words and
- * abbreviation periods, and space out dashes. */
+ * abbreviation periods, and space out dashes. Hyphenated dates become
+ * "15 aug 2025" here, because the grammar would read their hyphens as range
+ * separators. */
 function normalizePhrase(text: string): string {
   return foldText(text)
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, " - ")
     .replace(/[,?!]/g, " ")
+    .replace(
+      HYPHENATED_DATE,
+      (_, before: string, day: string, month: string, year: string) =>
+        `${before}${day} ${month} ${year.length === 2 ? `'${year}` : year}`,
+    )
     .replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, "$1")
     .replace(/\b(\d{1,2})\.(?=\s|$)/g, "$1")
     .split(/\s+/)
@@ -528,8 +538,8 @@ function parseExpr(text: string, ctx: Ctx): Span | null {
  * - single dates: today, yesterday, tomorrow; Friday, this/last/next
  *   Friday (in the current/previous/next week); Sep 10, 10 Sep,
  *   Sep 10 2026, Sep 10 '26, 10th September, Fri Sep 11 (the weekday must
- *   agree); 2026-09-10; 10/9 and 10/9/26 in the locale's day/month order;
- *   3 days ago, in 2 weeks.
+ *   agree); 10-Sep-2026, 10-Sep-26; 2026-09-10; 10/9 and 10/9/26 in the
+ *   locale's day/month order; 3 days ago, in 2 weeks.
  * - ranges: X to/until/through/- Y, from X to Y, between X and Y,
  *   Sep 10-20; since X (through today); this/last/next week/month/year;
  *   last/past N days/weeks/months/years (ending today); next N days
