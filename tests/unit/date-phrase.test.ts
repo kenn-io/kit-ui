@@ -193,6 +193,10 @@ describe("ranges", () => {
     ["2027-01-02", "2 years ago to December", "2025-01-02", "2026-12-31"],
     ["2026-11-12", "2 weeks ago to Dec 5", "2026-10-29", "2026-12-05"],
     ["2027-01-02", "3 days ago to December", "2026-12-30", "2026-12-31"],
+    // January 1 is a Saturday in 2028, and October 9 one in 2027.
+    ["2026-12-31", "this week to Feb 29", "2026-12-28", "2028-02-29"],
+    ["2026-12-31", "in 6 months to Sat Jan 1", "2027-06-30", "2028-01-01"],
+    ["2026-11-12", "Oct 20 to Sat Oct 9", "2026-10-20", "2027-10-09"],
     // Typed backwards, when that is the shorter range.
     ["2026-12-15", "in 3 weeks to Jan 4", "2027-01-04", "2027-01-05"],
     ["2026-12-15", "in 3 weeks to Mon Jan 4", "2027-01-04", "2027-01-05"],
