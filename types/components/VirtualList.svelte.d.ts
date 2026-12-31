@@ -17,7 +17,7 @@ declare function $$render<T>(): {
         height?: string;
         /** Active (keyboard-highlighted) row index (bindable). −1 = none. */
         activeIndex?: number;
-        /** Enter/double-click on the active row. */
+        /** Enter or a double-click on the active row, or a tap on a row. */
         onactivate?: (item: T, index: number) => void;
         /** Fires when the rendered range changes: [start, end). */
         onrangechange?: (start: number, end: number) => void;

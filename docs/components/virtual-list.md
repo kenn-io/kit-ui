@@ -42,7 +42,7 @@ use [VirtualTable](virtual-table.md).
 | `overscan`       | `number`                               | `4`      | Rows rendered beyond each viewport edge                                                                                                                                                                                   |
 | `height`         | `string`                               | `"100%"` | CSS height of the scroll container                                                                                                                                                                                        |
 | `activeIndex`    | `number` (bindable)                    | `-1`     | Keyboard-highlighted row; −1 = none                                                                                                                                                                                       |
-| `onactivate`     | `(item: T, index: number) => void`     | —        | Enter / double-click on the active row                                                                                                                                                                                    |
+| `onactivate`     | `(item: T, index: number) => void`     | —        | Enter or a double-click on the active row, or a tap on a row                                                                                                                                                              |
 | `onrangechange`  | `(start: number, end: number) => void` | —        | Rendered range `[start, end)` changed                                                                                                                                                                                     |
 | `ariaLabel`      | `string`                               | required | Label for the `role="listbox"` container — it's the focusable keyboard target and must be announced with a name                                                                                                           |
 | `row`            | `Snippet<[T, number, boolean]>`        | required | `(item, index, isActive)`                                                                                                                                                                                                 |
@@ -58,12 +58,14 @@ Focus lives on the **container** (tab stop), never on rows — so
 virtualization unmounting a row can never drop focus. The ARIA pattern is
 `role="listbox"` with `aria-activedescendant` pointing at the active
 `role="option"` row (stable per-index ids), so screen readers announce the
-active row as arrows move it. ↑/↓/Home/End move `activeIndex` (kept in
-view), Enter fires `onactivate`, and an app shortcut on Enter does not run as
+active row as arrows move it, with its place in the whole list
+(`aria-posinset` and `aria-setsize`). ↑/↓/Page Up/Page Down/Home/End move
+`activeIndex` (kept in view), Enter fires `onactivate`, and an app shortcut on Enter does not run as
 well. Ctrl, Alt or ⌘ with Enter is left to the app, and so is Enter itself
 without `onactivate`. Keys are only handled while the container
 itself has focus, so typing in interactive row content is untouched.
-Pointer-down on a row sets the active row and double-click activates —
+Pointer-down on a row sets the active row and gives the container the focus.
+A double-click activates the row, and on a touch screen one tap does —
 except when the press lands on interactive content (buttons, links,
 fields), which keeps its own behavior.
 
@@ -95,7 +97,7 @@ toolbar, and reset or re-derive `activeIndex` when swapping datasets
 
 Acceptance checklist (automated coverage tracked under the browser test
 infra work): container announces its name and the active option;
-↑/↓/Home/End move and announce; Enter activates only the highlighted row;
+↑/↓/Page Up/Page Down/Home/End move and announce; Enter activates only the highlighted row;
 filtering that shrinks the list clamps the active row; an externally set
 active row scrolls into view; empty list renders the `empty` snippet with
 no keyboard errors.

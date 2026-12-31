@@ -468,6 +468,24 @@ test("the active row's tint gives way to the app's own row styles", async ({ pag
   await expect(active).toHaveCSS("background-color", "rgb(1, 2, 3)");
 });
 
+test("pressing text in a table inside a row makes that row active", async ({ page }) => {
+  const table = await focusGrid(page);
+  await page.keyboard.press("ArrowDown");
+  await table
+    .getByRole("row", { name: /^#2(?!\d)/ })
+    .locator("td")
+    .nth(1)
+    .evaluate((cell) => {
+      cell.innerHTML =
+        "<table><tbody><tr><td>Tax 12 <button type='button'>Edit tax</button></td></tr></tbody></table>";
+    });
+  const row = table.locator("tr", { has: page.getByText("Tax 12") }).first();
+  await page.getByRole("button", { name: "Edit tax" }).click();
+  await expect(row).not.toHaveAttribute("data-kit-active");
+  await page.getByText("Tax 12").click({ position: { x: 4, y: 4 } });
+  await expect(row).toHaveAttribute("data-kit-active");
+});
+
 test("pressing a control in a row leaves the header and keeps its own keys", async ({ page }) => {
   const table = await focusGrid(page);
   await page.keyboard.press("ArrowDown");

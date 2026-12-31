@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
 // VirtualList acceptance (docs/components/virtual-list.md): windowing,
@@ -74,4 +74,142 @@ test("keys typed into nested demo controls are not stolen", async ({ page }) => 
   // Arrow keys in the number input must not move the list's active row.
   await jump.press("ArrowDown");
   await expect(page.locator(".kit-virtual-list")).not.toHaveAttribute("aria-activedescendant", /./);
+});
+
+test("Page keys move the active row by a page and keep it in view", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  await page.getByRole("button", { name: "Mount with active row #500" }).click();
+  // 28px rows in a 200px box: seven rows fit.
+  const list = page.locator('.kit-virtual-list[aria-label="Restored selection"]');
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-500$/);
+  await list.focus();
+  const inView = () =>
+    list.evaluate((el) => {
+      const row = el.querySelector("[aria-selected='true']")!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+    });
+  for (const [key, row] of [
+    ["PageDown", 507],
+    ["PageDown", 514],
+    ["ArrowDown", 515],
+    ["PageUp", 508],
+    ["End", 9999],
+    ["PageDown", 9999],
+    ["Home", 0],
+    ["PageUp", 0],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(list).toHaveAttribute("aria-activedescendant", new RegExp(`-row-${row}$`));
+    expect(await inView()).toBe(true);
+  }
+});
+
+test("Page Down in rows of different heights goes no further than one page", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  const list = page.getByRole("listbox", { name: "Sessions" });
+  await list.focus();
+  await page.keyboard.press("Home");
+  const top = () =>
+    list.evaluate((el) => {
+      const row = el.querySelector("[aria-selected='true']")!.getBoundingClientRect();
+      return row.top - el.getBoundingClientRect().top + el.scrollTop;
+    });
+  const height = await list.evaluate((el) => el.clientHeight);
+  let before = await top();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("PageDown");
+    await expect.poll(top).toBeGreaterThan(before);
+    const now = await top();
+    expect(now - before).toBeLessThanOrEqual(height + 1);
+    expect(now - before).toBeGreaterThan(height / 2);
+    before = now;
+  }
+});
+
+test("the keys work after a click on a row", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  const list = page.getByRole("listbox", { name: "Sessions" });
+  await list.getByRole("option", { name: "Session #3" }).click();
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-3$/);
+  await expect(page.locator(".kit-flash-banner")).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-4$/);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".kit-flash-banner")).toContainText("Opened Session #4");
+});
+
+test("rows give their place in the whole list", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  const list = page.getByRole("listbox", { name: "Sessions" });
+  await list.focus();
+  await page.keyboard.press("End");
+  const last = list.locator("[aria-selected='true']");
+  await expect(last).toHaveAttribute("aria-posinset", "10000");
+  await expect(last).toHaveAttribute("aria-setsize", "10000");
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  async function mountCounted(page: Page) {
+    await gotoPage(page, "virtual-list");
+    await page.evaluate(async () => {
+      const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+      const host = document.createElement("div");
+      host.id = "tapped";
+      host.dataset["opened"] = "";
+      host.style.cssText =
+        "position:fixed;inset:16px auto auto 16px;width:320px;height:240px;z-index:2000;background:var(--bg-surface)";
+      document.body.append(host);
+      mount(VirtualList<string>, {
+        target: host,
+        props: {
+          items: Array.from({ length: 50 }, (_, i) => `Row ${i}`),
+          itemHeight: 40,
+          ariaLabel: "Tapped",
+          onactivate: (item: string) => {
+            host.dataset["opened"] += `${item};`;
+          },
+          row: createRawSnippet((item: () => string) => ({
+            render: () =>
+              `<div style="height:40px"><span>${item()}</span> <button>Pin</button></div>`,
+          })),
+        },
+      });
+    });
+    return page.locator("#tapped");
+  }
+
+  test("one tap opens a row, and a double tap opens it once", async ({ page }) => {
+    const host = await mountCounted(page);
+    const label = host.getByText("Row 2", { exact: true });
+    await label.tap();
+    await expect(host).toHaveAttribute("data-opened", "Row 2;");
+    await expect(host.getByRole("listbox")).toHaveAttribute("aria-activedescendant", /-row-2$/);
+    // The mouse still takes two clicks.
+    await host.getByText("Row 3", { exact: true }).click();
+    await expect(host.getByRole("listbox")).toHaveAttribute("aria-activedescendant", /-row-3$/);
+    await expect(host).toHaveAttribute("data-opened", "Row 2;");
+    await host.getByText("Row 3", { exact: true }).dblclick();
+    await expect(host).toHaveAttribute("data-opened", "Row 2;Row 3;");
+    await host.getByText("Row 4", { exact: true }).evaluate((el) => {
+      const send = (type: string, detail: number) =>
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, detail }));
+      for (const detail of [1, 2]) {
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        send("click", detail);
+      }
+      send("dblclick", 2);
+    });
+    await expect(host).toHaveAttribute("data-opened", "Row 2;Row 3;Row 4;");
+  });
+
+  test("a tap on a control in a row stays with the control", async ({ page }) => {
+    const host = await mountCounted(page);
+    await host.getByRole("button", { name: "Pin" }).nth(1).tap();
+    await host.getByText("Row 5", { exact: true }).tap();
+    await expect(host).toHaveAttribute("data-opened", "Row 5;");
+  });
 });
