@@ -107,6 +107,7 @@
   import TypeaheadDemo from "./pages/TypeaheadDemo.svelte";
   import VirtualListDemo from "./pages/VirtualListDemo.svelte";
   import VirtualTableDemo from "./pages/VirtualTableDemo.svelte";
+  import WhileVisibleDemo from "./pages/WhileVisibleDemo.svelte";
 
   interface Page {
     id: string;
@@ -218,6 +219,7 @@
     { id: "typeahead", label: "Typeahead", component: TypeaheadDemo },
     { id: "virtual-list", label: "VirtualList", component: VirtualListDemo },
     { id: "virtual-table", label: "VirtualTable", component: VirtualTableDemo },
+    { id: "while-visible", label: "Work while visible", component: WhileVisibleDemo },
   ].sort((a, b) => a.label.localeCompare(b.label));
 
   const pages: Page[] = [...metaPages, ...componentPages];

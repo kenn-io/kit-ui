@@ -175,6 +175,37 @@ formatRefreshAge(lastUpdatedAt, Date.now()); // "Updated 3m ago" / "—"
 Pass `"auto"` for immediate refreshes triggered by focus, reconnect, or new data.
 This is what `RefreshControl` uses internally.
 
+## Work while visible
+
+Browsers commonly allow six HTTP/1.1 connections per address, shared by all
+tabs. `whileVisible(start)` lets a hidden tab give up its live-update
+connection so other tabs can load.
+
+```svelte
+<script lang="ts">
+  import { whileVisible } from "@kenn-io/kit-ui";
+
+  let { projectId, refresh }: { projectId: string; refresh: (id: string) => void } = $props();
+
+  $effect(() => {
+    const id = projectId; // read here so the effect tracks it
+    return whileVisible(() => {
+      const source = new EventSource(`/api/projects/${id}/events`);
+      source.onopen = () => refresh(id); // load what changed while disconnected
+      source.onmessage = () => refresh(id);
+      return () => source.close();
+    });
+  });
+</script>
+```
+
+- `start` runs again each time the tab is shown, so it must also load what
+  changed while the tab was hidden.
+- In an `$effect`, read the state the connection depends on before calling
+  `whileVisible`. The effect never tracks state read only inside `start`.
+- Each visible window keeps its connection, so six windows on screen can still
+  use them all.
+
 ## Floating positioning
 
 ```ts
