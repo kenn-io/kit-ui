@@ -237,8 +237,8 @@ The list opens on the current choice, or on the collapsed group that holds it,
 so Enter keeps it. If the list has neither, as when `remote` results do not
 include the choice, no row is marked until the reader types or moves. While the reader types, the row whose name or label is
 exactly the query is marked, or else the custom value or the first match.
-For local searches, the first match containing the whole phrase in its label,
-name, or meta takes precedence over matches with separate words. A
+In a local list, the row a search for the whole phrase would list first wins
+over an earlier row that only holds the words apart. A
 search that finds nothing marks no row, so Enter does not take the clear row
 unless the reader moves to it. A row
 the reader moves to stays marked when `options` change; if it is no longer

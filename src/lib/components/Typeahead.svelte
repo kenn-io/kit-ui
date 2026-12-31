@@ -352,7 +352,13 @@
   /** Flatten the option tree into visible rows. While filtering, groups are
    * forced open and shown only when they (or a descendant) match; a group
    * whose own label matches keeps all its descendants. */
-  function buildRows(opts: TypeaheadOption[], depth: number, q: string, force: boolean): Row[] {
+  function buildRows(
+    opts: TypeaheadOption[],
+    depth: number,
+    q: string,
+    force: boolean,
+    match = matches,
+  ): Row[] {
     const visible: {
       option: TypeaheadOption;
       group: boolean;
@@ -361,12 +367,13 @@
     }[] = [];
     for (const option of opts) {
       if (option.children) {
-        const selfMatch = q !== "" && matches(option);
-        const kids = buildRows(option.children, depth + 1, selfMatch ? "" : q, force || selfMatch);
+        const selfMatch = q !== "" && match(option);
+        const childQuery = selfMatch ? "" : q;
+        const kids = buildRows(option.children, depth + 1, childQuery, force || selfMatch, match);
         if (q !== "" && !selfMatch && kids.length === 0) continue;
         const expanded = q !== "" || force ? true : isExpanded(option);
         visible.push({ option, group: true, expanded, children: kids });
-      } else if (q === "" || matches(option)) {
+      } else if (q === "" || match(option)) {
         visible.push({ option, group: false, expanded: false, children: [] });
       }
     }
@@ -439,17 +446,18 @@
     return row ? optionKey(row.option.name) : CUSTOM_KEY;
   }
 
+  // Words typed together win: the first row a whole-phrase search would list,
+  // or else the first row listed.
   function firstMatchIndex(): number {
-    const phrase = /\s/.test(filterQuery) ? foldText(filterQuery) : "";
-    let first = -1;
-    for (const [index, { group, option }] of rows.entries()) {
-      if (highlightFirstOption && group) continue;
-      if (!phrase) return index;
-      if (first === -1) first = index;
-      const fields = [option.label, option.name, option.meta];
-      if (fields.some((field) => field && foldText(field).includes(phrase))) return index;
+    const eligible = ({ group }: Row) => !(highlightFirstOption && group);
+    if (/\s/.test(filterQuery)) {
+      const phrase = foldText(filterQuery);
+      const hasPhrase = ({ label, name, meta }: TypeaheadOption) =>
+        [label, name, meta].some((field) => field && foldText(field).includes(phrase));
+      const best = buildRows(options, 0, filterQuery, false, hasPhrase).find(eligible);
+      if (best) return rows.findIndex((row) => row.option === best.option);
     }
-    return first;
+    return rows.findIndex(eligible);
   }
 
   // The row Enter takes when the user has not moved to one. Before typing, that
