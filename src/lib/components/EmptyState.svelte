@@ -8,7 +8,7 @@
     icon?: Snippet;
     /** What is missing, as a short phrase ("No pinned messages"). */
     title: string;
-    /** Why it is missing or how to fill it, in one or two sentences. */
+    /** Optional short fact or recovery hint when the title alone is not enough. Omit when self-evident. */
     description?: string;
     /** Where it sits in its container. `center` centers it in a pane.
      * `top` puts it a fixed step (48px) below the container's top, so every
