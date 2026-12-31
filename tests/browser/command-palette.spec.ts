@@ -9,8 +9,8 @@ test("search ranks label and keyword phrases ahead of separate words", async ({ 
     const { host } = mountCommandPalette({
       open: true,
       commands: [
-        { id: "keyword", label: "Send invoice", keywords: "Acme", section: "Sales" },
-        { id: "label", label: "Invoice, Acme" },
+        { id: "keyword", label: "Send invoice", keywords: "Acme", section: "Accounts" },
+        { id: "label", label: "Invoice, Acme", section: "Sales" },
         { id: "other", label: "Invoice, Other" },
         { id: "alias", label: "Billing", keywords: "Acme invoice", section: "Accounts" },
         { id: "phrase", label: "Create Acme invoice", section: "Sales", disabled: true },
@@ -26,6 +26,11 @@ test("search ranks label and keyword phrases ahead of separate words", async ({ 
     "Billing",
     "Send invoice",
     "Invoice, Acme",
+  ]);
+  await expect(page.locator(".kit-command-palette__section")).toHaveText([
+    "Sales",
+    "Accounts",
+    "Sales",
   ]);
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("mounted-palette")).toHaveAttribute("data-ran", "alias");

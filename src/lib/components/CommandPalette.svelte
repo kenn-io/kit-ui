@@ -149,8 +149,8 @@
       for (const c of rows) {
         let group = bySection.get(c.section);
         if (!group) {
-          const key = JSON.stringify([tier, c.section]);
-          group = { key, section: c.section, commands: [] };
+          const section = rows !== extra && out.at(-1)?.section === c.section ? "" : c.section;
+          group = { key: JSON.stringify([tier, c.section]), section, commands: [] };
           bySection.set(c.section, group);
           out.push(group);
         }
