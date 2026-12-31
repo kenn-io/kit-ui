@@ -118,7 +118,8 @@
     // Runs before the app's own submit handler reads the color. After a form
     // reset, the text goes back before the draft does.
     const takeDraft = () => {
-      if (field.value === draft && parseHexColor(draft) !== normalized) commit(draft);
+      if (composing || field.value !== draft) return;
+      if (parseHexColor(draft) !== normalized) commit(draft);
     };
     if (field.form) stops.push(on(field.form, "submit", takeDraft, { capture: true }));
     return () => stops.forEach((stop) => stop());

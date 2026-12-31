@@ -140,6 +140,8 @@ test("a color counts only once an input method is done with it", async ({ page }
     session.send("Input.imeSetComposition", { text, selectionStart: 1, selectionEnd: 1 });
   await compose("f");
   await expect(hex).toHaveValue("#abcdef");
+  await host.locator("form").evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(host).toHaveAttribute("data-saved", "#222222;");
   await compose("");
   await expect(hex).toHaveValue("#abcde");
   await expect(page.getByTestId("color")).toHaveText("#222222");
