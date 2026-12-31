@@ -2,17 +2,21 @@
  * Return a function that stops the work and removes the listener. */
 export function whileVisible(start: () => () => void): () => void {
   let stop: (() => void) | undefined;
+  let disposed = false;
   const update = () => {
-    if (!document.hidden) stop ??= start();
-    else {
-      stop?.();
+    if (!disposed && !document.hidden) stop ??= start();
+    // Starting work can synchronously dispose its owner.
+    if (disposed || document.hidden) {
+      const cleanup = stop;
       stop = undefined;
+      cleanup?.();
     }
   };
   update();
   document.addEventListener("visibilitychange", update);
   return () => {
     document.removeEventListener("visibilitychange", update);
-    stop?.();
+    disposed = true;
+    update();
   };
 }
