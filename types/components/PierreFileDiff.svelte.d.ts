@@ -37,6 +37,8 @@ interface Props {
     contextScheduler?: DiffContextScheduler | undefined;
     lineAnnotations?: DiffLineAnnotation<unknown>[] | undefined;
     transientLineAnnotation?: DiffLineAnnotation<unknown> | null | undefined;
+    /** The active selection. Without it, the diff keeps the reader's own
+     * selection; `null` shows none. */
     selectedRange?: SelectedLineRange | null | undefined;
     selectedRanges?: SelectedLineRange[] | undefined;
     enableLineSelection?: boolean | undefined;
