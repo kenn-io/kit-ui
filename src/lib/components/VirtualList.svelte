@@ -219,7 +219,7 @@
     revealed = -1;
     // Each pass can move the page a little. The limit only guards against rows
     // that never settle.
-    for (let pass = 0; pass < 5 && containerEl; pass++) {
+    for (let pass = 0; pass < 5 && containerEl && from < items.length; pass++) {
       containerEl.scrollTop = step === 1 ? rowTop(from + 1) : rowTop(from) - viewport;
       handleScroll();
       await tick();
@@ -263,7 +263,9 @@
       const from = Math.max(0, current);
       const step = event.key === "PageDown" ? 1 : -1;
       await measurePage(from, step);
-      next = pageFrom(from, step);
+      // The app can change the items as the page is drawn.
+      if (items.length === 0) return;
+      next = pageFrom(Math.min(from, items.length - 1), step);
     } else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = items.length - 1;
     else if (event.key === "Enter" && current >= 0) {
@@ -298,12 +300,15 @@
   // twice. A double tap must not open the row twice. Firefox counts each of its
   // taps as a first click, so go by the time between them.
   let touched = false;
-  let lastTap = { index: -1, time: 0 };
+  let lastTap: { row: unknown; time: number } | undefined;
 
   function handleClick(event: MouseEvent, item: T, index: number): void {
     if (!touched || onInteractiveContent(event)) return;
-    const again = index === lastTap.index && event.timeStamp - lastTap.time < 500;
-    lastTap = { index, time: event.timeStamp };
+    // The app can remove an opened row, and the next one takes its index.
+    const row = rowKey ? rowKey(item, index) : item;
+    const again =
+      lastTap !== undefined && lastTap.row === row && event.timeStamp - lastTap.time < 500;
+    lastTap = { row, time: event.timeStamp };
     if (!again) onactivate?.(item, index);
   }
 
