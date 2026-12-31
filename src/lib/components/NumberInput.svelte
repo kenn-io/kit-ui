@@ -199,13 +199,20 @@
   /** Drop in-progress text and report a change from `previous`. */
   function settle(previous: number | null): void {
     draft = null;
-    // A handler can submit the form before Svelte updates the field.
-    if (inputEl && inputEl.value !== text) inputEl.value = text;
-    showProblem();
+    showNumber();
     // An edit back to `previous` is still a change from what the app set.
     if (value === previous && (supplied === undefined || value === supplied)) return;
     markCommitted();
     onchange?.(value);
+    // The app may have put another number in its place.
+    markCommitted();
+    showNumber();
+  }
+
+  // A handler can submit the form before Svelte updates the field.
+  function showNumber(): void {
+    if (inputEl && inputEl.value !== text) inputEl.value = text;
+    showProblem();
   }
 
   function handleBeforeInput(event: InputEvent): void {

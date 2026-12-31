@@ -343,6 +343,31 @@ test("the app's message stays when the field is disabled for a while", async ({ 
   );
 });
 
+test("the app's message stays when the app locks the field at once", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  for (const lock of ["disabled", "readonly"] as const) {
+    await field.fill("300");
+    await field.evaluate((el, lock) => {
+      const { update } = window.__numberForm!;
+      update({
+        oninput: (value) => {
+          if (value !== 28) return;
+          (el as HTMLInputElement).setCustomValidity("Only 25 in stock");
+          update({ [lock]: true });
+        },
+      });
+    }, lock);
+    await field.fill("28");
+    await expect(field).not.toBeEditable();
+    await page.evaluate((lock) => window.__numberForm!.update({ [lock]: false }), lock);
+    await expect(field).toBeEditable();
+    expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+      "Only 25 in stock",
+    );
+    await field.evaluate((el) => (el as HTMLInputElement).setCustomValidity(""));
+  }
+});
+
 test("a number that onchange puts back is reported each time", async ({ page }) => {
   await gotoPage(page, "number-input");
   await page.evaluate(async () => {
@@ -370,6 +395,19 @@ test("a number that onchange puts back is reported each time", async ({ page }) 
     await expect(field).toHaveValue("25");
   }
   await expect(page.locator("#saved")).toHaveAttribute("data-amounts", "26;26;");
+  // Enter reports it, and leaving afterwards has nothing to add.
+  await field.fill("27");
+  await page.keyboard.press("Enter");
+  await field.blur();
+  await expect(page.locator("#saved")).toHaveAttribute("data-amounts", "26;26;27;");
+  // A form sent on leaving holds what the app put back, not the corrected number.
+  await field.evaluate((el) => {
+    const input = el as HTMLInputElement;
+    input.addEventListener("focusout", () => (input.dataset["left"] = input.value));
+  });
+  await field.fill("40");
+  await field.blur();
+  await expect(field).toHaveAttribute("data-left", "25");
 });
 
 test("a validation message that the app set stays", async ({ page }) => {

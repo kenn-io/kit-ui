@@ -78,32 +78,50 @@
       return;
     }
     draftRejected = false;
-    if (parsed !== normalized) {
-      value = parsed;
-      onchange?.(parsed);
-    }
+    take(parsed);
     // The app's binding may have refused the color.
     draft = normalized;
   }
 
+  function take(color: string): void {
+    if (color === normalized) return;
+    // `onchange` can submit the form, which would commit an older draft.
+    draft = normalized;
+    value = color;
+    onchange?.(color);
+  }
+
+  let composing = false;
+
   function handleTyping(next: string): void {
     // A shortcut can save while the field has the focus, so take a full code at
-    // once. A three-digit one may be the start of a longer one.
-    const parsed = next.trim().replace("#", "").length === 6 ? parseHexColor(next) : null;
-    if (parsed !== null && parsed !== normalized) {
-      value = parsed;
-      onchange?.(parsed);
-    }
+    // once. A three-digit one may be the start of a longer one, and an input
+    // method can still cancel its text.
+    const full = !composing && next.trim().replace("#", "").length === 6;
+    const parsed = full ? parseHexColor(next) : null;
+    if (parsed !== null) take(parsed);
     // Keep the text as typed, unless the app made another color of it.
     draft = parsed === null || parsed === normalized ? next : normalized;
     draftRejected = false;
   }
 
-  // Runs before the app's own submit handler reads the color.
   $effect(() => {
-    const form = hexEl?.form;
-    if (!form) return;
-    return on(form, "submit", () => draft !== normalized && commit(draft), { capture: true });
+    const field = hexEl;
+    if (!field) return;
+    const stops = [
+      on(field, "compositionstart", () => (composing = true)),
+      on(field, "compositionend", () => {
+        composing = false;
+        handleTyping(field.value);
+      }),
+    ];
+    // Runs before the app's own submit handler reads the color. After a form
+    // reset, the text goes back before the draft does.
+    const takeDraft = () => {
+      if (field.value === draft && parseHexColor(draft) !== normalized) commit(draft);
+    };
+    if (field.form) stops.push(on(field.form, "submit", takeDraft, { capture: true }));
+    return () => stops.forEach((stop) => stop());
   });
 
   // A hex code typed into a server-rendered field may never get its change

@@ -60,7 +60,8 @@ returns the radios to it, as the `checked` attribute does for native
 radios, then updates the bound `value` and calls `onchange`. A group that
 started with no choice resets to `undefined`. The value follows a moment
 after the reset, so code that submits in the same step should read the form
-data instead.
+data instead. A group that is moved into another form after it appeared still
+follows the first one.
 
 ## Keyboard
 

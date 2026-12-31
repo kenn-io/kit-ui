@@ -43,9 +43,9 @@ test("a new value from the app replaces a rejected draft", async ({ page }) => {
   await expect(hex).not.toHaveAttribute("aria-invalid");
 });
 
-async function mountSavedForm(page: Page) {
+async function mountSavedForm(page: Page, saveOnChange = false) {
   await gotoPage(page, "color-input");
-  await page.evaluate(async () => {
+  await page.evaluate(async (saveOnChange) => {
     const [{ mount }, { default: Fields }] = await Promise.all([
       import("/node_modules/.vite/deps/svelte.js"),
       import("/tests/browser/fixtures/SavedFields.svelte"),
@@ -64,9 +64,10 @@ async function mountSavedForm(page: Page) {
         // The app does not allow black, and replaces white.
         correct: (color: string) =>
           color === "#000000" ? "#222222" : color === "#ffffff" ? "#eeeeee" : color,
+        saveOnChange,
       },
     });
-  });
+  }, saveOnChange);
   const host = page.locator("#saved");
   return { host, hex: host.getByRole("textbox", { name: "Hex color" }) };
 }
@@ -103,6 +104,59 @@ test("the field shows what the app makes of a typed color", async ({ page }) => 
   await hex.pressSequentially("#FFFFFF");
   await expect(hex).toHaveValue("#eeeeee");
   await expect(page.getByTestId("color")).toHaveText("#eeeeee");
+});
+
+test("a form sent from onchange does not bring back a dropped draft", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page, true);
+  await hex.fill("#0f0");
+  // The app refuses black.
+  await hex.fill("#000000");
+  await expect(hex).toHaveValue("#222222");
+  await expect(host).toHaveAttribute("data-changes", "#000000;");
+  await expect(host).toHaveAttribute("data-saved", "#222222;");
+  await hex.fill("#000");
+  await hex.blur();
+  await expect(host).toHaveAttribute("data-changes", "#000000;#000000;");
+  await expect(host).toHaveAttribute("data-saved", "#222222;#222222;");
+});
+
+test("a reset drops the draft, also for a submit right after it", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  await hex.fill("#0f0");
+  await host.locator("form").evaluate((form: HTMLFormElement) => {
+    form.reset();
+    form.requestSubmit();
+  });
+  await expect(host).toHaveAttribute("data-saved", "#222222;");
+  await expect(hex).toHaveValue("#222222");
+});
+
+test("a color counts only once an input method is done with it", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  await hex.fill("");
+  await hex.pressSequentially("#abcde");
+  const session = await page.context().newCDPSession(page);
+  const compose = (text: string) =>
+    session.send("Input.imeSetComposition", { text, selectionStart: 1, selectionEnd: 1 });
+  await compose("f");
+  await expect(hex).toHaveValue("#abcdef");
+  await compose("");
+  await expect(hex).toHaveValue("#abcde");
+  await expect(page.getByTestId("color")).toHaveText("#222222");
+  await compose("f");
+  await session.send("Input.insertText", { text: "f" });
+  await expect(page.getByTestId("color")).toHaveText("#abcdef");
+  await expect(host).toHaveAttribute("data-changes", "#abcdef;");
+});
+
+test("a save leaves the caret and the text of a full color alone", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  await hex.fill("AABBCC");
+  await hex.evaluate((el) => (el as HTMLInputElement).setSelectionRange(2, 2));
+  await page.keyboard.press("Control+s");
+  await expect(host).toHaveAttribute("data-saved", "#aabbcc;");
+  await expect(hex).toHaveValue("AABBCC");
+  expect(await hex.evaluate((el) => (el as HTMLInputElement).selectionStart)).toBe(2);
 });
 
 test("editing one digit of a full color keeps the caret in place", async ({ page }) => {
