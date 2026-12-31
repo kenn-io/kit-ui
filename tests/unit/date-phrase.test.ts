@@ -319,7 +319,14 @@ describe("locale names", () => {
     "en-US",
   ])("%s reads every date as the browser writes it", (locale) => {
     for (const month of ["short", "long"] as const) {
-      for (const iso of ["2025-01-02", "2025-05-12", "2025-10-11", "2025-12-31"]) {
+      for (const iso of [
+        "2025-01-02",
+        "2025-01-01",
+        "2025-09-09",
+        "2025-05-12",
+        "2025-10-11",
+        "2025-12-31",
+      ]) {
         const write = (options: Intl.DateTimeFormatOptions) =>
           new Intl.DateTimeFormat(locale, {
             ...options,

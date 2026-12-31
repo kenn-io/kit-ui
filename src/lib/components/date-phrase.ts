@@ -201,7 +201,7 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
       for (let m = 0; m < 12; m++) {
         // 23 can only be the day.
         const text = normalizePhrase(format.format(new Date(Date.UTC(2024, m, 23))));
-        written.set(datePattern(text, "23"), m);
+        written.set(datePattern(text, text.indexOf("23")), m);
       }
     }
   }
@@ -231,14 +231,12 @@ function accentedWord(word: string): string {
   return word.normalize("NFC").toLowerCase();
 }
 
-/** `text` with `day` as "D", a four-digit year as "Y", and no leading zeros. */
-function datePattern(text: string, day: string): string {
-  let found = false;
-  return text.replace(/\d+/g, (digits) => {
-    if (digits.length === 4) return "Y";
-    if (digits !== day || found) return digits.replace(/^0/, "");
-    found = true;
-    return "D";
+/** `text` with the number at `dayIndex` as "D", a four-digit year as "Y", and
+ * no leading zeros. */
+function datePattern(text: string, dayIndex: number): string {
+  return text.replace(/\d+/g, (digits, index: number) => {
+    if (index === dayIndex) return "D";
+    return digits.length === 4 ? "Y" : digits.replace(/^0/, "");
   });
 }
 
@@ -391,10 +389,10 @@ function parseSpan(text: string, ctx: Ctx, yearHint?: number, checkWeekday = tru
 /** A date in the words and order the browser uses for the locale, as on the
  * picker's own button: "4 de março de 2026", "2026年3月4日". */
 function parseWritten(text: string, ctx: Ctx, yearHint?: number): Span | null {
-  for (const [day] of text.matchAll(/(?<!\d)\d{1,2}(?!\d)/g)) {
-    const month = ctx.words.written.get(datePattern(text, day));
+  for (const day of text.matchAll(/(?<!\d)\d{1,2}(?!\d)/g)) {
+    const month = ctx.words.written.get(datePattern(text, day.index));
     if (month === undefined) continue;
-    return monthDay(month, Number(day), /\d{4}/.exec(text)?.[0], ctx, yearHint);
+    return monthDay(month, Number(day[0]), /\d{4}/.exec(text)?.[0], ctx, yearHint);
   }
   return null;
 }
