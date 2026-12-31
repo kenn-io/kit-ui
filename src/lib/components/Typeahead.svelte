@@ -39,7 +39,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { matchesWords } from "../utils/text-match.js";
+  import { foldText, matchesWords } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -439,13 +439,25 @@
     return row ? optionKey(row.option.name) : CUSTOM_KEY;
   }
 
+  function firstMatchIndex(): number {
+    const phrase = /\s/.test(filterQuery) ? foldText(filterQuery) : "";
+    let first = -1;
+    for (const [index, { group, option }] of rows.entries()) {
+      if (highlightFirstOption && group) continue;
+      if (!phrase) return index;
+      if (first === -1) first = index;
+      const fields = [option.label, option.name, option.meta];
+      if (fields.some((field) => field && foldText(field).includes(phrase))) return index;
+    }
+    return first;
+  }
+
   // The row Enter takes when the user has not moved to one. Before typing, that
   // is the current choice, or the collapsed group that holds it. If the list
   // has neither, Enter must not replace the choice, so no row is marked. After
   // typing, it is the option the query names in full, the query as a custom
-  // value, or the first match. The clear row is never the default: a search
-  // that finds nothing would leave only that row, and Enter would drop the
-  // choice.
+  // value, or the first match, preferring phrases. Never default to the clear
+  // row: Enter would drop the choice when a search finds nothing.
   function defaultIndex(): number {
     if (query.trim() === "") {
       const chosen = multiple ? -1 : indexOfOption(value);
@@ -457,7 +469,7 @@
     if (staleRows === rows) return -1;
     if (customValue !== "" && (!remote || rows.length === 0)) return customOffset;
     if (rows.length === 0) return -1;
-    const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
+    const first = firstMatchIndex();
     if (first === -1 && customValue !== "") return customOffset;
     return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
   }
