@@ -448,9 +448,9 @@
             aria-pressed={item.submenu ? undefined : item.active || item.excluded === true}
             aria-haspopup={item.submenu ? "dialog" : undefined}
             aria-expanded={item.submenu ? submenuItem?.id === item.id : undefined}
-            aria-controls={item.submenu && submenuItem?.id === item.id
-              ? submenuDomId(item)
-              : undefined}
+            aria-controls={
+              item.submenu && submenuItem?.id === item.id ? submenuDomId(item) : undefined
+            }
             data-submenu-id={item.submenu ? item.id : undefined}
             type="button"
           >

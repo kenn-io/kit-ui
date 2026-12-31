@@ -9,7 +9,9 @@
 <DemoSection
   title="Inline values"
   description="Click an ID or path in a sentence to copy it."
-  code={'Use <CopyValue value="project-a" label="project" /> in <CopyValue value="/tmp/example" label="path" />.'}
+  code={
+    'Use <CopyValue value="project-a" label="project" /> in <CopyValue value="/tmp/example" label="path" />.'
+  }
 >
   <p>
     Use <CopyValue value="project-a" label="project" /> in

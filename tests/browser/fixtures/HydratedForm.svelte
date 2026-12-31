@@ -30,7 +30,9 @@
 <form>
   <FitStages stages={[status, shortStatus]} />
   <PageHeader title="Order">
-    {#snippet description()}Showing <TextInput ariaLabel="Channel" value="stable" /> builds{/snippet}
+    {#snippet description()}
+      Showing <TextInput ariaLabel="Channel" value="stable" /> builds
+    {/snippet}
   </PageHeader>
   <TextInput
     ariaLabel="Name"

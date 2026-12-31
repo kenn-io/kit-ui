@@ -1,5 +1,4 @@
-<script lang="ts">
-</script>
+<script lang="ts"></script>
 
 <div class="kit-menu__separator" role="separator"></div>
 

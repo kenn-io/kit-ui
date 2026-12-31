@@ -81,7 +81,8 @@
         <PencilIcon size="13" aria-hidden="true" />
       </IconButton>
     {/snippet}
-    Requested changes: the retry loop needs jitter, otherwise every client reconnects on the same tick.
+    Requested changes: the retry loop needs jitter, otherwise every client reconnects on the same
+    tick.
     {#snippet footer()}
       <div class="footer-row">
         <Chip tone="danger" size="xs">changes requested</Chip>
@@ -118,7 +119,13 @@
   code={`<Card level="default" selected={plan === "pro"} onclick={() => (plan = "pro")} … />`}
 >
   <div class="grid" role="group" aria-label="Plan">
-    {#each [{ id: "free", label: "Free", blurb: "One workspace, community support." }, { id: "pro", label: "Pro", blurb: "Unlimited workspaces, priority queue." }, { id: "team", label: "Team", blurb: "Shared sessions and audit log." }] as p (p.id)}
+    {#each
+      [
+        { id: "free", label: "Free", blurb: "One workspace, community support." },
+        { id: "pro", label: "Pro", blurb: "Unlimited workspaces, priority queue." },
+        { id: "team", label: "Team", blurb: "Shared sessions and audit log." },
+      ] as p (p.id)
+    }
       <Card level="default" title={p.label} selected={plan === p.id} onclick={() => (plan = p.id)}>
         {p.blurb}
       </Card>

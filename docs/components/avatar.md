@@ -37,8 +37,7 @@ The avatar is an image named `name`. When the name is already written beside
 it, set `decorative` so screen readers do not read it twice.
 
 ```svelte
-<Avatar name={comment.author} decorative size={20} />
-<span>{comment.author}</span>
+<Avatar name={comment.author} decorative size={20} /> <span>{comment.author}</span>
 ```
 
 ## Props

@@ -42,17 +42,17 @@
 {#snippet problem(failure: NonNullable<ListEndState["problem"]>)}
   <div class="kit-list-end-problem kit-list-end-content" role="alert">
     <span>Could not load more {label}. {failure.detail}</span>
-    {#if failure.retryable}<Button
-        label="Retry"
-        size="sm"
-        onclick={() => rows.retry(onmore)}
-      />{/if}
+    {#if failure.retryable}
+      <Button label="Retry" size="sm" onclick={() => rows.retry(onmore)} />
+    {/if}
   </div>
 {/snippet}
 {#snippet loading()}
-  {#if rows.loading}<span class="kit-list-end-loading kit-list-end-content" role="status">
+  {#if rows.loading}
+    <span class="kit-list-end-loading kit-list-end-content" role="status">
       <span aria-hidden="true"><Spinner size={14} /></span>Loading more {label}
-    </span>{/if}
+    </span>
+  {/if}
 {/snippet}
 
 {#if columns === undefined}

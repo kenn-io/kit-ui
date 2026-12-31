@@ -135,9 +135,7 @@
         <Toggle bind:checked={enableLineSelection} label="Line selection" />
         <Button size="sm" onclick={() => diffRef?.scrollToHunk(1, "smooth")}>Jump to hunk 2</Button>
         {#if selectedRange}
-          <Chip size="sm" tone="info">
-            Lines {selectedRange.start}–{selectedRange.end}
-          </Chip>
+          <Chip size="sm" tone="info">Lines {selectedRange.start}–{selectedRange.end}</Chip>
         {/if}
       </div>
     </div>

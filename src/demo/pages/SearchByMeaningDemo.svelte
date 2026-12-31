@@ -103,7 +103,12 @@
           onturnon={() => (turnOnClicks[example.id] = (turnOnClicks[example.id] ?? 0) + 1)}
           onusebuiltin={() => (builtInClicks[example.id] = (builtInClicks[example.id] ?? 0) + 1)}
         />
-        {#if !readonly && (example.state.kind === "off" || example.state.kind === "downloaded" || example.state.kind.startsWith("ollama"))}
+        {#if
+          !readonly &&
+          (example.state.kind === "off" ||
+            example.state.kind === "downloaded" ||
+            example.state.kind.startsWith("ollama"))
+        }
           <p
             class="readout"
             data-testid="clicks"

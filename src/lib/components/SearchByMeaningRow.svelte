@@ -66,9 +66,11 @@
   {/if}
   {#if description.line || (description.progress && !bar)}
     <p class="kit-search-by-meaning__line">
-      {#if description.progress && !bar}<span class="kit-search-by-meaning__spinner">
+      {#if description.progress && !bar}
+        <span class="kit-search-by-meaning__spinner">
           <Spinner size={10} label={words.progress} />
-        </span>{/if}{description.line}
+        </span>
+      {/if}{description.line}
     </p>
   {/if}
   {#if action}

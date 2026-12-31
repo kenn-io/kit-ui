@@ -120,16 +120,16 @@
       rowKey={(item: Row | EndRow) => (isEndRow(item) ? "end" : item.id)}
       aria-label={kind === "page" ? "Rows on the page" : "Rows"}
     >
-      {#snippet header()}<TableHeaderCell label="Row" fill /><TableHeaderCell
-          label="Status"
-          resizable={false}
-        />{/snippet}
+      {#snippet header()}
+        <TableHeaderCell label="Row" fill /><TableHeaderCell label="Status" resizable={false} />
+      {/snippet}
       {#snippet row(item: Row | EndRow)}
         {#if isEndRow(item)}
           <ListEnd rows={loader} {idle} columns={2} label="rows" onmore={more} />
         {:else}
           <tr data-list-row={item.id}>
-            <td><a href="#load-on-scroll-row-{item.id}">Row {item.id}</a></td><td>{item.status}</td>
+            <td><a href="#load-on-scroll-row-{item.id}">Row {item.id}</a></td>
+            <td>{item.status}</td>
           </tr>
         {/if}
       {/snippet}

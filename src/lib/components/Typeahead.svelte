@@ -1048,9 +1048,9 @@
     aria-controls={listShown ? listId : undefined}
     aria-haspopup={grouped ? "tree" : "listbox"}
     aria-autocomplete="list"
-    aria-activedescendant={listShown && activeIndex !== -1
-      ? `${listId}-row-${activeIndex}`
-      : undefined}
+    aria-activedescendant={
+      listShown && activeIndex !== -1 ? `${listId}-row-${activeIndex}` : undefined
+    }
     aria-describedby={ariaDescribedby ?? inputAttributes["aria-describedby"]}
     autocomplete="off"
     data-1p-ignore="true"
@@ -1107,9 +1107,11 @@
               style:--typeahead-depth={sizer.row?.depth}
               aria-hidden="true"
             >
-              {sizer.label}{#if sizer.meta}<span class="kit-typeahead__sizer-meta">
+              {sizer.label}{#if sizer.meta}
+                <span class="kit-typeahead__sizer-meta">
                   {sizer.meta}
-                </span>{/if}
+                </span>
+              {/if}
             </span>
           {/each}
           {#if longList}
@@ -1217,18 +1219,22 @@
                 aria-selected={row.group ? undefined : selected}
                 aria-expanded={row.group ? row.expanded : undefined}
                 aria-level={grouped ? row.depth + 1 : undefined}
-                aria-posinset={grouped
-                  ? row.posInSet + (row.depth === 0 ? clearOffset : 0)
-                  : numbered
-                    ? i + clearOffset + 1
-                    : undefined}
-                aria-setsize={grouped
-                  ? row.depth === 0
-                    ? rootTreeSize
-                    : row.setSize
-                  : numbered
-                    ? rowCount
-                    : undefined}
+                aria-posinset={
+                  grouped
+                    ? row.posInSet + (row.depth === 0 ? clearOffset : 0)
+                    : numbered
+                      ? i + clearOffset + 1
+                      : undefined
+                }
+                aria-setsize={
+                  grouped
+                    ? row.depth === 0
+                      ? rootTreeSize
+                      : row.setSize
+                    : numbered
+                      ? rowCount
+                      : undefined
+                }
                 style:--typeahead-depth={row.depth}
                 onmousedown={(event) => choosesOption(event) && activateRow(row)}
                 onclick={(event) => choosesOption(event) && activateRow(row)}

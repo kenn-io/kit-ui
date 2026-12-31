@@ -619,7 +619,8 @@
                   onpointerleave={(event) => pointerLeft(section, event.currentTarget)}
                   onfocusin={(event) => openFlyout(section, event.currentTarget)}
                   onfocusout={(event) =>
-                    focusLeft(section, event.currentTarget, event.relatedTarget)}
+                    focusLeft(section, event.currentTarget, event.relatedTarget)
+                  }
                 >
                   <a
                     class="kit-app-sidebar__section"
@@ -718,11 +719,13 @@
 {:else}
   <div
     class={["kit-app-sidebar", rail && "kit-app-sidebar--rail"]}
-    style:width={dragWidth !== null
-      ? `${dragWidth}px`
-      : rail || fullWidth === null
-        ? undefined
-        : `${fullWidth}px`}
+    style:width={
+      dragWidth !== null
+        ? `${dragWidth}px`
+        : rail || fullWidth === null
+          ? undefined
+          : `${fullWidth}px`
+    }
     bind:this={inline}
   >
     <div class="kit-app-sidebar__frame" {@attach overlayScrollbars({ axis: "both", host: inline })}>

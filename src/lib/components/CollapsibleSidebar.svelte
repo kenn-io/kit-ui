@@ -140,9 +140,9 @@
       class="kit-sidebar-layout__main"
       class:kit-sidebar-layout__main--empty={mainEmpty}
       class:kit-sidebar-layout__main--hidden={mainOverflow === "hidden"}
-      {@attach mainOverflow === "auto"
-        ? overlayScrollbars({ axis: "both", host: layoutEl })
-        : undefined}
+      {@attach 
+        mainOverflow === "auto" ? overlayScrollbars({ axis: "both", host: layoutEl }) : undefined
+      }
     >
       {#if children}
         {@render children()}

@@ -409,7 +409,13 @@
 </div>`}
 >
   <div class="rounded-ends" data-demo="button-rounded-ends">
-    {#each [["square", "0px"], ["theme", undefined], ["pill", "999px"]] as [name, radius] (name)}
+    {#each
+      [
+        ["square", "0px"],
+        ["theme", undefined],
+        ["pill", "999px"],
+      ] as [name, radius] (name)
+    }
       <div class="rounded-ends__row" data-rounded-ends={name} style:--kit-control-radius={radius}>
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__label-only" />
         <Button label="Approve" tone="success" surface="soft" class="rounded-ends__leading">

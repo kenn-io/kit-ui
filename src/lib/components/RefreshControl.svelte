@@ -135,9 +135,11 @@
 
 {#snippet ageBox(title: string | undefined)}
   <span
-    class={ageReserved
-      ? "kit-refresh-control__age kit-refresh-control__box kit-refresh-control__box--reserved"
-      : "kit-refresh-control__age kit-refresh-control__box"}
+    class={
+      ageReserved
+        ? "kit-refresh-control__age kit-refresh-control__box kit-refresh-control__box--reserved"
+        : "kit-refresh-control__age kit-refresh-control__box"
+    }
     {title}
   >
     <span class="kit-refresh-control__text" data-capture-hide>{ageLabel}</span>

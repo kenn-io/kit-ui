@@ -60,7 +60,8 @@ outrun the minute clock), so formatters can assume a non-negative age:
   {lastUpdatedAt}
   onRefresh={refresh}
   formatAge={(at, now) =>
-    at === null ? m.not_updated() : m.minutes_ago({ count: minutesBetween(at, now) })}
+    at === null ? m.not_updated() : m.minutes_ago({ count: minutesBetween(at, now) })
+  }
 />
 ```
 

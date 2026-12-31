@@ -61,7 +61,9 @@ palette.assign(keys, { order: "sorted" }); // Map<key, color>`}
 
 <DemoSection
   title="Patterns past the last color"
-  description={'With overflow: "pattern", petroff\'s 10 colors repeat with hatching, then cross-hatching, then dots, so 40 series stay distinct. Legends use seriesSwatchBackground; charts build SVG patterns from seriesPattern.'}
+  description={
+    'With overflow: "pattern", petroff\'s 10 colors repeat with hatching, then cross-hatching, then dots, so 40 series stay distinct. Legends use seriesSwatchBackground; charts build SVG patterns from seriesPattern.'
+  }
   code={`const styles = createPalette("petroff", { overflow: "pattern" }).assignStyles(keys);
 <span style:background={seriesSwatchBackground(styles.get(key))}></span>`}
 >

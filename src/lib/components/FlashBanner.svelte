@@ -58,9 +58,9 @@
           <span class="kit-flash-banner__text">
             <!-- Non-color tone signal for assistive tech (tone must never be
                  color-only); visually hidden, announced as a severity prefix. -->
-            {#if toneLabel(tone)}<span class="kit-sr-only">
-                {toneLabel(tone)}:
-              </span>{/if}{flash.message}
+            {#if toneLabel(tone)}<span class="kit-sr-only">{toneLabel(tone)}:</span>{/if}{
+              flash.message
+            }
           </span>
           {#if flash.action}
             <button
