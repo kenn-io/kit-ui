@@ -2,11 +2,9 @@
 # run `mise lock` after changing this file.
 min_version = "2026.11.16" # reads this mise.lock format
 
-[tool_config]
-locked = true
-
 [settings]
 lockfile = true
+locked = true
 # Lock only versions published at least 7 days ago, like bunfig.toml.
 minimum_release_age = "7d"
 lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
