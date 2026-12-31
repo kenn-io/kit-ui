@@ -140,13 +140,12 @@
     class="kit-color-input__hex"
     {size}
     {id}
-    value={draft}
+    bind:value={() => draft, handleTyping}
     {disabled}
     invalid={invalid || draftRejected}
     ariaLabel={hexLabel ?? (id === undefined ? "Hex color" : undefined)}
     {ariaDescribedby}
     autocomplete="off"
-    oninput={handleTyping}
     onchange={commit}
   />
   {#if swatches.length > 0}

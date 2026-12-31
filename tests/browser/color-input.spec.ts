@@ -96,6 +96,9 @@ test("the field shows what the app makes of a typed color", async ({ page }) => 
   await hex.fill("");
   await hex.pressSequentially("#000000");
   await expect(hex).toHaveValue("#222222");
+  // Pasted over the whole text.
+  await hex.fill("#000000");
+  await expect(hex).toHaveValue("#222222");
   await hex.fill("");
   await hex.pressSequentially("#FFFFFF");
   await expect(hex).toHaveValue("#eeeeee");
