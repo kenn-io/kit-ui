@@ -107,6 +107,21 @@
     }
   });
 
+  // The row last scrolled to, and where that left the scroller. Rows drawn on
+  // the way can turn out taller than their estimate and push it out of view, so
+  // it is scrolled to again after each measurement, until something else
+  // scrolls the list or the items change.
+  let revealed = -1;
+  let revealedAt = 0;
+  $effect(() => {
+    void items.length;
+    revealed = -1;
+  });
+  $effect(() => {
+    void measureVersion;
+    if (revealed >= 0) untrack(() => void scrollToIndex(revealed));
+  });
+
   // aria-activedescendant can only reference a rendered row, so an
   // activeIndex set from outside the rendered slice (controlled usage,
   // initial selection) is scrolled back into view. `viewport` is tracked
@@ -188,8 +203,11 @@
     if (top < containerEl.scrollTop) {
       containerEl.scrollTop = top;
     } else if (bottom > containerEl.scrollTop + viewport) {
-      containerEl.scrollTop = bottom - viewport;
+      // A row taller than the viewport shows its top.
+      containerEl.scrollTop = Math.min(top, bottom - viewport);
     }
+    revealed = i;
+    revealedAt = containerEl.scrollTop;
     await tick();
   }
 
@@ -247,6 +265,7 @@
 
   function handleScroll(): void {
     scrollTop = containerEl?.scrollTop ?? 0;
+    if (scrollTop !== revealedAt) revealed = -1;
   }
 </script>
 

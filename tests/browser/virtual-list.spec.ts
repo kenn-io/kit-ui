@@ -127,6 +127,57 @@ test("Page Down in rows of different heights goes no further than one page", asy
   }
 });
 
+test("a key keeps its row in view when the rows turn out taller than estimated", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:200px";
+    document.body.append(host);
+    mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        estimateHeight: 20,
+        ariaLabel: "Tall rows",
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<div style="height:${50 + (item() % 4) * 15}px">Row ${item()}</div>`,
+        })),
+      },
+    });
+  });
+  const list = page.getByRole("listbox", { name: "Tall rows" });
+  // Two frames after the list stops to measure, the active row is fully in view.
+  const settled = () =>
+    list.evaluate(async (el) => {
+      for (let same = 0, last = ""; same < 3;) {
+        await new Promise(requestAnimationFrame);
+        const now = `${el.scrollTop} ${el.scrollHeight}`;
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+      const row = el.querySelector("[aria-selected='true']")?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return !!row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+    });
+  await list.focus();
+  for (const key of ["PageDown", "PageDown", "PageDown", "End", "PageUp", "PageUp", "Home"]) {
+    await page.keyboard.press(key);
+    expect(await settled(), key).toBe(true);
+  }
+  // Someone who scrolls away stays there while more rows are measured.
+  await page.keyboard.press("PageDown");
+  await settled();
+  await list.hover();
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+  await settled();
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+});
+
 test("the keys work after a click on a row", async ({ page }) => {
   await gotoPage(page, "virtual-list");
   const list = page.getByRole("listbox", { name: "Sessions" });
