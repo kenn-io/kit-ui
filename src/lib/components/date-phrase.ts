@@ -258,6 +258,9 @@ function yearNumber(token: string, thisYear: number, bareTwoDigits: boolean): nu
 
 /** "15-aug-2025" or "15-aug-25", as spreadsheets write dates. */
 const HYPHENATED_DATE = /(^|\s)(\d{1,2})-([\p{L}\p{M}]+)\.?-(\d{4}|\d{2})(?=\s|$)/gu;
+/** The hyphen that joins two of them: "15-aug-2025-3-sep-2025". */
+const HYPHENATED_RANGE =
+  /(?<=(?:^|\s)\d{1,2}-[\p{L}\p{M}]+\.?-(?:\d{4}|\d{2}))-(?=\d{1,2}-[\p{L}\p{M}]+\.?-(?:\d{4}|\d{2})(?:\s|$))/gu;
 
 /** Fold case and diacritics, drop commas, ordinals, filler words and
  * abbreviation periods, and space out dashes. Hyphenated dates become
@@ -268,6 +271,7 @@ function normalizePhrase(text: string): string {
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, " - ")
     .replace(/[,?!]/g, " ")
+    .replace(HYPHENATED_RANGE, " - ")
     .replace(
       HYPHENATED_DATE,
       (_, before: string, day: string, month: string, year: string) =>

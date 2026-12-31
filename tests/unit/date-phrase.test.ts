@@ -101,12 +101,23 @@ describe("day-month-year with hyphens, as spreadsheets write it", () => {
   test("both ends of a range", () => {
     expect(parse("15-Aug-2025 to 3-Sep-2025")).toEqual(range("2025-08-15", "2025-09-03"));
     expect(parse("15-Aug-25 – 3-Sep-25")).toEqual(range("2025-08-15", "2025-09-03"));
+    expect(parse("15-Aug-2025-3-Sep-2025")).toEqual(range("2025-08-15", "2025-09-03"));
+    expect(parse("from 15-Aug-25-3-Sep-25")).toEqual(range("2025-08-15", "2025-09-03"));
   });
 
   test("an impossible date is no match, never a range", () => {
     // In a leap year, "29-Feb" alone would be a real start for a range.
     for (const today of ["2026-11-12", "2028-11-12"]) {
-      for (const text of ["29-Feb-2025", "29-Feb-25", "31-Sep-2025", "0-Aug-2025", "15-Foo-2025"]) {
+      for (const text of [
+        "29-Feb-2025",
+        "29-Feb-25",
+        "31-Sep-2025",
+        "0-Aug-2025",
+        "15-Foo-2025",
+        "29-Feb-2025-3-Mar-2025",
+        "15-Aug-2025-31-Sep-2025",
+        "10-Sep-20-Oct",
+      ]) {
         expect(parse(text, { today })).toEqual(none);
       }
     }
