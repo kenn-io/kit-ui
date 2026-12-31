@@ -85,7 +85,8 @@ text.
 
 An `image-diff` item renders [ImageDiff](image-diff.md) inside a scrollable
 panel area with no pan/zoom or reset button, so dragging the Swipe handle and
-scrolling tall screenshots work without pointer conflict. The chosen diff mode
+scrolling tall screenshots work without pointer conflict. Up, Down, Page Up, Page
+Down, Home, End, and Space scroll it as soon as the viewer opens. The chosen diff mode
 persists while paging between `image-diff` items during one open session and
 resets when the viewer reopens. Keys `1`–`4` switch between 2-up, Swipe, Onion
 skin, and Difference; arrow keys operate focused sliders and mode controls while
