@@ -124,8 +124,8 @@ const off = appShortcuts.register("mod+k", openPalette, {
   A 32px footer shows ↑↓ navigate, ↵ run, and esc close.
   Assistive technology ignores the footer. Coarse pointers hide it alongside key badges.
 - Search matches every word in any order across the label and keywords.
-  A label starting with the full query ranks first, followed by labels containing
-  all the words, then matches that need keywords. Search ignores case and accents as
+  The full query ranks first at the start of a label, then elsewhere in a label,
+  then in keywords. Separate word matches come last. Search ignores case and accents as
   [`foldText`](../utilities.md#text-matching) does. Each section then appears **once**, ordered by its
   best-ranked match, with ranking preserved within the section — a
   section never repeats across rank buckets.

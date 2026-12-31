@@ -107,7 +107,7 @@
     commands: PaletteCommand[];
   }
 
-  // Rank: label prefix > all words in label > keywords needed.
+  // Rank: label prefix > label substring > keyword substring > separate words.
   const ranked = $derived.by(() => {
     const q = foldText(query.trim());
     if (!q) {
@@ -117,14 +117,17 @@
     }
     const matches = matchesWords(query);
     const prefix: PaletteCommand[] = [];
-    const labelMatches: PaletteCommand[] = [];
+    const substring: PaletteCommand[] = [];
     const keyword: PaletteCommand[] = [];
+    const words: PaletteCommand[] = [];
     for (const c of parent ? (parent.children ?? []) : allCommands) {
-      if (foldText(c.label).startsWith(q)) prefix.push(c);
-      else if (matches([c.label])) labelMatches.push(c);
-      else if (c.keywords && matches([c.label, c.keywords])) keyword.push(c);
+      const label = foldText(c.label);
+      if (label.startsWith(q)) prefix.push(c);
+      else if (label.includes(q)) substring.push(c);
+      else if (c.keywords && foldText(c.keywords).includes(q)) keyword.push(c);
+      else if (matches([c.label, c.keywords])) words.push(c);
     }
-    return [...prefix, ...labelMatches, ...keyword];
+    return [...prefix, ...substring, ...keyword, ...words];
   });
 
   const matchedIds = $derived(new Set(ranked.map((c) => c.id)));
