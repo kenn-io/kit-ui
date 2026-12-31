@@ -135,8 +135,8 @@ what it closes, and how typed text is kept.
 and fails CI until they're replaced or explicitly ignored:
 
 ```bash
-bunx kit-ui-check              # scans ./src, exits 1 on findings
-bunx kit-ui-check --warn       # adoption mode
+bun run kit-ui-check              # scans ./src, exits 1 on findings
+bun run kit-ui-check --warn       # adoption mode
 ```
 
 See [docs/checking.md](docs/checking.md) for rules, suppression, and the

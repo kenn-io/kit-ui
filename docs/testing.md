@@ -6,9 +6,9 @@ computed-color contrast, ARIA state under real keyboard events, and the
 sanitizer running against real DOMPurify.
 
 ```bash
-bun run test:browser              # full suite (starts the Vite dev server itself)
-bunx playwright test focus-trap   # one spec
-bunx playwright test --ui         # interactive debugging
+bun run test:browser                 # full suite (starts the Vite dev server itself)
+bun run playwright test focus-trap   # one spec
+bun run playwright test --ui         # interactive debugging
 ```
 
 The config (`playwright.config.ts`) boots Vite on an OS-assigned
@@ -16,7 +16,7 @@ ephemeral port claimed per run, so parallel checkouts/worktrees never
 reuse each other's dev server (which would silently test the other
 checkout's code). Set `KIT_UI_TEST_PORT` to pin the port and keep one
 server alive across runs while iterating. Chromium comes from
-`bunx playwright install chromium` (one-time locally; CI installs it in
+`bun run playwright install chromium` (one-time locally; CI installs it in
 `.github/workflows/ci.yml` with the download cached on `bun.lock`).
 
 CI divides the suite across three runners, each with a 17-minute test
@@ -24,12 +24,12 @@ budget. Each runner writes its own artifacts. CI retains traces and page
 error context from failed attempts, including tests that pass on a retry.
 Download `playwright-report-shard-<shard>-attempt-<n>` from the workflow
 run and open a failed attempt's `trace.zip` with
-`bunx playwright show-trace path/to/trace.zip` to inspect its page state,
+`bun run playwright show-trace path/to/trace.zip` to inspect its page state,
 console, and network requests.
 
 CI runs Chromium only. Run Firefox and WebKit locally with
-`bunx playwright test --browser=firefox` (or `webkit`) after
-`bunx playwright install firefox webkit`. Tests that need the Chrome
+`bun run playwright test --browser=firefox` (or `webkit`) after
+`bun run playwright install firefox webkit`. Tests that need the Chrome
 DevTools Protocol (real touch input, the URL-bar height override) skip
 there; clipboard tests read through `clipboardReader` in `helpers.ts`,
 since only Chromium grants automation clipboard access.

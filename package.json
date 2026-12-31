@@ -187,6 +187,7 @@
     "lint": "vp lint . --no-error-on-unmatched-pattern",
     "test": "bun test ./tests/unit ./checks ./scripts",
     "test:browser": "playwright test",
+    "playwright": "playwright",
     "bench": "bun bench/run.ts",
     "svelte-mcp": "svelte-mcp"
   },
