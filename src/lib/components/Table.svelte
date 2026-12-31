@@ -125,18 +125,20 @@
       class="kit-table-viewport"
       {@attach watchHeader}
       {@attach fitWidth}
-      {@attach scroll === "self"
-        ? overlayScrollbars({
-            axis: "both",
-            host: wrapperEl,
-            insetTop: stickyHeader ? (tableEl?.tHead ?? null) : 0,
-          })
-        : wide
+      {@attach 
+        scroll === "self"
           ? overlayScrollbars({
-              axis: "x",
+              axis: "both",
               host: wrapperEl,
+              insetTop: stickyHeader ? (tableEl?.tHead ?? null) : 0,
             })
-          : undefined}
+          : wide
+            ? overlayScrollbars({
+                axis: "x",
+                host: wrapperEl,
+              })
+            : undefined
+      }
     >
       <table
         {...rest}
@@ -279,18 +281,18 @@
       tbody
         td:has(
           > :first-child:is(
-              .kit-button,
-              .kit-icon-button,
-              .kit-select-dropdown,
-              .kit-text-input,
-              .kit-menu__trigger,
-              .kit-filter-dropdown,
-              .kit-typeahead,
-              .kit-copy-btn,
-              .kit-date-range-picker,
-              .kit-date-picker,
-              .kit-row-control
-            ),
+            .kit-button,
+            .kit-icon-button,
+            .kit-select-dropdown,
+            .kit-text-input,
+            .kit-menu__trigger,
+            .kit-filter-dropdown,
+            .kit-typeahead,
+            .kit-copy-btn,
+            .kit-date-range-picker,
+            .kit-date-picker,
+            .kit-row-control
+          ),
           > :first-child:not(.kit-button, .kit-icon-button)
             > :first-child:is(
               .kit-button,

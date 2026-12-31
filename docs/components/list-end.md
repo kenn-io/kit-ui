@@ -25,7 +25,9 @@
 <Table>
   {#snippet header()}<TableHeaderCell label="Name" />{/snippet}
   {#each result.items as row (row.id)}
-    <tr data-list-row={row.id}><td><a href={row.href}>{row.name}</a></td></tr>
+    <tr data-list-row={row.id}>
+      <td><a href={row.href}>{row.name}</a></td>
+    </tr>
   {/each}
   <ListEnd
     rows={moreRows}

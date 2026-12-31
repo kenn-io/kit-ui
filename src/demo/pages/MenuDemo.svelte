@@ -103,13 +103,20 @@
   <Menu>
     <MenuTrigger ariaLabel="Columns">Columns</MenuTrigger>
     <MenuContent ariaLabel="Columns">
-      {#each [["author", "Author"], ["labels", "Labels"]] as const as [key, label] (key)}
+      {#each
+        [
+          ["author", "Author"],
+          ["labels", "Labels"],
+        ] as const as [key, label] (key)
+      }
         <MenuItem
           checked={visibleColumns[key]}
           closeOnSelect={false}
           onselect={() => (visibleColumns[key] = !visibleColumns[key])}
         >
-          {#snippet icon()}{#if visibleColumns[key]}<CheckIcon size={14} />{/if}{/snippet}
+          {#snippet icon()}
+            {#if visibleColumns[key]}<CheckIcon size={14} />{/if}
+          {/snippet}
           {label}
         </MenuItem>
       {/each}

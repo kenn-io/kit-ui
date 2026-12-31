@@ -72,7 +72,8 @@ const text = $derived(drafts.get(item) ?? "");
             result = null;
             drafts.set(item, next);
           }
-        }></textarea>
+        }
+      ></textarea>
     </FormField>
     <div class="drafts-demo__row">
       <Button

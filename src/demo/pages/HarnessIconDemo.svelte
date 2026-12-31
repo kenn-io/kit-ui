@@ -66,8 +66,7 @@
     <HarnessIcon harness="openai" size={14} decorative /> Codex.
   </p>
   <p class="inline inline--muted">
-    <HarnessIcon harness="claude" size={14} /> ·
-    <HarnessIcon harness="copilot" size={14} /> ·
+    <HarnessIcon harness="claude" size={14} /> · <HarnessIcon harness="copilot" size={14} /> ·
     <HarnessIcon harness="kimi" size={14} /> ·
     <HarnessIcon harness="gemini" size={14} />
   </p>

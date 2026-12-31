@@ -126,11 +126,13 @@
 
 {#snippet projectFilter()}
   <FilterDropdown
-    label={longFilterLabel
-      ? "Project assignment across every connected workspace"
-      : conciseLabels
-        ? "Repo"
-        : "Project"}
+    label={
+      longFilterLabel
+        ? "Project assignment across every connected workspace"
+        : conciseLabels
+          ? "Repo"
+          : "Project"
+    }
     active={projectActive}
     badgeCount={projectActive ? 1 : 0}
     sections={[
@@ -357,11 +359,9 @@
     <div class="parameter-control">
       <span>Compact panel</span>
       <Button
-        label={mode !== "compact"
-          ? "Compact only"
-          : open
-            ? "Close compact panel"
-            : "Open compact panel"}
+        label={
+          mode !== "compact" ? "Compact only" : open ? "Close compact panel" : "Open compact panel"
+        }
         disabled={mode !== "compact"}
         onclick={() => (open = !open)}
       />

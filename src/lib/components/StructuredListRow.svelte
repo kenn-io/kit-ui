@@ -22,36 +22,36 @@
     <details class="kit-structured-list-row__disclosure">
       <summary class="kit-structured-list-row__summary">
         <span class="kit-structured-list-row__chevron">
-          {#if ariaLabel}<span class="kit-structured-list-row__hint">{ariaLabel}. </span>{/if}
+          {#if ariaLabel}<span class="kit-structured-list-row__hint">{ariaLabel}.</span>{/if}
           <ChevronRightIcon size="15" strokeWidth="2" aria-hidden="true" />
         </span>
         <span class="kit-structured-list-row__primary">
-          {#if labels?.primary}<span class="kit-structured-list-row__label">
-              {labels.primary}:
-            </span>{/if}
+          {#if labels?.primary}
+            <span class="kit-structured-list-row__label">{labels.primary}:</span>
+          {/if}
           {@render primary()}
         </span>
         {#if secondary}
           <span class="kit-structured-list-row__secondary">
-            {#if labels?.secondary}<span class="kit-structured-list-row__label">
-                {labels.secondary}:
-              </span>{/if}
+            {#if labels?.secondary}
+              <span class="kit-structured-list-row__label">{labels.secondary}:</span>
+            {/if}
             {@render secondary()}
           </span>
         {/if}
         {#if description}
           <span class="kit-structured-list-row__description">
-            {#if labels?.description}<span class="kit-structured-list-row__label">
-                {labels.description}:
-              </span>{/if}
+            {#if labels?.description}
+              <span class="kit-structured-list-row__label">{labels.description}:</span>
+            {/if}
             {@render description()}
           </span>
         {/if}
         {#if status}
           <span class="kit-structured-list-row__status">
-            {#if labels?.status}<span class="kit-structured-list-row__label">
-                {labels.status}:
-              </span>{/if}
+            {#if labels?.status}
+              <span class="kit-structured-list-row__label">{labels.status}:</span>
+            {/if}
             {@render status()}
           </span>
         {/if}
@@ -62,32 +62,32 @@
     <div class="kit-structured-list-row__summary kit-structured-list-row__summary--static">
       <span class="kit-structured-list-row__chevron" aria-hidden="true"></span>
       <span class="kit-structured-list-row__primary">
-        {#if labels?.primary}<span class="kit-structured-list-row__label">
-            {labels.primary}:
-          </span>{/if}
+        {#if labels?.primary}
+          <span class="kit-structured-list-row__label">{labels.primary}:</span>
+        {/if}
         {@render primary()}
       </span>
       {#if secondary}
         <span class="kit-structured-list-row__secondary">
-          {#if labels?.secondary}<span class="kit-structured-list-row__label">
-              {labels.secondary}:
-            </span>{/if}
+          {#if labels?.secondary}
+            <span class="kit-structured-list-row__label">{labels.secondary}:</span>
+          {/if}
           {@render secondary()}
         </span>
       {/if}
       {#if description}
         <span class="kit-structured-list-row__description">
-          {#if labels?.description}<span class="kit-structured-list-row__label">
-              {labels.description}:
-            </span>{/if}
+          {#if labels?.description}
+            <span class="kit-structured-list-row__label">{labels.description}:</span>
+          {/if}
           {@render description()}
         </span>
       {/if}
       {#if status}
         <span class="kit-structured-list-row__status">
-          {#if labels?.status}<span class="kit-structured-list-row__label">
-              {labels.status}:
-            </span>{/if}
+          {#if labels?.status}
+            <span class="kit-structured-list-row__label">{labels.status}:</span>
+          {/if}
           {@render status()}
         </span>
       {/if}

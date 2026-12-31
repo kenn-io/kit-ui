@@ -379,7 +379,8 @@
     onkeyup={handleKeyup}
     onclick={refreshMention}
     onblur={handleBlur}
-    {onpaste}></textarea>
+    {onpaste}
+  ></textarea>
   {#if visible}
     <div
       bind:this={menuEl}

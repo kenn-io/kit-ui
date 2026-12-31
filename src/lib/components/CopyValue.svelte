@@ -88,9 +88,13 @@
         class="kit-copy-value__icon"
         aria-hidden="true"
       >
-        {#if feedback?.ok}<CheckIcon size={13} />{:else if feedback?.ok === false}<AlertIcon
-            size={13}
-          />{:else}<CopyIcon size={13} />{/if}
+        {#if feedback?.ok}
+          <CheckIcon size={13} />
+        {:else if feedback?.ok === false}
+          <AlertIcon size={13} />
+        {:else}
+          <CopyIcon size={13} />
+        {/if}
       </span>
     </span>
     <span class={["kit-copy-value__value", { "kit-copy-value__value--wrap": wrap }]}>{value}</span>

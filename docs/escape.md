@@ -106,7 +106,8 @@ disabled.
     aria-label="Comment"
     rows="4"
     readonly={saving}
-    bind:value={() => text, (value) => drafts.set(itemId, value)}></textarea>
+    bind:value={() => text, (value) => drafts.set(itemId, value)}
+  ></textarea>
   {#if failed}
     <Notice tone="error" message="Comment not saved" />
   {/if}

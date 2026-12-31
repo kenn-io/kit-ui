@@ -185,7 +185,9 @@ Some tables need structure the standard shell does not render: several
     </thead>
     {#each regions as region (region.name)}
       <tbody>
-        <tr><th scope="rowgroup" colspan="2">{region.name}</th></tr>
+        <tr>
+          <th scope="rowgroup" colspan="2">{region.name}</th>
+        </tr>
         {#each region.hosts as host (host.name)}
           <tr>
             <th scope="row">{host.name}</th>

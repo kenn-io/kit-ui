@@ -45,7 +45,8 @@
       bind:value={description}
       ariaLabel="Description"
       search={(query) =>
-        [{ id: "ada", label: "Ada", insert: "ada" }].filter((item) => item.id.startsWith(query))}
+        [{ id: "ada", label: "Ada", insert: "ada" }].filter((item) => item.id.startsWith(query))
+      }
     />
   </Dialog>
 {/if}

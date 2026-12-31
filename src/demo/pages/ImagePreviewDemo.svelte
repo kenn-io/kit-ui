@@ -51,7 +51,9 @@
 <DemoSection
   title="Inside modal"
   description="Lightbox dismissal and focus trapping stay isolated when the preview is rendered inside another overlay."
-  code={'<Modal title="Image attachment"><ImagePreview src={dataURL} alt="attachment.png" /></Modal>'}
+  code={
+    '<Modal title="Image attachment"><ImagePreview src={dataURL} alt="attachment.png" /></Modal>'
+  }
 >
   <Button onclick={() => (nestedOpen = true)}>Open image modal</Button>
 

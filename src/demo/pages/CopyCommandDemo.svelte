@@ -51,7 +51,9 @@
 
 <DemoSection
   title="Localized"
-  code={'<CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />'}
+  code={
+    '<CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />'
+  }
 >
   <CopyCommand command="git status" copiedLabel="Copiado" failedLabel="No se pudo copiar" />
 </DemoSection>
