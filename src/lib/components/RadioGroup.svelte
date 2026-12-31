@@ -20,6 +20,9 @@
     id?: string;
     /** Disables every option. */
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Native constraint validation: the form won't submit with no choice. */
     required?: boolean;
     /** Points at hint/error text elsewhere in the form. */
@@ -37,6 +40,7 @@
     name = undefined,
     id = undefined,
     disabled = false,
+    busy = false,
     required = false,
     ariaDescribedby = undefined,
     onchange = undefined,
@@ -49,6 +53,10 @@
   // The value at mount is the default a form reset returns to, as the
   // `checked` attribute is for native radios.
   const initialValue = untrack(() => value);
+
+  // Until the page's code runs, nothing can stop a change, so the server sends
+  // a busy control disabled.
+  const inertOnServer = $derived(typeof window === "undefined" && busy);
 
   // What bind:group reads and writes. It also takes over a choice made in
   // server-rendered markup before hydration.
@@ -83,6 +91,12 @@
     }
   }
 
+  // An arrow key moves the focus before the click that `busy` ignores.
+  function holdChoice(event: KeyboardEvent): void {
+    if (!busy || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key.startsWith("Arrow")) event.preventDefault();
+  }
+
   // A form reset restores the radios without a change event, so read the
   // restored choice back. The reset event fires before the inputs change,
   // hence the timeout.
@@ -115,9 +129,10 @@
 
 <fieldset
   bind:this={fieldsetEl}
-  class={["kit-radio-group", className]}
+  class={["kit-radio-group", busy && "kit-radio-group--busy", className]}
   {id}
-  {disabled}
+  disabled={(disabled && !busy) || inertOnServer}
+  aria-busy={busy || undefined}
   aria-describedby={ariaDescribedby}
   {@attach syncOnReset}
 >
@@ -125,7 +140,7 @@
   {#each options as option (option.value)}
     <label
       class="kit-radio-group__option"
-      class:kit-radio-group__option--disabled={!disabled && option.disabled}
+      class:kit-radio-group__option--disabled={(!disabled || busy) && option.disabled}
     >
       <input
         class="kit-radio-group__input"
@@ -136,6 +151,17 @@
         defaultChecked={option.value === initialValue}
         disabled={option.disabled}
         {required}
+        aria-disabled={busy || undefined}
+        onclickcapture={(event) => {
+          // Before the change, so the browser puts the choice back at once, and
+          // before a parent, such as a clickable row, can stop the click.
+          if (busy) event.preventDefault();
+        }}
+        onmousedowncapture={(event) => {
+          // Or the next arrow key would step from an option that is not chosen.
+          if (busy) event.preventDefault();
+        }}
+        onkeydowncapture={holdChoice}
       />
       <span class="kit-radio-group__mark" aria-hidden="true"></span>
       <span class="kit-radio-group__label">{option.label}</span>
@@ -178,8 +204,12 @@
     position: relative;
   }
 
+  .kit-radio-group--busy .kit-radio-group__option {
+    cursor: progress;
+  }
+
   .kit-radio-group:disabled .kit-radio-group__option,
-  .kit-radio-group__option--disabled {
+  .kit-radio-group .kit-radio-group__option--disabled {
     cursor: not-allowed;
   }
 
@@ -232,11 +262,15 @@
       transform var(--transition-fast) var(--transition-ease, ease);
   }
 
-  .kit-radio-group__option:hover .kit-radio-group__input:not(:disabled) + .kit-radio-group__mark {
+  .kit-radio-group__option:hover
+    .kit-radio-group__input:not(:disabled, [aria-disabled="true"])
+    + .kit-radio-group__mark {
     border-color: var(--accent-blue);
   }
 
-  .kit-radio-group__option:active .kit-radio-group__input:not(:disabled) + .kit-radio-group__mark {
+  .kit-radio-group__option:active
+    .kit-radio-group__input:not(:disabled, [aria-disabled="true"])
+    + .kit-radio-group__mark {
     transform: var(--press-transform);
   }
 

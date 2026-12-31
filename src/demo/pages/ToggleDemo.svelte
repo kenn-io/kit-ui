@@ -23,6 +23,7 @@
     <Toggle bind:checked={autoSync} label="Auto-sync" />
     <Toggle checked disabled label="Locked on (disabled)" />
     <Toggle disabled label="Locked off (disabled)" />
+    <Toggle checked busy label="Saving (busy)" />
   </div>
 </DemoSection>
 

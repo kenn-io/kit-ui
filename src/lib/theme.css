@@ -725,6 +725,10 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
   opacity: var(--opacity-disabled);
 }
 
+.kit-checkbox.kit-checkbox--busy {
+  cursor: progress;
+}
+
 /* The real input is invisible but stretched over the whole label as
  * the hit target (not pointer-events: none — that would make the drawn
  * box intercept programmatic clicks and break test drivers' hit-target
@@ -760,11 +764,15 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
     transform var(--transition-fast) var(--transition-ease, ease);
 }
 
-.kit-checkbox:hover .kit-checkbox__input:not(:disabled) + .kit-checkbox__box {
+.kit-checkbox:hover
+  .kit-checkbox__input:not(:disabled, [aria-disabled="true"])
+  + .kit-checkbox__box {
   border-color: var(--accent-blue);
 }
 
-.kit-checkbox:active .kit-checkbox__input:not(:disabled) + .kit-checkbox__box {
+.kit-checkbox:active
+  .kit-checkbox__input:not(:disabled, [aria-disabled="true"])
+  + .kit-checkbox__box {
   transform: var(--press-transform);
 }
 

@@ -47,6 +47,7 @@ Right to the next. Disabled segments are skipped and the ends wrap.
 | `block`     | `boolean`                                    | `false`   | Fill the container, segments share space equally (use for compact/mobile toolbars)                                                                                                                                                                                                                                                                                                                                  |
 | `variant`   | `"boxed" \| "borderless"`                    | `"boxed"` | boxed = inset pad with a floating surface pill. borderless = flat strip (agentsview transcript-strip style): flush segments sharing hairline borders, active segment accent-tinted. Each segment draws its own border, so the selection's accent-tinted border applies to its stretch of the control's edge instead of a uniform grey outer line fighting the tinted pill — the same fixup as the Modal tone header |
 | `disabled`  | `boolean`                                    | `false`   | Disables the whole group                                                                                                                                                                                                                                                                                                                                                                                            |
+| `busy`      | `boolean`                                    | `false`   | A change is being saved; see [While a change is saved](#while-a-change-is-saved)                                                                                                                                                                                                                                                                                                                                    |
 | `class`     | `string`                                     | `""`      |                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Use SegmentedControl for 2–5 mutually exclusive views; for longer lists use
@@ -62,6 +63,16 @@ The boxed variant's chosen segment is the shared selected pill
 (`--selected-strong-*`, see [theming.md](../theming.md#selected-state)).
 When the whole group is disabled, as in a read-only setting, the chosen
 segment keeps full strength so it still reads as chosen.
+
+## While a change is saved
+
+Set `busy` while the app saves a change. The control keeps its look and the
+keyboard focus, and ignores presses. `disabled` would drop the focus, so the next
+key would do nothing or scroll the page. `busy` wins over `disabled`.
+
+```svelte
+<SegmentedControl {options} value={saved} onchange={save} busy={saving} ariaLabel="Density" />
+```
 
 ## Per-segment tones
 

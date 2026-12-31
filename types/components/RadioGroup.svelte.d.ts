@@ -13,6 +13,9 @@ interface Props {
     id?: string;
     /** Disables every option. */
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Native constraint validation: the form won't submit with no choice. */
     required?: boolean;
     /** Points at hint/error text elsewhere in the form. */

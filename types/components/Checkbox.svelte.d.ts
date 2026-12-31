@@ -6,6 +6,9 @@ interface Props {
      * Purely visual on top of `checked`; the consumer owns clearing it. */
     indeterminate?: boolean;
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     /** Label text after the box; use `children` for rich label content. */
     label?: string | undefined;
     id?: string;

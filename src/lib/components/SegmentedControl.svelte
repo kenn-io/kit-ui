@@ -28,6 +28,9 @@
      * selection. */
     variant?: "boxed" | "borderless";
     disabled?: boolean;
+    /** A change is being saved: presses do nothing, and the keyboard focus
+     * stays. Wins over `disabled`. */
+    busy?: boolean;
     class?: string;
   }
 
@@ -40,13 +43,14 @@
     block = false,
     variant = "boxed",
     disabled = false,
+    busy = false,
     class: className = "",
   }: Props = $props();
 
   let groupEl = $state<HTMLDivElement>();
 
   function select(option: SegmentedControlOption): void {
-    if (disabled || option.disabled) return;
+    if (busy || disabled || option.disabled) return;
     if (option.value !== value) onchange(option.value);
   }
 
@@ -65,6 +69,7 @@
     const delta = STEPS[event.key];
     if (delta === undefined) return;
     event.preventDefault();
+    if (busy) return;
     const enabled = options.filter((o) => !o.disabled);
     if (enabled.length === 0) return;
     const current = enabled.findIndex((o) => o.value === from.value);
@@ -87,6 +92,7 @@
   ]}
   role="radiogroup"
   aria-label={ariaLabel}
+  aria-busy={busy || undefined}
   bind:this={groupEl}
 >
   {#each options as option (option.value)}
@@ -100,7 +106,12 @@
       aria-label={segment ? option.label : undefined}
       tabindex={option.value === tabStop ? 0 : -1}
       title={option.title}
-      disabled={disabled || option.disabled}
+      disabled={(disabled && !busy) || option.disabled}
+      aria-disabled={(busy && !option.disabled) || undefined}
+      onmousedowncapture={(event) => {
+        // Or the next arrow key would step from a segment that is not chosen.
+        if (busy) event.preventDefault();
+      }}
       onclick={() => select(option)}
       onkeydown={(event) => handleKeydown(event, option)}
     >
@@ -203,7 +214,7 @@
     box-shadow: var(--shadow-raised, var(--selected-strong-edge));
   }
 
-  .kit-segmented__btn:hover:not(.active):not(:disabled) {
+  .kit-segmented__btn:hover:not(.active):not(:disabled, [aria-disabled="true"]) {
     color: var(--text-primary);
   }
 
@@ -215,6 +226,12 @@
   .kit-segmented__btn:disabled {
     opacity: var(--opacity-disabled);
     cursor: not-allowed;
+  }
+
+  /* Repeated to beat the shared aria-disabled dimming in theme.css. */
+  .kit-segmented__btn.kit-segmented__btn[aria-disabled="true"] {
+    opacity: 1;
+    cursor: progress;
   }
 
   .kit-segmented__btn.active:disabled {
@@ -319,12 +336,14 @@
     z-index: 1;
   }
 
-  .kit-segmented--borderless .kit-segmented__btn:hover:not(.active):not(:disabled) {
+  .kit-segmented--borderless
+    .kit-segmented__btn:hover:not(.active):not(:disabled, [aria-disabled="true"]) {
     background: var(--bg-surface-hover);
     color: var(--text-secondary);
   }
 
-  .kit-segmented--borderless .kit-segmented__btn[data-kit-tone]:hover:not(.active):not(:disabled) {
+  .kit-segmented--borderless
+    .kit-segmented__btn[data-kit-tone]:hover:not(.active):not(:disabled, [aria-disabled="true"]) {
     color: color-mix(in srgb, var(--kit-tone) 82%, var(--text-primary));
   }
 </style>
