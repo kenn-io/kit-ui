@@ -9,15 +9,21 @@ declare global {
 }
 
 async function mountDiff(page: Page, settings: FoldedDiffSettings = {}): Promise<void> {
+  // Browser tests run without highlighting unless they ask for it.
+  if (settings.highlight) {
+    await page.addInitScript(() => Reflect.set(globalThis, "__kitUiForceSyntaxHighlight", true));
+  }
   await gotoPage(page, "pierre-file-diff");
   await page.evaluate(async (settings) => {
     const { mountFoldedDiff } = await import("/tests/browser/fixtures/mount-folded-diff.ts");
     window.__folded = mountFoldedDiff(settings);
   }, settings);
-  await expect(bars(page).first()).toBeVisible();
+  if (!settings.added && !settings.syntaxGap) await expect(bars(page).first()).toBeVisible();
+  if (settings.highlight) await expect(colored(page).first()).toBeAttached();
 }
 
 const diff = (page: Page) => page.locator("diffs-container");
+const colored = (page: Page) => diff(page).locator("[data-line] span[style*='--diffs-token']");
 const bars = (page: Page) => page.locator("diffs-container [data-unmodified-lines]:visible");
 const marks = (page: Page) => page.locator("diffs-container [data-kit-gap-note]:visible");
 const bar = (page: Page, text: RegExp) =>
@@ -91,6 +97,103 @@ test("scrollToLine cannot open lines without a loader", async ({ page }) => {
   expect(await scrollTo(page, 300)).toBe(false);
   await expect(marks(page)).toHaveText(["1 comment"]);
   await expect(bar(page, /- 190 unmodified lines/)).toContainText("1 comment");
+});
+
+for (const wrap of [false, true]) {
+  test(`scrollToLine reaches its line while colors are pending${wrap ? ", with wrapped lines" : ""}`, async ({
+    page,
+  }) => {
+    await mountDiff(page, { highlight: true, wrap, comments: [[500]] });
+    for (const line of [500, 300]) {
+      expect(await scrollTo(page, line)).toBe(true);
+      if (line === 500) await load(page);
+      await expect.poll(() => inView(page, `line${line - 1} =`)).toBe(true);
+    }
+    await expect(page.getByText("Comment on 500")).toBeAttached();
+    await expect(
+      diff(page).locator("[data-diff-new-line='300'] span[style*='--diffs-token']").first(),
+    ).toBeAttached();
+    expect(await inView(page, "line299 =")).toBe(true);
+  });
+}
+
+test("a newer jump replaces one that waits for the file", async ({ page }) => {
+  await mountDiff(page);
+  expect(await scrollTo(page, 300)).toBe(true);
+  expect(await scrollTo(page, 402)).toBe(true);
+  await expect(marks(page)).toHaveCount(0);
+  const before = await diff(page).evaluate((host) => host.parentElement!.scrollTop);
+  await load(page);
+  await expect.poll(() => page.evaluate(() => window.__folded!.loads)).toBe(1);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  expect(await inView(page, "line401 =")).toBe(true);
+  await expect(diff(page)).not.toContainText("line299 =");
+  expect(before).toBeGreaterThanOrEqual(0);
+});
+
+test("a press on a fold replaces a jump that waits for the file", async ({ page }) => {
+  await mountDiff(page);
+  expect(await scrollTo(page, 500)).toBe(true);
+  await bars(page).first().click();
+  await expect(marks(page)).toHaveText(["Loading lines"]);
+  await load(page);
+  await expect(diff(page)).toContainText("line3 =");
+  // Opening the other fold later does not jump.
+  await bars(page).last().click();
+  await expect(diff(page)).toContainText("line420 =");
+  expect(await inView(page, "line499 =")).toBe(false);
+});
+
+for (const [line, gap] of [
+  [50, /- 190 unmodified lines/],
+  [300, /- 199 unmodified lines/],
+] as const) {
+  test(`a split diff without a loader counts a comment on line ${line} once`, async ({ page }) => {
+    await mountDiff(page, { viewMode: "split", loader: false, comments: [[line]] });
+    await expect(marks(page)).toHaveText(["1 comment"]);
+    await expect(bar(page, gap)).toContainText("1 comment");
+  });
+}
+
+test("scrollToLine says no for lines that do not exist", async ({ page }) => {
+  await mountDiff(page);
+  await scrollTo(page, 595);
+  await load(page);
+  await expect.poll(() => inView(page, "line594 =")).toBe(true);
+  expect(await scrollTo(page, 602)).toBe(false);
+  expect(await scrollTo(page, 601, "deletions")).toBe(false);
+});
+
+test("scrollToLine says no for the missing side of a new file", async ({ page }) => {
+  await mountDiff(page, { added: true });
+  await expect(diff(page)).toContainText("const two");
+  expect(await scrollTo(page, 2)).toBe(true);
+  expect(await scrollTo(page, 2, "deletions")).toBe(false);
+  expect(await scrollTo(page, 9)).toBe(false);
+  expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
+});
+
+test("the loading text goes away when a second request answers first", async ({ page }) => {
+  await mountDiff(page, { syntaxGap: true });
+  const requests = () => page.evaluate(() => window.__folded!.requests.length);
+  const answer = (index: number, how: "load" | "fail") =>
+    page.evaluate(([index, how]) => window.__folded!.requests[index]![how](), [
+      index,
+      how,
+    ] as const);
+  await expect.poll(requests).toBe(1);
+  await answer(0, "fail");
+  await expect(page.getByRole("alert")).toContainText("offline");
+  await bars(page).nth(1).click();
+  await expect.poll(requests).toBe(2);
+  await answer(1, "fail");
+  await page.getByRole("button", { name: "Retry" }).click();
+  // Retry also wakes the diff's own request for the file.
+  await expect.poll(requests).toBe(4);
+  await answer(3, "load");
+  await expect(diff(page)).toContainText("line50 =");
+  await expect(marks(page)).toHaveCount(0);
+  await expect(page.locator(".kit-pierre-diff > [role='status']")).toHaveText("");
 });
 
 test("scrollToLine leaves the folds of a virtualized diff closed", async ({ page }) => {
