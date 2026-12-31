@@ -151,6 +151,8 @@ with one, and `multipleLabel` with more.
 />
 ```
 
+Local search matches every word in any order across an option’s label, name, and meta text.
+
 ## Long lists
 
 A list of more than 100 rows renders the first 100, and 100 more each time the

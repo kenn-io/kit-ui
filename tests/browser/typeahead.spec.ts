@@ -432,6 +432,14 @@ test("remote grouped results retain keyboard expansion while a query is present"
   await expect(page.getByRole("treeitem", { name: "Server child" })).toBeVisible();
 });
 
+test("search matches words across the option label and meta in any order", async ({ page }) => {
+  await gotoPage(page, "typeahead");
+  await page.getByRole("button", { name: /^owner:/ }).click();
+  await page.getByRole("combobox", { name: "Filter owners…" }).fill("open 42 marius");
+  await expect(page.getByRole("option", { name: /^marius/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^sam/ })).toBeHidden();
+});
+
 test("clear row selects the empty value and meta text is searched", async ({ page }) => {
   await gotoPage(page, "typeahead");
   const trigger = page.getByRole("button", { name: /^owner:/ });

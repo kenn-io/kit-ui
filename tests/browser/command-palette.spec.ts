@@ -1,6 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
+test("search ranks label words ahead of matches that need keywords", async ({ page }) => {
+  await gotoPage(page, "command-palette");
+  await page.evaluate(async () => {
+    const { mountCommandPalette } =
+      await import("/tests/browser/fixtures/mount-command-palette.svelte.ts");
+    mountCommandPalette({
+      open: true,
+      commands: [
+        { id: "keyword", label: "Send invoice", keywords: "Acme" },
+        { id: "label", label: "Invoice, Acme" },
+        { id: "other", label: "Invoice, Other" },
+      ],
+      onrun: () => {},
+    });
+  });
+  await page.getByRole("combobox", { name: "Command palette" }).fill("acme invoice");
+  await expect(page.getByRole("option")).toHaveText(["Invoice, Acme", "Send invoice"]);
+});
+
 for (const entry of ["search", "Recent"]) {
   test(`root ${entry} prefixes short child labels with their group`, async ({ page }) => {
     await gotoPage(page, "command-palette");

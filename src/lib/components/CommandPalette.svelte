@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { foldText } from "../utils/text-match.js";
+  import { foldText, matchesWords } from "../utils/text-match.js";
   import { tick, untrack } from "svelte";
   import { highlightSegments } from "../utils/highlight.js";
   import { isComposingKey } from "../utils/ime.js";
@@ -107,7 +107,7 @@
     commands: PaletteCommand[];
   }
 
-  // Rank: label prefix > label substring > keyword substring.
+  // Rank: label prefix > all words in label > keywords needed.
   const ranked = $derived.by(() => {
     const q = foldText(query.trim());
     if (!q) {
@@ -115,16 +115,16 @@
       const rest = tree.filter((c) => !recentIds.includes(c.id));
       return [...recent, ...rest];
     }
+    const matches = matchesWords(query);
     const prefix: PaletteCommand[] = [];
-    const substring: PaletteCommand[] = [];
+    const labelMatches: PaletteCommand[] = [];
     const keyword: PaletteCommand[] = [];
     for (const c of parent ? (parent.children ?? []) : allCommands) {
-      const label = foldText(c.label);
-      if (label.startsWith(q)) prefix.push(c);
-      else if (label.includes(q)) substring.push(c);
-      else if (c.keywords && foldText(c.keywords).includes(q)) keyword.push(c);
+      if (foldText(c.label).startsWith(q)) prefix.push(c);
+      else if (matches([c.label])) labelMatches.push(c);
+      else if (c.keywords && matches([c.label, c.keywords])) keyword.push(c);
     }
-    return [...prefix, ...substring, ...keyword];
+    return [...prefix, ...labelMatches, ...keyword];
   });
 
   const matchedIds = $derived(new Set(ranked.map((c) => c.id)));

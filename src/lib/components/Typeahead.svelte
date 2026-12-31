@@ -39,7 +39,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { foldText } from "../utils/text-match.js";
+  import { matchesWords } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -341,11 +341,8 @@
     return autoReposition(() => [panelEl, triggerEl, containerEl, panelAnchor], positionPanel);
   });
 
-  function matches(option: TypeaheadOption, q: string): boolean {
-    return [option.label, option.name, option.meta ?? ""].some((part) =>
-      foldText(part).includes(q),
-    );
-  }
+  const filterQuery = $derived(remote ? "" : query.trim());
+  const matches = $derived(matchesWords(filterQuery));
 
   function isExpanded(option: TypeaheadOption): boolean {
     return expansionOverrides[option.name] ?? option.expanded ?? true;
@@ -354,21 +351,22 @@
   /** Flatten the option tree into visible rows. While filtering, groups are
    * forced open and shown only when they (or a descendant) match; a group
    * whose own label matches keeps all its descendants. */
-  function buildRows(opts: TypeaheadOption[], depth: number, q: string, force: boolean): Row[] {
+  function buildRows(opts: TypeaheadOption[], depth: number, force: boolean): Row[] {
     const visible: {
       option: TypeaheadOption;
       group: boolean;
       expanded: boolean;
       children: Row[];
     }[] = [];
+    const filtering = filterQuery !== "" && !force;
     for (const option of opts) {
+      const selfMatch = filtering && matches([option.label, option.name, option.meta]);
       if (option.children) {
-        const selfMatch = q !== "" && matches(option, q);
-        const kids = buildRows(option.children, depth + 1, selfMatch ? "" : q, force || selfMatch);
-        if (q !== "" && !selfMatch && kids.length === 0) continue;
-        const expanded = q !== "" || force ? true : isExpanded(option);
+        const kids = buildRows(option.children, depth + 1, force || selfMatch);
+        if (filtering && !selfMatch && kids.length === 0) continue;
+        const expanded = filterQuery !== "" || isExpanded(option);
         visible.push({ option, group: true, expanded, children: kids });
-      } else if (q === "" || matches(option, q)) {
+      } else if (!filtering || selfMatch) {
         visible.push({ option, group: false, expanded: false, children: [] });
       }
     }
@@ -385,8 +383,7 @@
     });
   }
 
-  const filterQuery = $derived(remote ? "" : foldText(query.trim()));
-  const rows = $derived(buildRows(options, 0, filterQuery, false));
+  const rows = $derived(buildRows(options, 0, false));
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
   // The first option with each name that the user can choose, so never a group.

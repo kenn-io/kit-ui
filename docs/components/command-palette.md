@@ -123,8 +123,9 @@ const off = appShortcuts.register("mod+k", openPalette, {
   The search field shows no focus ring inside the palette.
   A 32px footer shows ↑↓ navigate, ↵ run, and esc close.
   Assistive technology ignores the footer. Coarse pointers hide it alongside key badges.
-- Filtering ranks label **prefix** over label **substring** over
-  **keyword** matches, ignoring case and accents as
+- Search matches every word in any order across the label and keywords.
+  A label starting with the full query ranks first, followed by labels containing
+  all the words, then matches that need keywords. Search ignores case and accents as
   [`foldText`](../utilities.md#text-matching) does. Each section then appears **once**, ordered by its
   best-ranked match, with ranking preserved within the section — a
   section never repeats across rank buckets.
@@ -140,7 +141,7 @@ const off = appShortcuts.register("mod+k", openPalette, {
   the end of those comes near, by scrolling or by arrow keys. Search always
   covers every command, and `aria-setsize` and `aria-posinset` count the whole
   list.
-- Matched label characters are bold. Keyword-only matches stay plain.
+- The first occurrence of the full query in a label is bold.
 - Fallback rows appear only at the root and follow all matches, grouped by their own sections. A fallback
   section that repeats a command section shows its header again after the matches.
   Fallbacks share keyboard navigation and disabled handling, stay plain, and skip

@@ -454,6 +454,14 @@ async function mountInForm(page: Page) {
   };
 }
 
+test("search matches label words in any order", async ({ page }) => {
+  const { trigger } = await mountInForm(page);
+  await trigger.click();
+  await page.getByPlaceholder("Search…").fill("cost by");
+  await expect(page.getByRole("button", { name: "By cost" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "By date" })).toBeHidden();
+});
+
 test("Enter in the search field does not submit a form around the dropdown", async ({ page }) => {
   const { form, trigger } = await mountInForm(page);
   await trigger.click();
