@@ -6,4 +6,4 @@ lockfile_version = 5
 version = "69.10.0"
 aube = { path = ".mise/locks/npm-vercel/69.10.0", digest = "sha256:f55d23523bc3650eae3961a90b3843a1ec4e7c0a1be443b58b2d01cce3366f3b" }
 backend = "npm:vercel"
-specifiers = ["latest"]
+specifiers = ["69.10.0"]

@@ -11,5 +11,5 @@ lockfile_platforms = ["linux-x64", "linux-arm64", "macos-arm64"]
 
 [tasks.deploy-demo]
 description = "Deploy the current worktree to kit-ui.vercel.app"
-tools = { "npm:vercel" = "latest" }
+tools = { "npm:vercel" = "69.10.0" }
 run = "vercel deploy --prod --yes --scope kenn-software --project kit-ui"
