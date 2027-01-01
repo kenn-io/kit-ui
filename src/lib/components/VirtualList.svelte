@@ -300,12 +300,21 @@
   // twice. A double tap must not open the row twice. Firefox counts each of its
   // taps as a first click, so go by the time between them.
   let touched = false;
-  let lastTap: { item: T; index: number; count: number; time: number } | undefined;
+  interface Tap {
+    /** Read at the tap, since an app can look keys up in a list that changes. */
+    key: unknown;
+    item: T;
+    index: number;
+    count: number;
+    time: number;
+  }
+  let lastTap: Tap | undefined;
 
   function handleClick(event: MouseEvent, item: T, index: number): void {
     if (!touched || onInteractiveContent(event)) return;
     const last = lastTap;
-    lastTap = { item, index, count: items.length, time: event.timeStamp };
+    const key = rowKey?.(item, index);
+    lastTap = { key, item, index, count: items.length, time: event.timeStamp };
     const again = last && event.timeStamp - last.time < 500 && sameRow(last, lastTap);
     if (!again) onactivate?.(item, index);
   }
@@ -313,11 +322,8 @@
   /** The app can change the list as it opens a row: take the row out, add
    * others, or put a changed copy in its place. Without keys, a row in the same
    * place is another one if both its item and the length of the list differ. */
-  function sameRow(
-    a: { item: T; index: number; count: number },
-    b: { item: T; index: number; count: number },
-  ): boolean {
-    if (rowKey) return rowKey(a.item, a.index) === rowKey(b.item, b.index);
+  function sameRow(a: Tap, b: Tap): boolean {
+    if (rowKey) return a.key === b.key;
     return a.index === b.index && (a.item === b.item || a.count === b.count);
   }
 
