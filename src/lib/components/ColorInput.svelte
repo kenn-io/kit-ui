@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { on } from "svelte/events";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
@@ -121,13 +121,23 @@
         handleTyping(field.value);
       }),
     ];
-    // Runs before the app's own submit handler reads the color. Right after a
-    // form reset, only the field has gone back yet.
+    // A form reset changes the text at once, and the draft a moment later.
+    let resetFrom: string | undefined;
+    const noteReset = () => {
+      resetFrom = normalized;
+      void tick().then(() => (resetFrom = undefined));
+    };
+    // Runs before the app's own submit handler reads the color. Text that is
+    // neither the draft nor from a reset is older than a color the app has set.
     const takeText = () => {
       if (composing || taking) return;
+      if (field.value !== draft && resetFrom !== normalized) return;
       if (parseHexColor(field.value) !== normalized) commit(field.value);
     };
-    if (field.form) stops.push(on(field.form, "submit", takeText, { capture: true }));
+    if (field.form) {
+      stops.push(on(field.form, "reset", noteReset));
+      stops.push(on(field.form, "submit", takeText, { capture: true }));
+    }
     return () => stops.forEach((stop) => stop());
   });
 

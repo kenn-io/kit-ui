@@ -142,6 +142,28 @@ test("a reset drops the draft, also for a submit right after it", async ({ page 
   await expect(host).toHaveAttribute("data-changes", "#ff0000;#222222;");
 });
 
+test("a color that the app sets is saved, whatever the field still shows", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  for (const [button, typed] of [
+    ["Use blue", "#222222"],
+    ["Use blue", "#0f0"],
+    ["Use blue", "#ff0000"],
+    ["Start over in blue", "#ff0000"],
+  ] as const) {
+    await hex.fill("#222222");
+    await hex.fill(typed);
+    // Without a mouse press, which would leave the field first.
+    await host
+      .getByRole("button", { name: button })
+      .evaluate((el) => (el as HTMLButtonElement).click());
+    await expect(host).toHaveAttribute("data-saved", /#0072b2;$/);
+    // The form's reset reaches the bound color only after the submit.
+    if (button === "Start over in blue") continue;
+    await expect(page.getByTestId("color")).toHaveText("#0072b2");
+    await expect(hex).toHaveValue("#0072b2");
+  }
+});
+
 test("a color counts only once an input method is done with it", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "only Chromium can compose text from a test");
   const { host, hex } = await mountSavedForm(page);

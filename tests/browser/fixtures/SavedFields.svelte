@@ -47,6 +47,25 @@
       if (saveOnChange) form?.requestSubmit();
     }}
   />
+  <button
+    type="button"
+    onclick={() => {
+      color = "#0072b2";
+      form?.requestSubmit();
+    }}
+  >
+    Use blue
+  </button>
+  <button
+    type="button"
+    onclick={() => {
+      form?.reset();
+      color = "#0072b2";
+      form?.requestSubmit();
+    }}
+  >
+    Start over in blue
+  </button>
   <!-- The app allows no other amount. -->
   <NumberInput
     ariaLabel="Amount"
