@@ -48,7 +48,8 @@ unthemed platform chrome and offers no hex entry (`kit-ui-check` flags it as
   was typing.
 - Resetting the surrounding form returns the field to its first color. The value
   follows a moment after the reset, so code that resets and submits should wait
-  for `tick()` in between.
+  for `tick()` in between. Inside a shadow root, the field goes back but the
+  value does not, so set the value there yourself.
 - The current swatch carries `aria-pressed="true"` and a ring, so the state
   reads without color vision.
 

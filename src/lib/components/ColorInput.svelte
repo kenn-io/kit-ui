@@ -98,8 +98,18 @@
   }
 
   let composing = false;
+  // Whether the text comes from an input event. Before the field listens, it is
+  // text that was typed into a page from the server.
+  let typed = true;
 
   function handleTyping(next: string): void {
+    draftRejected = false;
+    // A form reset. The picker reports its color, so only follow that.
+    if (!typed) {
+      draft = normalized;
+      return;
+    }
+    typed = false;
     // A shortcut can save while the field has the focus, so take a full code at
     // once. A three-digit one may be the start of a longer one, and an input
     // method can still cancel its text.
@@ -108,15 +118,16 @@
     if (parsed !== null) take(parsed);
     // Keep the text as typed, unless the app made another color of it.
     draft = parsed === null || parsed === normalized ? next : normalized;
-    draftRejected = false;
   }
 
   $effect(() => {
     const field = hexEl;
     if (!field) return;
+    typed = false;
     let composed: ReturnType<typeof setTimeout> | undefined;
     const stops = [
       () => clearTimeout(composed),
+      on(field, "input", () => (typed = true), { capture: true }),
       on(field, "compositionstart", () => {
         clearTimeout(composed);
         composing = true;
@@ -127,7 +138,9 @@
         // browsers before it. Wait, so that the app hears of it only once.
         const text = field.value;
         composed = setTimeout(() => {
-          if (field.value === text) handleTyping(text);
+          if (field.value !== text) return;
+          typed = true;
+          handleTyping(text);
         });
       }),
     ];

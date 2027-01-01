@@ -43,31 +43,42 @@ test("a new value from the app replaces a rejected draft", async ({ page }) => {
   await expect(hex).not.toHaveAttribute("aria-invalid");
 });
 
-async function mountSavedForm(page: Page, saveOnChange = false) {
+async function mountSavedForm(
+  page: Page,
+  {
+    saveOnChange = false,
+    corrections = { "#000000": "#222222", "#ffffff": "#eeeeee" },
+  }: {
+    saveOnChange?: boolean;
+    /** By default, the app does not allow black, and replaces white. */
+    corrections?: Record<string, string>;
+  } = {},
+) {
   await gotoPage(page, "color-input");
-  await page.evaluate(async (saveOnChange) => {
-    const [{ mount }, { default: Fields }] = await Promise.all([
-      import("/node_modules/.vite/deps/svelte.js"),
-      import("/tests/browser/fixtures/SavedFields.svelte"),
-    ]);
-    const host = document.createElement("div");
-    host.id = "saved";
-    document.body.append(host);
-    const note = (name: string) => (color: string) =>
-      void (host.dataset[name] = `${host.dataset[name] ?? ""}${color};`);
-    mount(Fields, {
-      target: host,
-      props: {
-        onsave: note("saved"),
-        oncolor: note("changes"),
-        onamount: () => {},
-        // The app does not allow black, and replaces white.
-        correct: (color: string) =>
-          color === "#000000" ? "#222222" : color === "#ffffff" ? "#eeeeee" : color,
-        saveOnChange,
-      },
-    });
-  }, saveOnChange);
+  await page.evaluate(
+    async ({ saveOnChange, corrections }) => {
+      const [{ mount }, { default: Fields }] = await Promise.all([
+        import("/node_modules/.vite/deps/svelte.js"),
+        import("/tests/browser/fixtures/SavedFields.svelte"),
+      ]);
+      const host = document.createElement("div");
+      host.id = "saved";
+      document.body.append(host);
+      const note = (name: string) => (color: string) =>
+        void (host.dataset[name] = `${host.dataset[name] ?? ""}${color};`);
+      mount(Fields, {
+        target: host,
+        props: {
+          onsave: note("saved"),
+          oncolor: note("changes"),
+          onamount: () => {},
+          correct: (color: string) => corrections[color] ?? color,
+          saveOnChange,
+        },
+      });
+    },
+    { saveOnChange, corrections },
+  );
   const host = page.locator("#saved");
   return { host, hex: host.getByRole("textbox", { name: "Hex color" }) };
 }
@@ -107,7 +118,7 @@ test("the field shows what the app makes of a typed color", async ({ page }) => 
 });
 
 test("a form sent from onchange does not bring back a dropped draft", async ({ page }) => {
-  const { host, hex } = await mountSavedForm(page, true);
+  const { host, hex } = await mountSavedForm(page, { saveOnChange: true });
   await hex.fill("#0f0");
   // The app refuses black.
   await hex.fill("#000000");
@@ -174,6 +185,20 @@ test("a color that the app sets again after a reset is saved", async ({ page }) 
   await expect(hex).toHaveValue("#0072b2");
   await press("Start over in blue");
   await expect(host).toHaveAttribute("data-saved", "#0072b2;#0072b2;");
+});
+
+test("a reset reaches the app once", async ({ page }) => {
+  // The app replaces the color that the reset goes back to.
+  const { host, hex } = await mountSavedForm(page, {
+    saveOnChange: true,
+    corrections: { "#222222": "#0000ee" },
+  });
+  await hex.fill("#0072b2");
+  await expect(host).toHaveAttribute("data-saved", "#0072b2;");
+  await host.locator("form").evaluate((form: HTMLFormElement) => form.reset());
+  await expect(hex).toHaveValue("#0000ee");
+  await expect(host).toHaveAttribute("data-changes", "#0072b2;#222222;");
+  await expect(host).toHaveAttribute("data-saved", "#0072b2;#0000ee;");
 });
 
 test("a color counts only once an input method is done with it", async ({ page, browserName }) => {
