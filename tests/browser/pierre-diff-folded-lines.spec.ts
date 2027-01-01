@@ -117,6 +117,43 @@ for (const wrap of [false, true]) {
   });
 }
 
+for (const viewMode of ["unified", "split"] as const) {
+  test(`a first jump in a ${viewMode} diff ends at its line once the colors are there`, async ({
+    page,
+  }) => {
+    await mountDiff(page, { viewMode, highlight: true, wrap: true, comments: [[300]] });
+    expect(await scrollTo(page, 300)).toBe(true);
+    await load(page);
+    await expect(
+      diff(page).locator("[data-diff-new-line='300'] span[style*='--diffs-token']").first(),
+    ).toBeAttached();
+    await expect.poll(() => inView(page, "line299 =")).toBe(true);
+    await expect(page.getByText("Comment on 300")).toBeVisible();
+  });
+}
+
+for (const [firstLine, text] of [
+  ["inserted", "line49 ="],
+  ["deleted", "line51 ="],
+] as const) {
+  test(`lines after a first line that is ${firstLine} can be reached`, async ({ page }) => {
+    await mountDiff(page, { firstLine, comments: [[50]] });
+    await expect(marks(page)).toHaveText(["1 comment"]);
+    expect(await scrollTo(page, 50)).toBe(true);
+    await load(page);
+    await expect.poll(() => inView(page, text)).toBe(true);
+  });
+}
+
+test("a jump that was replaced shows no error when its file fails", async ({ page }) => {
+  await mountDiff(page);
+  await scrollTo(page, 300);
+  await scrollTo(page, 402);
+  await page.evaluate(() => window.__folded!.fail());
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100)));
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a newer jump replaces one that waits for the file", async ({ page }) => {
   await mountDiff(page);
   expect(await scrollTo(page, 300)).toBe(true);

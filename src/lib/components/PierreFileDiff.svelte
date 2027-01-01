@@ -527,9 +527,10 @@
     behavior: ScrollBehavior = "smooth",
   ): boolean {
     dropPendingJump();
-    if (scrollToDrawnLine(lineNumber, side, behavior)) return true;
     // A virtualized line can also be missing because it is out of view.
     const gap = virtualizer || !loadFileContext ? undefined : gapAt(lineNumber, side);
+    const drawn = !gap || showsWholeFile();
+    if (drawn && scrollToDrawnLine(lineNumber, side, behavior)) return true;
     if (!gap || !pierreDiff) return scrollToLineIndex(lineNumber, side, behavior);
     if (fullContext && fullContextFileKey === fileKey) {
       const file = side === "deletions" ? fullContext.oldFile : fullContext.newFile;
@@ -553,6 +554,8 @@
     if (failedContextExpansion?.forJump) failedContextExpansion = undefined;
     if (!pendingContextExpansion?.forJump) return;
     pendingContextExpansion = undefined;
+    manualContextController?.abort();
+    manualContextController = undefined;
     markLoadingGap(undefined);
   }
 
@@ -561,9 +564,17 @@
     if (!jump) return;
     // The diff can still be hidden for loading until Svelte updates the page.
     void tick().then(() => {
-      if (pendingJump !== jump || !rendered) return;
+      if (pendingJump !== jump || !rendered || !showsWholeFile()) return;
       if (scrollToDrawnLine(jump.line, jump.side, jump.behavior)) pendingJump = undefined;
     });
+  }
+
+  /** Whether Pierre has drawn the loaded file. Until its colors are ready, it
+   * goes on showing the patch, with blank lines in the gaps. */
+  function showsWholeFile(): boolean {
+    return (
+      fullContextFileDiff !== undefined && pierreDiff?.["getRenderedDiff"]() === fullContextFileDiff
+    );
   }
 
   interface Gap {
@@ -578,14 +589,13 @@
 
   /** The unmodified lines between two changes that hold a line. */
   function gapAt(line: number, side: RenderedCodeSide): Gap | undefined {
-    if (line < 1) return undefined;
+    // An added or deleted file has no unmodified lines.
+    if (line < 1 || renderFile.status === "added" || renderFile.status === "deleted")
+      return undefined;
     // Where the gap before the current change starts, on either side.
     let oldGap = 1;
     let newGap = 1;
     for (const [hunkIndex, hunk] of fileHunks.entries()) {
-      // An added or deleted file has no unmodified lines.
-      if (hunk.old_start === 0 && hunk.old_count === 0) return undefined;
-      if (hunk.new_start === 0 && hunk.new_count === 0) return undefined;
       // A side without lines names the line before the change.
       const oldFirst = hunk.old_start + (hunk.old_count === 0 ? 1 : 0);
       const newFirst = hunk.new_start + (hunk.new_count === 0 ? 1 : 0);

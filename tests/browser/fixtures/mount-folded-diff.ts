@@ -19,6 +19,8 @@ export interface FoldedDiffSettings {
   syntaxGap?: boolean;
   /** The file is new. */
   added?: boolean;
+  /** The first line is new or gone, and line 200 changes. */
+  firstLine?: "inserted" | "deleted";
 }
 
 export interface FoldedDiff {
@@ -32,9 +34,10 @@ export interface FoldedDiff {
   scrollTo: (line: number, side?: Side) => boolean;
 }
 
-function buildFile({ wrap, syntaxGap, added }: FoldedDiffSettings) {
+function buildFile({ wrap, syntaxGap, added, firstLine }: FoldedDiffSettings) {
   const tail = wrap ? ` // ${"word ".repeat(30)}` : "";
   const lines = Array.from({ length: 600 }, (_, i) => `const line${i + 1} = 0;${tail}`);
+  if (firstLine) return buildFirstLineChange(lines, firstLine);
   const newLines = [...lines];
   newLines[9] = syntaxGap ? "/* after10 = 0;" : "const after10 = 0;";
   newLines[399] = syntaxGap ? "after400 = 0; */" : "const after400 = 0;";
@@ -63,6 +66,25 @@ function buildFile({ wrap, syntaxGap, added }: FoldedDiffSettings) {
   return {
     patch: patch.join("\n"),
     context: { oldText: lines.join("\n") + "\n", newText: newLines.join("\n") + "\n" },
+  };
+}
+
+function buildFirstLineChange(lines: string[], firstLine: "inserted" | "deleted") {
+  const after = [...lines];
+  after[199] = "const after200 = 0;";
+  if (firstLine === "inserted") after.unshift("const first = 0;");
+  else after.shift();
+  const patch = [
+    ...(firstLine === "inserted"
+      ? ["@@ -0,0 +1 @@", "+const first = 0;", "@@ -200 +201 @@"]
+      : ["@@ -1 +0,0 @@", `-${lines[0]}`, "@@ -200 +199 @@"]),
+    `-${lines[199]}`,
+    "+const after200 = 0;",
+    "",
+  ];
+  return {
+    patch: patch.join("\n"),
+    context: { oldText: lines.join("\n") + "\n", newText: after.join("\n") + "\n" },
   };
 }
 
