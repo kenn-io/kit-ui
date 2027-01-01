@@ -368,6 +368,32 @@ test("the app's message stays when the app locks the field at once", async ({ pa
   }
 });
 
+test("the app can close the editor when the number changes", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "number-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: ClosedEditor }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ClosedEditor.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.id = "editor";
+    host.dataset["events"] = "";
+    document.body.append(host);
+    mount(ClosedEditor, {
+      target: host,
+      props: { report: (event: string) => void (host.dataset["events"] += `${event};`) },
+    });
+  });
+  const field = page.getByRole("spinbutton", { name: "Quantity" });
+  await field.fill("26");
+  await page.keyboard.press("Tab");
+  await expect(field).toHaveCount(0);
+  await expect(page.locator("#editor")).toHaveAttribute("data-events", "change 26;blur;");
+  expect(errors).toEqual([]);
+});
+
 test("a number that onchange puts back is reported each time", async ({ page }) => {
   await gotoPage(page, "number-input");
   await page.evaluate(async () => {

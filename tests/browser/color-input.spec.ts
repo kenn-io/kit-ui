@@ -129,9 +129,21 @@ test("a reset drops the draft, also for a submit right after it", async ({ page 
   });
   await expect(host).toHaveAttribute("data-saved", "#222222;");
   await expect(hex).toHaveValue("#222222");
+
+  // A full color is already the app's by then.
+  await hex.fill("#ff0000");
+  await expect(page.getByTestId("color")).toHaveText("#ff0000");
+  await host.locator("form").evaluate((form: HTMLFormElement) => {
+    form.reset();
+    form.requestSubmit();
+  });
+  await expect(host).toHaveAttribute("data-saved", "#222222;#222222;");
+  await expect(hex).toHaveValue("#222222");
+  await expect(host).toHaveAttribute("data-changes", "#ff0000;#222222;");
 });
 
-test("a color counts only once an input method is done with it", async ({ page }) => {
+test("a color counts only once an input method is done with it", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "only Chromium can compose text from a test");
   const { host, hex } = await mountSavedForm(page);
   await hex.fill("");
   await hex.pressSequentially("#abcde");

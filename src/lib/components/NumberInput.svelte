@@ -204,9 +204,14 @@
     if (value === previous && (supplied === undefined || value === supplied)) return;
     markCommitted();
     onchange?.(value);
-    // The app may have put another number in its place.
-    markCommitted();
-    showNumber();
+    // The app may have put another number in its place. Or it closed the editor,
+    // and its binding has nothing left to read.
+    try {
+      markCommitted();
+      showNumber();
+    } catch {
+      return;
+    }
   }
 
   // A handler can submit the form before Svelte updates the field.

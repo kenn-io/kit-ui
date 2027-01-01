@@ -83,12 +83,18 @@
     draft = normalized;
   }
 
+  // While the app hears of a color, which it can answer with a submit.
+  let taking = false;
+
   function take(color: string): void {
     if (color === normalized) return;
-    // `onchange` can submit the form, which would commit an older draft.
-    draft = normalized;
-    value = color;
-    onchange?.(color);
+    taking = true;
+    try {
+      value = color;
+      onchange?.(color);
+    } finally {
+      taking = false;
+    }
   }
 
   let composing = false;
@@ -115,13 +121,13 @@
         handleTyping(field.value);
       }),
     ];
-    // Runs before the app's own submit handler reads the color. After a form
-    // reset, the text goes back before the draft does.
-    const takeDraft = () => {
-      if (composing || field.value !== draft) return;
-      if (parseHexColor(draft) !== normalized) commit(draft);
+    // Runs before the app's own submit handler reads the color. Right after a
+    // form reset, only the field has gone back yet.
+    const takeText = () => {
+      if (composing || taking) return;
+      if (parseHexColor(field.value) !== normalized) commit(field.value);
     };
-    if (field.form) stops.push(on(field.form, "submit", takeDraft, { capture: true }));
+    if (field.form) stops.push(on(field.form, "submit", takeText, { capture: true }));
     return () => stops.forEach((stop) => stop());
   });
 
