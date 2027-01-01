@@ -164,6 +164,45 @@ test("a color that the app sets is saved, whatever the field still shows", async
   }
 });
 
+test("a color that the app sets again after a reset is saved", async ({ page }) => {
+  const { host, hex } = await mountSavedForm(page);
+  const press = (name: string) =>
+    host.getByRole("button", { name }).evaluate((el) => (el as HTMLButtonElement).click());
+  await press("Use blue");
+  await expect(hex).toHaveValue("#0072b2");
+  await press("Start over in blue");
+  await expect(host).toHaveAttribute("data-saved", "#0072b2;#0072b2;");
+});
+
+test("a reset takes back a typed color, unless it was confirmed or the reset is stopped", async ({
+  page,
+}) => {
+  const { host, hex } = await mountSavedForm(page);
+  const resetAndSave = () =>
+    host.locator("form").evaluate((form: HTMLFormElement) => {
+      form.reset();
+      form.requestSubmit();
+    });
+  // Confirmed before, as the color that a typed one replaces.
+  await hex.fill("#00ff00");
+  await hex.press("Enter");
+  await hex.fill("#ff0000");
+  await resetAndSave();
+  await expect(host).toHaveAttribute("data-saved", "#00ff00;");
+  await expect(hex).toHaveValue("#222222");
+  await expect(page.getByTestId("color")).toHaveText("#222222");
+  await resetAndSave();
+  await expect(host).toHaveAttribute("data-saved", "#00ff00;#222222;");
+
+  await host
+    .locator("form")
+    .evaluate((form) => form.addEventListener("reset", (event) => event.preventDefault()));
+  await hex.fill("#ff0000");
+  await resetAndSave();
+  await expect(host).toHaveAttribute("data-saved", "#00ff00;#222222;#ff0000;");
+  await expect(hex).toHaveValue("#ff0000");
+});
+
 test("a color counts only once an input method is done with it", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "only Chromium can compose text from a test");
   const { host, hex } = await mountSavedForm(page);

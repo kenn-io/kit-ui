@@ -5,7 +5,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { on } from "svelte/events";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
@@ -78,6 +78,7 @@
       return;
     }
     draftRejected = false;
+    unconfirmed = undefined;
     take(parsed);
     // The app's binding may have refused the color.
     draft = normalized;
@@ -98,6 +99,9 @@
   }
 
   let composing = false;
+  // A color taken while typing, and the one it replaced. Enter, blur or a
+  // submit confirms it.
+  let unconfirmed: { color: string; before: string } | undefined;
 
   function handleTyping(next: string): void {
     // A shortcut can save while the field has the focus, so take a full code at
@@ -105,7 +109,11 @@
     // method can still cancel its text.
     const full = !composing && next.trim().replace("#", "").length === 6;
     const parsed = full ? parseHexColor(next) : null;
-    if (parsed !== null) take(parsed);
+    if (parsed !== null && parsed !== normalized) {
+      const before = unconfirmed?.color === normalized ? unconfirmed.before : normalized;
+      take(parsed);
+      unconfirmed = parsed === normalized ? { color: parsed, before } : undefined;
+    }
     // Keep the text as typed, unless the app made another color of it.
     draft = parsed === null || parsed === normalized ? next : normalized;
     draftRejected = false;
@@ -131,22 +139,25 @@
         });
       }),
     ];
-    // A form reset changes the text at once, and the draft a moment later.
-    let resetFrom: string | undefined;
-    const noteReset = () => {
-      resetFrom = normalized;
-      void tick().then(() => (resetFrom = undefined));
-    };
-    // Runs before the app's own submit handler reads the color. Text that is
-    // neither the draft nor from a reset is older than a color the app has set.
+    // Runs before the app's own submit handler reads the color. Text other than
+    // the draft is older than a color that the app or a form reset has set.
     const takeText = () => {
       if (composing || taking) return;
-      if (field.value !== draft && resetFrom !== normalized) return;
-      if (parseHexColor(field.value) !== normalized) commit(field.value);
+      unconfirmed = undefined;
+      if (field.value === draft && parseHexColor(draft) !== normalized) commit(draft);
     };
-    if (field.form) {
-      stops.push(on(field.form, "reset", noteReset));
-      stops.push(on(field.form, "submit", takeText, { capture: true }));
+    // The reset itself reaches the color a moment later, which is too late for
+    // a submit right after it.
+    const takeBack = (event: Event) => {
+      if (event.target !== form || event.defaultPrevented) return;
+      if (unconfirmed?.color === normalized) take(unconfirmed.before);
+      unconfirmed = undefined;
+    };
+    const { form } = field;
+    if (form) {
+      // On the root, to see whether the app has stopped the reset.
+      stops.push(on(form.getRootNode() as Document | ShadowRoot, "reset", takeBack));
+      stops.push(on(form, "submit", takeText, { capture: true }));
     }
     return () => stops.forEach((stop) => stop());
   });
