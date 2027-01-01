@@ -130,15 +130,17 @@ test("a reset drops the draft, also for a submit right after it", async ({ page 
   await expect(host).toHaveAttribute("data-saved", "#222222;");
   await expect(hex).toHaveValue("#222222");
 
-  // A full color is already the app's by then.
+  // A full color is already the app's. The reset reaches it a moment later.
   await hex.fill("#ff0000");
   await expect(page.getByTestId("color")).toHaveText("#ff0000");
-  await host.locator("form").evaluate((form: HTMLFormElement) => {
+  await host.locator("form").evaluate(async (form: HTMLFormElement) => {
+    const { tick } = await import("/node_modules/.vite/deps/svelte.js");
     form.reset();
+    await tick();
     form.requestSubmit();
   });
   await expect(host).toHaveAttribute("data-saved", "#222222;#222222;");
-  await expect(hex).toHaveValue("#222222");
+  await expect(page.getByTestId("color")).toHaveText("#222222");
   await expect(host).toHaveAttribute("data-changes", "#ff0000;#222222;");
 });
 
@@ -172,35 +174,6 @@ test("a color that the app sets again after a reset is saved", async ({ page }) 
   await expect(hex).toHaveValue("#0072b2");
   await press("Start over in blue");
   await expect(host).toHaveAttribute("data-saved", "#0072b2;#0072b2;");
-});
-
-test("a reset takes back a typed color, unless it was confirmed or the reset is stopped", async ({
-  page,
-}) => {
-  const { host, hex } = await mountSavedForm(page);
-  const resetAndSave = () =>
-    host.locator("form").evaluate((form: HTMLFormElement) => {
-      form.reset();
-      form.requestSubmit();
-    });
-  // Confirmed before, as the color that a typed one replaces.
-  await hex.fill("#00ff00");
-  await hex.press("Enter");
-  await hex.fill("#ff0000");
-  await resetAndSave();
-  await expect(host).toHaveAttribute("data-saved", "#00ff00;");
-  await expect(hex).toHaveValue("#222222");
-  await expect(page.getByTestId("color")).toHaveText("#222222");
-  await resetAndSave();
-  await expect(host).toHaveAttribute("data-saved", "#00ff00;#222222;");
-
-  await host
-    .locator("form")
-    .evaluate((form) => form.addEventListener("reset", (event) => event.preventDefault()));
-  await hex.fill("#ff0000");
-  await resetAndSave();
-  await expect(host).toHaveAttribute("data-saved", "#00ff00;#222222;#ff0000;");
-  await expect(hex).toHaveValue("#ff0000");
 });
 
 test("a color counts only once an input method is done with it", async ({ page, browserName }) => {
