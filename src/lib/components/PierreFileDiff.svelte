@@ -620,10 +620,12 @@
     return { hunkIndex: fileHunks.length, newLine, fromAbove, fromBelow: Infinity };
   }
 
-  /** An added or deleted file has no unmodified lines. An app can leave its
-   * status out, but its only change then has an empty side. */
+  /** An added or deleted file has no unmodified lines. If the app leaves its
+   * status out, its only change has an empty side. */
   function isWholeFile(): boolean {
-    if (renderFile.status === "added" || renderFile.status === "deleted") return true;
+    const status = file?.status;
+    if (status === "added" || status === "deleted") return true;
+    if (status === "modified" || status === "renamed" || status === "copied") return false;
     const [hunk, ...others] = fileHunks;
     if (!hunk || others.length > 0) return false;
     return (

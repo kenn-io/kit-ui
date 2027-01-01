@@ -18,7 +18,8 @@ async function mountDiff(page: Page, settings: FoldedDiffSettings = {}): Promise
     const { mountFoldedDiff } = await import("/tests/browser/fixtures/mount-folded-diff.ts");
     window.__folded = mountFoldedDiff(settings);
   }, settings);
-  if (!settings.whole && !settings.syntaxGap) await expect(bars(page).first()).toBeVisible();
+  if (!settings.whole && !settings.syntaxGap && !settings.lone)
+    await expect(bars(page).first()).toBeVisible();
   if (settings.highlight) await expect(colored(page).first()).toBeAttached();
 }
 
@@ -139,6 +140,20 @@ for (const [firstLine, text] of [
   test(`lines after a first line that is ${firstLine} can be reached`, async ({ page }) => {
     await mountDiff(page, { firstLine, comments: [[50]] });
     await expect(marks(page)).toHaveText(["1 comment"]);
+    expect(await scrollTo(page, 50)).toBe(true);
+    await load(page);
+    await expect.poll(() => inView(page, text)).toBe(true);
+  });
+}
+
+for (const [firstLine, text] of [
+  ["inserted", "line49 ="],
+  ["deleted", "line51 ="],
+] as const) {
+  test(`lines after a first line that is ${firstLine} can be reached when nothing else changes`, async ({
+    page,
+  }) => {
+    await mountDiff(page, { firstLine, lone: true });
     expect(await scrollTo(page, 50)).toBe(true);
     await load(page);
     await expect.poll(() => inView(page, text)).toBe(true);
