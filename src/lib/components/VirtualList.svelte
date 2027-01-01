@@ -300,15 +300,21 @@
   // twice. A double tap must not open the row twice. Firefox counts each of its
   // taps as a first click, so go by the time between them.
   let touched = false;
-  let lastTap: { row: unknown; time: number } | undefined;
+  let lastTap: { row: unknown; count: number; time: number } | undefined;
 
   function handleClick(event: MouseEvent, item: T, index: number): void {
     if (!touched || onInteractiveContent(event)) return;
-    // The app can remove an opened row, and the next one takes its index.
-    const row = rowKey ? rowKey(item, index) : item;
+    const tap = {
+      row: rowKeyOf(item, index),
+      // The app can remove an opened row. Without keys, the next one then has
+      // the same index, in a shorter list.
+      count: rowKey ? 0 : items.length,
+      time: event.timeStamp,
+    };
+    const last = lastTap;
+    lastTap = tap;
     const again =
-      lastTap !== undefined && lastTap.row === row && event.timeStamp - lastTap.time < 500;
-    lastTap = { row, time: event.timeStamp };
+      last?.row === tap.row && last?.count === tap.count && tap.time - (last?.time ?? 0) < 500;
     if (!again) onactivate?.(item, index);
   }
 

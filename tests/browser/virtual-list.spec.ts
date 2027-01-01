@@ -401,6 +401,48 @@ test.describe("on a touch screen", () => {
     await expect(page.locator("#inbox")).toHaveAttribute("data-opened", "2;3;");
   });
 
+  test("without row keys, a double tap opens one row, and equal rows are told apart", async ({
+    page,
+  }) => {
+    await gotoPage(page, "virtual-list");
+    await page.evaluate(async () => {
+      const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+      const [{ mountReactive }, { default: VirtualList }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/VirtualList.svelte"),
+      ]);
+      const host = document.createElement("div");
+      host.id = "log";
+      host.dataset["opened"] = "";
+      host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:240px";
+      document.body.append(host);
+      let items: (string | { read: number })[] = ["a", "b", "retry", "c", "retry", { read: 0 }];
+      const { update } = mountReactive(VirtualList<(typeof items)[number]>, host, {
+        items,
+        itemHeight: 40,
+        ariaLabel: "Log",
+        onactivate: (item, index) => {
+          host.dataset["opened"] += `${index};`;
+          // Marks the message as read, in a new object.
+          if (typeof item === "string") return;
+          items = items.map((old) => (old === item ? { read: item.read + 1 } : old));
+          update({ items });
+        },
+        row: createRawSnippet((item: () => (typeof items)[number], index: () => number) => ({
+          render: () => `<div style="height:40px">${index()}: ${JSON.stringify(item())}</div>`,
+        })),
+      });
+    });
+    const log = page.locator("#log");
+    await log.getByText("2:").tap();
+    await log.getByText("4:").tap();
+    await expect(log).toHaveAttribute("data-opened", "2;4;");
+    await log.getByText("5:").tap();
+    await log.getByText("5:").tap();
+    await page.waitForTimeout(50);
+    await expect(log).toHaveAttribute("data-opened", "2;4;5;");
+  });
+
   test("a tap on a control in a row stays with the control", async ({ page }) => {
     const host = await mountCounted(page);
     await host.getByRole("button", { name: "Pin" }).nth(1).tap();
