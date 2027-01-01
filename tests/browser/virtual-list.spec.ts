@@ -423,9 +423,14 @@ test.describe("on a touch screen", () => {
         ariaLabel: "Log",
         onactivate: (item, index) => {
           host.dataset["opened"] += `${index};`;
-          // Marks the message as read, in a new object.
-          if (typeof item === "string") return;
-          items = items.map((old) => (old === item ? { read: item.read + 1 } : old));
+          if (item === "a") {
+            // Another line comes in.
+            items = [...items, "z"];
+          } else if (typeof item !== "string") {
+            // Marks the message as read, in a new object.
+            items = items.map((old, i) => (i === index ? { read: item.read + 1 } : old));
+            host.dataset["read"] = String(item.read + 1);
+          }
           update({ items });
         },
         row: createRawSnippet((item: () => (typeof items)[number], index: () => number) => ({
@@ -438,9 +443,12 @@ test.describe("on a touch screen", () => {
     await log.getByText("4:").tap();
     await expect(log).toHaveAttribute("data-opened", "2;4;");
     await log.getByText("5:").tap();
+    await expect(log).toHaveAttribute("data-read", "1");
     await log.getByText("5:").tap();
-    await page.waitForTimeout(50);
-    await expect(log).toHaveAttribute("data-opened", "2;4;5;");
+    await log.getByText("0:").tap();
+    await log.getByText("0:").tap();
+    await log.getByText("1:").tap();
+    await expect(log).toHaveAttribute("data-opened", "2;4;5;0;1;");
   });
 
   test("a tap on a control in a row stays with the control", async ({ page }) => {
