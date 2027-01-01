@@ -58,6 +58,10 @@ interface Props {
      * lines after the change above, `down` adds lines before the change
      * below, and `both` does both. */
     expandLabel?: ((direction: "up" | "down" | "both") => string) | undefined;
+    /** Says on a bar of unmodified lines how many annotations those lines have. */
+    hiddenAnnotationsLabel?: ((count: number) => string) | undefined;
+    /** Shown on a bar of unmodified lines while the file loads to open it. */
+    loadingLinesLabel?: string | undefined;
     /** Extension snippets around the diff surface. */
     header?: Snippet | undefined;
     footer?: Snippet | undefined;
