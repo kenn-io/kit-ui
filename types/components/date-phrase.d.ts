@@ -45,10 +45,12 @@ export type DatePhraseResult = {
  *   (starting today); September, Sep 2026; 2026.
  *
  * A missing year is the current year. In a range, it is the year written on
- * the other end, if any. An end that would come before the start moves to a
- * later year when that gives the shorter range ("Dec 20 to Jan 5"). After a
- * relative day in an earlier year ("3 days ago" on January 2), the end is the
- * latest such date up to today, if that is not before the start. Ends typed out of order are swapped. Years before 1900 or more than 100
- * past today's are no match.
+ * the other end, if any. If the end would then come before the start, the end
+ * moves to a later year ("Dec 20 to Jan 5"), or the start to the year before
+ * the written one ("Dec 20 to Jan 5 2026"), when that gives the shorter range.
+ * After a relative day in an earlier year ("3 days ago" on January 2), the end
+ * is the latest such date up to today, if that is not before the start. Ends
+ * typed out of order are swapped. Years before 1900 or more than 100 past
+ * today's are no match.
  */
 export declare function parseDatePhrase(text: string, options?: DatePhraseOptions): DatePhraseResult;
