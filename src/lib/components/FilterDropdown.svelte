@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { foldText } from "../utils/text-match.js";
+  import { matchesWords } from "../utils/text-match.js";
   import ArrowUpDownIcon from "@lucide/svelte/icons/arrow-up-down";
   import CheckIcon from "@lucide/svelte/icons/check";
   import XIcon from "@lucide/svelte/icons/x";
@@ -103,11 +103,11 @@
 
   const visibleSections = $derived.by(() => {
     if (!search) return sections;
-    const q = foldText(search);
+    const matches = matchesWords(search);
     return sections
       .map((section) => ({
         ...section,
-        items: section.items.filter((item) => foldText(item.label).includes(q)),
+        items: section.items.filter((item) => matches([item.label])),
       }))
       .filter((section) => section.items.length > 0);
   });

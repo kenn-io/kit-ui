@@ -97,7 +97,14 @@ test("a long typeahead list tells assistive tech its full length", async ({ page
 
   // A list that renders whole needs no numbers.
   await page.getByRole("combobox").fill("option 35");
-  await expect(options(page)).toHaveCount(3);
+  await expect(options(page)).toHaveText([
+    "None",
+    "Option 35",
+    "Option 135",
+    "Option 235",
+    "Option 335",
+    "Option 350",
+  ]);
   await expect(options(page).first()).not.toHaveAttribute("aria-setsize");
 });
 

@@ -63,6 +63,35 @@ const marked = (page: Page) =>
     return id === null ? null : (document.getElementById(id)?.textContent?.trim() ?? "missing row");
   });
 
+for (const [query, earlier, phrase] of [
+  ["john s", "Sam Johnson", "John Smith"],
+  ["acme invoice", "Invoice, Acme", "Acme invoice"],
+] as const) {
+  test(`Enter prefers the phrase "${query}" over separate words`, async ({ page }) => {
+    await mountTypeahead(page, { options: named(earlier, phrase) });
+    await page.keyboard.press("ArrowDown");
+    await field(page).fill(query);
+    await expect(page.getByRole("option")).toHaveText([earlier, phrase]);
+    await field(page).press("Enter");
+    expect(await chosen(page)).toEqual([phrase]);
+  });
+}
+
+for (const highlightFirstOption of [false, true]) {
+  test(`Enter takes the phrase's row in a group, highlightFirstOption ${highlightFirstOption}`, async ({
+    page,
+  }) => {
+    const group = { name: "ny", label: "New York", children: named("Alpha") };
+    await mountTypeahead(page, {
+      options: [...named("York, New"), group],
+      highlightFirstOption,
+    });
+    await page.keyboard.press("ArrowDown");
+    await field(page).fill("new york");
+    await expect.poll(() => marked(page)).toContain(highlightFirstOption ? "Alpha" : "New York");
+  });
+}
+
 test("Enter waits for remote results instead of taking a row of the last list", async ({
   page,
 }) => {

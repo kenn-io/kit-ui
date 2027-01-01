@@ -50,7 +50,7 @@ otherwise.
 | `showBadge`                           | `boolean`                      | `true`                            |                                                                             |
 | `disabled`                            | `boolean`                      | `false`                           |                                                                             |
 | `resetLabel` / `onReset`              |                                | —                                 | Reset row (both required to show)                                           |
-| `searchable`                          | `boolean`                      | `false`                           | Text input filtering items across sections; focused when the panel opens    |
+| `searchable`                          | `boolean`                      | `false`                           | Matches every word in a label in any order; focused when the panel opens    |
 | `searchPlaceholder`                   | `string`                       | `"Search…"`                       |                                                                             |
 | `onSelectAll` / `onDeselectAll`       | `() => void`                   | —                                 | Bulk action row (either shows it)                                           |
 | `selectAllLabel` / `deselectAllLabel` | `string`                       | `"Select all"` / `"Deselect all"` |                                                                             |

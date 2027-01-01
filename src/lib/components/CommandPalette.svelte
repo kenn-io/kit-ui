@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { foldText } from "../utils/text-match.js";
+  import { foldText, matchesWords } from "../utils/text-match.js";
   import { tick, untrack } from "svelte";
   import { highlightSegments } from "../utils/highlight.js";
   import { isComposingKey } from "../utils/ime.js";
@@ -107,27 +107,30 @@
     commands: PaletteCommand[];
   }
 
-  // Rank: label prefix > label substring > keyword substring.
+  // Rank: label prefix > label substring > keyword substring > separate words.
   const ranked = $derived.by(() => {
     const q = foldText(query.trim());
     if (!q) {
-      if (parent) return parent.children ?? [];
+      if (parent) return [parent.children ?? []];
       const rest = tree.filter((c) => !recentIds.includes(c.id));
-      return [...recent, ...rest];
+      return [[...recent, ...rest]];
     }
+    const matches = matchesWords(query);
     const prefix: PaletteCommand[] = [];
     const substring: PaletteCommand[] = [];
     const keyword: PaletteCommand[] = [];
+    const words: PaletteCommand[] = [];
     for (const c of parent ? (parent.children ?? []) : allCommands) {
       const label = foldText(c.label);
       if (label.startsWith(q)) prefix.push(c);
       else if (label.includes(q)) substring.push(c);
       else if (c.keywords && foldText(c.keywords).includes(q)) keyword.push(c);
+      else if (matches([c.label, c.keywords])) words.push(c);
     }
-    return [...prefix, ...substring, ...keyword];
+    return [[...prefix, ...substring, ...keyword], words];
   });
 
-  const matchedIds = $derived(new Set(ranked.map((c) => c.id)));
+  const matchedIds = $derived(new Set(ranked.flat().map((c) => c.id)));
   const extra = $derived.by(() => {
     if (parent || !query.trim() || !fallbacks) return [];
     const listedIds = new Set(matchedIds);
@@ -138,18 +141,16 @@
     });
   });
 
-  // Group matches and fallbacks separately so every fallback follows the matches.
+  // Keep sections from pulling separate words or fallbacks ahead of phrase matches.
   const groups = $derived.by(() => {
     const out: Group[] = [];
-    for (const rows of [ranked, extra]) {
+    for (const [tier, rows] of [...ranked, extra].entries()) {
       const bySection = new Map<string | undefined, Group>();
       for (const c of rows) {
         let group = bySection.get(c.section);
         if (!group) {
-          // A match and a fallback can share a section, and a section can be
-          // titled "undefined".
-          const key = JSON.stringify([rows === extra, c.section]);
-          group = { key, section: c.section, commands: [] };
+          const section = rows !== extra && out.at(-1)?.section === c.section ? "" : c.section;
+          group = { key: JSON.stringify([tier, c.section]), section, commands: [] };
           bySection.set(c.section, group);
           out.push(group);
         }

@@ -432,13 +432,24 @@ test("remote grouped results retain keyboard expansion while a query is present"
   await expect(page.getByRole("treeitem", { name: "Server child" })).toBeVisible();
 });
 
-test("clear row selects the empty value and meta text is searched", async ({ page }) => {
+async function openOwnerPicker(page: Page) {
   await gotoPage(page, "typeahead");
   const trigger = page.getByRole("button", { name: /^owner:/ });
   await trigger.click();
+  return { trigger, input: page.getByRole("combobox", { name: "Filter owners…" }) };
+}
 
+test("search matches words across the option label and meta in any order", async ({ page }) => {
+  const { input } = await openOwnerPicker(page);
+  await input.fill("open 42 marius");
+  await expect(page.getByRole("option", { name: /^marius/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^sam/ })).toBeHidden();
+});
+
+test("clear row selects the empty value and meta text is searched", async ({ page }) => {
+  const { trigger, input } = await openOwnerPicker(page);
   // Meta ("on leave") is searched; the matching row is dana's.
-  await page.getByRole("combobox", { name: "Filter owners…" }).fill("leave");
+  await input.fill("leave");
   const options = page.locator(".kit-typeahead__option");
   // The clear row stays put above the single meta match and the custom row.
   await expect(options).toHaveCount(3);

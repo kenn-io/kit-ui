@@ -39,7 +39,7 @@
 
 <script lang="ts">
   import { endKeyPress } from "../utils/held-key.js";
-  import { foldText } from "../utils/text-match.js";
+  import { foldText, matchesWords } from "../utils/text-match.js";
   import type { Attachment } from "svelte/attachments";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
@@ -341,10 +341,8 @@
     return autoReposition(() => [panelEl, triggerEl, containerEl, panelAnchor], positionPanel);
   });
 
-  function matches(option: TypeaheadOption, q: string): boolean {
-    return [option.label, option.name, option.meta ?? ""].some((part) =>
-      foldText(part).includes(q),
-    );
+  function matches(option: TypeaheadOption): boolean {
+    return matchesQuery([option.label, option.name, option.meta]);
   }
 
   function isExpanded(option: TypeaheadOption): boolean {
@@ -354,7 +352,13 @@
   /** Flatten the option tree into visible rows. While filtering, groups are
    * forced open and shown only when they (or a descendant) match; a group
    * whose own label matches keeps all its descendants. */
-  function buildRows(opts: TypeaheadOption[], depth: number, q: string, force: boolean): Row[] {
+  function buildRows(
+    opts: TypeaheadOption[],
+    depth: number,
+    q: string,
+    force: boolean,
+    match = matches,
+  ): Row[] {
     const visible: {
       option: TypeaheadOption;
       group: boolean;
@@ -363,12 +367,13 @@
     }[] = [];
     for (const option of opts) {
       if (option.children) {
-        const selfMatch = q !== "" && matches(option, q);
-        const kids = buildRows(option.children, depth + 1, selfMatch ? "" : q, force || selfMatch);
+        const selfMatch = q !== "" && match(option);
+        const childQuery = selfMatch ? "" : q;
+        const kids = buildRows(option.children, depth + 1, childQuery, force || selfMatch, match);
         if (q !== "" && !selfMatch && kids.length === 0) continue;
         const expanded = q !== "" || force ? true : isExpanded(option);
         visible.push({ option, group: true, expanded, children: kids });
-      } else if (q === "" || matches(option, q)) {
+      } else if (q === "" || match(option)) {
         visible.push({ option, group: false, expanded: false, children: [] });
       }
     }
@@ -385,7 +390,8 @@
     });
   }
 
-  const filterQuery = $derived(remote ? "" : foldText(query.trim()));
+  const filterQuery = $derived(remote ? "" : query.trim());
+  const matchesQuery = $derived(matchesWords(filterQuery));
   const rows = $derived(buildRows(options, 0, filterQuery, false));
   const grouped = $derived(options.some((o) => o.children));
   const clearOffset = $derived(allowClear ? 1 : 0);
@@ -440,13 +446,26 @@
     return row ? optionKey(row.option.name) : CUSTOM_KEY;
   }
 
+  // Words typed together win: the first row a whole-phrase search would list,
+  // or else the first row listed.
+  function firstMatchIndex(): number {
+    const eligible = ({ group }: Row) => !(highlightFirstOption && group);
+    if (/\s/.test(filterQuery)) {
+      const phrase = foldText(filterQuery);
+      const hasPhrase = ({ label, name, meta }: TypeaheadOption) =>
+        [label, name, meta].some((field) => field && foldText(field).includes(phrase));
+      const best = buildRows(options, 0, filterQuery, false, hasPhrase).find(eligible);
+      if (best) return rows.findIndex((row) => row.option === best.option);
+    }
+    return rows.findIndex(eligible);
+  }
+
   // The row Enter takes when the user has not moved to one. Before typing, that
   // is the current choice, or the collapsed group that holds it. If the list
   // has neither, Enter must not replace the choice, so no row is marked. After
   // typing, it is the option the query names in full, the query as a custom
-  // value, or the first match. The clear row is never the default: a search
-  // that finds nothing would leave only that row, and Enter would drop the
-  // choice.
+  // value, or the first match, preferring phrases. Never default to the clear
+  // row: Enter would drop the choice when a search finds nothing.
   function defaultIndex(): number {
     if (query.trim() === "") {
       const chosen = multiple ? -1 : indexOfOption(value);
@@ -458,7 +477,7 @@
     if (staleRows === rows) return -1;
     if (customValue !== "" && (!remote || rows.length === 0)) return customOffset;
     if (rows.length === 0) return -1;
-    const first = highlightFirstOption ? rows.findIndex((row) => !row.group) : 0;
+    const first = firstMatchIndex();
     if (first === -1 && customValue !== "") return customOffset;
     return Math.min(clearOffset + Math.max(first, 0), rowCount - 1);
   }

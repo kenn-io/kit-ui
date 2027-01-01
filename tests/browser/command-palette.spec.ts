@@ -1,6 +1,41 @@
 import { expect, test } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
+test("search ranks label and keyword phrases ahead of separate words", async ({ page }) => {
+  await gotoPage(page, "command-palette");
+  await page.evaluate(async () => {
+    const { mountCommandPalette } =
+      await import("/tests/browser/fixtures/mount-command-palette.svelte.ts");
+    const { host } = mountCommandPalette({
+      open: true,
+      commands: [
+        { id: "keyword", label: "Send invoice", keywords: "Acme", section: "Accounts" },
+        { id: "label", label: "Invoice, Acme", section: "Sales" },
+        { id: "other", label: "Invoice, Other" },
+        { id: "alias", label: "Billing", keywords: "Acme invoice", section: "Accounts" },
+        { id: "phrase", label: "Create Acme invoice", section: "Sales", disabled: true },
+      ],
+      onrun: (command) => {
+        host.dataset["ran"] = command.id;
+      },
+    });
+  });
+  await page.getByRole("combobox", { name: "Command palette" }).fill("acme invoice");
+  await expect(page.getByRole("option")).toHaveText([
+    "Create Acme invoice",
+    "Billing",
+    "Send invoice",
+    "Invoice, Acme",
+  ]);
+  await expect(page.locator(".kit-command-palette__section")).toHaveText([
+    "Sales",
+    "Accounts",
+    "Sales",
+  ]);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("mounted-palette")).toHaveAttribute("data-ran", "alias");
+});
+
 for (const entry of ["search", "Recent"]) {
   test(`root ${entry} prefixes short child labels with their group`, async ({ page }) => {
     await gotoPage(page, "command-palette");
