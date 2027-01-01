@@ -19,6 +19,8 @@ export interface FoldedDiffSettings {
   syntaxGap?: boolean;
   /** The file is new or gone. Only the patch says so, without a status. */
   whole?: "added" | "deleted";
+  /** Git's own header lines are missing. */
+  bare?: boolean;
   /** The first line is new or gone, and line 200 changes. */
   firstLine?: "inserted" | "deleted";
 }
@@ -34,7 +36,7 @@ export interface FoldedDiff {
   scrollTo: (line: number, side?: Side) => boolean;
 }
 
-function buildFile({ wrap, syntaxGap, whole, firstLine }: FoldedDiffSettings) {
+function buildFile({ wrap, syntaxGap, whole, bare, firstLine }: FoldedDiffSettings) {
   const tail = wrap ? ` // ${"word ".repeat(30)}` : "";
   const lines = Array.from({ length: 600 }, (_, i) => `const line${i + 1} = 0;${tail}`);
   if (firstLine) return buildFirstLineChange(lines, firstLine);
@@ -44,8 +46,12 @@ function buildFile({ wrap, syntaxGap, whole, firstLine }: FoldedDiffSettings) {
   newLines.splice(200, 0, "const added = 0;");
   const patch = whole
     ? [
-        "diff --git a/lines.ts b/lines.ts",
-        whole === "added" ? "new file mode 100644" : "deleted file mode 100644",
+        ...(bare
+          ? []
+          : [
+              "diff --git a/lines.ts b/lines.ts",
+              whole === "added" ? "new file mode 100644" : "deleted file mode 100644",
+            ]),
         ...(whole === "added"
           ? ["--- /dev/null", "+++ b/lines.ts", "@@ -0,0 +1,2 @@"]
           : ["--- a/lines.ts", "+++ /dev/null", "@@ -1,2 +0,0 @@"]),

@@ -237,14 +237,18 @@ for (const [whole, side, missing] of [
   ["added", "additions", "deletions"],
   ["deleted", "deletions", "additions"],
 ] as const) {
-  test(`scrollToLine says no for the missing side of a file that is ${whole}`, async ({ page }) => {
-    await mountDiff(page, { whole });
-    await expect(diff(page)).toContainText("const two");
-    expect(await scrollTo(page, 2, side)).toBe(true);
-    expect(await scrollTo(page, 1, missing)).toBe(false);
-    expect(await scrollTo(page, 9, side)).toBe(false);
-    expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
-  });
+  for (const bare of [false, true]) {
+    test(`scrollToLine says no for the missing side of a file that is ${whole}${bare ? ", from a bare patch" : ""}`, async ({
+      page,
+    }) => {
+      await mountDiff(page, { whole, bare });
+      await expect(diff(page)).toContainText("const two");
+      expect(await scrollTo(page, 2, side)).toBe(true);
+      expect(await scrollTo(page, 1, missing)).toBe(false);
+      expect(await scrollTo(page, 9, side)).toBe(false);
+      expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
+    });
+  }
 }
 
 test("a jump still works after new comments arrived", async ({ page }) => {

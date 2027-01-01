@@ -594,10 +594,7 @@
 
   /** The unmodified lines between two changes that hold a line. */
   function gapAt(line: number, side: RenderedCodeSide): Gap | undefined {
-    // An added or deleted file has no unmodified lines. Without a status, the
-    // patch says so.
-    const whole = ["added", "deleted"].includes(renderFile.status) || isWholeFile(pierreFile);
-    if (line < 1 || whole) return undefined;
+    if (line < 1 || isWholeFile()) return undefined;
     // Where the gap before the current change starts, on either side.
     let oldGap = 1;
     let newGap = 1;
@@ -623,8 +620,16 @@
     return { hunkIndex: fileHunks.length, newLine, fromAbove, fromBelow: Infinity };
   }
 
-  function isWholeFile(diff: FileDiffMetadata | undefined): boolean {
-    return diff?.type === "new" || diff?.type === "deleted";
+  /** An added or deleted file has no unmodified lines. An app can leave its
+   * status out, but its only change then has an empty side. */
+  function isWholeFile(): boolean {
+    if (renderFile.status === "added" || renderFile.status === "deleted") return true;
+    const [hunk, ...others] = fileHunks;
+    if (!hunk || others.length > 0) return false;
+    return (
+      (hunk.old_start === 0 && hunk.old_count === 0) ||
+      (hunk.new_start === 0 && hunk.new_count === 0)
+    );
   }
 
   function scrollToDrawnLine(
