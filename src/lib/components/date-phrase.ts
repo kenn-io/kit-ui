@@ -115,6 +115,12 @@ interface LocaleWords {
   months: Map<string, number>;
   /** Folded weekday name or abbreviation → getUTCDay() index (0 = Sunday). */
   weekdays: Map<string, number>;
+  /** Short names that mean another day or month without their accents (Slovak
+   * "št" is Thursday, "st" Wednesday) → the long name. */
+  accented: Map<string, string>;
+  /** How the locale writes each month in a date ("D de setembro de Y",
+   * "Y年9月D日"; see datePattern) → month index. */
+  written: Map<string, number>;
   /** Day before month in the locale's numeric dates. */
   dayFirst: boolean;
 }
@@ -139,6 +145,8 @@ function localeWords(locale: string | undefined): LocaleWords {
 function buildLocaleWords(locale: string | undefined): LocaleWords {
   const months = new Map<string, number>();
   const weekdays = new Map<string, number>();
+  const accented = new Map<string, string>();
+  const written = new Map<string, number>();
   const add = (map: Map<string, number>, name: string, value: number) => {
     const k = foldText(name).trim().replace(/\.$/, "");
     // Only words: a numeric "month name" such as "9月" adds nothing.
@@ -172,6 +180,41 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
         add(weekdays, weekday.format(new Date(Date.UTC(2024, 0, 7 + w))), w);
     }
   }
+  for (const [part, map, count] of [
+    ["weekday", weekdays, 7],
+    ["month", months, 12],
+  ] as const) {
+    const options = { calendar: "gregory", timeZone: "UTC" };
+    const short = new Intl.DateTimeFormat(locale, { ...options, [part]: "short" });
+    const long = new Intl.DateTimeFormat(locale, { ...options, [part]: "long" });
+    for (let value = 0; value < count; value++) {
+      // January 7, 2024 is a Sunday.
+      const date = new Date(
+        part === "month" ? Date.UTC(2024, value, 1) : Date.UTC(2024, 0, 7 + value),
+      );
+      const name = accentedWord(short.format(date).replace(/\.$/, ""));
+      const taken = map.get(foldText(name));
+      if (taken !== undefined && taken !== value) accented.set(name, long.format(date));
+    }
+  }
+  for (const month of ["short", "long"] as const) {
+    for (const year of ["numeric", undefined] as const) {
+      const format = new Intl.DateTimeFormat(locale, {
+        year,
+        month,
+        day: "numeric",
+        calendar: "gregory",
+        numberingSystem: "latn",
+        timeZone: "UTC",
+      });
+      for (let m = 0; m < 12; m++) {
+        // 23 can only be the day.
+        const text = normalizePhrase(format.format(new Date(Date.UTC(2024, m, 23))));
+        const pattern = datePattern(text, text.indexOf("23"));
+        if (!written.has(pattern)) written.set(pattern, m);
+      }
+    }
+  }
   add(months, "sept", 8);
   for (const [name, w] of [
     ["tues", 2],
@@ -191,7 +234,20 @@ function buildLocaleWords(locale: string | undefined): LocaleWords {
     .formatToParts(new Date(2026, 10, 23))
     .map((p) => p.type)
     .filter((t) => t === "day" || t === "month");
-  return { months, weekdays, dayFirst: order[0] === "day" };
+  return { months, weekdays, accented, written, dayFirst: order[0] === "day" };
+}
+
+function accentedWord(word: string): string {
+  return word.normalize("NFC").toLowerCase();
+}
+
+/** `text` with the number at `dayIndex` as "D", a four-digit year as "Y", and
+ * no leading zeros. */
+function datePattern(text: string, dayIndex: number): string {
+  return text.replace(/\d+/g, (digits, index: number) => {
+    if (index === dayIndex) return "D";
+    return digits.length === 4 ? "Y" : digits.replace(/^0/, "");
+  });
 }
 
 /* ---------- tokens ---------- */
@@ -263,11 +319,14 @@ const HYPHENATED_RANGE =
   /(?<=(?:^|\s)\d{1,2}-[\p{L}\p{M}]+\.?-(?:\d{4}|\d{2}))-(?=\d{1,2}-[\p{L}\p{M}]+\.?-(?:\d{4}|\d{2})(?:\s|$))/gu;
 
 /** Fold case and diacritics, drop commas, ordinals, filler words and
- * abbreviation periods, and space out dashes. Hyphenated dates become
- * "15 aug 2025" here, because the grammar would read their hyphens as range
- * separators. */
-function normalizePhrase(text: string): string {
-  return foldText(text)
+ * abbreviation periods, and space out dashes. "10. 9. 2026" becomes
+ * "10.9.2026". Hyphenated dates become "15 aug 2025" here, because the
+ * grammar would read their hyphens as range separators. */
+function normalizePhrase(text: string, accented?: Map<string, string>): string {
+  const plain = accented?.size
+    ? text.replace(/[\p{L}\p{M}]+/gu, (word) => accented.get(accentedWord(word)) ?? word)
+    : text;
+  return foldText(plain)
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, " - ")
     .replace(/[,?!]/g, " ")
@@ -278,7 +337,9 @@ function normalizePhrase(text: string): string {
         `${before}${day} ${month} ${year.length === 2 ? `'${year}` : year}`,
     )
     .replace(/\b(\d{1,2})(st|nd|rd|th)\b/g, "$1")
-    .replace(/\b(\d{1,2})\.(?=\s|$)/g, "$1")
+    .replace(/(?<=^|\s)(\d{4}|\d{1,2})\.\s+(?=\d{1,2}\.)/g, "$1.")
+    .replace(/(?<=^|\s)((?:\d{4}|\d{1,2})\.\d{1,2}\.)\s+(?=\d)/g, "$1")
+    .replace(/\b(\d{4}|\d{1,2})\.(?=\s|$)/g, "$1")
     .split(/\s+/)
     .filter((t) => t !== "" && t !== "the" && t !== "of")
     .map((t) => (/^[\p{L}\p{M}]+\.$/u.test(t) ? t.slice(0, -1) : t))
@@ -324,14 +385,26 @@ function monthDay(
  * weekday must agree with the date ("Fri Sep 11"), unless `checkWeekday`
  * is false while a range is still settling its year. */
 function parseSpan(text: string, ctx: Ctx, yearHint?: number, checkWeekday = true): Span | null {
-  const core = parseCore(text, ctx, yearHint);
+  const core = parseCore(text, ctx, yearHint) ?? parseWritten(text, ctx, yearHint);
   if (core) return core;
   const space = text.indexOf(" ");
   const weekday = space > 0 ? ctx.words.weekdays.get(text.slice(0, space)) : undefined;
   if (weekday === undefined) return null;
-  const rest = parseCore(text.slice(space + 1), ctx, yearHint);
+  const dateText = text.slice(space + 1);
+  const rest = parseCore(dateText, ctx, yearHint) ?? parseWritten(dateText, ctx, yearHint);
   if (!rest?.single) return null;
   return !checkWeekday || parseDate(rest.from).getUTCDay() === weekday ? rest : null;
+}
+
+/** A date in the words and order the browser uses for the locale, as on the
+ * picker's own button: "4 de março de 2026", "2026年3月4日". */
+function parseWritten(text: string, ctx: Ctx, yearHint?: number): Span | null {
+  for (const day of text.matchAll(/(?<!\d)\d{1,2}(?!\d)/g)) {
+    const month = ctx.words.written.get(datePattern(text, day.index));
+    if (month === undefined) continue;
+    return monthDay(month, Number(day[0]), /\d{4}/.exec(text)?.[0], ctx, yearHint);
+  }
+  return null;
 }
 
 function parseCore(text: string, ctx: Ctx, yearHint?: number): Span | null {
@@ -467,33 +540,56 @@ function joinPair(leftText: string, rightText: string, ctx: Ctx): Span | null {
 }
 
 function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
-  let year = left.explicitYear ? yearOf(left.to) : undefined;
+  const startYear = yearOf(left.from);
+  let year = left.explicitYear ? yearOf(left.to) : ctx.year;
   let right = parseSpan(rightText, ctx, year, false);
+  // A relative start can be in an earlier year ("3 days ago to Dec 31" on
+  // January 2). Then the end is the latest such date that has begun by today,
+  // unless it is over before the start.
+  let past = false;
+  if (left.single && !left.explicitYear && !right?.explicitYear && startYear < year) {
+    for (let y = year; y >= startYear && !past; y--) {
+      const end = parseSpan(rightText, ctx, y);
+      if (!end || end.from > ctx.today || end.to < left.from) continue;
+      right = end;
+      year = y;
+      past = true;
+    }
+  }
   // "Sep 10 to 20": a bare day continues the left end's month.
   const day = right ? null : dayNumber(rightText);
   if (day !== null) {
     right = single(makeDate(yearOf(left.to), Number(left.to.slice(5, 7)) - 1, day));
-  } else if (!right || (right.from < left.from && !right.explicitYear)) {
+  } else if (!past && (!right || (right.from < left.from && !right.explicitYear))) {
     // An end without a year that falls before the start (or doesn't exist,
-    // Feb 29) either crosses into the next year ("Dec 20 to Jan 5") or was
-    // typed backwards ("Oct 20 to Sep 10"). Take the shorter reading.
-    const rolledYear = yearOf(left.to) + 1;
-    const rolled = parseSpan(rightText, ctx, rolledYear, false);
-    if (
-      rolled &&
-      !rolled.explicitYear &&
-      rolled.from >= left.from &&
-      (!right || daysBetween(left.from, rolled.to) < daysBetween(right.from, left.to))
-    ) {
-      right = rolled;
-      year = rolledYear;
+    // Feb 29) either belongs to a later year ("Dec 20 to Jan 5", or "tomorrow
+    // to Jan 5" on December 31) or was typed backwards ("Oct 20 to Sep 10").
+    // Take the shortest reading in which a weekday prefix agrees.
+    if (right && !parseSpan(rightText, ctx, year)) right = null;
+    for (let later = startYear - 1; later <= yearOf(left.to) + 1; later++) {
+      if (later <= year) continue;
+      const rolled = parseSpan(rightText, ctx, later);
+      if (!rolled || rolled.explicitYear) continue;
+      if (!right || spanDays(left, rolled) < spanDays(left, right)) {
+        right = rolled;
+        year = later;
+      }
     }
   }
   if (!right) return null;
   // A weekday prefix must agree in the year the range settled on.
   if (day === null && !parseSpan(rightText, ctx, year)) return null;
-  // Typed backwards ("Oct 20 to Sep 10", "today to yesterday") swaps ends.
+  return between(left, right);
+}
+
+/** Typed backwards ("Oct 20 to Sep 10", "today to yesterday") swaps ends. */
+function between(left: Span, right: Span): Span {
   return left.from <= right.to ? period(left.from, right.to) : period(right.from, left.to);
+}
+
+function spanDays(left: Span, right: Span): number {
+  const { from, to } = between(left, right);
+  return daysBetween(from, to);
 }
 
 function parseExpr(text: string, ctx: Ctx): Span | null {
@@ -543,26 +639,33 @@ function parseExpr(text: string, ctx: Ctx): Span | null {
  *   Friday (in the current/previous/next week); Sep 10, 10 Sep,
  *   Sep 10 2026, Sep 10 '26, 10th September, Fri Sep 11 (the weekday must
  *   agree); 10-Sep-2026, 10-Sep-26; 2026-09-10; 10/9 and 10/9/26 in the
- *   locale's day/month order; 3 days ago, in 2 weeks.
+ *   locale's day/month order, also as 10. 9. 2026; a date as the browser
+ *   writes it for the locale (4 de março de 2026); 3 days ago, in 2 weeks.
  * - ranges: X to/until/through/- Y, from X to Y, between X and Y,
  *   Sep 10-20; since X (through today); this/last/next week/month/year;
  *   last/past N days/weeks/months/years (ending today); next N days
  *   (starting today); September, Sep 2026; 2026.
  *
- * A missing year is the current year, or the other end's inside a range.
- * Ends typed out of order are swapped. Years before 1900 or more than 100
- * past today's are no match.
+ * A missing year is the current year. In a range, it is the year written on
+ * the other end, if any. If the end would then come before the start, the end
+ * moves to a later year ("Dec 20 to Jan 5"), or the start to the year before
+ * the written one ("Dec 20 to Jan 5 2026"), when that gives the shorter range.
+ * After a relative day in an earlier year ("3 days ago" on January 2), the end
+ * is the latest such date up to today, if that is not before the start. Ends
+ * typed out of order are swapped. Years before 1900 or more than 100 past
+ * today's are no match.
  */
 export function parseDatePhrase(text: string, options: DatePhraseOptions = {}): DatePhraseResult {
   if (text.length > DATE_PHRASE_MAX_LENGTH) return NONE;
-  const normalized = normalizePhrase(text);
+  const words = localeWords(options.locale);
+  const normalized = normalizePhrase(text, words.accented);
   if (normalized === "") return NONE;
   const today = options.today ?? todayStr();
   const ctx: Ctx = {
     today,
     year: yearOf(today),
     weekStart: options.weekStart ?? "monday",
-    words: localeWords(options.locale),
+    words,
   };
   const span = parseExpr(normalized, ctx);
   const maxYear = ctx.year + 100;
