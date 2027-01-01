@@ -88,6 +88,11 @@ is a `number`, or `null` while the field is empty; it is never a string.
   `1.` (or `1,`) becomes `1`, `007` becomes `7`, and a lone `-` empties
   the field. Until then, a typed number outside the range fails form
   validation, so a shortcut that calls `requestSubmit()` cannot send it.
+  A message that the app sets with `inputEl.setCustomValidity()` stays until
+  the app clears it, with three exceptions: the field has one of its own to
+  show, the text is the same as its own, or the number changes inside a
+  disabled `<fieldset>`. The field shows the corrected number before
+  `onchange` runs, so the handler can submit the form.
   Very small and very large values are written out in full (`0.0000001`,
   never `1e-7`), so they stay editable. A value the app sets while the
   field has focus replaces in-progress text the same way.

@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { on } from "svelte/events";
   import { parseHexColor } from "../utils/color-contrast.js";
   import TextInput from "./TextInput.svelte";
 
@@ -13,8 +14,9 @@
     /** Current color as `#rrggbb` (bindable). */
     value?: string;
     /** Called with the normalized `#rrggbb` color for every pick: while
-     * the native picker is open, on a swatch click, and when a valid hex
-     * typed into the field is committed with Enter or blur. */
+     * the native picker is open, on a swatch click, and when a hex color is
+     * typed into the field: at the sixth digit, or on Enter, blur or a form
+     * submit for a three-digit one. */
     onchange?: (value: string) => void;
     /** Quick picks shown as swatch buttons after the field. */
     swatches?: readonly ColorInputSwatch[];
@@ -67,6 +69,7 @@
   });
 
   let pickerEl = $state<HTMLInputElement>();
+  let hexEl = $state<HTMLInputElement>();
 
   function commit(next: string): void {
     const parsed = parseHexColor(next);
@@ -75,13 +78,81 @@
       return;
     }
     draftRejected = false;
-    if (parsed !== normalized) {
-      value = parsed;
-      onchange?.(parsed);
-    }
+    take(parsed);
     // The app's binding may have refused the color.
     draft = normalized;
   }
+
+  // While the app hears of a color, which it can answer with a submit.
+  let taking = false;
+
+  function take(color: string): void {
+    if (color === normalized) return;
+    taking = true;
+    try {
+      value = color;
+      onchange?.(color);
+    } finally {
+      taking = false;
+    }
+  }
+
+  let composing = false;
+  // Whether the text comes from an input event. Before the field listens, it is
+  // text that was typed into a page from the server.
+  let typed = true;
+
+  function handleTyping(next: string): void {
+    draftRejected = false;
+    // A form reset. The picker reports its color, so only follow that.
+    if (!typed) {
+      draft = normalized;
+      return;
+    }
+    typed = false;
+    // A shortcut can save while the field has the focus, so take a full code at
+    // once. A three-digit one may be the start of a longer one, and an input
+    // method can still cancel its text.
+    const full = !composing && next.trim().replace("#", "").length === 6;
+    const parsed = full ? parseHexColor(next) : null;
+    if (parsed !== null) take(parsed);
+    // Keep the text as typed, unless the app made another color of it.
+    draft = parsed === null || parsed === normalized ? next : normalized;
+  }
+
+  $effect(() => {
+    const field = hexEl;
+    if (!field) return;
+    typed = false;
+    let composed: ReturnType<typeof setTimeout> | undefined;
+    const stops = [
+      () => clearTimeout(composed),
+      on(field, "input", () => (typed = true), { capture: true }),
+      on(field, "compositionstart", () => {
+        clearTimeout(composed);
+        composing = true;
+      }),
+      on(field, "compositionend", () => {
+        composing = false;
+        // Firefox reports the text with an input event after this, and other
+        // browsers before it. Wait, so that the app hears of it only once.
+        const text = field.value;
+        composed = setTimeout(() => {
+          if (field.value !== text) return;
+          typed = true;
+          handleTyping(text);
+        });
+      }),
+    ];
+    // Runs before the app's own submit handler reads the color. Text other than
+    // the draft is older than a color that the app or a form reset has set.
+    const takeText = () => {
+      if (composing || taking || field.value !== draft) return;
+      if (parseHexColor(draft) !== normalized) commit(draft);
+    };
+    if (field.form) stops.push(on(field.form, "submit", takeText, { capture: true }));
+    return () => stops.forEach((stop) => stop());
+  });
 
   // A hex code typed into a server-rendered field may never get its change
   // event, so take it now.
@@ -113,19 +184,16 @@
     />
   </label>
   <TextInput
+    bind:inputEl={hexEl}
     class="kit-color-input__hex"
     {size}
     {id}
-    value={draft}
+    bind:value={() => draft, handleTyping}
     {disabled}
     invalid={invalid || draftRejected}
     ariaLabel={hexLabel ?? (id === undefined ? "Hex color" : undefined)}
     {ariaDescribedby}
     autocomplete="off"
-    oninput={(next) => {
-      draft = next;
-      draftRejected = false;
-    }}
     onchange={commit}
   />
   {#if swatches.length > 0}

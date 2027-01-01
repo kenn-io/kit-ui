@@ -39,11 +39,17 @@ unthemed platform chrome and offers no hex entry (`kit-ui-check` flags it as
 
 ## Behavior
 
-- The hex field accepts 3 or 6 digits with or without `#`. It commits on
-  Enter or blur. Text that is not a hex color marks the field invalid and
-  leaves `value` unchanged until the user types again.
+- The hex field accepts 3 or 6 digits with or without `#`. A six-digit color
+  is taken as soon as it is complete, so a shortcut that saves the form gets
+  it. A three-digit one could be the start of a longer one, so it is taken on
+  Enter, blur or a form submit. Text that is not a hex color then marks the
+  field invalid and leaves `value` unchanged until the user types again.
 - A new `value` from the parent, such as a reset, replaces any text the user
   was typing.
+- Resetting the surrounding form returns the field to its first color. The value
+  follows a moment after the reset, so code that resets and submits should wait
+  for `tick()` in between. Inside a shadow root, the field goes back but the
+  value does not, so set the value there yourself.
 - The current swatch carries `aria-pressed="true"` and a ring, so the state
   reads without color vision.
 

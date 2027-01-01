@@ -8,6 +8,7 @@ declare global {
     __numberForm?: {
       log: { submitted: unknown[]; changed: (number | null)[] };
       setValue: (value: number | null) => void;
+      update: (props: Partial<ComponentProps<typeof NumberInput>>) => void;
     };
   }
 }
@@ -196,7 +197,11 @@ async function mountInForm(page: Page, props: FieldProps) {
       onchange: (value) => log.changed.push(value),
       ...initial,
     });
-    window.__numberForm = { log, setValue: (value) => update({ value }) };
+    window.__numberForm = {
+      log,
+      setValue: (value) => update({ value }),
+      update,
+    };
   }, props);
   return page.getByRole("spinbutton", { name: "Amount" });
 }
@@ -268,6 +273,192 @@ test("typing the original number again is still checked against the range", asyn
   await field.pressSequentially("0");
   await page.keyboard.press("Control+s");
   expect((await formLog(page)).submitted).toEqual([]);
+});
+
+test("a form sent on leaving the field holds the corrected number", async ({ page }) => {
+  const field = await mountInForm(page, { value: 2, max: 3 });
+  await field.evaluate((el) => {
+    const form = el.closest("form")!;
+    const { log, update } = window.__numberForm!;
+    const send = (from: string) =>
+      log.submitted.push(`${from} ${new FormData(form).get("amount") as string}`);
+    update({ onchange: () => send("onchange") });
+    form.addEventListener("focusout", () => send("blur"));
+  });
+  await field.fill("7");
+  await field.blur();
+  expect((await formLog(page)).submitted).toEqual(["onchange 3", "blur 3"]);
+  // Corrected to the number it had before, which is no change to report.
+  await field.fill("8");
+  await field.blur();
+  expect((await formLog(page)).submitted.slice(2)).toEqual(["blur 3"]);
+});
+
+test("a form can be submitted as soon as the field corrects its number", async ({ page }) => {
+  const field = await mountInForm(page, { value: 2, max: 3 });
+  await field.evaluate((el) => {
+    const form = el.closest("form")!;
+    window.__numberForm!.update({
+      onchange: () => form.requestSubmit(),
+      onblur: () => form.requestSubmit(),
+    });
+  });
+  await field.fill("7");
+  await field.blur();
+  expect((await formLog(page)).submitted).toEqual(["3", "3"]);
+});
+
+test("a number that arrives while the field is disabled clears its message", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  const update = (props: FieldProps & { disabled?: boolean; readonly?: boolean }) =>
+    page.evaluate((next) => window.__numberForm!.update(next), props);
+  const message = () => field.evaluate((el) => (el as HTMLInputElement).validationMessage);
+  for (const off of ["disabled", "readonly"] as const) {
+    await field.fill("300");
+    await expect.poll(message).toBe("Enter 100 or less.");
+    await update({ [off]: true });
+    await expect.poll(message).toBe("");
+    await update({ value: off === "disabled" ? 50 : 60 });
+    await expect(field).toHaveValue(off === "disabled" ? "50" : "60");
+    await update({ [off]: false });
+    await expect(field).toBeEditable();
+    expect(await field.evaluate((el) => (el as HTMLInputElement).checkValidity())).toBe(true);
+  }
+});
+
+test("the app's message stays when the field is disabled for a while", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  const update = (props: FieldProps & { disabled?: boolean }) =>
+    page.evaluate((next) => window.__numberForm!.update(next), props);
+  await field.fill("300");
+  await field.evaluate((el) => (el as HTMLInputElement).setCustomValidity("Only 25 in stock"));
+  await update({ disabled: true });
+  await expect(field).toBeDisabled();
+  await update({ value: 50 });
+  await expect(field).toHaveValue("50");
+  await update({ disabled: false });
+  await expect(field).toBeEnabled();
+  expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+    "Only 25 in stock",
+  );
+});
+
+test("the app's message stays when the app locks the field at once", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  for (const lock of ["disabled", "readonly"] as const) {
+    await field.fill("300");
+    await field.evaluate((el, lock) => {
+      const { update } = window.__numberForm!;
+      update({
+        oninput: (value) => {
+          if (value !== 28) return;
+          (el as HTMLInputElement).setCustomValidity("Only 25 in stock");
+          update({ [lock]: true });
+        },
+      });
+    }, lock);
+    await field.fill("28");
+    await expect(field).not.toBeEditable();
+    await page.evaluate((lock) => window.__numberForm!.update({ [lock]: false }), lock);
+    await expect(field).toBeEditable();
+    expect(await field.evaluate((el) => (el as HTMLInputElement).validationMessage)).toBe(
+      "Only 25 in stock",
+    );
+    await field.evaluate((el) => (el as HTMLInputElement).setCustomValidity(""));
+  }
+});
+
+test("the app can close the editor when the number changes", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await gotoPage(page, "number-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: ClosedEditor }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/ClosedEditor.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.id = "editor";
+    host.dataset["events"] = "";
+    document.body.append(host);
+    mount(ClosedEditor, {
+      target: host,
+      props: { report: (event: string) => void (host.dataset["events"] += `${event};`) },
+    });
+  });
+  const field = page.getByRole("spinbutton", { name: "Quantity" });
+  await field.fill("26");
+  await field.blur();
+  await expect(field).toHaveCount(0);
+  await expect(page.locator("#editor")).toHaveAttribute("data-events", "change 26;blur;");
+  expect(errors).toEqual([]);
+});
+
+test("a number that onchange puts back is reported each time", async ({ page }) => {
+  await gotoPage(page, "number-input");
+  await page.evaluate(async () => {
+    const [{ mount }, { default: Fields }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/tests/browser/fixtures/SavedFields.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.dataset["amounts"] = "";
+    host.id = "saved";
+    document.body.append(host);
+    mount(Fields, {
+      target: host,
+      props: {
+        onsave: () => {},
+        oncolor: () => {},
+        onamount: (amount: number | null) => void (host.dataset["amounts"] += `${amount};`),
+      },
+    });
+  });
+  const field = page.getByRole("spinbutton", { name: "Amount" });
+  for (let i = 0; i < 2; i++) {
+    await field.fill("26");
+    await field.blur();
+    await expect(field).toHaveValue("25");
+  }
+  await expect(page.locator("#saved")).toHaveAttribute("data-amounts", "26;26;");
+  // Enter reports it, and leaving afterwards has nothing to add.
+  await field.fill("27");
+  await page.keyboard.press("Enter");
+  await field.blur();
+  await expect(page.locator("#saved")).toHaveAttribute("data-amounts", "26;26;27;");
+  // A form sent on leaving holds what the app put back, not the corrected number.
+  await field.evaluate((el) => {
+    const input = el as HTMLInputElement;
+    input.addEventListener("focusout", () => (input.dataset["left"] = input.value));
+  });
+  await field.fill("40");
+  await field.blur();
+  await expect(field).toHaveAttribute("data-left", "25");
+});
+
+test("a validation message that the app set stays", async ({ page }) => {
+  const field = await mountInForm(page, { max: 100 });
+  const message = () => field.evaluate((el) => (el as HTMLInputElement).validationMessage);
+  // The app checks its stock while the field's own message goes away.
+  await field.evaluate((el) =>
+    window.__numberForm!.update({
+      oninput: (value) => {
+        if (value === 28) (el as HTMLInputElement).setCustomValidity("Only 25 in stock");
+      },
+    }),
+  );
+  await field.fill("300");
+  await expect.poll(message).toBe("Enter 100 or less.");
+  await field.fill("28");
+  await page.keyboard.press("Control+s");
+  expect(await message()).toBe("Only 25 in stock");
+  expect((await formLog(page)).submitted).toEqual([]);
+
+  // The field still shows and clears its own.
+  await field.fill("300");
+  await expect.poll(message).toBe("Enter 100 or less.");
+  await field.fill("12");
+  await expect.poll(message).toBe("");
 });
 
 test("a value set from outside replaces in-progress text", async ({ page }) => {

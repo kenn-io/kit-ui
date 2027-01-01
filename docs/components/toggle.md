@@ -72,6 +72,12 @@ key would do nothing or scroll the page. `busy` wins over `disabled`.
 <Toggle bind:checked={() => paused, save} busy={saving} label="Pause reviews" />
 ```
 
+## Form reset
+
+Resetting the surrounding form also updates the bound value, except inside a
+shadow root: there the toggle goes back but the value does not. Read the form
+data there.
+
 ## States
 
 Hover deepens the track (ink-mixed off, shaded accent on); pressing

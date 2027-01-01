@@ -78,6 +78,12 @@ key would do nothing or scroll the page. `busy` wins over `disabled`.
 <Checkbox bind:checked={() => digest, save} busy={saving} label="Weekly digest" />
 ```
 
+## Form reset
+
+Resetting the surrounding form also updates the bound value, except inside a
+shadow root: there the checkbox goes back but the value does not. Read the form
+data there.
+
 ## Focus
 
 The input is invisible, so keyboard focus is delegated: the drawn box
