@@ -114,11 +114,21 @@
   $effect(() => {
     const field = hexEl;
     if (!field) return;
+    let composed: ReturnType<typeof setTimeout> | undefined;
     const stops = [
-      on(field, "compositionstart", () => (composing = true)),
+      () => clearTimeout(composed),
+      on(field, "compositionstart", () => {
+        clearTimeout(composed);
+        composing = true;
+      }),
       on(field, "compositionend", () => {
         composing = false;
-        handleTyping(field.value);
+        // Firefox reports the text with an input event after this, and other
+        // browsers before it. Wait, so that the app hears of it only once.
+        const text = field.value;
+        composed = setTimeout(() => {
+          if (field.value === text) handleTyping(text);
+        });
       }),
     ];
     // A form reset changes the text at once, and the draft a moment later.

@@ -388,7 +388,7 @@ test("the app can close the editor when the number changes", async ({ page }) =>
   });
   const field = page.getByRole("spinbutton", { name: "Quantity" });
   await field.fill("26");
-  await page.keyboard.press("Tab");
+  await field.blur();
   await expect(field).toHaveCount(0);
   await expect(page.locator("#editor")).toHaveAttribute("data-events", "change 26;blur;");
   expect(errors).toEqual([]);
