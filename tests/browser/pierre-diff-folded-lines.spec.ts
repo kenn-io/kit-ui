@@ -18,7 +18,7 @@ async function mountDiff(page: Page, settings: FoldedDiffSettings = {}): Promise
     const { mountFoldedDiff } = await import("/tests/browser/fixtures/mount-folded-diff.ts");
     window.__folded = mountFoldedDiff(settings);
   }, settings);
-  if (!settings.added && !settings.syntaxGap) await expect(bars(page).first()).toBeVisible();
+  if (!settings.whole && !settings.syntaxGap) await expect(bars(page).first()).toBeVisible();
   if (settings.highlight) await expect(colored(page).first()).toBeAttached();
 }
 
@@ -201,13 +201,31 @@ test("scrollToLine says no for lines that do not exist", async ({ page }) => {
   expect(await scrollTo(page, 601, "deletions")).toBe(false);
 });
 
-test("scrollToLine says no for the missing side of a new file", async ({ page }) => {
-  await mountDiff(page, { added: true });
-  await expect(diff(page)).toContainText("const two");
-  expect(await scrollTo(page, 2)).toBe(true);
-  expect(await scrollTo(page, 2, "deletions")).toBe(false);
-  expect(await scrollTo(page, 9)).toBe(false);
-  expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
+for (const [whole, side, missing] of [
+  ["added", "additions", "deletions"],
+  ["deleted", "deletions", "additions"],
+] as const) {
+  test(`scrollToLine says no for the missing side of a file that is ${whole}`, async ({ page }) => {
+    await mountDiff(page, { whole });
+    await expect(diff(page)).toContainText("const two");
+    expect(await scrollTo(page, 2, side)).toBe(true);
+    expect(await scrollTo(page, 1, missing)).toBe(false);
+    expect(await scrollTo(page, 9, side)).toBe(false);
+    expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
+  });
+}
+
+test("a jump still works after new comments arrived", async ({ page }) => {
+  await mountDiff(page);
+  await bars(page)
+    .nth(1)
+    .click({ modifiers: ["Shift"] });
+  await load(page);
+  await expect(diff(page)).toContainText("line150 =");
+  await page.evaluate(() => window.__folded!.comment(150));
+  await expect(page.getByText("Comment on 150")).toBeAttached();
+  expect(await scrollTo(page, 150)).toBe(true);
+  await expect.poll(() => inView(page, "line150 =")).toBe(true);
 });
 
 test("the loading text goes away when a second request answers first", async ({ page }) => {

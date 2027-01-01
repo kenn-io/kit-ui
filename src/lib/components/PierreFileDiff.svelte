@@ -572,9 +572,11 @@
   /** Whether Pierre has drawn the loaded file. Until its colors are ready, it
    * goes on showing the patch, with blank lines in the gaps. */
   function showsWholeFile(): boolean {
-    return (
-      fullContextFileDiff !== undefined && pierreDiff?.["getRenderedDiff"]() === fullContextFileDiff
-    );
+    const drawn = pierreDiff?.["getRenderedDiff"]();
+    if (!drawn || !fullContextFileDiff) return false;
+    // Pierre goes on with its own copy of a diff that has the same key.
+    const { cacheKey } = fullContextFileDiff;
+    return drawn === fullContextFileDiff || (cacheKey !== undefined && drawn.cacheKey === cacheKey);
   }
 
   interface Gap {
@@ -589,9 +591,10 @@
 
   /** The unmodified lines between two changes that hold a line. */
   function gapAt(line: number, side: RenderedCodeSide): Gap | undefined {
-    // An added or deleted file has no unmodified lines.
-    if (line < 1 || renderFile.status === "added" || renderFile.status === "deleted")
-      return undefined;
+    // An added or deleted file has no unmodified lines. Without a status, the
+    // patch says so.
+    const whole = ["added", "deleted"].includes(renderFile.status) || isWholeFile(pierreFile);
+    if (line < 1 || whole) return undefined;
     // Where the gap before the current change starts, on either side.
     let oldGap = 1;
     let newGap = 1;
@@ -615,6 +618,10 @@
     const fromAbove = line - (side === "deletions" ? oldGap : newGap) + 1;
     const newLine = newGap + fromAbove - 1;
     return { hunkIndex: fileHunks.length, newLine, fromAbove, fromBelow: Infinity };
+  }
+
+  function isWholeFile(diff: FileDiffMetadata | undefined): boolean {
+    return diff?.type === "new" || diff?.type === "deleted";
   }
 
   function scrollToDrawnLine(

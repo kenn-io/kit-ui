@@ -17,8 +17,8 @@ export interface FoldedDiffSettings {
   wrap?: boolean;
   /** A comment block spans the gaps, so the diff asks for the file by itself. */
   syntaxGap?: boolean;
-  /** The file is new. */
-  added?: boolean;
+  /** The file is new or gone. Only the patch says so, without a status. */
+  whole?: "added" | "deleted";
   /** The first line is new or gone, and line 200 changes. */
   firstLine?: "inserted" | "deleted";
 }
@@ -34,7 +34,7 @@ export interface FoldedDiff {
   scrollTo: (line: number, side?: Side) => boolean;
 }
 
-function buildFile({ wrap, syntaxGap, added, firstLine }: FoldedDiffSettings) {
+function buildFile({ wrap, syntaxGap, whole, firstLine }: FoldedDiffSettings) {
   const tail = wrap ? ` // ${"word ".repeat(30)}` : "";
   const lines = Array.from({ length: 600 }, (_, i) => `const line${i + 1} = 0;${tail}`);
   if (firstLine) return buildFirstLineChange(lines, firstLine);
@@ -42,13 +42,16 @@ function buildFile({ wrap, syntaxGap, added, firstLine }: FoldedDiffSettings) {
   newLines[9] = syntaxGap ? "/* after10 = 0;" : "const after10 = 0;";
   newLines[399] = syntaxGap ? "after400 = 0; */" : "const after400 = 0;";
   newLines.splice(200, 0, "const added = 0;");
-  const patch = added
+  const patch = whole
     ? [
-        "--- /dev/null",
-        "+++ b/lines.ts",
-        "@@ -0,0 +1,2 @@",
-        "+const one = 1;",
-        "+const two = 2;",
+        "diff --git a/lines.ts b/lines.ts",
+        whole === "added" ? "new file mode 100644" : "deleted file mode 100644",
+        ...(whole === "added"
+          ? ["--- /dev/null", "+++ b/lines.ts", "@@ -0,0 +1,2 @@"]
+          : ["--- a/lines.ts", "+++ /dev/null", "@@ -1,2 +0,0 @@"]),
+        ...["const one = 1;", "const two = 2;"].map(
+          (line) => (whole === "added" ? "+" : "-") + line,
+        ),
         "",
       ]
     : [
@@ -106,7 +109,7 @@ export function mountFoldedDiff(settings: FoldedDiffSettings): FoldedDiff {
   virtualizer?.setup(host);
 
   const { update, component } = mountReactive(PierreFileDiff, host, {
-    file: { path: "lines.ts", patch, status: settings.added ? "added" : "modified" },
+    file: { path: "lines.ts", patch, status: settings.whole ? undefined : "modified" },
     viewMode,
     virtualizer,
     disableSyntaxHighlighting: !settings.highlight,
