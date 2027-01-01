@@ -566,7 +566,7 @@ function joinRange(left: Span, rightText: string, ctx: Ctx): Span | null {
     // to Jan 5" on December 31) or was typed backwards ("Oct 20 to Sep 10").
     // Take the shortest reading in which a weekday prefix agrees.
     if (right && !parseSpan(rightText, ctx, year)) right = null;
-    for (let later = startYear; later <= yearOf(left.to) + 1; later++) {
+    for (let later = startYear - 1; later <= yearOf(left.to) + 1; later++) {
       if (later <= year) continue;
       const rolled = parseSpan(rightText, ctx, later);
       if (!rolled || rolled.explicitYear) continue;
