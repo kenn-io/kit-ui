@@ -54,6 +54,11 @@ element.
 Inside an `Accordion`, `variant` is ignored: items drop their own border
 and are divided by rules inside the accordion's frame.
 
+Changing `variant` to or from `bare` creates the header and body again, so an
+unbound field in them loses its text and focus. Changing between `card` and
+`plain` keeps them. If the variant follows the screen size, keep form values in
+your own state with `bind:value`.
+
 ## Data rows
 
 `variant="bare"` drops the chevron, padding, and type styles, and renders

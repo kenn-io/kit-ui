@@ -6,7 +6,8 @@
     title: string | Snippet;
     /** Muted line under the title, as text or a snippet with markup. */
     description?: string | Snippet;
-    /** Heading level of the title. Pages use 1; a header inside a pane can use 2 or 3. */
+    /** Heading level of the title. Pages use 1; a header inside a pane can use 2 or 3.
+     * A change creates the title again, so keep an edit field's text in your own state. */
     level?: 1 | 2 | 3;
     /** Title size, independent of the heading level. */
     size?: "large" | "medium" | "small";
