@@ -69,6 +69,10 @@ A double-click activates the row, and on a touch screen one tap does —
 except when the press lands on interactive content (buttons, links,
 fields), which keeps its own behavior.
 
+A double tap opens its row once. Pass `rowKey` if opening a row changes the
+list: without it, the list goes by place and item, and can take a row that was
+just swapped in for the one that was tapped before.
+
 **Rows must not contain tabbable interactive content** (buttons, links,
 fields). `role="option"` doesn't support nested interactive semantics —
 screen readers flatten or misannounce it — and virtualization unmounts
