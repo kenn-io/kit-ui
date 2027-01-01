@@ -76,7 +76,8 @@ before the change below ("Show more lines before the change below"), and `both`
 does both ("Show unmodified lines").
 
 A bar says how many of the `lineAnnotations` are on the lines behind it, and
-that the lines are loading after a press. If your annotations are not comments,
+that the lines are loading after a press. Screen readers hear both with the
+bar's buttons. If your annotations are not comments,
 set `hiddenAnnotationsLabel`.
 
 ## Selecting lines

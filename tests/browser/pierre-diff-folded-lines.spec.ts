@@ -154,6 +154,38 @@ test("a jump that was replaced shows no error when its file fails", async ({ pag
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("replacing a jump leaves a file alone that the diff itself waits for", async ({ page }) => {
+  await mountDiff(page, { syntaxGap: true });
+  const requests = () => page.evaluate(() => window.__folded!.requests.length);
+  await expect.poll(requests).toBe(1);
+  await scrollTo(page, 300);
+  await scrollTo(page, 401);
+  await page.evaluate(() => window.__folded!.requests.forEach((request) => request.load()));
+  await expect(bars(page).first()).toBeVisible();
+  await expect(diff(page)).toContainText("after400");
+});
+
+for (const viewMode of ["unified", "split"] as const) {
+  test(`in a ${viewMode} diff, a button that opens lines says that they have comments`, async ({
+    page,
+  }) => {
+    await mountDiff(page, { viewMode, comments: [[50], [60]] });
+    const described = (hunkIndex: number) =>
+      diff(page)
+        .locator(`[data-expand-index="${hunkIndex}"] [data-expand-button]:visible`)
+        .evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const id = button.getAttribute("aria-describedby");
+            return id && (button.getRootNode() as ShadowRoot).getElementById(id)?.textContent;
+          }),
+        );
+    expect(new Set(await described(1))).toEqual(new Set(["2 comments"]));
+    expect(new Set(await described(0))).toEqual(new Set([null]));
+    await page.evaluate(() => window.__folded!.comment());
+    await expect.poll(async () => [...new Set(await described(1))]).toEqual([null]);
+  });
+}
+
 test("a newer jump replaces one that waits for the file", async ({ page }) => {
   await mountDiff(page);
   expect(await scrollTo(page, 300)).toBe(true);

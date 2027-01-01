@@ -554,8 +554,11 @@
     if (failedContextExpansion?.forJump) failedContextExpansion = undefined;
     if (!pendingContextExpansion?.forJump) return;
     pendingContextExpansion = undefined;
-    manualContextController?.abort();
-    manualContextController = undefined;
+    // The diff can need the file for its colors too, and then waits for it.
+    if (!needsFullContextForSyntax) {
+      manualContextController?.abort();
+      manualContextController = undefined;
+    }
     markLoadingGap(undefined);
   }
 
@@ -2402,7 +2405,7 @@
       if (!gap || (fullContextRendered && pierreDiff?.isLineRenderable(gap.newLine))) continue;
       hidden.set(gap.hunkIndex, (hidden.get(gap.hunkIndex) ?? 0) + 1);
     }
-    for (const label of labels) {
+    for (const [index, label] of labels.entries()) {
       const hunkIndex = gapIndexOf(label, root);
       const count = hunkIndex === undefined ? undefined : hidden.get(hunkIndex);
       const text =
@@ -2411,6 +2414,13 @@
           : count
             ? hiddenAnnotationsLabel(count)
             : "";
+      const buttons =
+        label.closest("[data-separator]")?.querySelectorAll("[data-expand-button]") ?? [];
+      const noteId = `kit-gap-note-${index}`;
+      for (const button of buttons) {
+        if (text) button.setAttribute("aria-describedby", noteId);
+        else button.removeAttribute("aria-describedby");
+      }
       let note = label.parentElement?.querySelector("[data-kit-gap-note]");
       if (!text) {
         note?.remove();
@@ -2422,6 +2432,7 @@
         // First, since a long heading or a narrow split view cuts the bar off.
         label.before(note);
       }
+      note.id = noteId;
       note.textContent = text;
     }
   }
