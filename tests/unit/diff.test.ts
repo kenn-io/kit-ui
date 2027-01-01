@@ -50,6 +50,23 @@ describe("parseUnifiedDiffHunks", () => {
     });
   });
 
+  test.each(["\u2028", "\u2029"])("reads a section heading with the separator %j", (separator) => {
+    const patch = `@@ -3 +3 @@ Shipping${separator} and delivery\n-old\n+new\n`;
+    expect(parseUnifiedDiffHunks(patch)).toEqual([
+      {
+        old_start: 3,
+        old_count: 1,
+        new_start: 3,
+        new_count: 1,
+        section: `Shipping${separator} and delivery`,
+        lines: [
+          { type: "delete", content: "old", old_num: 3 },
+          { type: "add", content: "new", new_num: 3 },
+        ],
+      },
+    ]);
+  });
+
   test("returns an empty list for empty or metadata-only patches", () => {
     expect(parseUnifiedDiffHunks("")).toEqual([]);
     expect(

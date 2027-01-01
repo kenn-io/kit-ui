@@ -43,7 +43,8 @@ export interface NormalizedDiffFile {
   hunks: readonly DiffHunk[];
 }
 
-const HUNK_HEADER_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?:\s?(.*))?$/;
+// The `s` flag lets the section heading hold any character, such as U+2028.
+const HUNK_HEADER_RE = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?:\s?(.*))?$/s;
 
 /** Parse standard unified-diff `@@ ... @@` hunks from a single-file patch.
  * Returns an empty array for empty, binary, or header-only patches. */
