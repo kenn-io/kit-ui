@@ -1,7 +1,7 @@
 import { mount, type Component } from "svelte";
 
-export function mountReactive<Props extends object>(
-  component: Component<Props>,
+export function mountReactive<Props extends object, Exports extends Record<string, unknown>>(
+  component: Component<Props, Exports>,
   host: HTMLElement,
   initial: NoInfer<Props>,
 ) {

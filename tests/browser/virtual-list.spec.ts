@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoPage } from "./helpers.js";
 
 // VirtualList acceptance (docs/components/virtual-list.md): windowing,
@@ -74,4 +74,391 @@ test("keys typed into nested demo controls are not stolen", async ({ page }) => 
   // Arrow keys in the number input must not move the list's active row.
   await jump.press("ArrowDown");
   await expect(page.locator(".kit-virtual-list")).not.toHaveAttribute("aria-activedescendant", /./);
+});
+
+test("Page keys move the active row by a page and keep it in view", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  await page.getByRole("button", { name: "Mount with active row #500" }).click();
+  // 28px rows in a 200px box: seven rows fit.
+  const list = page.locator('.kit-virtual-list[aria-label="Restored selection"]');
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-500$/);
+  await list.focus();
+  const inView = () =>
+    list.evaluate((el) => {
+      const row = el.querySelector("[aria-selected='true']")!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+    });
+  for (const [key, row] of [
+    ["PageDown", 507],
+    ["PageDown", 514],
+    ["ArrowDown", 515],
+    ["PageUp", 508],
+    ["End", 9999],
+    ["PageDown", 9999],
+    ["Home", 0],
+    ["PageUp", 0],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(list).toHaveAttribute("aria-activedescendant", new RegExp(`-row-${row}$`));
+    expect(await inView()).toBe(true);
+  }
+});
+
+test("a key keeps its row in view when the rows turn out taller than estimated", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:200px";
+    document.body.append(host);
+    mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        estimateHeight: 20,
+        ariaLabel: "Tall rows",
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<div style="height:${50 + (item() % 4) * 15}px">Row ${item()}</div>`,
+        })),
+      },
+    });
+  });
+  const list = page.getByRole("listbox", { name: "Tall rows" });
+  // Two frames after the list stops to measure, the active row is fully in view.
+  const settled = () =>
+    list.evaluate(async (el) => {
+      for (let same = 0, last = ""; same < 3;) {
+        await new Promise(requestAnimationFrame);
+        const now = `${el.scrollTop} ${el.scrollHeight}`;
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+      const row = el.querySelector("[aria-selected='true']")?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return !!row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+    });
+  await list.focus();
+  for (const key of ["PageDown", "PageDown", "PageDown", "End", "PageUp", "PageUp", "Home"]) {
+    await page.keyboard.press(key);
+    expect(await settled(), key).toBe(true);
+  }
+  // Someone who scrolls away stays there while more rows are measured.
+  await page.keyboard.press("PageDown");
+  await settled();
+  await list.hover();
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+  await settled();
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(2000);
+});
+
+/** Mounts 300 rows of 40 to 80px that the list takes for 32px ones, in a 480px
+ * box. */
+async function mountUnderestimated(page: Page) {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:480px";
+    document.body.append(host);
+    mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        ariaLabel: "Tall rows",
+        row: createRawSnippet((item: () => number) => ({
+          render: () =>
+            `<div data-n="${item()}" style="height:${40 + (item() % 3) * 20}px">Row ${item()}</div>`,
+        })),
+      },
+    });
+  });
+  return page.getByRole("listbox", { name: "Tall rows" });
+}
+
+const frames = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+  });
+
+/** The rows fully in view, first and last. */
+const shown = (list: Locator) =>
+  list.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const rows = [...el.querySelectorAll<HTMLElement>("[data-n]")].filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return top >= box.top - 1 && bottom <= box.bottom + 1;
+    });
+    return [rows[0], rows.at(-1)].map((row) => Number(row?.dataset["n"]));
+  });
+
+test("paging shows every row, also those not measured yet", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  const active = async () =>
+    Number((await list.getAttribute("aria-activedescendant"))?.match(/-row-(\d+)$/)?.[1]);
+  await list.focus();
+  // Up starts at the end, where nothing above has been measured.
+  for (const [edge, key, step] of [
+    ["Home", "PageDown", 1],
+    ["End", "PageUp", -1],
+  ] as const) {
+    await page.keyboard.press(edge);
+    await frames(page);
+    let before = await shown(list);
+    let row = await active();
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press(key);
+      await frames(page);
+      const now = await shown(list);
+      const next = await active();
+      expect((next - row) * step).toBeGreaterThan(4);
+      expect(next).toBeGreaterThanOrEqual(now[0]!);
+      expect(next).toBeLessThanOrEqual(now[1]!);
+      // No row between the two views.
+      if (step === 1) expect(now[0]).toBeLessThanOrEqual(before[1]! + 1);
+      else expect(now[1]).toBeGreaterThanOrEqual(before[0]! - 1);
+      [before, row] = [now, next];
+    }
+  }
+});
+
+test("a list that shrinks while a page is measured keeps working", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const [{ mountReactive }, { default: VirtualList }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/VirtualList.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:200px";
+    document.body.append(host);
+    const { update } = mountReactive(VirtualList<number>, host, {
+      items: Array.from({ length: 300 }, (_, i) => i),
+      ariaLabel: "Filtered",
+      onrangechange: (start) => {
+        if (start >= 7) update({ items: [0, 1, 2, 3, 4] });
+      },
+      row: createRawSnippet((item: () => number) => ({
+        render: () => `<div style="height:40px">Row ${item()}</div>`,
+      })),
+    });
+  });
+  const list = page.getByRole("listbox", { name: "Filtered" });
+  await list.focus();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("PageDown");
+  await expect(list.getByRole("option")).toHaveCount(5);
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-4$/);
+  await page.keyboard.press("ArrowUp");
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-3$/);
+});
+
+test("a row that grows does not bring back a row chosen before", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  await list.focus();
+  await page.keyboard.press("End");
+  await frames(page);
+  await list.getByRole("option", { name: "Row 293" }).click();
+  await list.locator("[data-n='296']").evaluate((row) => (row.style.height = "300px"));
+  await frames(page);
+  expect((await shown(list))[0]).toBeLessThanOrEqual(293);
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-293$/);
+});
+
+test("a row that grows does not undo the app's own scrolling", async ({ page }) => {
+  const list = await mountUnderestimated(page);
+  await list.focus();
+  await page.keyboard.press("PageDown");
+  await frames(page);
+  // Within a frame, the row is measured before the list hears of the scroll.
+  await list.evaluate(async (el) => {
+    await new Promise(requestAnimationFrame);
+    el.scrollTop = 3200;
+    el.querySelector<HTMLElement>("[data-n]")!.style.height = "90px";
+  });
+  await frames(page);
+  expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(3000);
+});
+
+test("the keys work after a click on a row", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  const list = page.getByRole("listbox", { name: "Sessions" });
+  await list.getByRole("option", { name: "Session #3" }).click();
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-3$/);
+  await expect(page.locator(".kit-flash-banner")).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await expect(list).toHaveAttribute("aria-activedescendant", /-row-4$/);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".kit-flash-banner")).toContainText("Opened Session #4");
+});
+
+test("rows give their place in the whole list", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  const list = page.getByRole("listbox", { name: "Sessions" });
+  await list.focus();
+  await page.keyboard.press("End");
+  const last = list.locator("[aria-selected='true']");
+  await expect(last).toHaveAttribute("aria-posinset", "10000");
+  await expect(last).toHaveAttribute("aria-setsize", "10000");
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  async function mountCounted(page: Page) {
+    await gotoPage(page, "virtual-list");
+    await page.evaluate(async () => {
+      const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+      const host = document.createElement("div");
+      host.id = "tapped";
+      host.dataset["opened"] = "";
+      host.style.cssText =
+        "position:fixed;inset:16px auto auto 16px;width:320px;height:240px;z-index:2000;background:var(--bg-surface)";
+      document.body.append(host);
+      mount(VirtualList<string>, {
+        target: host,
+        props: {
+          items: Array.from({ length: 50 }, (_, i) => `Row ${i}`),
+          itemHeight: 40,
+          ariaLabel: "Tapped",
+          onactivate: (item: string) => {
+            host.dataset["opened"] += `${item};`;
+          },
+          row: createRawSnippet((item: () => string) => ({
+            render: () =>
+              `<div style="height:40px"><span>${item()}</span> <button>Pin</button></div>`,
+          })),
+        },
+      });
+    });
+    return page.locator("#tapped");
+  }
+
+  test("one tap opens a row, and a double tap opens it once", async ({ page }) => {
+    const host = await mountCounted(page);
+    const label = host.getByText("Row 2", { exact: true });
+    await label.tap();
+    await expect(host).toHaveAttribute("data-opened", "Row 2;");
+    await expect(host.getByRole("listbox")).toHaveAttribute("aria-activedescendant", /-row-2$/);
+    // The mouse still takes two clicks.
+    await host.getByText("Row 3", { exact: true }).click();
+    await expect(host.getByRole("listbox")).toHaveAttribute("aria-activedescendant", /-row-3$/);
+    await expect(host).toHaveAttribute("data-opened", "Row 2;");
+    await host.getByText("Row 3", { exact: true }).dblclick();
+    await expect(host).toHaveAttribute("data-opened", "Row 2;Row 3;");
+    await host.getByText("Row 4", { exact: true }).evaluate((el) => {
+      const send = (type: string, detail: number) =>
+        el.dispatchEvent(new MouseEvent(type, { bubbles: true, detail }));
+      // Firefox counts each tap as a first click.
+      for (const detail of [1, 1]) {
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }));
+        send("click", detail);
+      }
+      send("dblclick", 2);
+    });
+    await expect(host).toHaveAttribute("data-opened", "Row 2;Row 3;Row 4;");
+  });
+
+  for (const keys of ["in the items", "in a list beside them"]) {
+    test(`a tap on the row that took an opened one's place opens it, with keys ${keys}`, async ({
+      page,
+    }) => {
+      await gotoPage(page, "virtual-list");
+      await page.evaluate(async (keys) => {
+        const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+        const [{ mountReactive }, { default: VirtualList }] = await Promise.all([
+          import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+          import("/src/lib/components/VirtualList.svelte"),
+        ]);
+        const host = document.createElement("div");
+        host.id = "inbox";
+        host.dataset["opened"] = "";
+        host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:240px";
+        document.body.append(host);
+        let items = Array.from({ length: 9 }, (_, i) => ({ id: i }));
+        const { update } = mountReactive(VirtualList<{ id: number }>, host, {
+          items,
+          rowKey: ({ id }, index) => (keys === "in the items" ? id : items[index]!.id),
+          itemHeight: 40,
+          ariaLabel: "Inbox",
+          onactivate: ({ id }) => {
+            host.dataset["opened"] += `${id};`;
+            items = items.filter((item) => item.id !== id);
+            update({ items });
+          },
+          row: createRawSnippet((item: () => { id: number }) => ({
+            render: () => `<div style="height:40px">Mail ${item().id}</div>`,
+          })),
+        });
+      }, keys);
+      await page.locator("#inbox").getByText("Mail 2").tap();
+      await expect(page.locator("#inbox")).toHaveAttribute("data-opened", "2;");
+      await page.locator("#inbox").getByText("Mail 3").tap();
+      await expect(page.locator("#inbox")).toHaveAttribute("data-opened", "2;3;");
+    });
+  }
+
+  test("without row keys, a double tap opens one row, and equal rows are told apart", async ({
+    page,
+  }) => {
+    await gotoPage(page, "virtual-list");
+    await page.evaluate(async () => {
+      const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+      const [{ mountReactive }, { default: VirtualList }] = await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/VirtualList.svelte"),
+      ]);
+      const host = document.createElement("div");
+      host.id = "log";
+      host.dataset["opened"] = "";
+      host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:240px";
+      document.body.append(host);
+      let items: (string | { read: number })[] = ["a", "b", "retry", "c", "retry", { read: 0 }];
+      const { update } = mountReactive(VirtualList<(typeof items)[number]>, host, {
+        items,
+        itemHeight: 40,
+        ariaLabel: "Log",
+        onactivate: (item, index) => {
+          host.dataset["opened"] += `${index};`;
+          if (item === "a") {
+            // Another line comes in.
+            items = [...items, "z"];
+          } else if (typeof item !== "string") {
+            // Marks the message as read, in a new object.
+            items = items.map((old, i) => (i === index ? { read: item.read + 1 } : old));
+            host.dataset["read"] = String(item.read + 1);
+          }
+          update({ items });
+        },
+        row: createRawSnippet((item: () => (typeof items)[number], index: () => number) => ({
+          render: () => `<div style="height:40px">${index()}: ${JSON.stringify(item())}</div>`,
+        })),
+      });
+    });
+    const log = page.locator("#log");
+    await log.getByText("2:").tap();
+    await log.getByText("4:").tap();
+    await expect(log).toHaveAttribute("data-opened", "2;4;");
+    await log.getByText("5:").tap();
+    await expect(log).toHaveAttribute("data-read", "1");
+    await log.getByText("5:").tap();
+    await log.getByText("0:").tap();
+    await log.getByText("0:").tap();
+    await log.getByText("1:").tap();
+    await expect(log).toHaveAttribute("data-opened", "2;4;5;0;1;");
+  });
+
+  test("a tap on a control in a row stays with the control", async ({ page }) => {
+    const host = await mountCounted(page);
+    await host.getByRole("button", { name: "Pin" }).nth(1).tap();
+    await host.getByText("Row 5", { exact: true }).tap();
+    await expect(host).toHaveAttribute("data-opened", "Row 5;");
+  });
 });

@@ -1059,8 +1059,10 @@
     rest.onpointerdown?.(event);
     if (!grid || !body || event.defaultPrevented) return;
     const target = event.target as Element;
-    const tr = target.closest("tr");
-    if (!tr || tr.parentElement !== body || tr.classList.contains(SPACER)) return;
+    // A table inside a cell has rows of its own.
+    let tr = target.closest("tr");
+    while (tr && tr.parentElement !== body) tr = tr.parentElement?.closest("tr") ?? null;
+    if (!tr || tr.classList.contains(SPACER)) return;
     // Only controls inside the row count: the table itself takes focus too.
     const control = target.closest(INTERACTIVE);
     if (control && tr.contains(control)) return;
