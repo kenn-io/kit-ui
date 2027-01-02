@@ -57,4 +57,58 @@ test.describe("Avatar", () => {
       }
     });
   }
+
+  test("shows initials while a new src loads instead of keeping the previous picture", async ({
+    page,
+  }) => {
+    await gotoPage(page, "avatar");
+    let releaseSecond!: () => void;
+    const secondHeld = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const svgA =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#3b82f6"/></svg>';
+    const svgB =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#10b981"/></svg>';
+    await page.route("**/__avatar_a.svg", (route) =>
+      route.fulfill({ contentType: "image/svg+xml", body: svgA }),
+    );
+    await page.route("**/__avatar_b.svg", async (route) => {
+      await secondHeld;
+      await route.fulfill({ contentType: "image/svg+xml", body: svgB });
+    });
+
+    await page.evaluate(async () => {
+      const { default: Avatar } = await import("/src/lib/components/Avatar.svelte");
+      const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
+      const host = document.createElement("div");
+      host.dataset["testid"] = "swap-avatar-host";
+      document.body.prepend(host);
+      const mounted = mountReactive(Avatar, host, {
+        name: "Ada Lovelace",
+        src: "/__avatar_a.svg",
+        size: 32,
+      });
+      Object.assign(window, { __updateAvatar: mounted.update });
+    });
+
+    const host = page.getByTestId("swap-avatar-host");
+    await expect(host.locator(".kit-avatar__initials")).toHaveCount(0);
+    await expect(host.locator("img")).toHaveCSS("opacity", "1");
+
+    await page.evaluate(() =>
+      (
+        window as unknown as { __updateAvatar: (p: { name: string; src: string }) => void }
+      ).__updateAvatar({ name: "Grace Hopper", src: "/__avatar_b.svg" }),
+    );
+
+    // Initials appear immediately and the loading image stays hidden until decoded.
+    await expect(host.locator(".kit-avatar__initials")).toHaveText("GH");
+    await expect(host.locator("img")).toHaveAttribute("src", "/__avatar_b.svg");
+    await expect(host.locator("img")).toHaveCSS("opacity", "0");
+
+    releaseSecond();
+    await expect(host.locator(".kit-avatar__initials")).toHaveCount(0);
+    await expect(host.locator("img")).toHaveCSS("opacity", "1");
+  });
 });

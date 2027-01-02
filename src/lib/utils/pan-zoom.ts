@@ -25,6 +25,9 @@ const TAP_SLOP = 10;
 const TAP_MS = 300;
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_SLOP = 30;
+// A pinch ending within 5% of 1 (or below 1 when it started at/above 1)
+// settles cleanly back to 1 centered so swipe paging works again.
+const PINCH_SETTLE_TOLERANCE = 0.05;
 // A swipe travels at least SWIPE_MIN px, mostly horizontally.
 const SWIPE_MIN = 50;
 const SWIPE_AXIS_RATIO = 1.5;
@@ -84,6 +87,10 @@ export interface PanZoom {
   setView: (view: PanZoomView) => void;
   /** Replace limits silently, clamping the current view while retaining active gestures. */
   setLimits: (limits: PanZoomLimits) => void;
+  /** Multiply the current scale around the viewport center (clamped to limits). */
+  zoomBy: (factor: number) => void;
+  /** Pan by CSS pixels (dx, dy). */
+  panBy: (dx: number, dy: number) => void;
   /** Back to scale 1, no offset. */
   reset: () => void;
   /** Remove the listeners (the transform is left as is). */
@@ -125,6 +132,10 @@ export function attachPanZoom(
   // When the pointer path last handled a double tap, so the dblclick the
   // browser may send for the same taps is not handled again.
   let doubleTapTime = -Infinity;
+  // Whether this viewport saw the first press of a double-click / double-tap,
+  // so double-clicking a thumbnail that opens the viewer on the first click
+  // does not zoom the newly mounted viewport on the second click.
+  let sawFirstPress = false;
 
   const getView = (): PanZoomView => ({ scale, offsetX, offsetY });
 
@@ -184,6 +195,22 @@ export function attachPanZoom(
     updateTransform();
   };
 
+  const zoomBy = (factor: number) => {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    let nextScale = clamp(scale * factor);
+    if (Math.abs(nextScale - 1) < 0.01) nextScale = 1;
+    const next =
+      nextScale === 1
+        ? { scale: 1, offsetX: 0, offsetY: 0 }
+        : scaleAround(getView(), nextScale, 0, 0);
+    if (apply(next)) updateTransform();
+  };
+
+  const panBy = (dx: number, dy: number) => {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (apply({ scale, offsetX: offsetX + dx, offsetY: offsetY + dy })) updateTransform();
+  };
+
   /** Scale around a viewport-center-relative origin without committing. */
   const scaleAround = (
     view: PanZoomView,
@@ -211,11 +238,16 @@ export function attachPanZoom(
     return { x: x - rect.left - rect.width / 2, y: y - rect.top - rect.height / 2 };
   };
 
+  const onMouseDown = (event: MouseEvent) => {
+    if (event.button === 0 && event.detail === 1) sawFirstPress = true;
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     if (pointers.size >= 2) return;
     if (event.pointerType !== "mouse") {
       if (pointers.size === 0) {
+        sawFirstPress = true;
         gesture = {
           x: event.clientX,
           y: event.clientY,
@@ -296,10 +328,19 @@ export function attachPanZoom(
     }
     if (pointers.size > 0) return;
     delete viewport.dataset["panning"];
-    // A pinch out and back ends a hair off 1: settle it at exactly 1. Drags
-    // keep whatever scale they started from, such as exact image sizing.
-    if (gesture?.multi && scale !== gesture.scale && atRest(scale) && scale !== 1) {
+    // A pinch that returns near 1 (or below 1 when it started at/above 1)
+    // settles cleanly at 1 centered so swipe paging works again. Drags keep
+    // whatever scale they started from, such as exact image sizing.
+    if (
+      gesture?.multi &&
+      scale !== gesture.scale &&
+      scale <= 1 + PINCH_SETTLE_TOLERANCE &&
+      (scale >= 1 - PINCH_SETTLE_TOLERANCE || gesture.scale >= 1 - PINCH_SETTLE_TOLERANCE) &&
+      (scale !== 1 || offsetX !== 0 || offsetY !== 0)
+    ) {
       scale = 1;
+      offsetX = 0;
+      offsetY = 0;
       updateTransform();
     }
     const ended = gesture;
@@ -359,6 +400,9 @@ export function attachPanZoom(
   // lands here too.
   const onDoubleClick = (event: MouseEvent) => {
     lastTap = null;
+    const hadFirstPress = sawFirstPress;
+    sawFirstPress = false;
+    if ((event.detail >= 2 || event.isTrusted) && !hadFirstPress) return;
     if (event.timeStamp - doubleTapTime < DOUBLE_TAP_MS * 2) return;
     toggleZoom(event.clientX, event.clientY);
   };
@@ -375,6 +419,7 @@ export function attachPanZoom(
   };
 
   setLimits(options);
+  viewport.addEventListener("mousedown", onMouseDown);
   viewport.addEventListener("dblclick", onDoubleClick);
   viewport.addEventListener("pointerdown", onPointerDown);
   viewport.addEventListener("pointermove", onPointerMove);
@@ -387,9 +432,12 @@ export function attachPanZoom(
     getView,
     setView,
     setLimits,
+    zoomBy,
+    panBy,
     reset,
     destroy() {
       delete viewport.dataset["panning"];
+      viewport.removeEventListener("mousedown", onMouseDown);
       viewport.removeEventListener("dblclick", onDoubleClick);
       viewport.removeEventListener("pointerdown", onPointerDown);
       viewport.removeEventListener("pointermove", onPointerMove);

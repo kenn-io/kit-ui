@@ -23,6 +23,9 @@ interface Props {
     refreshLabel?: string;
     listLabel?: string;
     emptyLabel?: string;
+    /** Shows a loading indicator in place of the list while the app reads a folder. */
+    loading?: boolean;
+    loadingLabel?: string;
     /** Shown under the path field when Enter is pressed on blank text. */
     blankLabel?: string;
     hiddenLabel?: (count: number) => string;

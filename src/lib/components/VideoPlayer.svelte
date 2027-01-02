@@ -2,6 +2,7 @@
   // Each import registers one Video.js element. Only the parts this bar
   // uses are imported; the packaged skins are not, so apps don't ship them.
   import "@videojs/html/video/player";
+  import "@videojs/html/ui/buffering-indicator";
   import "@videojs/html/ui/container";
   import "@videojs/html/ui/controls";
   import "@videojs/html/ui/controls-backdrop";
@@ -82,6 +83,11 @@
     label: string;
     poster?: string;
     preload?: "none" | "metadata" | "auto";
+    /** Intrinsic width in pixels, paired with `height` to reserve the
+     * video's aspect ratio before metadata loads and prevent layout shift. */
+    width?: number | undefined;
+    /** Intrinsic height in pixels, paired with `width`. */
+    height?: number | undefined;
     /** The video's length in seconds, if the host already knows it. The
      * bar shows it until the video reports its own, so an idle player with
      * `preload="none"` can show its length without fetching anything. */
@@ -91,6 +97,10 @@
      * diagrams, and videos. */
     expandable?: boolean;
     expandLabel?: string;
+    /** Shown in place of the controls when the video cannot be loaded. */
+    errorLabel?: string;
+    /** Accessible name of the buffering spinner shown while loading. */
+    bufferingLabel?: string;
     /** Suspend app-level keyboard handling while the expanded view is
      * open (see MediaViewer's `onViewerOpen`). */
     onViewerOpen?: () => () => void;
@@ -111,9 +121,13 @@
     label,
     poster = undefined,
     preload = "metadata",
+    width = undefined,
+    height = undefined,
     duration = undefined,
     expandable = true,
     expandLabel = "Open video in expanded view",
+    errorLabel = "Unable to load video",
+    bufferingLabel = "Loading video",
     onViewerOpen = undefined,
     viewerLabels = undefined,
     controlsLabel = "Video controls",
@@ -148,10 +162,20 @@
   // the player now shows another clip.
   let loadedSources: string | null = null;
   let sourceChanges = 0;
+  const sourceKey = $derived(
+    [src ?? "", ...sources.map((source) => `${source.src} ${source.type ?? ""}`)].join("\n"),
+  );
+  let loadFailed = $derived.by(() => {
+    void sourceKey;
+    return false;
+  });
+  const aspectRatio = $derived(
+    width && Number.isFinite(width) && width > 0 && height && Number.isFinite(height) && height > 0
+      ? `${width} / ${height}`
+      : undefined,
+  );
   $effect(() => {
-    const list = [src ?? "", ...sources.map((source) => `${source.src} ${source.type ?? ""}`)].join(
-      "\n",
-    );
+    const list = sourceKey;
     if (loadedSources !== null && list !== loadedSources) {
       sourceChanges += 1;
       if (!src) untrack(() => video)?.load();
@@ -159,13 +183,71 @@
     loadedSources = list;
   });
 
+  function trackVideoError(player: HTMLVideoElement) {
+    const onError = (event: Event) => {
+      if (event.target === player) {
+        loadFailed = true;
+      } else if (event.target instanceof HTMLSourceElement) {
+        const lastSource = player.querySelector("source:last-of-type");
+        if (
+          event.target === lastSource ||
+          player.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        ) {
+          loadFailed = true;
+        }
+      }
+    };
+    const onReady = () => {
+      loadFailed = false;
+    };
+    // Capture phase sees <source> error events, which do not bubble.
+    player.addEventListener("error", onError, true);
+    player.addEventListener("loadedmetadata", onReady);
+    player.addEventListener("loadeddata", onReady);
+    player.addEventListener("canplay", onReady);
+    if (player.error !== null) loadFailed = true;
+    return () => {
+      player.removeEventListener("error", onError, true);
+      player.removeEventListener("loadedmetadata", onReady);
+      player.removeEventListener("loadeddata", onReady);
+      player.removeEventListener("canplay", onReady);
+    };
+  }
+
+  // Video.js's HotkeyCoordinator ignores Space on [role="slider"] controls;
+  // handle Space on the seek and volume sliders so keyboard users can seek
+  // or adjust volume and press Space to play or pause.
+  function sliderSpaceToggle(slider: HTMLElement) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== " " ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        !video ||
+        loadFailed
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (video.paused || video.ended) void video.play().catch(() => {});
+      else video.pause();
+    };
+    slider.addEventListener("keydown", onKeyDown, true);
+    return () => slider.removeEventListener("keydown", onKeyDown, true);
+  }
+
   // Close function of a viewer this player opened; the viewer lives on
   // document.body, so it must not outlive the player.
   let closeOwnViewer: (() => void) | null = null;
 
-  async function openViewer(entry: HTMLElement): Promise<void> {
+  async function openViewer(entry: HTMLElement, trigger?: HTMLElement): Promise<void> {
     const close: () => void = await openMediaViewerGallery(entry, {
       ...viewerLabels,
+      trigger,
       onViewerOpen,
       onClose: () => {
         if (closeOwnViewer === close) closeOwnViewer = null;
@@ -217,7 +299,12 @@
   let root: HTMLElement | undefined = $state();
 </script>
 
-<div bind:this={root} class={["kit-video-player", className]} {@attach expandable && galleryEntry}>
+<div
+  bind:this={root}
+  class={["kit-video-player", loadFailed && "kit-video-player--error", className]}
+  style:aspect-ratio={aspectRatio}
+  {@attach expandable && galleryEntry}
+>
   <video-player class="kit-video-player__player">
     <media-container class="kit-video-player__container">
       <!-- A caption track is the host's to supply; most videos here are
@@ -229,9 +316,12 @@
         {src}
         {poster}
         {preload}
+        {width}
+        {height}
         aria-label={label}
         playsinline
         {@attach rememberPlaybackRate}
+        {@attach trackVideoError}
         {@attach videoAttachment}
       >
         {#each sources as source (source.src)}
@@ -239,7 +329,20 @@
         {/each}
       </video>
 
-      <media-controls class="kit-video-player__controls">
+      <media-buffering-indicator
+        class="kit-video-player__buffering"
+        hidden={loadFailed || undefined}
+      >
+        <span class="kit-video-player__spinner" role="status" aria-label={bufferingLabel}></span>
+      </media-buffering-indicator>
+
+      {#if loadFailed}
+        <div class="kit-video-player__error" role="alert">
+          <p>{errorLabel}</p>
+        </div>
+      {/if}
+
+      <media-controls class="kit-video-player__controls" hidden={loadFailed || undefined}>
         <media-controls-backdrop class="kit-video-player__backdrop"></media-controls-backdrop>
         <media-controls-content class="kit-video-player__bar">
           <!-- A wide player shows the seek bar above the buttons; a narrow
@@ -274,13 +377,13 @@
                 aria-hidden="true"
               />
             </media-mute-button>
-            <media-volume-slider class="kit-video-player__volume">
+            <media-volume-slider class="kit-video-player__volume" {@attach sliderSpaceToggle}>
               <media-slider-track class="kit-video-player__track">
                 <media-slider-fill class="kit-video-player__fill"></media-slider-fill>
               </media-slider-track>
               <media-slider-thumb class="kit-video-player__thumb"></media-slider-thumb>
             </media-volume-slider>
-            <media-time-slider class="kit-video-player__seek">
+            <media-time-slider class="kit-video-player__seek" {@attach sliderSpaceToggle}>
               <media-slider-track class="kit-video-player__track">
                 <media-slider-buffer class="kit-video-player__buffer"></media-slider-buffer>
                 <media-slider-fill class="kit-video-player__fill"></media-slider-fill>
@@ -316,8 +419,8 @@
                   class="kit-video-player__button kit-video-player__expand"
                   aria-label={expandLabel}
                   title={expandLabel}
-                  onclick={() => {
-                    if (root) void openViewer(root);
+                  onclick={(event) => {
+                    if (root) void openViewer(root, event.currentTarget);
                   }}
                 >
                   <Maximize2 size={18} aria-hidden="true" />
@@ -388,6 +491,80 @@
     object-fit: contain;
   }
 
+  .kit-video-player--error {
+    min-height: 160px;
+  }
+
+  .kit-video-player--error .kit-video-player__controls,
+  .kit-video-player--error .kit-video-player__buffering {
+    display: none;
+  }
+
+  .kit-video-player__error {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-5);
+    color: var(--kit-video-player-control);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  .kit-video-player__error p {
+    margin: 0;
+  }
+
+  .kit-video-player__buffering {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity var(--transition-fast) var(--transition-ease, ease);
+  }
+
+  .kit-video-player__buffering:global([data-visible]) {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .kit-video-player__spinner {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--kit-video-player-control-muted);
+    border-top-color: var(--kit-video-player-control);
+    border-radius: 50%;
+    animation: kit-spin 0.8s linear infinite;
+  }
+
+  .kit-video-player__expand:global([data-kit-media-loading="true"]) {
+    position: relative;
+  }
+
+  .kit-video-player__expand:global([data-kit-media-loading="true"]) > :global(*) {
+    opacity: 0;
+  }
+
+  .kit-video-player__expand:global([data-kit-media-loading="true"])::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--kit-video-player-control-muted);
+    border-top-color: var(--kit-video-player-control);
+    border-radius: 50%;
+    animation: kit-spin 0.8s linear infinite;
+  }
+
   /* The bar sits in flow at the bottom of the controls, so the controls,
    * which cover the picture, place the corner group on a narrow player.
    * They take their size from the picture, so they can answer height
@@ -422,7 +599,9 @@
   /* Video.js reflects whether the controls show; they fade out during
    * playback when the pointer is idle, and stay while one has focus. */
   .kit-video-player__backdrop:not(:global([data-visible])),
-  .kit-video-player__bar:not(:global([data-visible])):not(:has(:focus-visible)) {
+  .kit-video-player__bar:not(:global([data-visible])):not(:has(:focus-visible)):not(
+      :has([data-kit-media-loading="true"])
+    ) {
     opacity: 0;
   }
 
@@ -664,6 +843,7 @@
   @media (prefers-reduced-motion: reduce) {
     .kit-video-player__backdrop,
     .kit-video-player__bar,
+    .kit-video-player__buffering,
     .kit-video-player__button,
     .kit-video-player__thumb {
       transition: none;

@@ -148,6 +148,7 @@ pre.mermaid.kit-mermaid-viewer {
  * Font properties only matter for the text-glyph fallback when the
  * lucide icon chunk failed to load. */
 .kit-mermaid-viewer__button {
+  position: relative;
   width: 28px;
   height: 28px;
   display: inline-flex;
@@ -175,6 +176,26 @@ pre.mermaid.kit-mermaid-viewer {
 
 .kit-mermaid-viewer__button[data-copied="true"] {
   color: var(--accent-green);
+}
+
+.kit-mermaid-viewer__button[data-kit-media-loading="true"] {
+  cursor: progress;
+  font-size: 0;
+}
+
+.kit-mermaid-viewer__button[data-kit-media-loading="true"] > * {
+  opacity: 0;
+}
+
+.kit-mermaid-viewer__button[data-kit-media-loading="true"]::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-default);
+  border-top-color: var(--text-primary);
+  border-radius: 50%;
+  animation: kit-spin 0.7s linear infinite;
 }
 
 /* Edge labels: mermaid renders these as foreignObject/text nodes whose
@@ -219,6 +240,10 @@ pre.mermaid.kit-mermaid-viewer .edgeLabel div,
 @media (prefers-reduced-motion: reduce) {
   .kit-mermaid-viewer__pan {
     transition: none;
+  }
+
+  .kit-mermaid-viewer__button[data-kit-media-loading="true"]::after {
+    animation: none;
   }
 }
 

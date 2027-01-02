@@ -97,8 +97,20 @@ export interface MediaViewerVideoItem {
 export interface MediaViewerLabels {
   closeLabel?: string;
   resetLabel?: string;
+  zoomInLabel?: string;
+  zoomOutLabel?: string;
   previousLabel?: string;
   nextLabel?: string;
+  /** Shown in place of an image when it fails to load. */
+  errorLabel?: string;
+  /** Announced while an image is loading. */
+  loadingLabel?: string;
+  /** Shown in place of a video when it fails to load. */
+  videoErrorLabel?: string;
+  /** Shown if the expanded viewer module fails to load. */
+  viewerLoadErrorLabel?: string;
+  /** Link text in the load-failure fallback when the item has a direct URL. */
+  openOriginalLabel?: string;
   /** Accessible name when the item has none (an image with empty alt). */
   fallbackLabel?: string;
   /** Visible position counter when paging, e.g.
@@ -117,20 +129,34 @@ export interface OpenMediaViewerOptions extends MediaViewerLabels {
   onViewerOpen?: () => () => void;
   /** Called after the viewer closes, however it was closed. */
   onClose?: () => void;
+  /** Control that initiated the open; marked with `data-kit-media-loading`
+   * and `aria-busy` while the viewer chunk loads. Defaults to `origin`. */
+  trigger?: HTMLElement;
+  /** Called if loading the viewer module fails. */
+  onError?: (error: unknown) => void;
 }
 
 const ITEM_ATTRIBUTE = "data-kit-media-item";
+const LOADING_ATTRIBUTE = "data-kit-media-loading";
 const MODAL_LAYER_SELECTOR = '[aria-modal="true"]';
 const registeredItems = new WeakMap<Element, () => MediaViewerItem>();
 let activeViewer: { close: () => void; elements: Element[] } | null = null;
 let openGeneration = 0;
 // The origin of the open still loading the viewer, if any.
 let pendingOrigin: Element | null = null;
+let cleanupPending: (() => void) | null = null;
+
+function clearPendingState(): void {
+  pendingOrigin = null;
+  const cleanup = cleanupPending;
+  cleanupPending = null;
+  cleanup?.();
+}
 
 /** Cancel a pending open (its load resolves to nothing). */
 function cancelPendingOpen(): void {
   openGeneration += 1;
-  pendingOrigin = null;
+  clearPendingState();
 }
 
 /** Mark `element` as an expandable gallery entry. `item` is called at
@@ -152,7 +178,10 @@ export function unregisterMediaViewerItem(element: Element): void {
  * opened from `origin`. `origin` itself is always included. */
 export function collectMediaViewerGallery(origin: Element): Element[] {
   const layer = origin.closest(MODAL_LAYER_SELECTOR);
-  return Array.from(origin.ownerDocument.querySelectorAll(`[${ITEM_ATTRIBUTE}]`)).filter(
+  const root = origin.getRootNode();
+  const scope: ParentNode =
+    root instanceof Document || root instanceof ShadowRoot ? root : origin.ownerDocument;
+  return Array.from(scope.querySelectorAll(`[${ITEM_ATTRIBUTE}]`)).filter(
     (element) =>
       registeredItems.has(element) &&
       (element === origin ||
@@ -169,32 +198,223 @@ function isDisplayed(element: Element): boolean {
   return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
 }
 
+function eventTargetsElement(event: Event, element: Element | null): boolean {
+  if (!element) return false;
+  if (typeof event.composedPath === "function") {
+    return event.composedPath().includes(element);
+  }
+  return event.target instanceof Node && element.contains(event.target);
+}
+
+function isModifierKey(key: string): boolean {
+  return (
+    key === "Shift" ||
+    key === "Control" ||
+    key === "Alt" ||
+    key === "Meta" ||
+    key === "AltGraph" ||
+    key === "CapsLock"
+  );
+}
+
+function directMediaUrl(item: MediaViewerItem, baseURI: string): string | null {
+  const raw =
+    item.kind === "image"
+      ? item.src
+      : item.kind === "video"
+        ? item.src || item.sources?.[0]?.src || ""
+        : "";
+  if (!raw) return null;
+  try {
+    const protocol = new URL(raw, baseURI).protocol;
+    if (
+      protocol === "http:" ||
+      protocol === "https:" ||
+      protocol === "blob:" ||
+      protocol === "data:"
+    ) {
+      return raw;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function openLoadErrorFallback(origin: Element, options: OpenMediaViewerOptions): () => void {
+  const doc = origin.ownerDocument;
+  const item = registeredItems.get(origin)?.();
+  const originalUrl = item ? directMediaUrl(item, doc.baseURI) : null;
+  const messageText = options.viewerLoadErrorLabel ?? "Unable to open expanded view";
+  const closeText = options.closeLabel ?? "Close";
+  const openOriginalText = options.openOriginalLabel ?? "Open original";
+
+  const previousFocus = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+  const restoreShortcuts = options.onViewerOpen?.();
+
+  const backdrop = doc.createElement("div");
+  backdrop.className = "kit-media-viewer-fallback";
+  backdrop.setAttribute("role", "dialog");
+  backdrop.setAttribute("aria-modal", "true");
+  backdrop.setAttribute("aria-label", messageText);
+
+  const panel = doc.createElement("div");
+  panel.className = "kit-media-viewer-fallback__panel";
+  panel.tabIndex = -1;
+
+  const message = doc.createElement("p");
+  message.className = "kit-media-viewer-fallback__message";
+  message.textContent = messageText;
+
+  const actions = doc.createElement("div");
+  actions.className = "kit-media-viewer-fallback__actions";
+
+  if (originalUrl) {
+    const link = doc.createElement("a");
+    link.className = "kit-media-viewer-fallback__link";
+    link.href = originalUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = openOriginalText;
+    actions.append(link);
+  }
+
+  const closeButton = doc.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "kit-media-viewer-fallback__close";
+  closeButton.textContent = closeText;
+  actions.append(closeButton);
+
+  panel.append(message, actions);
+  backdrop.append(panel);
+
+  let closed = false;
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (activeViewer?.close === close) activeViewer = null;
+    doc.removeEventListener("keydown", onKeydown, true);
+    backdrop.remove();
+    restoreShortcuts?.();
+    if (previousFocus?.isConnected) previousFocus.focus();
+    options.onClose?.();
+  };
+
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) close();
+  });
+  closeButton.addEventListener("click", close);
+  doc.addEventListener("keydown", onKeydown, true);
+  doc.body.append(backdrop);
+  closeButton.focus();
+
+  activeViewer = { close, elements: [origin] };
+  return close;
+}
+
 /** Open MediaViewer on `origin`, paging through the page's other
  * eligible items. Replaces any viewer that is already open. The viewer
  * component loads on first use; if `origin` is removed or unregistered
- * meanwhile (its owner unmounted or re-rendered), nothing opens. Resolves to a function
- * that closes this viewer (a no-op once it has closed or never opened). */
+ * meanwhile (its owner unmounted or re-rendered), or the user interacts
+ * elsewhere before it finishes loading, nothing opens. Resolves to a
+ * function that closes this viewer (a no-op once it has closed or never
+ * opened). */
 export async function openMediaViewerGallery(
   origin: Element,
   options: OpenMediaViewerOptions = {},
 ): Promise<() => void> {
+  clearPendingState();
   const generation = ++openGeneration;
   pendingOrigin = origin;
-  const [{ mount, unmount }, { default: MediaViewer }] = await Promise.all([
-    import("svelte"),
-    import("../components/MediaViewer.svelte"),
-  ]);
-  // A later open (or a close) raced this one's dynamic import, or the
-  // origin's owner went away while it loaded.
+
+  const doc = origin.ownerDocument;
+  const trigger = options.trigger ?? (origin instanceof HTMLElement ? origin : null);
+  if (trigger) {
+    trigger.setAttribute(LOADING_ATTRIBUTE, "true");
+    trigger.setAttribute("aria-busy", "true");
+  }
+
+  const onPointerDown = (event: Event) => {
+    if (eventTargetsElement(event, trigger ?? origin)) return;
+    cancelPendingOpen();
+  };
+  const onFocusIn = (event: Event) => {
+    if (eventTargetsElement(event, trigger ?? origin)) return;
+    cancelPendingOpen();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelPendingOpen();
+      return;
+    }
+    if (isModifierKey(event.key)) return;
+    if (
+      (event.key === "Enter" || event.key === " ") &&
+      eventTargetsElement(event, trigger ?? origin)
+    ) {
+      return;
+    }
+    cancelPendingOpen();
+  };
+
+  doc.addEventListener("pointerdown", onPointerDown, true);
+  doc.addEventListener("focusin", onFocusIn, true);
+  doc.addEventListener("keydown", onKeyDown, true);
+  cleanupPending = () => {
+    doc.removeEventListener("pointerdown", onPointerDown, true);
+    doc.removeEventListener("focusin", onFocusIn, true);
+    doc.removeEventListener("keydown", onKeyDown, true);
+    if (trigger) {
+      trigger.removeAttribute(LOADING_ATTRIBUTE);
+      trigger.removeAttribute("aria-busy");
+    }
+  };
+
+  let mount: typeof import("svelte").mount;
+  let unmount: typeof import("svelte").unmount;
+  let MediaViewer: typeof import("../components/MediaViewer.svelte").default;
+  try {
+    const [svelteModule, viewerModule] = await Promise.all([
+      import("svelte"),
+      import("../components/MediaViewer.svelte"),
+    ]);
+    mount = svelteModule.mount;
+    unmount = svelteModule.unmount;
+    MediaViewer = viewerModule.default;
+  } catch (error: unknown) {
+    if (generation !== openGeneration) return () => {};
+    clearPendingState();
+    if (!origin.isConnected || !registeredItems.has(origin)) return () => {};
+    activeViewer?.close();
+    options.onError?.(error);
+    return openLoadErrorFallback(origin, options);
+  }
+
+  // A later open (or a close, or user activity elsewhere) raced this
+  // one's dynamic import, or the origin's owner went away while it loaded.
   if (generation !== openGeneration) return () => {};
-  pendingOrigin = null;
+  clearPendingState();
   if (!origin.isConnected || !registeredItems.has(origin)) return () => {};
   activeViewer?.close();
 
   // Collected after the load so the set and each item reflect the page now.
   const elements = collectMediaViewerGallery(origin);
   const items = elements.map((element) => registeredItems.get(element)!());
-  const { onClose, ...viewerProps } = options;
+  const {
+    onClose,
+    trigger: _trigger,
+    onError: _onError,
+    viewerLoadErrorLabel: _viewerLoadErrorLabel,
+    openOriginalLabel: _openOriginalLabel,
+    ...viewerProps
+  } = options;
   let closed = false;
   const close = () => {
     if (closed) return;
@@ -204,7 +424,7 @@ export async function openMediaViewerGallery(
     onClose?.();
   };
   const instance = mount(MediaViewer, {
-    target: document.body,
+    target: doc.body,
     props: { ...viewerProps, items, index: elements.indexOf(origin), onclose: close },
   });
   activeViewer = { close, elements };

@@ -14,6 +14,7 @@
   import Checkbox from "./Checkbox.svelte";
   import IconButton from "./IconButton.svelte";
   import ScrollBox from "./ScrollBox.svelte";
+  import Spinner from "./Spinner.svelte";
   import TextInput from "./TextInput.svelte";
 
   interface Props {
@@ -38,6 +39,9 @@
     refreshLabel?: string;
     listLabel?: string;
     emptyLabel?: string;
+    /** Shows a loading indicator in place of the list while the app reads a folder. */
+    loading?: boolean;
+    loadingLabel?: string;
     /** Shown under the path field when Enter is pressed on blank text. */
     blankLabel?: string;
     hiddenLabel?: (count: number) => string;
@@ -63,6 +67,8 @@
     refreshLabel = "Refresh",
     listLabel = "Folders",
     emptyLabel = "No folders here.",
+    loading = false,
+    loadingLabel = "Loading…",
     blankLabel = "Enter a folder path.",
     hiddenLabel = (count: number) => `Show hidden (${count})`,
     error = undefined,
@@ -86,10 +92,11 @@
   const blankId = `kit-folder-browser-blank-${uid}`;
   const showBlank = $derived(blankAttempt && !text.trim());
 
-  // A newly opened folder's list, or a new error, starts at its top.
+  // A newly opened folder's list, loading state, or a new error, starts at its top.
   $effect(() => {
     void path;
     void error;
+    void loading;
     if (viewport) viewport.scrollTop = 0;
   });
 
@@ -98,11 +105,13 @@
   $effect.pre(() => {
     void visible;
     void error;
+    void loading;
     hadFocus = !!root?.contains(document.activeElement);
   });
   $effect(() => {
     void visible;
     void error;
+    void loading;
     if (hadFocus && document.activeElement === document.body) viewport?.focus();
   });
 
@@ -174,7 +183,7 @@
 
   <div class="kit-folder-browser__frame">
     <ScrollBox label={listLabel} class="kit-folder-browser__scroll" bind:viewport>
-      <div class="kit-folder-browser__list">
+      <div class="kit-folder-browser__list" aria-busy={loading || undefined}>
         {#if error}
           <div class="kit-folder-browser__error" role="alert">
             {#if errorContent}
@@ -183,6 +192,11 @@
               <p>{error}</p>
               {#if onretry}<Button size="sm" label={retryLabel} onclick={onretry} />{/if}
             {/if}
+          </div>
+        {:else if loading}
+          <div class="kit-folder-browser__loading" role="status">
+            <span aria-hidden="true"><Spinner size={14} /></span>
+            <span>{loadingLabel}</span>
           </div>
         {:else if visible.length > 0}
           <ul class="kit-folder-browser__items">
@@ -208,7 +222,7 @@
         {/if}
       </div>
     </ScrollBox>
-    {#if hiddenCount > 0 && !error}
+    {#if hiddenCount > 0 && !error && !loading}
       <div class="kit-folder-browser__hidden">
         <Checkbox bind:checked={showHidden} label={hiddenLabel(hiddenCount)} />
       </div>
@@ -323,6 +337,15 @@
 
   .kit-folder-browser__empty {
     margin: 0;
+    padding: var(--space-4) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .kit-folder-browser__loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     padding: var(--space-4) var(--space-3);
     color: var(--text-muted);
     font-size: var(--font-size-sm);

@@ -75,8 +75,20 @@ export interface MediaViewerVideoItem {
 export interface MediaViewerLabels {
     closeLabel?: string;
     resetLabel?: string;
+    zoomInLabel?: string;
+    zoomOutLabel?: string;
     previousLabel?: string;
     nextLabel?: string;
+    /** Shown in place of an image when it fails to load. */
+    errorLabel?: string;
+    /** Announced while an image is loading. */
+    loadingLabel?: string;
+    /** Shown in place of a video when it fails to load. */
+    videoErrorLabel?: string;
+    /** Shown if the expanded viewer module fails to load. */
+    viewerLoadErrorLabel?: string;
+    /** Link text in the load-failure fallback when the item has a direct URL. */
+    openOriginalLabel?: string;
     /** Accessible name when the item has none (an image with empty alt). */
     fallbackLabel?: string;
     /** Visible position counter when paging, e.g.
@@ -94,6 +106,11 @@ export interface OpenMediaViewerOptions extends MediaViewerLabels {
     onViewerOpen?: () => () => void;
     /** Called after the viewer closes, however it was closed. */
     onClose?: () => void;
+    /** Control that initiated the open; marked with `data-kit-media-loading`
+     * and `aria-busy` while the viewer chunk loads. Defaults to `origin`. */
+    trigger?: HTMLElement;
+    /** Called if loading the viewer module fails. */
+    onError?: (error: unknown) => void;
 }
 /** Mark `element` as an expandable gallery entry. `item` is called at
  * open time, so it can describe the element's current content. */
@@ -105,8 +122,10 @@ export declare function collectMediaViewerGallery(origin: Element): Element[];
 /** Open MediaViewer on `origin`, paging through the page's other
  * eligible items. Replaces any viewer that is already open. The viewer
  * component loads on first use; if `origin` is removed or unregistered
- * meanwhile (its owner unmounted or re-rendered), nothing opens. Resolves to a function
- * that closes this viewer (a no-op once it has closed or never opened). */
+ * meanwhile (its owner unmounted or re-rendered), or the user interacts
+ * elsewhere before it finishes loading, nothing opens. Resolves to a
+ * function that closes this viewer (a no-op once it has closed or never
+ * opened). */
 export declare function openMediaViewerGallery(origin: Element, options?: OpenMediaViewerOptions): Promise<() => void>;
 /** Close the open gallery viewer and cancel a pending open. With
  * `showing`, only those that involve one of the elements (e.g. diagrams

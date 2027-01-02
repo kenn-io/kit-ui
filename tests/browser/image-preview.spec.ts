@@ -126,3 +126,52 @@ test("a sized image that loads in a zero-width container keeps its natural size"
     )
     .toEqual([26, 26]);
 });
+
+test("clears the previous image immediately when src changes to a slow URL", async ({ page }) => {
+  await gotoPage(page, "image-preview");
+  let releaseSecond!: () => void;
+  const secondHeld = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  await page.route("**/__preview_first.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#3b82f6"/></svg>',
+    }),
+  );
+  await page.route("**/__preview_second.svg", async (route) => {
+    await secondHeld;
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#10b981"/></svg>',
+    });
+  });
+
+  await page.evaluate(async () => {
+    const { default: ImagePreview } = await import("/src/lib/components/ImagePreview.svelte");
+    const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
+    const host = document.createElement("div");
+    host.dataset["testid"] = "swap-preview-host";
+    document.body.prepend(host);
+    const mounted = mountReactive(ImagePreview, host, {
+      src: "/__preview_first.svg",
+      alt: "Swappable preview",
+    });
+    Object.assign(window, { __updatePreview: mounted.update });
+  });
+
+  const host = page.getByTestId("swap-preview-host");
+  await expect(host.locator("img")).toHaveCSS("opacity", "1");
+
+  await page.evaluate(() =>
+    (window as unknown as { __updatePreview: (p: { src: string }) => void }).__updatePreview({
+      src: "/__preview_second.svg",
+    }),
+  );
+
+  await expect(host.locator("img")).toHaveAttribute("src", "/__preview_second.svg");
+  await expect(host.locator("img")).toHaveCSS("opacity", "0");
+
+  releaseSecond();
+  await expect(host.locator("img")).toHaveCSS("opacity", "1");
+});

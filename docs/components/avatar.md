@@ -15,8 +15,10 @@ stable key, so the same person keeps the same color in every list.
 ## Picture and fallback
 
 `src` is optional. When it is missing, empty, or fails to load, the avatar
-shows the initials instead. A new `src` gets a fresh attempt, so a list that
-reuses the component for another person does not inherit a failure.
+shows the initials instead. A new `src` clears the previous picture and
+shows the initials until the new one loads, so a list that reuses the
+component for another person neither inherits a failure nor flashes the
+previous person's picture.
 
 ## Initials and color
 

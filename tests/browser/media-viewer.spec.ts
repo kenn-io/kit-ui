@@ -72,7 +72,7 @@ test("Reset, paging and item replacement clear pan and zoom", async ({ page }) =
     await page.mouse.wheel(0, -300);
     await expect.poll(async () => (await transform(page))[0]!).toBeGreaterThan(1);
     if (action === "reset") await page.getByRole("button", { name: "Reset view" }).click();
-    else if (action === "page") await page.keyboard.press("ArrowRight");
+    else if (action === "page") await page.getByRole("button", { name: "Next item" }).click();
     else {
       await page.evaluate(() => (window as unknown as { __replace: () => void }).__replace());
       await expect(viewer(page)).toHaveAccessibleName("Replacement (1 of 3)");
@@ -634,4 +634,326 @@ test("keys scroll a tall image diff as soon as it opens, and still page", async 
   await dialog.focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(top).toBeGreaterThan(0);
+});
+
+test("keyboard zoom, zoom buttons, and arrow-key pan while zoomed", async ({ page }) => {
+  await page.getByRole("button", { name: "Open viewer" }).click();
+  await expect(counter(page)).toHaveText("1 / 3");
+
+  await page.keyboard.press("+");
+  await expect.poll(async () => (await transform(page))[0]!).toBeGreaterThan(1);
+  const afterPlus = (await transform(page))[0]!;
+
+  // While zoomed, arrow keys pan instead of paging.
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(async () => (await transform(page))[1]!).toBeLessThan(0);
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(async () => (await transform(page))[2]!).toBeLessThan(0);
+  await expect(counter(page)).toHaveText("1 / 3");
+
+  // Zoom buttons adjust scale too.
+  await viewer(page).getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(async () => (await transform(page))[0]!).toBeGreaterThan(afterPlus);
+  const afterButtonIn = (await transform(page))[0]!;
+  await viewer(page).getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(async () => (await transform(page))[0]!).toBeLessThan(afterButtonIn);
+
+  // 0 resets pan and zoom so arrow keys page again.
+  await page.keyboard.press("0");
+  await expect.poll(() => transform(page)).toEqual([1, 0, 0]);
+  await page.keyboard.press("ArrowRight");
+  await expect(counter(page)).toHaveText("2 / 3");
+});
+
+test("ignores modified arrow keys and keeps Escape working when paging removes a focused control", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Open image diff viewer" }).click();
+  await expect(counter(page)).toHaveText("1 / 3");
+
+  for (const shortcut of [
+    "Alt+ArrowRight",
+    "Alt+ArrowLeft",
+    "Control+ArrowRight",
+    "Meta+ArrowLeft",
+  ]) {
+    await page.keyboard.press(shortcut);
+  }
+  await expect(counter(page)).toHaveText("1 / 3");
+
+  // Page to the plain image where Reset view exists, focus it, then page to an image diff.
+  await viewer(page).getByRole("button", { name: "Previous item" }).click();
+  await expect(counter(page)).toHaveText("3 / 3");
+  const reset = viewer(page).getByRole("button", { name: "Reset view" });
+  await reset.focus();
+  await expect(reset).toBeFocused();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(counter(page)).toHaveText("1 / 3");
+  await expect(reset).toHaveCount(0);
+  await expect(viewer(page)).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(viewer(page)).toHaveCount(0);
+});
+
+test("allows zooming a very tall screenshot up to and past 1:1 CSS size", async ({ page }) => {
+  const tallSvg =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="14000"><rect width="1440" height="14000" fill="#3b82f6"/></svg>',
+    );
+  await page.evaluate(async (src) => {
+    const { mountMediaViewer } =
+      await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
+    mountMediaViewer([{ kind: "image", src, alt: "Tall screenshot" }], 0);
+  }, tallSvg);
+
+  const img = viewer(page).getByRole("img", { name: "Tall screenshot" });
+  await expect
+    .poll(() => img.evaluate((node) => (node as HTMLImageElement).naturalHeight))
+    .toBe(14000);
+
+  for (let i = 0; i < 12; i += 1) {
+    await page.keyboard.press("+");
+  }
+  await expect
+    .poll(() => img.evaluate((node) => node.getBoundingClientRect().height))
+    .toBeGreaterThanOrEqual(14000);
+});
+
+test("double-clicking a thumbnail opens MediaViewer at scale 1 instead of zoomed", async ({
+  page,
+}) => {
+  const trigger = page.getByRole("button", {
+    name: "Open image in expanded view: ImagePreview swatch",
+  });
+  await trigger.dblclick();
+  await expect(viewer(page)).toBeVisible();
+  expect(await transform(page)).toEqual([1, 0, 0]);
+
+  // Double-clicking inside the open viewer still zooms to 2.5x.
+  const box = (await viewer(page).locator(".kit-media-viewer__viewport").boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(async () => (await transform(page))[0]!).toBe(2.5);
+});
+
+test("shows a fallback dialog with Open original link when MediaViewer fails to load", async ({
+  page,
+}) => {
+  await page.route("**/MediaViewer.svelte*", (route) => route.abort());
+  await page.goto("/tests/browser/fixtures/gallery-load.html");
+
+  const trigger = page.getByRole("button", { name: "Open image in expanded view: Lazy photo" });
+  await trigger.click({ force: true });
+
+  const fallback = page.locator(".kit-media-viewer-fallback");
+  await expect(fallback).toBeVisible();
+  await expect(fallback).toContainText("Unable to open expanded view");
+  await expect(fallback.getByRole("link", { name: "Open original" })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
+  await expect(trigger).not.toHaveAttribute("data-kit-media-loading");
+
+  await page.keyboard.press("Escape");
+  await expect(fallback).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test("shows loading state while MediaViewer loads and cancels on user activity elsewhere", async ({
+  page,
+}) => {
+  let releaseRoute!: () => void;
+  const routeHeld = new Promise<void>((resolve) => {
+    releaseRoute = resolve;
+  });
+  let routeSeen!: () => void;
+  const seenPromise = new Promise<void>((resolve) => {
+    routeSeen = resolve;
+  });
+
+  await page.route("**/MediaViewer.svelte*", async (route) => {
+    routeSeen();
+    await routeHeld;
+    await route.continue();
+  });
+  await page.goto("/tests/browser/fixtures/gallery-load.html");
+
+  const trigger = page.getByRole("button", { name: "Open image in expanded view: Lazy photo" });
+  await trigger.click({ force: true });
+  await seenPromise;
+
+  await expect(trigger).toHaveAttribute("data-kit-media-loading", "true");
+  await expect(trigger).toHaveAttribute("aria-busy", "true");
+
+  // Focusing and typing elsewhere cancels the pending open immediately.
+  const input = page.getByRole("textbox", { name: "Notes filter" });
+  await input.click();
+  await input.type("hello");
+  await expect(trigger).not.toHaveAttribute("data-kit-media-loading");
+  await expect(trigger).not.toHaveAttribute("aria-busy");
+
+  releaseRoute();
+  await page.waitForLoadState("networkidle");
+  await expect(viewer(page)).toHaveCount(0);
+});
+
+test("collects and opens gallery items inside an open ShadowRoot", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
+    const { default: ImagePreview } = await import("/src/lib/components/ImagePreview.svelte");
+    const host = document.createElement("div");
+    host.id = "shadow-gallery-host";
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const src =
+      "data:image/svg+xml," +
+      encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#10b981"/></svg>',
+      );
+    mountReactive(ImagePreview, shadow, { src, alt: "Shadow A" });
+    mountReactive(ImagePreview, shadow, { src, alt: "Shadow B" });
+  });
+
+  await page
+    .locator("#shadow-gallery-host")
+    .getByRole("button", { name: "Open image in expanded view: Shadow A" })
+    .click();
+
+  await expect(viewer(page)).toHaveAccessibleName("Shadow A (1 of 2)");
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer(page)).toHaveAccessibleName("Shadow B (2 of 2)");
+});
+
+test("disconnecting initMarkdownImageViewer unwraps images so restarting works cleanly", async ({
+  page,
+}) => {
+  await page.evaluate(async () => {
+    const { initMarkdownImageViewer } = await import("/src/lib/utils/markdown-images.ts");
+    const host = document.createElement("div");
+    host.id = "restart-markdown-host";
+    host.innerHTML = `<img alt="Restartable" width="120" height="80" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80'/%3E">`;
+    document.body.append(host);
+    const first = initMarkdownImageViewer(host, { selector: "img" });
+    first.disconnect();
+    Object.assign(window, {
+      __restartMarkdown: () => initMarkdownImageViewer(host, { selector: "img" }),
+    });
+  });
+
+  const host = page.locator("#restart-markdown-host");
+  await expect(host.locator(".kit-markdown-image")).toHaveCount(0);
+  await expect(host.locator("button")).toHaveCount(0);
+  await expect(host.locator("img")).toHaveCount(1);
+
+  await page.evaluate(() =>
+    (window as unknown as { __restartMarkdown: () => void }).__restartMarkdown(),
+  );
+  await expect(host.locator(".kit-markdown-image")).toHaveCount(1);
+  await host
+    .getByRole("button", { name: "Open image in expanded view: Restartable" })
+    .click({ force: true });
+  await expect(viewer(page)).toHaveAccessibleName(/^Restartable/);
+});
+
+test("MediaViewer shows a loading spinner while an image loads and an error message on failure", async ({
+  page,
+}) => {
+  let releaseImage!: () => void;
+  const imageHeld = new Promise<void>((resolve) => {
+    releaseImage = resolve;
+  });
+  await page.route("**/__slow_viewer_image.svg", async (route) => {
+    await imageHeld;
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#3b82f6"/></svg>',
+    });
+  });
+  await page.route("**/__broken_viewer_image.svg", (route) =>
+    route.fulfill({ status: 500, body: "broken" }),
+  );
+
+  await page.evaluate(async () => {
+    const { mountMediaViewer } =
+      await import("/tests/browser/fixtures/media-viewer-host.svelte.ts");
+    mountMediaViewer(
+      [
+        { kind: "image", src: "/__slow_viewer_image.svg", alt: "Slow image" },
+        { kind: "image", src: "/__broken_viewer_image.svg", alt: "Broken image" },
+      ],
+      0,
+    );
+  });
+
+  await expect(viewer(page).locator(".kit-media-viewer__loading")).toBeVisible();
+  releaseImage();
+  await expect(viewer(page).locator(".kit-media-viewer__loading")).toHaveCount(0);
+  await expect(viewer(page).getByRole("img", { name: "Slow image" })).toBeVisible();
+
+  await page.keyboard.press("ArrowRight");
+  await expect(viewer(page).getByText("Unable to load image")).toBeVisible();
+});
+
+test("initMarkdownImageViewer keeps <picture> sources, preserves alignment, and omits buttons on small badges", async ({
+  page,
+}) => {
+  const imgSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect width="200" height="120" fill="#3b82f6"/></svg>',
+    );
+  const badgeSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="20"><rect width="90" height="20" fill="#10b981"/></svg>',
+    );
+
+  await page.evaluate(
+    async ({ imgSrc, badgeSrc }) => {
+      const { initMarkdownImageViewer } = await import("/src/lib/utils/markdown-images.ts");
+      const host = document.createElement("div");
+      host.id = "markdown-layout-host";
+      host.innerHTML = `
+        <picture id="pic">
+          <source media="(min-width: 1px)" srcset="${imgSrc}">
+          <img alt="Themed picture" width="200" height="120" src="${imgSrc}">
+        </picture>
+        <p>
+          <img id="right-logo" alt="Right logo" align="right" width="120" height="80" src="${imgSrc}">
+          Text beside a right-aligned logo.
+        </p>
+        <p>
+          <a id="badge-link" href="#badge-target"><img alt="CI badge" width="90" height="20" src="${badgeSrc}"></a>
+        </p>
+      `;
+      document.body.append(host);
+      initMarkdownImageViewer(host, { selector: "img" });
+    },
+    { imgSrc, badgeSrc },
+  );
+
+  const host = page.locator("#markdown-layout-host");
+  // <picture> is wrapped as a whole so <source> and <img> remain direct children.
+  const pictureChildren = await host
+    .locator(".kit-markdown-image > picture#pic")
+    .evaluate((pic) => Array.from(pic.children).map((el) => el.tagName));
+  expect(pictureChildren).toEqual(["SOURCE", "IMG"]);
+
+  // Right-aligned image transfers its float to the wrapper.
+  const logoFloat = await host
+    .locator(".kit-markdown-image:has(#right-logo)")
+    .evaluate((wrapper) => ({
+      hasClass: wrapper.classList.contains("kit-markdown-image--align-right"),
+      float: getComputedStyle(wrapper).float,
+    }));
+  expect(logoFloat).toEqual({ hasClass: true, float: "right" });
+
+  // Small linked badge gets no expand button and clicking follows its link.
+  await expect(
+    host.getByRole("button", { name: /Open image in expanded view: CI badge/ }),
+  ).toHaveCount(0);
+  await host.locator("#badge-link").click();
+  expect(await page.evaluate(() => location.hash)).toBe("#badge-target");
 });

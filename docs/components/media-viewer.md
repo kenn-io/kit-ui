@@ -3,22 +3,29 @@
 The expanded view for images, videos, Mermaid diagrams, and other static
 content. It opens as a full-viewport modal: the panel is 90% of the
 viewport width and height, with no pixel cap. The content can be dragged
-to pan, zoomed from 0.4× to 8× with the wheel or a trackpad pinch
-(anchored at the cursor) or a two-finger touch pinch (anchored between
-the fingers), and reset. Videos have no pan or zoom; see [Videos](#videos).
+to pan, zoomed with the wheel, trackpad pinch, two-finger touch pinch
+(anchored at the cursor or between the fingers), keyboard (`+`/`=`,
+`-`/`_`, `0`), or the zoom and reset buttons. Zoom starts at 0.4× to 8×
+and rises past 1:1 CSS pixels for tall or wide screenshots. While
+zoomed, arrow keys pan the image; releasing a two-finger pinch near 1×
+snaps back to centered 1× so single-finger swipe paging works again.
+Videos have no pan or zoom; see [Videos](#videos).
 
-A double tap (or a mouse double-click) zooms in 2.5× on that point, and
-a second one resets. iOS Safari reports a double tap's second tap only
+A double tap (or a mouse double-click inside the viewer) zooms in 2.5×
+on that point, and a second one resets. iOS Safari reports a double tap's second tap only
 as a `dblclick`, so the viewer handles both. At scale 1, a horizontal one-finger swipe pages to
 the next or previous item; once zoomed, a swipe pans instead. On touch
 devices (`(hover: none), (pointer: coarse)`) the viewer's buttons, the
 inline Mermaid controls, and the markdown image expand button are 44px.
 
 With more than one item, the viewer pages between them. The previous and
-next buttons and the Left/Right arrow keys step through the list,
-wrapping at the ends, and a `2 / 5` counter shows the position. Paging,
-or a different item taking the current index, resets pan and zoom. Escape, a backdrop click, or the close button closes
-the viewer, and focus returns to the control that opened it.
+next buttons and unmodified Left/Right arrow keys (when not zoomed) step
+through the list, wrapping at the ends, and a `2 / 5` counter shows the
+position. Paging, or a different item taking the current index, resets
+pan and zoom and returns focus to the dialog if the focused control
+disappears. Escape, a backdrop click, or the close button closes the
+viewer, and focus returns to the control that opened it. Images show a
+spinner while loading and `errorLabel` if they fail to load.
 
 ```svelte
 <script lang="ts">
@@ -181,19 +188,24 @@ name always agree.
 
 ## Props
 
-| Prop            | Type                                 | Default                                    | Notes                                              |
-| --------------- | ------------------------------------ | ------------------------------------------ | -------------------------------------------------- |
-| `items`         | `MediaViewerItem[]`                  | —                                          | One item hides the paging controls                 |
-| `index`         | `number` (bindable)                  | `0`                                        | Item on display                                    |
-| `onclose`       | `() => void`                         | —                                          | Remove the viewer here                             |
-| `onViewerOpen`  | `() => () => void`                   | push `"kit-media-viewer"` scope            | Suspend app shortcuts while open; returns restore  |
-| `closeLabel`    | `string`                             | `"Close expanded view"`                    |                                                    |
-| `resetLabel`    | `string`                             | `"Reset view"`                             |                                                    |
-| `previousLabel` | `string`                             | `"Previous item"`                          |                                                    |
-| `nextLabel`     | `string`                             | `"Next item"`                              |                                                    |
-| `fallbackLabel` | `string`                             | `"Expanded view"`                          | Accessible name when the item has none (empty alt) |
-| `formatCounter` | `(position, total) => string`        | `` `${position} / ${total}` ``             | Visible counter when paging                        |
-| `formatLabel`   | `(label, position, total) => string` | `` `${label} (${position} of ${total})` `` | Accessible name when paging                        |
+| Prop              | Type                                 | Default                                    | Notes                                              |
+| ----------------- | ------------------------------------ | ------------------------------------------ | -------------------------------------------------- |
+| `items`           | `MediaViewerItem[]`                  | —                                          | One item hides the paging controls                 |
+| `index`           | `number` (bindable)                  | `0`                                        | Item on display                                    |
+| `onclose`         | `() => void`                         | —                                          | Remove the viewer here                             |
+| `onViewerOpen`    | `() => () => void`                   | push `"kit-media-viewer"` scope            | Suspend app shortcuts while open; returns restore  |
+| `closeLabel`      | `string`                             | `"Close expanded view"`                    |                                                    |
+| `resetLabel`      | `string`                             | `"Reset view"`                             |                                                    |
+| `zoomInLabel`     | `string`                             | `"Zoom in"`                                |                                                    |
+| `zoomOutLabel`    | `string`                             | `"Zoom out"`                               |                                                    |
+| `previousLabel`   | `string`                             | `"Previous item"`                          |                                                    |
+| `nextLabel`       | `string`                             | `"Next item"`                              |                                                    |
+| `loadingLabel`    | `string`                             | `"Loading image"`                          | Announced while an image is loading                |
+| `errorLabel`      | `string`                             | `"Unable to load image"`                   | Shown when an image fails to load                  |
+| `videoErrorLabel` | `string`                             | `"Unable to load video"`                   | Shown when a video fails to load                   |
+| `fallbackLabel`   | `string`                             | `"Expanded view"`                          | Accessible name when the item has none (empty alt) |
+| `formatCounter`   | `(position, total) => string`        | `` `${position} / ${total}` ``             | Visible counter when paging                        |
+| `formatLabel`     | `(label, position, total) => string` | `` `${label} (${position} of ${total})` `` | Accessible name when paging                        |
 
 The dialog's accessible name is the item's alt text or label. When
 paging, `formatLabel` builds it from that name and the position, and
@@ -216,9 +228,10 @@ An item is eligible when it is currently displayed:
 - It is connected and rendered. Items inside a `display: none` or
   `visibility: hidden` subtree (an inactive tab, a collapsed section) are
   skipped. Items scrolled out of view still count.
-- It is in the same modal layer as the opened item: an item inside a
-  dialog (`aria-modal="true"`) pages only within that dialog, and page
-  content behind an open dialog is excluded.
+- It is in the same root and modal layer as the opened item: items
+  inside an open `ShadowRoot` collect siblings in that shadow root,
+  items inside a dialog (`aria-modal="true"`) page only within that
+  dialog, and page content behind an open dialog is excluded.
 
 The set is collected each time the viewer opens, so it reflects the page
 as the user sees it at that moment.
@@ -229,18 +242,23 @@ Other expandable content can join the gallery:
 import { openMediaViewerGallery, registerMediaViewerItem } from "@kenn-io/kit-ui";
 
 registerMediaViewerItem(figure, () => ({ kind: "element", element: chart, label: "Chart" }));
-button.onclick = () => openMediaViewerGallery(figure);
+button.onclick = () => openMediaViewerGallery(figure, { trigger: button });
 ```
 
 `registerMediaViewerItem(element, item)` marks the on-page element; `item`
 is called at open time, so it can describe the element's current
 content. `openMediaViewerGallery(origin, options?)` mounts the viewer on
 `document.body` (replacing an open one) and resolves to a close function.
-`options` takes the label props, `onViewerOpen`, and `onClose`. The
-viewer component loads on first use; if `origin` is removed or
-unregistered while it loads (its owner unmounted), nothing opens.
-`closeMediaViewerGallery()` closes the open viewer, and
-`unregisterMediaViewerItem(element)` removes an entry.
+`options` takes the label props (including `viewerLoadErrorLabel` and
+`openOriginalLabel`), `trigger`, `onViewerOpen`, `onClose`, and
+`onError`. The viewer component loads on first use: while it loads,
+`trigger` (or `origin`) receives `data-kit-media-loading="true"` and
+`aria-busy="true"`. If `origin` is removed or unregistered, or the user
+clicks, focuses, types elsewhere, or presses Escape before it loads,
+nothing opens. If loading the viewer module fails, a fallback dialog
+shows `viewerLoadErrorLabel` with an "Open original" link when the item
+has a direct URL. `closeMediaViewerGallery()` closes the open viewer,
+and `unregisterMediaViewerItem(element)` removes an entry.
 
 ## Markdown images (`initMarkdownImageViewer`)
 
@@ -261,9 +279,17 @@ const controller = initMarkdownImageViewer(document, {
 // → { refresh(): void; disconnect(): void }
 ```
 
-An image wrapped by a link with no other content keeps its link; the
-button sits beside it. Images inside links with other content are left
-alone. `onViewerOpen`, `viewerLabels`, and `expandLabel` options match the viewer's. The
-button's accessible name is `expandLabel`, plus `: <alt>` when the image
-has alt text. The controller is SSR-safe: without a DOM it returns a
-no-op.
+An image inside `<picture>` wraps the `<picture>` as a whole so its
+`<source>` elements keep working. Left and right alignment (`align="left"`,
+`align="right"`, or CSS `float`) carries over to the wrapper so text
+keeps flowing around aligned images. An image wrapped by a link with no
+other content keeps its link; the button sits beside it. Images inside
+links with other content are left alone, and images smaller than the
+expand button (28px on fine pointers, 44px on touch) omit the button so
+small badges keep their normal click or link behavior. Calling
+`disconnect()` unwraps enhanced images, removes their buttons, and
+unregisters them from the gallery, so starting another controller on the
+same root works cleanly. `onViewerOpen`, `viewerLabels`, and
+`expandLabel` options match the viewer's. The button's accessible name
+is `expandLabel`, plus `: <alt>` when the image has alt text. The
+controller is SSR-safe: without a DOM it returns a no-op.

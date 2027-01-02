@@ -274,3 +274,23 @@ test("keeps focus when a pending folder change removes the hidden checkbox", asy
   await expect(hidden).toHaveCount(0);
   await expect(region).toBeFocused();
 });
+
+test("loading replaces the list, empty label, and hidden checkbox with a status indicator", async ({
+  page,
+}) => {
+  const demo = page.getByTestId("folder-browser-demo");
+  const region = demo.getByRole("region", { name: "Folders" });
+  const simulateLoading = page.getByRole("checkbox", { name: "Simulate loading" });
+
+  await simulateLoading.check();
+  await expect(region.getByRole("status")).toContainText("Loading…");
+  await expect(region.locator(".kit-folder-browser__list")).toHaveAttribute("aria-busy", "true");
+  await expect(region.getByRole("button", { name: "code", exact: true })).toHaveCount(0);
+  await expect(region.getByText("No folders here.")).toHaveCount(0);
+  await expect(demo.getByRole("checkbox")).toHaveCount(0);
+
+  await simulateLoading.uncheck();
+  await expect(region.getByRole("status")).toHaveCount(0);
+  await expect(demo.getByRole("button", { name: "code", exact: true })).toBeVisible();
+  await expect(demo.getByRole("checkbox", { name: "Show hidden (2)" })).toBeVisible();
+});

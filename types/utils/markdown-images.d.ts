@@ -23,7 +23,8 @@ export interface MarkdownImageViewerOptions {
 export interface MarkdownImageViewerController {
     /** Enhance matching images now instead of on the next DOM mutation. */
     refresh: () => void;
-    /** Stop watching and close a viewer this controller opened. */
+    /** Stop watching, restore wrapped images, and close a viewer this
+     * controller opened. */
     disconnect: () => void;
 }
 export declare function initMarkdownImageViewer(root?: HTMLElement | Document, options?: MarkdownImageViewerOptions): MarkdownImageViewerController;

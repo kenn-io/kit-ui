@@ -157,7 +157,14 @@ test("on a phone the controls stay apart and tappable, and the backdrop closes",
   const { page, close } = await touchPage(browser, "media-viewer", { width: 390, height: 844 });
   await page.getByRole("button", { name: "Open viewer" }).tap();
   const panel = (await viewer(page).boundingBox())!;
-  const names = ["Close expanded view", "Reset view", "Previous item", "Next item"];
+  const names = [
+    "Close expanded view",
+    "Zoom out",
+    "Zoom in",
+    "Reset view",
+    "Previous item",
+    "Next item",
+  ];
   const boxes = [];
   for (const name of names) {
     const box = (await page.getByRole("button", { name }).boundingBox())!;
@@ -217,7 +224,14 @@ test("touch devices get 44px controls", async ({ browser }) => {
   expect(await size(expand)).toEqual([44, 44]);
 
   await expand.tap();
-  for (const name of ["Close expanded view", "Reset view", "Previous item", "Next item"]) {
+  for (const name of [
+    "Close expanded view",
+    "Zoom out",
+    "Zoom in",
+    "Reset view",
+    "Previous item",
+    "Next item",
+  ]) {
     expect(await size(page.getByRole("button", { name }))).toEqual([44, 44]);
   }
   await close();
@@ -265,5 +279,75 @@ test("touch-action hands scrolling to the page and restores it after zoom", asyn
   await page.getByRole("button", { name: "Reset diagram view" }).first().tap();
 
   await expect(viewport).toHaveCSS("touch-action", "pan-y");
+  await close();
+});
+
+test("pinching back near 1x snaps to centered 1x so single-finger swipe pages again", async ({
+  browser,
+}) => {
+  test.skip(browser.browserType().name() !== "chromium", "CDP touch input");
+  const { page, cdp, close } = await touchPage(browser, "media-viewer");
+  await page.getByRole("button", { name: "Open viewer" }).tap();
+  const counter = page.locator(".kit-media-viewer__counter");
+  const viewport = page.locator(".kit-media-viewer__viewport");
+  const pan = page.locator(".kit-media-viewer__pan");
+  const mid = await center(viewport);
+
+  // Pinch out to 2x, then pinch back slightly below 1x (~0.97x).
+  await twoFingers(
+    cdp,
+    [
+      { x: mid.x - 50, y: mid.y },
+      { x: mid.x + 50, y: mid.y },
+    ],
+    [
+      { x: mid.x - 100, y: mid.y },
+      { x: mid.x + 100, y: mid.y },
+    ],
+    20,
+  );
+  await expect.poll(async () => (await transformOf(pan)).scale).toBeGreaterThan(1.5);
+
+  await twoFingers(
+    cdp,
+    [
+      { x: mid.x - 100, y: mid.y },
+      { x: mid.x + 100, y: mid.y },
+    ],
+    [
+      { x: mid.x - 49, y: mid.y },
+      { x: mid.x + 49, y: mid.y },
+    ],
+    20,
+  );
+
+  await expect.poll(() => transformOf(pan)).toEqual({ scale: 1, x: 0, y: 0 });
+  await drag(cdp, { x: mid.x + 150, y: mid.y }, { x: mid.x - 150, y: mid.y });
+  await expect(counter).toHaveText("2 / 3");
+  await close();
+});
+
+test("small linked badges omit the 44px touch expand button and follow the link", async ({
+  browser,
+}) => {
+  const { page, close } = await touchPage(browser, "media-viewer", { width: 390, height: 844 });
+  const iconSrc =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><rect width="36" height="36" fill="#3b82f6"/></svg>',
+    );
+  await page.evaluate(async (src) => {
+    const { initMarkdownImageViewer } = await import("/src/lib/utils/markdown-images.ts");
+    const host = document.createElement("div");
+    host.id = "touch-badge-host";
+    host.innerHTML = `<a id="touch-badge-link" href="#touch-badge"><img alt="Touch badge" width="36" height="36" src="${src}"></a>`;
+    document.body.prepend(host);
+    initMarkdownImageViewer(host, { selector: "img" });
+  }, iconSrc);
+
+  await expect(page.locator("#touch-badge-host button")).toHaveCount(0);
+  await page.locator("#touch-badge-link").tap();
+  expect(await page.evaluate(() => location.hash)).toBe("#touch-badge");
+  await expect(viewer(page)).toHaveCount(0);
   await close();
 });

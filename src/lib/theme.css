@@ -843,3 +843,84 @@ svg.lucide:where(.lucide-ellipsis, .lucide-ellipsis-vertical):where(:not([stroke
 .kit-checkbox--task .kit-checkbox__box {
   border-color: var(--text-muted);
 }
+
+/* Plain-DOM fallback shown by openMediaViewerGallery when loading the
+ * MediaViewer chunk fails (no Svelte dependency, works under strict CSP). */
+.kit-media-viewer-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--overlay-backdrop);
+  backdrop-filter: blur(2px);
+}
+
+.kit-media-viewer-fallback__panel {
+  max-width: min(420px, 100%);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.kit-media-viewer-fallback__message {
+  margin: 0;
+  font-size: var(--font-size-md);
+  color: var(--text-primary);
+}
+
+.kit-media-viewer-fallback__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.kit-media-viewer-fallback__link,
+.kit-media-viewer-fallback__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.kit-media-viewer-fallback__link {
+  color: var(--accent-blue);
+  background: transparent;
+  border: var(--border-width) solid var(--border-default);
+}
+
+.kit-media-viewer-fallback__link:hover {
+  background: var(--bg-surface-hover);
+}
+
+.kit-media-viewer-fallback__close {
+  color: var(--text-primary);
+  background: var(--bg-inset);
+  border: var(--border-width) solid var(--border-default);
+}
+
+.kit-media-viewer-fallback__close:hover {
+  background: var(--bg-surface-hover);
+}
+
+.kit-media-viewer-fallback__link:focus-visible,
+.kit-media-viewer-fallback__close:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

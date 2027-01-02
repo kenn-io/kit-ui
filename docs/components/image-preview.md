@@ -18,7 +18,7 @@ min(100%, 960px)`), and is capped at `maxHeight` (default `70vh`). An SVG
 that declares only a `viewBox` has no natural size, so it fills the panel up
 to the same 960px limit instead of collapsing to nothing. When the source fails to load, the
 panel shows `errorLabel` instead of the browser's broken-image glyph. A
-`src` change retries automatically.
+`src` change clears the previous image immediately and retries automatically.
 
 When `expandable` (the default), the image is a zoom trigger: clicking it
 (or focusing and pressing Enter) opens the image in MediaViewer, with pan

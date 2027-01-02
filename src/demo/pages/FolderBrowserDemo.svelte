@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, FolderBrowser, type FolderBrowserEntry } from "../../lib/index.js";
+  import { Button, Checkbox, FolderBrowser, type FolderBrowserEntry } from "../../lib/index.js";
   import DemoSection from "../DemoSection.svelte";
 
   const ROOT = "/home/demo";
@@ -54,6 +54,7 @@
   );
   let text = $state(ROOT);
   let showHidden = $state(false);
+  let loading = $state(false);
   let error = $state("");
   let locked = $state(false);
   let offline = $state(false);
@@ -135,6 +136,7 @@
       {path}
       {parent}
       {folders}
+      {loading}
       bind:text={
         () => text,
         (value) => {
@@ -155,6 +157,9 @@
       <span>form submits: <code data-testid="folder-browser-submits">{submitCount}</code></span>
     </div>
   </form>
+  <div class="demo__controls">
+    <Checkbox bind:checked={loading} label="Simulate loading" />
+  </div>
 </DemoSection>
 
 <style>

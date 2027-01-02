@@ -12,8 +12,16 @@ interface Props {
     onViewerOpen?: () => () => void;
     closeLabel?: string;
     resetLabel?: string;
+    zoomInLabel?: string;
+    zoomOutLabel?: string;
     previousLabel?: string;
     nextLabel?: string;
+    /** Shown in place of an image when it fails to load. */
+    errorLabel?: string;
+    /** Announced while an image is loading. */
+    loadingLabel?: string;
+    /** Shown in place of a video when it fails to load. */
+    videoErrorLabel?: string;
     /** Accessible name when the item has none (an image with empty alt). */
     fallbackLabel?: string;
     /** Visible position counter when paging (1-based). */
