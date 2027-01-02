@@ -1,8 +1,9 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
   import { tick, untrack } from "svelte";
+  import { cssZoom } from "../utils/css-zoom.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
-  import { RowHeights, virtualSlice } from "./virtual.js";
+  import { RowHeights, scrollRowIntoAncestors, virtualSlice } from "./virtual.js";
 
   interface Props {
     items: T[];
@@ -113,15 +114,34 @@
   // scrolls the list or the items change.
   let revealed = -1;
   let revealedAt = 0;
+  let revealInAncestors = false;
+  // Scroll offset adjustment waiting for the spacer's updated height to commit
+  // after rows above the viewport measured a different height than estimated.
+  let pendingScrollDelta = 0;
   $effect(() => {
     void items.length;
     revealed = -1;
+    revealInAncestors = false;
+    pendingScrollDelta = 0;
   });
   $effect(() => {
     void measureVersion;
     untrack(() => {
-      if (scrolledAway()) revealed = -1;
-      if (revealed >= 0) void scrollToIndex(revealed);
+      if (scrolledAway()) {
+        revealed = -1;
+        revealInAncestors = false;
+      }
+      if (revealed >= 0) {
+        pendingScrollDelta = 0;
+        void scrollToRow(revealed, revealInAncestors);
+        return;
+      }
+      if (pendingScrollDelta !== 0 && containerEl) {
+        const delta = pendingScrollDelta;
+        pendingScrollDelta = 0;
+        containerEl.scrollTop += delta;
+        scrollTop = containerEl.scrollTop;
+      }
     });
   });
 
@@ -133,22 +153,57 @@
     return Math.abs(containerEl.scrollTop - Math.min(revealedAt, end)) >= 1;
   }
 
-  // aria-activedescendant can only reference a rendered row, so an
-  // activeIndex set from outside the rendered slice (controlled usage,
-  // initial selection) is scrolled back into view. `viewport` is tracked
-  // so a scroll requested before ResizeObserver has measured (mount-time
-  // initial selection → viewport 0) retries once real geometry exists.
+  function containerViewportHeight(el: HTMLElement, entry?: ResizeObserverEntry): number {
+    const style = getComputedStyle(el);
+    const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    const contentBox = entry?.contentBoxSize?.[0]?.blockSize;
+    if (contentBox !== undefined && contentBox > 0) return contentBox + padY;
+    const borderY =
+      (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);
+    const hScrollbar = Math.max(0, el.offsetHeight - el.clientHeight - Math.round(borderY));
+    const rectHeight = el.getBoundingClientRect().height / cssZoom(el);
+    if (rectHeight > 0) return Math.max(0, rectHeight - borderY - hScrollbar);
+    return el.clientHeight;
+  }
+
+  function rowElementHeight(node: HTMLElement, entry?: ResizeObserverEntry): number {
+    const box = entry?.borderBoxSize?.[0]?.blockSize;
+    if (box !== undefined && box > 0) return box;
+    const rect = node.getBoundingClientRect().height;
+    if (rect > 0) return rect / cssZoom(node);
+    return node.offsetHeight;
+  }
+
+  // aria-activedescendant can only reference a rendered row, and a controlled
+  // or initial activeIndex outside the visible viewport should scroll into
+  // view even when it falls within overscan. `viewport` is tracked so a scroll
+  // requested before layout has height retries once real geometry exists.
   let lastActive = -1;
   $effect(() => {
     const index = activeIndex;
-    const measured = viewport > 0;
+    const measuredViewport = viewport;
     untrack(() => {
       if (index === lastActive) return;
-      if (index !== revealed) revealed = -1;
-      if (index >= 0 && index < items.length && (index < slice.start || index >= slice.end)) {
-        if (!measured) return; // leave unhandled — retry when viewport lands
+      if (index !== revealed) {
+        revealed = -1;
+        revealInAncestors = false;
+      }
+      if (index >= 0 && index < items.length) {
+        const view =
+          measuredViewport > 0
+            ? measuredViewport
+            : containerEl
+              ? containerViewportHeight(containerEl)
+              : 0;
+        if (view <= 0) return; // leave unhandled — retry when viewport lands
+        if (viewport === 0) viewport = view;
+        const curScroll = containerEl?.scrollTop ?? scrollTop;
+        const top = rowTop(index);
+        const bottom = rowTop(index + 1);
+        const outOfView =
+          top < curScroll - 0.5 || (bottom > curScroll + view + 0.5 && top > curScroll + 0.5);
         lastActive = index;
-        void scrollToIndex(index);
+        if (outOfView) void scrollToRow(index, false);
       } else {
         lastActive = index;
       }
@@ -157,10 +212,12 @@
 
   $effect(() => {
     if (!containerEl) return;
-    const observer = new ResizeObserver(() => {
-      viewport = containerEl?.clientHeight ?? 0;
+    const el = containerEl;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries.find((item) => item.target === el);
+      viewport = containerViewportHeight(el, entry);
     });
-    observer.observe(containerEl);
+    observer.observe(el);
     return () => observer.disconnect();
   });
 
@@ -173,7 +230,10 @@
     return (node: HTMLElement) => {
       if (itemHeight !== undefined) return;
       rowObserver ??= new ResizeObserver((entries) => {
-        measure(entries.map(({ target }) => target as HTMLElement));
+        measure(
+          entries.map((entry) => ({ node: entry.target as HTMLElement, entry })),
+          true,
+        );
       });
       const observer = rowObserver;
       rowIndexes.set(node, index);
@@ -183,16 +243,42 @@
   }
 
   /** Take over the heights of drawn rows. Returns whether any was new. */
-  function measure(nodes: HTMLElement[]): boolean {
-    const rows = nodes.map((node) => ({
-      index: rowIndexes.get(node)!,
-      height: node.offsetHeight,
-    }));
+  function measure(
+    nodes: { node: HTMLElement; entry?: ResizeObserverEntry }[],
+    anchor: boolean,
+  ): boolean {
+    const h = heights();
+    const estimate = positive(itemHeight ?? estimateHeight);
+    const curScroll = containerEl?.scrollTop ?? 0;
+    const rows = nodes
+      .map(({ node, entry }) => {
+        const index = rowIndexes.get(node);
+        if (index === undefined || index < 0 || index >= items.length) return null;
+        return {
+          index,
+          height: rowElementHeight(node, entry),
+          oldOffset: h.offsetOf(index),
+          prev: h.get(index) ?? estimate,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
     let changed = false;
-    for (const { index, height } of rows) {
-      if (height > 0 && measured.set(index, height)) changed = true;
+    let scrollDelta = 0;
+    for (const { index, height, oldOffset, prev } of rows) {
+      if (height > 0 && measured.set(index, height)) {
+        changed = true;
+        if (anchor && curScroll > 0 && oldOffset < curScroll) {
+          scrollDelta += height - prev;
+        }
+      }
     }
-    if (changed) measureVersion += 1;
+    if (changed) {
+      if (scrollDelta !== 0 && containerEl && (revealed < 0 || scrolledAway())) {
+        pendingScrollDelta += scrollDelta;
+        scrollTop = Math.max(0, curScroll + pendingScrollDelta);
+      }
+      measureVersion += 1;
+    }
     return changed;
   }
 
@@ -217,6 +303,8 @@
   async function measurePage(from: number, step: 1 | -1): Promise<void> {
     if (itemHeight !== undefined) return;
     revealed = -1;
+    revealInAncestors = false;
+    pendingScrollDelta = 0;
     // Each pass can move the page a little. The limit only guards against rows
     // that never settle.
     for (let pass = 0; pass < 5 && containerEl && from < items.length; pass++) {
@@ -224,26 +312,43 @@
       handleScroll();
       await tick();
       if (!containerEl) return;
-      if (!measure([...containerEl.querySelectorAll<HTMLElement>(`[id^="${uid}-row-"]`)])) return;
+      const rows = [...containerEl.querySelectorAll<HTMLElement>(`[id^="${uid}-row-"]`)].map(
+        (node) => ({ node }),
+      );
+      if (!measure(rows, false)) return;
       await tick();
+    }
+  }
+
+  async function scrollToRow(index: number, includeAncestors: boolean): Promise<void> {
+    if (!containerEl) await tick();
+    if (!containerEl || items.length === 0) return;
+    const i = Math.min(Math.max(0, index), items.length - 1);
+    const view = viewport > 0 ? viewport : containerViewportHeight(containerEl);
+    if (viewport === 0 && view > 0) viewport = view;
+    const top = rowTop(i);
+    const bottom = rowTop(i + 1);
+    if (top < containerEl.scrollTop) {
+      containerEl.scrollTop = top;
+    } else if (bottom > containerEl.scrollTop + view) {
+      // A row taller than the viewport shows its top.
+      containerEl.scrollTop = Math.min(top, bottom - view);
+    }
+    scrollTop = containerEl.scrollTop;
+    revealed = i;
+    revealedAt = containerEl.scrollTop;
+    revealInAncestors = includeAncestors;
+    pendingScrollDelta = 0;
+    await tick();
+    if (includeAncestors && containerEl) {
+      const rowEl = document.getElementById(`${uid}-row-${i}`);
+      if (rowEl) scrollRowIntoAncestors(rowEl, containerEl);
     }
   }
 
   /** Scroll a row into view (aligned to the nearest edge). */
   export async function scrollToIndex(index: number): Promise<void> {
-    if (!containerEl || items.length === 0) return;
-    const i = Math.min(Math.max(0, index), items.length - 1);
-    const top = rowTop(i);
-    const bottom = rowTop(i + 1);
-    if (top < containerEl.scrollTop) {
-      containerEl.scrollTop = top;
-    } else if (bottom > containerEl.scrollTop + viewport) {
-      // A row taller than the viewport shows its top.
-      containerEl.scrollTop = Math.min(top, bottom - viewport);
-    }
-    revealed = i;
-    revealedAt = containerEl.scrollTop;
-    await tick();
+    await scrollToRow(index, false);
   }
 
   // Keyboard navigation lives on the container, so focus never sits on a
@@ -281,8 +386,9 @@
       return;
     }
     event.preventDefault();
+    lastActive = next;
     activeIndex = next;
-    await scrollToIndex(next);
+    await scrollToRow(next, true);
   }
 
   // Clicks that land on interactive row content (buttons, links, fields)
@@ -329,7 +435,10 @@
 
   function handleScroll(): void {
     scrollTop = containerEl?.scrollTop ?? 0;
-    if (scrolledAway()) revealed = -1;
+    if (scrolledAway()) {
+      revealed = -1;
+      revealInAncestors = false;
+    }
   }
 </script>
 
@@ -353,7 +462,10 @@
     }
     onscroll={handleScroll}
     onkeydown={handleKeydown}
-    onpointerdown={() => (revealed = -1)}
+    onpointerdown={() => {
+      revealed = -1;
+      revealInAncestors = false;
+    }}
     {@attach overlayScrollbars({ axis: "both" })}
   >
     <div class="kit-virtual-list__spacer" style:height="{slice.totalHeight}px">
@@ -374,7 +486,10 @@
             aria-setsize={items.length}
             onpointerdown={(event) => {
               touched = event.pointerType === "touch";
-              if (!onInteractiveContent(event)) activeIndex = index;
+              if (!onInteractiveContent(event)) {
+                lastActive = index;
+                activeIndex = index;
+              }
             }}
             onclick={(event) => handleClick(event, item, index)}
             ondblclick={(event) => {
