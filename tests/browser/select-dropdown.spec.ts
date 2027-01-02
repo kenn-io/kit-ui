@@ -145,3 +145,213 @@ test("the current value is highlighted when options arrive after opening", async
   );
   await expect(page.locator(".kit-select-dropdown__option.highlighted")).toHaveText("Beta");
 });
+
+test("Home, End, and typing first letters navigate the open list and suppress app shortcuts", async ({
+  page,
+}) => {
+  await gotoPage(page, "select-dropdown");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: SelectDropdown }, { appShortcuts, initShortcuts }] =
+      await Promise.all([
+        import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+        import("/src/lib/components/SelectDropdown.svelte"),
+        import("/src/lib/utils/shortcuts.ts"),
+      ]);
+    document.body.replaceChildren();
+    document.body.dataset["shortcutRuns"] = "0";
+    initShortcuts();
+    const bump = () => {
+      document.body.dataset["shortcutRuns"] = String(
+        Number(document.body.dataset["shortcutRuns"]) + 1,
+      );
+    };
+    appShortcuts.register("e", bump);
+    appShortcuts.register("z", bump);
+    mountReactive(SelectDropdown, document.body, {
+      value: "alpha",
+      title: "Region",
+      options: [
+        { value: "disabled-first", label: "Aardvark", disabled: true },
+        { value: "alpha", label: "Alpha" },
+        { value: "east", label: "East" },
+        { value: "earth", label: "Earth" },
+        { value: "west", label: "West" },
+        { value: "disabled-last", label: "Zephyr", disabled: true },
+      ],
+      onchange: (value: string) => {
+        document.body.dataset["value"] = value;
+      },
+    });
+  });
+
+  const trigger = page.getByRole("combobox", { name: "Region: Alpha" });
+  const highlighted = page.locator(".kit-select-dropdown__option.highlighted");
+  await trigger.press("Enter");
+
+  // End and Home skip disabled options at the ends.
+  await trigger.press("End");
+  await expect(highlighted).toHaveText("West");
+  await trigger.press("Home");
+  await expect(highlighted).toHaveText("Alpha");
+
+  // Typing a prefix highlights matching option without firing the app's 'e' shortcut.
+  await trigger.press("e");
+  await expect(highlighted).toHaveText("East");
+  await expect(page.locator("body")).toHaveAttribute("data-shortcut-runs", "0");
+
+  // Continuing a multi-letter prefix stays on East for "ea" and moves to Earth for "ear".
+  await trigger.press("a");
+  await expect(highlighted).toHaveText("East");
+  await trigger.press("r");
+  await expect(highlighted).toHaveText("Earth");
+
+  // Repeated single letter cycles matching options.
+  await trigger.press("Home");
+  await expect(highlighted).toHaveText("Alpha");
+  await trigger.press("e");
+  await expect(highlighted).toHaveText("East");
+  await trigger.press("e");
+  await expect(highlighted).toHaveText("Earth");
+
+  // Typing a letter with no match still suppresses app shortcuts while open.
+  await trigger.press("z");
+  await expect(page.locator("body")).toHaveAttribute("data-shortcut-runs", "0");
+
+  await trigger.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-value", "earth");
+});
+
+test("picking the already-selected option closes the list without calling onchange", async ({
+  page,
+}) => {
+  await gotoPage(page, "select-dropdown");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: SelectDropdown }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/SelectDropdown.svelte"),
+    ]);
+    document.body.replaceChildren();
+    document.body.dataset["changes"] = "0";
+    mountReactive(SelectDropdown, document.body, {
+      value: "alpha",
+      title: "Pick",
+      options: [
+        { value: "alpha", label: "Alpha" },
+        { value: "beta", label: "Beta" },
+      ],
+      onchange: (value: string) => {
+        document.body.dataset["changes"] = String(Number(document.body.dataset["changes"]) + 1);
+        document.body.dataset["value"] = value;
+      },
+    });
+  });
+
+  const trigger = page.getByRole("combobox", { name: "Pick: Alpha" });
+  await trigger.press("Enter");
+  await trigger.press("Enter");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-changes", "0");
+
+  // Clicking the selected option also skips onchange.
+  await trigger.click();
+  await page.getByRole("option", { name: "Alpha" }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-changes", "0");
+
+  // Choosing a different option calls onchange once.
+  await trigger.click();
+  await page.getByRole("option", { name: "Beta" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-changes", "1");
+  await expect(page.locator("body")).toHaveAttribute("data-value", "beta");
+});
+
+test("long list in a short window caps height to its side and never covers the trigger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 600 });
+  await gotoPage(page, "select-dropdown");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: SelectDropdown }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/SelectDropdown.svelte"),
+    ]);
+    document.body.replaceChildren();
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "position:fixed;left:40px;top:285px;width:200px";
+    document.body.append(wrap);
+    document.body.dataset["changes"] = "0";
+    mountReactive(SelectDropdown, wrap, {
+      value: "opt-1",
+      title: "Many",
+      options: Array.from({ length: 30 }, (_, i) => ({
+        value: `opt-${i + 1}`,
+        label: `Option ${i + 1}`,
+      })),
+      onchange: (value: string) => {
+        document.body.dataset["changes"] = String(Number(document.body.dataset["changes"]) + 1);
+        document.body.dataset["value"] = value;
+      },
+    });
+  });
+
+  const trigger = page.getByRole("combobox", { name: "Many: Option 1" });
+  const triggerBox = await trigger.boundingBox();
+  if (!triggerBox) throw new Error("Missing trigger");
+  const cx = triggerBox.x + triggerBox.width / 2;
+  const cy = triggerBox.y + triggerBox.height / 2;
+
+  await page.mouse.click(cx, cy);
+  const list = page.getByRole("listbox");
+  await expect(list).toBeVisible();
+  const listBox = await list.boundingBox();
+  if (!listBox) throw new Error("Missing list");
+
+  // List must stay inside the viewport and not overlap the trigger vertically.
+  expect(listBox.y).toBeGreaterThanOrEqual(0);
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(600);
+  const overlapsTrigger =
+    listBox.y < triggerBox.y + triggerBox.height && listBox.y + listBox.height > triggerBox.y;
+  expect(overlapsTrigger).toBe(false);
+
+  // Clicking the trigger's coordinates again closes the list without selecting an option.
+  await page.mouse.click(cx, cy);
+  await expect(list).toHaveCount(0);
+  await expect(page.locator("body")).toHaveAttribute("data-changes", "0");
+});
+
+test("opening by click focuses the trigger even when mousedown does not focus buttons", async ({
+  page,
+}) => {
+  await gotoPage(page, "select-dropdown");
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: SelectDropdown }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/SelectDropdown.svelte"),
+    ]);
+    document.body.replaceChildren();
+    mountReactive(SelectDropdown, document.body, {
+      value: "alpha",
+      title: "Pick",
+      options: [
+        { value: "alpha", label: "Alpha" },
+        { value: "beta", label: "Beta" },
+        { value: "gamma", label: "Gamma" },
+      ],
+      onchange: (value: string) => {
+        document.body.dataset["value"] = value;
+      },
+    });
+    // Safari does not move focus to a button on mousedown; preventing
+    // mousedown's default reproduces that in Chromium so only the component's
+    // own focus() call can satisfy the assertion.
+    const button = document.querySelector<HTMLButtonElement>(".kit-select-dropdown__trigger");
+    button?.addEventListener("mousedown", (event) => event.preventDefault());
+  });
+
+  const trigger = page.getByRole("combobox", { name: "Pick: Alpha" });
+  await trigger.click();
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-value", "beta");
+});

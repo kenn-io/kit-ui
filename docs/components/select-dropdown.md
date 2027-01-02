@@ -1,8 +1,9 @@
 # SelectDropdown
 
 Accessible single-select combobox (ARIA `combobox` + `listbox`) with full
-keyboard navigation: arrows move the highlight, Enter/Space selects, Escape
-closes and refocuses the trigger. Extracted from Forge.
+keyboard navigation: arrows, Home, End, and typing first letters move the
+highlight, Enter/Space selects, Escape closes and refocuses the trigger.
+Extracted from Forge.
 A closed dropdown leaves Ctrl+Enter and Cmd+Enter to the app.
 
 Like a native select, the trigger reserves room for its longest option label,
@@ -31,7 +32,7 @@ longer label ellipsizes, and the open list can be wider than the trigger.
 | ---------- | ------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `value`    | `string`                  | required  | Selected option value                                                                                                                                                                  |
 | `options`  | `SelectDropdownOption[]`  | required  |                                                                                                                                                                                        |
-| `onchange` | `(value: string) => void` | required  |                                                                                                                                                                                        |
+| `onchange` | `(value: string) => void` | required  | Called when the chosen option's value differs from `value`                                                                                                                             |
 | `title`    | `string`                  | —         | Prefix for the accessible trigger label ("Sort: Newest") and tooltip                                                                                                                   |
 | `disabled` | `boolean`                 | `false`   |                                                                                                                                                                                        |
 | `align`    | `"start" \| "end"`        | `"start"` | Menu edge aligned with the trigger. Keep `start` — the menu already clamps to the viewport and flips above when out of room; use `end` only for triggers hugging the right screen edge |
