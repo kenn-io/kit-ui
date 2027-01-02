@@ -255,7 +255,11 @@ test.describe("PierreFileDiff component", () => {
         target: document.body,
         props: { initialDisableSyntaxHighlighting: false, withSyntaxGap: true },
       });
-      // A later syntax render can restore the count and hide a wrong initial label.
+    });
+    const lastBar = page.locator("diffs-container [data-unmodified-lines]").last();
+    await expect(lastBar).toHaveText("12 unmodified lines");
+    // Once full context has rendered, subsequent updates must not overwrite the count with the sparse placeholder.
+    await page.evaluate(() => {
       const root = document.querySelector("diffs-container")?.shadowRoot;
       if (!root) throw new Error("Missing diff shadow root");
       new MutationObserver((records) => {
@@ -270,10 +274,363 @@ test.describe("PierreFileDiff component", () => {
         }
       }).observe(root, { childList: true, subtree: true });
     });
-    await expect(page.locator("diffs-container [data-unmodified-lines]").last()).toHaveText(
-      "12 unmodified lines",
-    );
+    await setTheme(page, { dark: true });
+    await expect(lastBar).toHaveText("12 unmodified lines");
     await expect(page.locator("body")).not.toHaveAttribute("data-placeholder", "shown");
+  });
+
+  test("mismatched loaded file contents keep the patch visible and recover on Retry", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      const patch = [
+        "diff --git a/src/drift.ts b/src/drift.ts",
+        "--- a/src/drift.ts",
+        "+++ b/src/drift.ts",
+        "@@ -4,3 +4,3 @@",
+        " const a = 1;",
+        "-const b = 2;",
+        "+const b = 3;",
+        " const c = 4;",
+        "",
+      ].join("\n");
+      let attempt = 0;
+      document.body.replaceChildren();
+      mount(PierreFileDiff, {
+        target: document.body,
+        props: {
+          file: { path: "src/drift.ts", patch },
+          disableSyntaxHighlighting: true,
+          loadFileContext: async () => {
+            attempt += 1;
+            if (attempt === 1) {
+              return {
+                oldText: "// completely different file\n",
+                newText: "// completely different file\n",
+              };
+            }
+            return {
+              oldText:
+                "// line 1\n// line 2\n// line 3\nconst a = 1;\nconst b = 2;\nconst c = 4;\n",
+              newText:
+                "// line 1\n// line 2\n// line 3\nconst a = 1;\nconst b = 3;\nconst c = 4;\n",
+            };
+          },
+        },
+      });
+    });
+
+    const container = page.locator("diffs-container");
+    await expect(container).toContainText("const b = 3;");
+    await container.locator("[data-expand-button]").first().click();
+
+    // Patch stays visible instead of going blank, and Retry recovers once matching contents return.
+    await expect(container).toContainText("const b = 3;");
+    const alert = page.getByRole("alert");
+    await expect(alert).toBeVisible();
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(container).toContainText("// line 1");
+  });
+
+  test("Markdown code-fence diff renders immediately while loadFileContext is pending", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      const patch = [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -2,3 +2,4 @@",
+        " ```ts",
+        "-const a = 1;",
+        "+const a = 2;",
+        " const b = 3;",
+        "@@ -20,2 +21,2 @@",
+        " ```",
+        "-old note",
+        "+new note",
+        "",
+      ].join("\n");
+      document.body.replaceChildren();
+      mount(PierreFileDiff, {
+        target: document.body,
+        props: {
+          file: { path: "README.md", patch },
+          disableSyntaxHighlighting: true,
+          loadFileContext: () => new Promise(() => {}),
+        },
+      });
+    });
+
+    const container = page.locator("diffs-container");
+    await expect(container).toContainText("const a = 2;");
+    await expect(page.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+  });
+
+  test("failed context load keeps the alert and Retry visible in a long diff", async ({ page }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      const body = Array.from({ length: 180 }, (_, index) =>
+        index === 0
+          ? "-const first = 0;\n+const first = 1;"
+          : ` const line${index + 1} = ${index};`,
+      ).join("\n");
+      const patch = [
+        "diff --git a/src/long.ts b/src/long.ts",
+        "--- a/src/long.ts",
+        "+++ b/src/long.ts",
+        "@@ -10,180 +10,180 @@",
+        body,
+        "",
+      ].join("\n");
+      document.body.replaceChildren();
+      mount(PierreFileDiff, {
+        target: document.body,
+        props: {
+          file: { path: "src/long.ts", patch },
+          disableSyntaxHighlighting: true,
+          loadFileContext: async () => {
+            throw new Error("network unavailable");
+          },
+        },
+      });
+    });
+
+    const container = page.locator("diffs-container");
+    await expect(container).toContainText("const first = 1;");
+    await container.locator("[data-expand-button]").first().click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toBeVisible();
+    await expect(alert).toBeInViewport();
+    await expect(alert.getByRole("button", { name: "Retry" })).toBeInViewport();
+  });
+
+  test("virtualized scrollToLine and scrollToHunk jump to unrendered rows", async ({ page }) => {
+    const hunkOne = Array.from({ length: 120 }, (_, i) =>
+      i === 0 ? "-old first\n+new first" : ` line ${i + 1}`,
+    );
+    const hunkTwo = Array.from({ length: 120 }, (_, i) =>
+      i === 80 ? "-old target 221\n+new target 221" : ` second ${i + 141}`,
+    );
+    const patch = [
+      "diff --git a/big.txt b/big.txt",
+      "--- a/big.txt",
+      "+++ b/big.txt",
+      "@@ -1,120 +1,120 @@",
+      ...hunkOne,
+      "@@ -141,120 +141,120 @@",
+      ...hunkTwo,
+      "",
+    ].join("\n");
+
+    const handle = await page.evaluateHandle(async (patch) => {
+      const { mountWindowedDiff } = await import("/tests/browser/fixtures/mount-windowed-diff.ts");
+      return mountWindowedDiff(patch, "unified");
+    }, patch);
+
+    const area = page.locator("#windowed-diff");
+    await expect(area.locator("[data-line]").first()).toBeVisible();
+    await expect(area.locator('[data-diff-new-line="221"]')).toHaveCount(0);
+
+    const jumpLine = await handle.evaluate((diff) => ({
+      missing: diff.scrollToLine(99999, "additions", "instant"),
+      found: diff.scrollToLine(221, "additions", "instant"),
+    }));
+    expect(jumpLine.missing).toBe(false);
+    expect(jumpLine.found).toBe(true);
+    await expect(area.locator('[data-diff-new-line="221"]').first()).toBeVisible();
+
+    const jumpHunk0 = await handle.evaluate((diff) => diff.scrollToHunk(0, "instant"));
+    expect(jumpHunk0).toBe(true);
+    await expect(area.locator('[data-diff-new-line="1"]').first()).toBeVisible();
+
+    const jumpHunk1 = await handle.evaluate((diff) => diff.scrollToHunk(1, "instant"));
+    expect(jumpHunk1).toBe(true);
+    await expect(area.locator('[data-diff-new-line="141"]').first()).toBeVisible();
+  });
+
+  test("explicit themeType overrides keep readable contrast against an opposite app theme", async ({
+    page,
+  }) => {
+    const contrast = async (themeType: "dark" | "light", appDark: boolean) => {
+      await setTheme(page, { dark: appDark });
+      await page.evaluate(async (themeType) => {
+        const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+        const { default: PierreFileDiff } =
+          await import("/src/lib/components/PierreFileDiff.svelte");
+        const patch = [
+          "diff --git a/src/theme.ts b/src/theme.ts",
+          "--- a/src/theme.ts",
+          "+++ b/src/theme.ts",
+          "@@ -1,2 +1,2 @@",
+          "-const mode = 'old';",
+          "+const mode = 'new';",
+          " export default mode;",
+          "",
+        ].join("\n");
+        document.body.replaceChildren();
+        mount(PierreFileDiff, {
+          target: document.body,
+          props: {
+            file: { path: "src/theme.ts", patch },
+            themeType,
+            disableSyntaxHighlighting: true,
+          },
+        });
+      }, themeType);
+
+      const pre = page.locator("diffs-container pre[data-diff]");
+      await expect(pre).toBeVisible();
+      return pre.evaluate((el) => {
+        const parseRgb = (value: string): [number, number, number] => {
+          const match = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+          if (!match) throw new Error(`Unexpected color: ${value}`);
+          return [Number(match[1]), Number(match[2]), Number(match[3])];
+        };
+        const lum = ([r, g, b]: [number, number, number]) => {
+          const toLinear = (c: number) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+        };
+        const cs = getComputedStyle(el);
+        const fgLum = lum(parseRgb(cs.color));
+        const bgLum = lum(parseRgb(cs.backgroundColor));
+        const ratio = (Math.max(fgLum, bgLum) + 0.05) / (Math.min(fgLum, bgLum) + 0.05);
+        return { ratio, bgLum };
+      });
+    };
+
+    // Dark diff in light app has dark background and >= 4.5 contrast.
+    const darkInLight = await contrast("dark", false);
+    expect(darkInLight.bgLum).toBeLessThan(0.15);
+    expect(darkInLight.ratio).toBeGreaterThanOrEqual(4.5);
+
+    // Light diff in dark app has light background and >= 4.5 contrast.
+    const lightInDark = await contrast("light", true);
+    expect(lightInDark.bgLum).toBeGreaterThan(0.6);
+    expect(lightInDark.ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("toggling disableSyntaxHighlighting after mount switches between plain and highlighted tokens", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      document.body.replaceChildren();
+      mount(Fixture, {
+        target: document.body,
+        props: {
+          initialDisableSyntaxHighlighting: true,
+          initialHasLoader: false,
+          useVirtualizer: true,
+        },
+      });
+    });
+
+    const container = page.locator("diffs-container");
+    await expect(container.locator("pre[data-diff]")).toBeVisible();
+    await expect(container.locator("[data-line] span[style]")).toHaveCount(0);
+
+    const toggle = page.getByRole("button", { name: "Toggle syntax highlighting" });
+    await toggle.click();
+    await expect
+      .poll(() => container.locator("[data-line] span[style]").count(), { timeout: 15_000 })
+      .toBeGreaterThan(0);
+
+    await toggle.click();
+    await expect(container.locator("[data-line] span[style]")).toHaveCount(0);
+  });
+
+  test("code and diff views stay left-to-right inside an RTL container", async ({ page }) => {
+    await page.evaluate(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      const { default: CodeBlock } = await import("/src/lib/components/CodeBlock.svelte");
+      const { default: CopyCommand } = await import("/src/lib/components/CopyCommand.svelte");
+      const { default: Markdown } = await import("/src/lib/components/Markdown.svelte");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+
+      const wrapper = document.createElement("div");
+      wrapper.dir = "rtl";
+      const slots = ["diff", "code", "cmd", "md", "mddiff"].map((id) => {
+        const el = document.createElement("section");
+        el.dataset["testid"] = `rtl-${id}`;
+        wrapper.append(el);
+        return el;
+      });
+      document.body.replaceChildren(wrapper);
+
+      mount(PierreFileDiff, {
+        target: slots[0]!,
+        props: {
+          file: { path: "src/rtl.ts", patch: "@@ -1,1 +1,1 @@\n-const a = 1;\n+const a = 2;\n" },
+          disableSyntaxHighlighting: true,
+        },
+      });
+      mount(CodeBlock, {
+        target: slots[1]!,
+        props: { code: "const x = 1;", language: "ts" },
+      });
+      mount(CopyCommand, {
+        target: slots[2]!,
+        props: { command: "git status --short" },
+      });
+      mount(Markdown, {
+        target: slots[3]!,
+        props: { source: "Inline `a / b` and:\n\n```ts\nconst y = 2;\n```" },
+      });
+      mount(MarkdownDiff, {
+        target: slots[4]!,
+        props: {
+          source: {
+            before: "Inline `a / b`\n\n```ts\nconst z = 1;\n```",
+            after: "Inline `a / c`\n\n```ts\nconst z = 2;\n```",
+          },
+        },
+      });
+    });
+
+    await expect(
+      page.getByTestId("rtl-diff").locator("diffs-container pre[data-diff]"),
+    ).toBeVisible();
+    await expect(page.getByTestId("rtl-md").locator("pre")).toBeVisible();
+    await expect(page.getByTestId("rtl-mddiff").locator("pre").first()).toBeVisible();
+
+    const directions = await page.evaluate(() => {
+      const dir = (el: Element | null | undefined) => (el ? getComputedStyle(el).direction : null);
+      const diffPre = document
+        .querySelector('[data-testid="rtl-diff"] diffs-container')
+        ?.shadowRoot?.querySelector("pre[data-diff]");
+      return {
+        diff: dir(diffPre),
+        codeBlock: dir(document.querySelector('[data-testid="rtl-code"] .kit-code-block__body')),
+        copyCommand: dir(document.querySelector('[data-testid="rtl-cmd"] .kit-copy-command__text')),
+        markdownPre: dir(document.querySelector('[data-testid="rtl-md"] pre')),
+        markdownInlineCode: dir(document.querySelector('[data-testid="rtl-md"] p code')),
+        markdownDiffPre: dir(document.querySelector('[data-testid="rtl-mddiff"] pre')),
+        markdownDiffInlineCode: dir(document.querySelector('[data-testid="rtl-mddiff"] p code')),
+      };
+    });
+    expect(directions).toEqual({
+      diff: "ltr",
+      codeBlock: "ltr",
+      copyCommand: "ltr",
+      markdownPre: "ltr",
+      markdownInlineCode: "ltr",
+      markdownDiffPre: "ltr",
+      markdownDiffInlineCode: "ltr",
+    });
   });
 
   test("invalidates cached context on identity change and announces load errors with Retry", async ({

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { compile } from "svelte/compiler";
 import type { DiffFileInput } from "../../src/lib/utils/diff.js";
+import { applyStyleDeclarations } from "../../src/lib/utils/inline-style.js";
 import {
   diffFileWithPatch,
   fileLanguage,
@@ -13,6 +14,7 @@ import {
   patchPath,
   pierreFileContents,
   sparseContextMayDistortSyntax,
+  validateFileContextForPatch,
 } from "../../src/lib/utils/pierre-diff.js";
 import {
   createPierreDiffWorkerPool,
@@ -281,6 +283,117 @@ describe("Pierre diff parsing", () => {
     expect(sparseContextMayDistortSyntax(makeFile("src/foo.ts", "-old line\n+new line"))).toBe(
       false,
     );
+
+    // Markdown code fences use triple backticks and are not template-literal gaps.
+    const markdownFenceGap: DiffFileInput = {
+      path: "README.md",
+      patch: [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -2,3 +2,4 @@",
+        " ```ts",
+        "-const a = 1;",
+        "+const a = 2;",
+        " const b = 3;",
+        "@@ -20,2 +21,2 @@",
+        " ```",
+        "-old note",
+        "+new note",
+        "",
+      ].join("\n"),
+    };
+    expect(hasCollapsedContext(markdownFenceGap)).toBe(true);
+    expect(sparseContextMayDistortSyntax(markdownFenceGap)).toBe(false);
+  });
+
+  test("distinguishes cache keys when disableSyntaxHighlighting toggles", () => {
+    const file = makeFile("src/toggle.ts", "-const a = 1;\n+const a = 2;");
+    const highlighted = parsePierreFileDiff(file, { disableSyntaxHighlighting: false });
+    const plain = parsePierreFileDiff(file, { disableSyntaxHighlighting: true });
+    expect(highlighted?.lang).toBe("typescript");
+    expect(plain?.lang).toBe("text");
+    expect(highlighted?.cacheKey).toBeDefined();
+    expect(plain?.cacheKey).toBeDefined();
+    expect(plain?.cacheKey).not.toBe(highlighted?.cacheKey);
+
+    const contents = {
+      oldFile: pierreFileContents("src/toggle.ts", "line 1\nconst a = 1;\n", "full-old"),
+      newFile: pierreFileContents("src/toggle.ts", "line 1\nconst a = 2;\n", "full-new"),
+    };
+    const fullHighlighted = parsePierreFileDiffWithContents(file, contents, {
+      disableSyntaxHighlighting: false,
+    });
+    const fullPlain = parsePierreFileDiffWithContents(file, contents, {
+      disableSyntaxHighlighting: true,
+    });
+    expect(fullPlain?.cacheKey).not.toBe(fullHighlighted?.cacheKey);
+  });
+
+  test("validateFileContextForPatch accepts matching files and rejects truncated or drifted contents", () => {
+    const file = makeFile("src/check.ts", "-old line\n+new line");
+    expect(
+      validateFileContextForPatch(file, {
+        oldText: "line 1\nold line\n",
+        newText: "line 1\nnew line\n",
+      }),
+    ).toBeNull();
+    expect(
+      validateFileContextForPatch(file, {
+        oldText: "line 1\r\nold line\r\n",
+        newText: "line 1\r\nnew line\r\n",
+      }),
+    ).toBeNull();
+
+    // Truncated file
+    expect(
+      validateFileContextForPatch(file, {
+        oldText: "line 1\n",
+        newText: "line 1\nnew line\n",
+      }),
+    ).toContain("Loaded old file has 1 lines");
+
+    // Drifted line content
+    expect(
+      validateFileContextForPatch(file, {
+        oldText: "line 1\nold line\n",
+        newText: "line 1\nsomething else\n",
+      }),
+    ).toContain("does not match the diff at line 2");
+
+    // Added file has empty oldText
+    const added: DiffFileInput = {
+      path: "src/added.ts",
+      status: "added",
+      patch: "@@ -0,0 +1,2 @@\n+export const x = 1;\n+export const y = 2;\n",
+    };
+    expect(
+      validateFileContextForPatch(added, {
+        oldText: "",
+        newText: "export const x = 1;\nexport const y = 2;\n",
+      }),
+    ).toBeNull();
+  });
+
+  test("applyStyleDeclarations sets individual properties including custom properties, !important, and quoted semicolons", () => {
+    const calls: Array<[string, string, string]> = [];
+    const fakeStyle = {
+      setProperty(property: string, value: string, priority = "") {
+        calls.push([property, value, priority]);
+      },
+    } as unknown as CSSStyleDeclaration;
+
+    applyStyleDeclarations(
+      fakeStyle,
+      '--shiki-light:#24292e; --shiki-dark:#e1e4e8; fill: #fff !important; background-image: url("data:image/svg+xml;utf8,<svg/>"); font-family: "A;B", monospace',
+    );
+    expect(calls).toEqual([
+      ["--shiki-light", "#24292e", ""],
+      ["--shiki-dark", "#e1e4e8", ""],
+      ["fill", "#fff", "important"],
+      ["background-image", 'url("data:image/svg+xml;utf8,<svg/>")', ""],
+      ["font-family", '"A;B", monospace', ""],
+    ]);
   });
 
   test("synthesizes patch headers for structured hunks and hunk-only added files", () => {

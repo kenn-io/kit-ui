@@ -43,6 +43,7 @@ export {
   pierreDiffDebugEnabled,
   pierreFileContents,
   sparseContextMayDistortSyntax,
+  validateFileContextForPatch,
   type ParsePierreFileDiffOptions,
   type PierreDiffDebugDetails,
 } from "./utils/pierre-diff.js";

@@ -136,6 +136,13 @@
   >
     Toggle loader
   </button>
+  <button
+    onclick={() => {
+      disableSyntaxHighlighting = !disableSyntaxHighlighting;
+    }}
+  >
+    Toggle syntax highlighting
+  </button>
   <PierreFileDiff
     {file}
     {active}

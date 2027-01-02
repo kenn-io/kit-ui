@@ -59,7 +59,11 @@ function withAutomationLanguage(
 ): FileDiffMetadata | undefined {
   const skip = disableSyntaxHighlighting ?? syntaxHighlightingDisabledForAutomation();
   if (!meta || !skip) return meta;
-  return { ...meta, lang: "text" };
+  return {
+    ...meta,
+    lang: "text",
+    cacheKey: meta.cacheKey ? `${meta.cacheKey}:plain` : undefined,
+  };
 }
 
 /** Resolve `@pierre/diffs`'s `ThemeTypes` from kit-ui's root `html.dark` class. */
@@ -250,16 +254,95 @@ function mayHaveTrailingContext(hunk: DiffHunk | undefined): boolean {
   );
 }
 
+/** Verify that full old/new file texts cover and match every hunk line in `file`.
+ * Returns an error description when mismatched so callers can keep the patch visible
+ * and surface an actionable error instead of letting `@pierre/diffs` throw mid-render. */
+export function validateFileContextForPatch(
+  file: DiffFileInput,
+  contents: { oldText: string; newText: string },
+): string | null {
+  const normalized = diffFileWithPatch(file);
+  const hunks = effectiveDiffHunks(normalized);
+  if (hunks.length === 0) return null;
+
+  const oldLines = splitContextLines(contents.oldText);
+  const newLines = splitContextLines(contents.newText);
+
+  for (const hunk of hunks) {
+    if (hunk.old_count > 0 && hunk.old_start + hunk.old_count - 1 > oldLines.length) {
+      return `Loaded old file has ${oldLines.length} lines, but the diff references line ${hunk.old_start + hunk.old_count - 1}.`;
+    }
+    if (hunk.new_count > 0 && hunk.new_start + hunk.new_count - 1 > newLines.length) {
+      return `Loaded new file has ${newLines.length} lines, but the diff references line ${hunk.new_start + hunk.new_count - 1}.`;
+    }
+    for (const line of hunk.lines ?? []) {
+      const expected = stripTrailingCarriageReturn(line.content);
+      if ((line.type === "context" || line.type === "delete") && line.old_num != null) {
+        const actual = oldLines[line.old_num - 1];
+        if (actual === undefined || actual !== expected) {
+          return `Loaded old file does not match the diff at line ${line.old_num}.`;
+        }
+      }
+      if ((line.type === "context" || line.type === "add") && line.new_num != null) {
+        const actual = newLines[line.new_num - 1];
+        if (actual === undefined || actual !== expected) {
+          return `Loaded new file does not match the diff at line ${line.new_num}.`;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function splitContextLines(text: string): string[] {
+  if (text === "") return [];
+  const withoutTrailingNewline = text.endsWith("\n") ? text.slice(0, -1) : text;
+  return withoutTrailingNewline.split("\n").map(stripTrailingCarriageReturn);
+}
+
+function stripTrailingCarriageReturn(line: string): string {
+  return line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+
+const backtickLiteralLanguages = new Set<SupportedLanguages>([
+  "astro",
+  "bash",
+  "go",
+  "html",
+  "javascript",
+  "jsx",
+  "php",
+  "ruby",
+  "sh",
+  "shellscript",
+  "svelte",
+  "tsx",
+  "typescript",
+  "vue",
+  "zsh",
+]);
+
+const noBlockCommentLanguages = new Set<SupportedLanguages>(["markdown", "mdx", "text"]);
+
 /** Detect whether any collapsed gap between hunks follows an unclosed template
  * literal or block comment, which can distort syntax highlighting in sparse
  * context mode unless full file contents are loaded. */
 export function sparseContextMayDistortSyntax(file: DiffFileInput): boolean {
   const hunks = effectiveDiffHunks(file);
+  if (hunks.length < 2) return false;
+  const sampleText = hunks
+    .flatMap((hunk) => (hunk.lines ?? []).map((line) => line.content))
+    .join("\n");
+  const lang = fileLanguage(file.path, sampleText);
+  const checkBackticks = backtickLiteralLanguages.has(lang);
+  const checkBlockComments = !noBlockCommentLanguages.has(lang);
+  if (!checkBackticks && !checkBlockComments) return false;
+
   for (let index = 0; index < hunks.length - 1; index += 1) {
     const current = hunks[index];
     const next = hunks[index + 1];
     if (!current || !next || !hasCollapsedGap(current, next)) continue;
-    if (hunkMayCarrySyntaxState(current)) return true;
+    if (hunkMayCarrySyntaxState(current, checkBackticks, checkBlockComments)) return true;
   }
   return false;
 }
@@ -514,15 +597,21 @@ function hasCollapsedGap(current: DiffHunk, next: DiffHunk): boolean {
   return oldGap > 0 || newGap > 0;
 }
 
-function hunkMayCarrySyntaxState(hunk: DiffHunk): boolean {
-  const oldState = syntaxStateAfterHunkSide(hunk, "old");
-  const newState = syntaxStateAfterHunkSide(hunk, "new");
+function hunkMayCarrySyntaxState(
+  hunk: DiffHunk,
+  checkBackticks: boolean,
+  checkBlockComments: boolean,
+): boolean {
+  const oldState = syntaxStateAfterHunkSide(hunk, "old", checkBackticks, checkBlockComments);
+  const newState = syntaxStateAfterHunkSide(hunk, "new", checkBackticks, checkBlockComments);
   return syntaxStateOpen(oldState) || syntaxStateOpen(newState);
 }
 
 function syntaxStateAfterHunkSide(
   hunk: DiffHunk,
   side: "old" | "new",
+  checkBackticks: boolean,
+  checkBlockComments: boolean,
 ): { templateBacktickCount: number; blockCommentOpen: boolean } {
   let templateBacktickCount = 0;
   let blockCommentOpen = false;
@@ -530,8 +619,9 @@ function syntaxStateAfterHunkSide(
     if (side === "old" && line.type === "add") continue;
     if (side === "new" && line.type === "delete") continue;
     const content = line.content;
-    templateBacktickCount += countUnescapedBackticks(content);
-    blockCommentOpen = blockCommentStateAfterLine(content, blockCommentOpen);
+    if (checkBackticks) templateBacktickCount += countUnescapedBackticks(content);
+    if (checkBlockComments)
+      blockCommentOpen = blockCommentStateAfterLine(content, blockCommentOpen);
   }
 
   return { templateBacktickCount, blockCommentOpen };

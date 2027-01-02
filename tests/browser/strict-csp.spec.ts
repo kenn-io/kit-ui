@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import mermaidPackage from "mermaid/package.json" with { type: "json" };
 import { setTheme } from "./helpers.js";
 
 // Apps often serve a Content Security Policy without 'unsafe-inline' in
@@ -53,6 +54,38 @@ test("Mermaid diagrams keep their theme under a strict policy", async ({ page })
   await expect(node).toBeVisible({ timeout: 15_000 });
   const fill = await node.evaluate((rect) => getComputedStyle(rect).fill);
   expect(fill).not.toBe("rgb(0, 0, 0)");
+
+  // Inline SVG `style` attributes in rendered Mermaid markup are re-applied
+  // via per-property CSSOM (`setProperty`), which works in both Chromium and
+  // Firefox under strict style-src (unlike `style.cssText`).
+  const inlineFill = await page.evaluate(async (version) => {
+    const { renderMarkdownMermaidDiagrams } = await import("/src/lib/utils/markdown-mermaid.ts");
+    const host = document.createElement("div");
+    host.id = "inline-styled-mermaid";
+    const pre = document.createElement("pre");
+    pre.className = "mermaid";
+    pre.textContent = "graph LR\n  A --> B";
+    host.append(pre);
+    document.querySelector("main")!.append(host);
+    await renderMarkdownMermaidDiagrams(host, {
+      load: async () => ({
+        version,
+        initialize() {},
+        async run() {},
+        async render() {
+          return {
+            svg: '<svg viewBox="0 0 40 20"><rect class="probe" width="40" height="20" style="fill: #ff0000 !important; stroke: #0000ff" /></svg>',
+          };
+        },
+      }),
+    });
+    const rect = host.querySelector("rect.probe")!;
+    const computed = getComputedStyle(rect);
+    const result = { fill: computed.fill, stroke: computed.stroke };
+    host.remove();
+    return result;
+  }, mermaidPackage.version);
+  expect(inlineFill).toEqual({ fill: "rgb(255, 0, 0)", stroke: "rgb(0, 0, 255)" });
 });
 
 test("a theme change restyles diagrams and releases the old styles", async ({ page }) => {
@@ -210,4 +243,37 @@ test("a diagram that fails to render shows its source in the host's pre font", a
   await expect(failed).toHaveCount(1, { timeout: 15_000 });
   const font = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).font);
   expect(await font(failed)).toBe(await font(page.locator("#failed pre.plain")));
+});
+
+test("PierreFileDiff applies tabWidth, unsafeCSS, token colors, and theme changes under a strict policy", async ({
+  page,
+}) => {
+  const diff = page.getByTestId("pierre-diff").locator("diffs-container");
+  const pre = diff.locator("pre[data-diff]");
+  await expect(pre).toBeVisible({ timeout: 15_000 });
+
+  // Custom unsafeCSS and tabWidth survive strict style-src via adoptedStyleSheets.
+  const code = diff.locator("code[data-code]").first();
+  const tabSize = await code.evaluate((el) => getComputedStyle(el).tabSize);
+  const letterSpacing = await pre.evaluate((el) => getComputedStyle(el).letterSpacing);
+  expect(tabSize).toBe("6");
+  expect(letterSpacing).toBe("1px");
+
+  // Token colors survive strict style-src via per-property CSSOM setProperty.
+  const keyword = diff
+    .locator("[data-line] span")
+    .filter({ hasText: /^const$/ })
+    .first();
+  const ident = diff
+    .locator("[data-line] span")
+    .filter({ hasText: /^ ?total$/ })
+    .first();
+  await expect(keyword).toBeVisible({ timeout: 15_000 });
+  expect(await color(keyword)).not.toBe(await color(ident));
+
+  // Theme switching updates the rendered background under strict CSP.
+  const bg = () => pre.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const lightBg = await bg();
+  await setTheme(page, { dark: true });
+  await expect.poll(bg).not.toBe(lightBg);
 });

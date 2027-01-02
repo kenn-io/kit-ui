@@ -174,12 +174,16 @@
 
   /* Inline code only — fenced code sits inside pre. */
   .kit-markdown :global(:not(pre) > code) {
+    direction: ltr;
+    unicode-bidi: isolate;
     padding: 1px var(--space-2);
     background: var(--bg-inset);
     border-radius: var(--radius-sm);
   }
 
   .kit-markdown :global(pre) {
+    direction: ltr;
+    text-align: left;
     padding: var(--space-5) var(--space-6);
     background: var(--bg-inset);
     border: var(--border-width) solid var(--border-muted);

@@ -27,6 +27,7 @@
 
 import DOMPurify from "dompurify";
 import type { UponSanitizeAttributeHook } from "dompurify";
+import { applyStyleDeclarations } from "./inline-style.js";
 import {
   Marked,
   type RendererObject,
@@ -163,12 +164,19 @@ export function allowedShikiStyle(value: string): string {
  * widen what sanitization let through. Call it after inserting highlighted
  * markup; `Markdown` and `CodeBlock` do. */
 export function applyShikiStyles(root: ParentNode): void {
-  for (const block of root.querySelectorAll<HTMLElement>("pre.shiki[style]")) {
+  for (const block of root.querySelectorAll<HTMLElement>(
+    "pre.shiki[style], pre.shiki[data-shiki-style]",
+  )) {
     // The policy allows the attributes, or an earlier call did this block.
     if (block.style.length > 0) continue;
-    for (const element of [block, ...block.querySelectorAll<HTMLElement>("[style]")]) {
-      const value = allowedShikiStyle(element.getAttribute("style") ?? "");
-      if (value) element.style.cssText = value;
+    for (const element of [
+      block,
+      ...block.querySelectorAll<HTMLElement>("[data-shiki-style], [style]"),
+    ]) {
+      const value = allowedShikiStyle(
+        element.getAttribute("data-shiki-style") || element.getAttribute("style") || "",
+      );
+      if (value) applyStyleDeclarations(element.style, value);
     }
   }
 }
@@ -610,6 +618,17 @@ const shikiStyleSanitizer: UponSanitizeAttributeHook = (_node, data) => {
   else data.keepAttr = false;
 };
 
+// Mirror sanitized Shiki declarations onto a data-* attribute because Firefox
+// clears inline `style` attributes to "" on insertion under a strict style-src
+// CSP before `applyShikiStyles` can read them back. Runs after attribute
+// sanitization so DOMPurify's attribute iteration is never mutated in place.
+function mirrorShikiStyleAttribute(node: Element): void {
+  const style = node.getAttribute("style");
+  if (!style) return;
+  const allowed = allowedShikiStyle(style);
+  if (allowed) node.setAttribute("data-shiki-style", allowed);
+}
+
 // Only task numbers written during this render carry its nonce. This reads
 // nothing from the element, whose methods a form's inputs can shadow.
 const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
@@ -621,10 +640,12 @@ const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
 
 function sanitizeFence(html: string): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
+  DOMPurify.addHook("afterSanitizeAttributes", mirrorShikiStyleAttribute);
   try {
     return DOMPurify.sanitize(html);
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
+    DOMPurify.removeHook("afterSanitizeAttributes", mirrorShikiStyleAttribute);
   }
 }
 
