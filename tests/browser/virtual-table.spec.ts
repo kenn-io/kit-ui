@@ -1359,3 +1359,293 @@ test("an empty table's header fills a box widened while it was empty", async ({ 
   await expect(dataRows(table).first()).toContainText("#0");
   await expect.poll(() => columnWidths(table)).toEqual(wide);
 });
+
+test("VirtualTable renders the visible rows under CSS zoom 1.25", async ({ page }) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    document.documentElement.style.zoom = "1.25";
+    const host = document.createElement("div");
+    host.style.cssText = "width:500px;height:240px;display:flex;flex-direction:column";
+    document.body.append(host);
+    mount(VirtualTable<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 200 }, (_, i) => i),
+        rowHeight: 30,
+        overscan: 4,
+        stickyHeader: false,
+        "aria-label": "Zoomed table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th>Row</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () =>
+            `<tr data-idx="${item()}" style="height:30px"><td style="height:30px;padding:0;border:0">Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const table = page.getByRole("table", { name: "Zoomed table" });
+  await expect(dataRows(table).first()).toContainText("Row #0");
+  await table.evaluate((el) => {
+    el.parentElement!.scrollTop = 3000;
+  });
+  await expect(table.locator('tr[data-idx="100"]')).toBeVisible();
+  const visible = await table.evaluate((el) => {
+    const view = el.parentElement!.getBoundingClientRect();
+    const row = el.querySelector('tr[data-idx="100"]')?.getBoundingClientRect();
+    return !!row && row.bottom > view.top && row.top < view.bottom;
+  });
+  expect(visible).toBe(true);
+});
+
+test("page-scrolled VirtualTable inside a sideways-scrolling wrapper virtualizes on the page", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    const sideways = document.createElement("div");
+    sideways.id = "sideways-wrap";
+    sideways.style.cssText = "overflow-x:auto;width:480px";
+    document.body.append(sideways);
+    mount(VirtualTable<number>, {
+      target: sideways,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        scroll: "page",
+        rowHeight: 32,
+        overscan: 4,
+        "aria-label": "Sideways table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th style="min-width:800px">Wide column</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<tr data-idx="${item()}" style="height:32px"><td>Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const table = page.getByRole("table", { name: "Sideways table" });
+  await expect(dataRows(table).first()).toContainText("Row #0");
+  // Windowed against the document, not rendering all 300 rows.
+  expect(await dataRows(table).count()).toBeLessThan(60);
+
+  await page.evaluate(() => window.scrollTo(0, 4800));
+  await expect(table.locator('tr[data-idx="150"]')).toBeVisible();
+});
+
+test("page-scrolled VirtualTable follows a layout change that switches its scroller", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    const panel = document.createElement("div");
+    panel.id = "dynamic-panel";
+    panel.style.cssText = "width:500px";
+    document.body.append(panel);
+    mount(VirtualTable<number>, {
+      target: panel,
+      props: {
+        items: Array.from({ length: 300 }, (_, i) => i),
+        scroll: "page",
+        rowHeight: 32,
+        overscan: 4,
+        "aria-label": "Dynamic scroller table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th>Row</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<tr data-idx="${item()}" style="height:32px"><td>Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const table = page.getByRole("table", { name: "Dynamic scroller table" });
+  await expect(dataRows(table).first()).toContainText("Row #0");
+
+  // Layout changes so the ancestor panel becomes the vertical scroller.
+  await page.evaluate(() => {
+    const panel = document.getElementById("dynamic-panel")!;
+    panel.style.height = "240px";
+    panel.style.overflowY = "auto";
+  });
+  await page.evaluate(() => {
+    document.getElementById("dynamic-panel")!.scrollTop = 3200;
+  });
+  await expect(table.locator('tr[data-idx="100"]')).toBeVisible();
+
+  // Switch back to page scrolling.
+  await page.evaluate(() => {
+    const panel = document.getElementById("dynamic-panel")!;
+    panel.style.height = "";
+    panel.style.overflowY = "";
+  });
+  await page.evaluate(() => window.scrollTo(0, 6400));
+  await expect(table.locator('tr[data-idx="200"]')).toBeVisible();
+});
+
+test("page-scrolled VirtualTable inside a shadow root tracks an outer scrolling panel", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    const outer = document.createElement("div");
+    outer.id = "outer-shadow-scroller";
+    outer.style.cssText = "height:240px;width:500px;overflow-y:auto";
+    const shadowHost = document.createElement("div");
+    outer.append(shadowHost);
+    document.body.append(outer);
+    const shadow = shadowHost.attachShadow({ mode: "open" });
+    const mountTarget = document.createElement("div");
+    shadow.append(mountTarget);
+    mount(VirtualTable<number>, {
+      target: mountTarget,
+      props: {
+        items: Array.from({ length: 200 }, (_, i) => i),
+        scroll: "page",
+        rowHeight: 32,
+        overscan: 4,
+        "aria-label": "Shadow table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th>Row</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<tr data-idx="${item()}" style="height:32px"><td>Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const outer = page.locator("#outer-shadow-scroller");
+  await expect(outer.locator('tr[data-idx="0"]')).toBeVisible();
+  await outer.evaluate((el) => {
+    el.scrollTop = 3200;
+  });
+  await expect(outer.locator('tr[data-idx="100"]')).toBeVisible();
+});
+
+test("keyboard navigation scrolls an outer container when the active row is below the fold", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 400 });
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    const spacer = document.createElement("div");
+    spacer.style.height = "260px";
+    document.body.append(spacer);
+    const host = document.createElement("div");
+    host.style.cssText = "width:500px;height:500px;display:flex;flex-direction:column";
+    document.body.append(host);
+    mount(VirtualTable<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 80 }, (_, i) => i),
+        grid: true,
+        rowHeight: 36,
+        "aria-label": "Below fold table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th>Row</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<tr data-idx="${item()}" style="height:36px"><td>Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const grid = page.getByRole("grid", { name: "Below fold table" });
+  await grid.focus();
+  // Move down past the window bottom (400px) while still inside the 500px table box.
+  for (let i = 0; i < 8; i += 1) await page.keyboard.press("ArrowDown");
+  await expect
+    .poll(() =>
+      grid.evaluate((el) => {
+        const active = el.querySelector("tr[data-kit-active]")?.getBoundingClientRect();
+        return !!active && active.top >= 0 && active.bottom <= window.innerHeight + 1;
+      }),
+    )
+    .toBe(true);
+});
+
+test("scrolling up into unmeasured taller rows stays steady without CSS scroll anchoring", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-table");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualTable } = await import("/src/lib/components/VirtualTable.svelte");
+    document.body.replaceChildren();
+    const host = document.createElement("div");
+    host.style.cssText = "width:500px;height:300px;display:flex;flex-direction:column";
+    document.body.append(host);
+    mount(VirtualTable<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 200 }, (_, i) => i),
+        estimateRowHeight: 32,
+        overscan: 3,
+        stickyHeader: false,
+        "aria-label": "Unanchored table",
+        header: createRawSnippet(() => ({
+          render: () => `<tr><th>Row</th></tr>`,
+        })),
+        row: createRawSnippet((item: () => number) => ({
+          render: () =>
+            `<tr data-idx="${item()}" style="height:96px"><td style="height:96px;padding:0;border:0">Row #${item()}</td></tr>`,
+        })),
+      },
+    });
+  });
+
+  const table = page.getByRole("table", { name: "Unanchored table" });
+  await expect(dataRows(table).first()).toContainText("Row #0");
+  // Disable native scroll anchoring to exercise Safari/WebKit's non-anchoring path.
+  await table.evaluate((el) => {
+    const scroller = el.parentElement!;
+    scroller.style.overflowAnchor = "none";
+    scroller.scrollTop = scroller.scrollHeight;
+  });
+  await expect(table.locator('tr[data-idx="199"]')).toBeVisible();
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
+
+  // Pick a currently visible row, scroll up by 150px (bringing unmeasured
+  // rows above into the window), and verify that row shifts by ~+150px
+  // rather than jumping far down the screen.
+  const drift = await table.evaluate(async (el) => {
+    const scroller = el.parentElement!;
+    const box = scroller.getBoundingClientRect();
+    const visible = [...el.querySelectorAll<HTMLElement>("tr[data-idx]")].find((tr) => {
+      const r = tr.getBoundingClientRect();
+      return r.top >= box.top && r.top < box.bottom - 20;
+    })!;
+    const idx = visible.dataset["idx"]!;
+    const beforeTop = visible.getBoundingClientRect().top;
+    const step = 150;
+    scroller.scrollTop -= step;
+    for (let i = 0; i < 6; i += 1) await new Promise(requestAnimationFrame);
+    const after = el.querySelector<HTMLElement>(`tr[data-idx="${idx}"]`);
+    if (!after) return Infinity;
+    return Math.abs(after.getBoundingClientRect().top - (beforeTop + step));
+  });
+  expect(drift).toBeLessThan(8);
+});

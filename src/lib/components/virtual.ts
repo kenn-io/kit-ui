@@ -1,3 +1,5 @@
+import { cssZoom } from "../utils/css-zoom.js";
+
 /**
  * Pure windowing math, separated so the slice logic is unit-testable without
  * a DOM. {@link virtualSlice} and {@link offsetOfIndex} take any height
@@ -264,23 +266,98 @@ export function visibleWindow(
   };
 }
 
-/** The element that scrolls `el` vertically: its nearest ancestor with
- * `overflow-y` auto, scroll, or overlay, or the document's scrolling element
- * when none is. When requiring overflow, check `el` itself first. */
-export function scrollerOf(el: Element, onlyOverflowing = false): HTMLElement {
-  for (
-    let node = onlyOverflowing && el instanceof HTMLElement ? el : el.parentElement;
-    node;
-    node = node.parentElement
+/** Next element above `node` in the flat (composed) DOM tree, crossing slot
+ * assignments and shadow roots. */
+export function parentInComposedTree(node: Element): HTMLElement | null {
+  if (node.assignedSlot) return node.assignedSlot;
+  if (node.parentElement) return node.parentElement;
+  const parent = node.parentNode;
+  if (parent instanceof ShadowRoot && parent.host instanceof HTMLElement) return parent.host;
+  return null;
+}
+
+/** Whether `ancestor` is `descendant` or an ancestor of it in the composed
+ * DOM tree (or the document / scrolling element that owns it). */
+export function isComposedAncestor(ancestor: Node, descendant: Element): boolean {
+  if (
+    ancestor === document ||
+    ancestor === document.scrollingElement ||
+    ancestor === document.documentElement
   ) {
+    return true;
+  }
+  for (let node: Element | null = descendant; node; node = parentInComposedTree(node)) {
+    if (node === ancestor) return true;
+  }
+  return false;
+}
+
+/** The element that scrolls `el` vertically: its nearest ancestor in the
+ * composed tree with `overflow-y` auto, scroll, or overlay that actually
+ * overflows vertically, or the document's scrolling element when the page
+ * scrolls instead of an unoverflowing wrapper (such as an `overflow-x: auto`
+ * horizontal scroll container). Falls back to the nearest scrollable ancestor
+ * when nothing overflows yet (unless `onlyOverflowing` is set). When
+ * requiring overflow, check `el` itself first. */
+export function scrollerOf(el: Element, onlyOverflowing = false): HTMLElement {
+  const doc = (document.scrollingElement ?? document.documentElement) as HTMLElement;
+  let fallback: HTMLElement | null = null;
+  for (
+    let node: HTMLElement | null =
+      onlyOverflowing && el instanceof HTMLElement ? el : parentInComposedTree(el);
+    node;
+    node = parentInComposedTree(node)
+  ) {
+    if (node === doc || node === document.documentElement) continue;
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow !== "auto" && overflow !== "scroll" && overflow !== "overlay") continue;
+    if (node.scrollHeight > node.clientHeight + 1) return node;
+    fallback ??= node;
+  }
+  if (onlyOverflowing) return doc;
+  if (doc.scrollHeight > doc.clientHeight + 1) return doc;
+  return fallback ?? doc;
+}
+
+/** Scroll vertically-overflowing ancestors strictly above `ownScroller` (up to
+ * and including the document scroller) by the minimum vertical amount needed
+ * so `rowEl` is visible on screen. Never scrolls horizontally or touches
+ * `ownScroller`. */
+export function scrollRowIntoAncestors(rowEl: Element, ownScroller: Element): void {
+  const doc = (document.scrollingElement ?? document.documentElement) as HTMLElement;
+  const scrollAncestor = (anc: HTMLElement, isDoc: boolean): void => {
+    const rowRect = rowEl.getBoundingClientRect();
+    let viewTop = 0;
+    let viewBottom = window.innerHeight;
+    if (!isDoc) {
+      const z = cssZoom(anc);
+      const ancRect = anc.getBoundingClientRect();
+      viewTop = ancRect.top + anc.clientTop * z;
+      viewBottom = viewTop + anc.clientHeight * z;
+    }
+    let delta = 0;
+    if (rowRect.top < viewTop) delta = rowRect.top - viewTop;
+    else if (rowRect.bottom > viewBottom) {
+      delta = Math.min(rowRect.bottom - viewBottom, rowRect.top - viewTop);
+    }
+    if (Math.abs(delta) > 0.5) anc.scrollTop += delta / cssZoom(anc);
+  };
+
+  for (let node = parentInComposedTree(ownScroller); node; node = parentInComposedTree(node)) {
+    if (node === doc || node === document.documentElement) continue;
     const overflow = getComputedStyle(node).overflowY;
     if (
       (overflow === "auto" || overflow === "scroll" || overflow === "overlay") &&
-      (!onlyOverflowing || node.scrollHeight > node.clientHeight)
-    )
-      return node;
+      node.scrollHeight > node.clientHeight + 1
+    ) {
+      scrollAncestor(node, false);
+    }
   }
-  return (document.scrollingElement ?? document.documentElement) as HTMLElement;
+  if (ownScroller !== doc && ownScroller !== document.documentElement) {
+    if (doc.scrollHeight > doc.clientHeight + 1) {
+      scrollAncestor(doc, true);
+    }
+  }
 }
 
 /** How many rows a long option list renders at first, and adds each time the
@@ -322,7 +399,7 @@ export function watchListEnd(node: HTMLElement, near: () => void): () => void {
     return true;
   }
   const resize = new ResizeObserver(update);
-  for (let parent = node.parentElement; parent; parent = parent.parentElement)
+  for (let parent = parentInComposedTree(node); parent; parent = parentInComposedTree(parent))
     resize.observe(parent);
   document.addEventListener("scroll", update, true);
   window.addEventListener("resize", update);

@@ -2,6 +2,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
   import type { Attachment } from "svelte/attachments";
+  import { cssZoom } from "../utils/css-zoom.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import IconButton from "./IconButton.svelte";
   import SplitResizeHandle from "./SplitResizeHandle.svelte";
@@ -119,7 +120,7 @@
     if (min === null || max === null || element.getAnimations().length > 0) {
       return measureByResizing(element, minimum, maximum);
     }
-    const height = Math.round(element.getBoundingClientRect().height);
+    const height = Math.round(element.getBoundingClientRect().height / cssZoom(element));
     return { height, min, max: Math.max(min, max) };
   }
 
@@ -133,6 +134,7 @@
   ): { height: number; min: number; max: number } {
     const originalStyle = element.getAttribute("style");
     const savedScrollPositions = scrollPositions(element);
+    const zoom = cssZoom(element);
     let min = 0;
     let max = 0;
 
@@ -142,10 +144,10 @@
       element.style.maxHeight = "none";
 
       element.style.height = minimum;
-      min = Math.round(element.getBoundingClientRect().height);
+      min = Math.round(element.getBoundingClientRect().height / zoom);
 
       element.style.height = maximum;
-      max = Math.round(element.getBoundingClientRect().height);
+      max = Math.round(element.getBoundingClientRect().height / zoom);
     } finally {
       if (originalStyle === null) element.removeAttribute("style");
       else element.setAttribute("style", originalStyle);
@@ -156,7 +158,7 @@
       }
     }
 
-    const height = Math.round(element.getBoundingClientRect().height);
+    const height = Math.round(element.getBoundingClientRect().height / zoom);
     return { height, min, max: Math.max(min, max) };
   }
 
@@ -168,7 +170,7 @@
 
       const updateHeight = () => {
         heightFrame = null;
-        measuredHeight = Math.round(element.getBoundingClientRect().height);
+        measuredHeight = Math.round(element.getBoundingClientRect().height / cssZoom(element));
       };
 
       const updateConstraints = () => {
@@ -259,7 +261,9 @@
    * ends of gestures that never moved.
    */
   function handleResizeStart(): void {
-    startHeight = Math.round(dockElement?.getBoundingClientRect().height ?? measuredHeight);
+    startHeight = dockElement
+      ? Math.round(dockElement.getBoundingClientRect().height / cssZoom(dockElement))
+      : measuredHeight;
     lastReportedHeight = null;
     gestureResized = false;
   }

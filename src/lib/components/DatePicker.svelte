@@ -2,6 +2,7 @@
   import CalendarIcon from "@lucide/svelte/icons/calendar";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
+  import { unzoomedRect, unzoomedViewport } from "../utils/css-zoom.js";
   import { endKeyPress } from "../utils/held-key.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
@@ -106,12 +107,13 @@
 
   function positionPanel(): void {
     if (!containerEl || !panelEl) return;
-    const trigger = containerEl.getBoundingClientRect();
-    const width = Math.min(300, Math.max(0, window.innerWidth - 16));
+    const trigger = unzoomedRect(containerEl, panelEl);
+    const viewport = unzoomedViewport(panelEl);
+    const width = Math.min(300, Math.max(0, viewport.width - 16));
     panelStyle = `${floatingPopoverStyle({
       trigger,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
+      viewportWidth: viewport.width,
+      viewportHeight: viewport.height,
       popoverWidth: width,
       popoverHeight: panelEl.offsetHeight,
       align: align === "right" ? "end" : "start",

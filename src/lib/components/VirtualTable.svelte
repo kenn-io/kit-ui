@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import { setContext, untrack } from "svelte";
   import type { HTMLTableAttributes, KeyboardEventHandler } from "svelte/elements";
+  import { cssZoom } from "../utils/css-zoom.js";
   import { isComposingKey } from "../utils/ime.js";
   import Table from "./Table.svelte";
   import {
@@ -14,7 +15,15 @@
     type ColumnSizing,
     type TableGrid,
   } from "./table-columns.js";
-  import { RowHeights, scrollerOf, virtualSlice, visibleWindow } from "./virtual.js";
+  import {
+    isComposedAncestor,
+    parentInComposedTree,
+    RowHeights,
+    scrollerOf,
+    scrollRowIntoAncestors,
+    virtualSlice,
+    visibleWindow,
+  } from "./virtual.js";
 
   /** Other attributes, such as `aria-label` (the table's name), `id`, and
    * event handlers, go to the <table>. */
@@ -300,17 +309,22 @@
   // The visible part of the body is where it overlaps the scroller's client
   // area, whether or not the scroller itself is on screen, so a table scrolled
   // into view by something else is already rendered (the window stands in
-  // for the document scroller). The body's position is read on every update,
-  // so content above the table moving is picked up on the next scroll or
-  // resize; a layout change with neither calls `refresh()`.
+  // for the document scroller). Both rects are divided by the body's CSS zoom
+  // so scrollTop, viewport, and measured row heights all live in the table's
+  // unzoomed CSS pixels. The body's position is read on every update, so
+  // content above the table moving is picked up on the next scroll or resize;
+  // a layout change with neither calls `refresh()`.
   function updateWindow(): void {
     if (!body || !scroller) return;
-    let view = { top: 0, bottom: window.innerHeight };
+    const bodyZoom = cssZoom(body);
+    let view = { top: 0, bottom: window.innerHeight / bodyZoom };
     if (scroller !== document.scrollingElement) {
-      const top = scroller.getBoundingClientRect().top + scroller.clientTop;
-      view = { top, bottom: top + scroller.clientHeight };
+      const scrollerZoom = cssZoom(scroller);
+      const top =
+        (scroller.getBoundingClientRect().top + scroller.clientTop * scrollerZoom) / bodyZoom;
+      view = { top, bottom: top + (scroller.clientHeight * scrollerZoom) / bodyZoom };
     }
-    const next = visibleWindow(body.getBoundingClientRect().top, view);
+    const next = visibleWindow(body.getBoundingClientRect().top / bodyZoom, view);
     scrollTop = next.scrollTop;
     viewport = next.viewport;
   }
@@ -403,7 +417,8 @@
       cell.style.boxSizing = "border-box";
       cell.style.width = `${known}px`;
     });
-    const measure = () => cells.map((cell) => cell.getBoundingClientRect().width);
+    const zoom = cssZoom(table);
+    const measure = () => cells.map((cell) => cell.getBoundingClientRect().width / zoom);
     let measured: number[] | undefined;
     if (fillers.size > 0) {
       table.style.width = "max-content";
@@ -522,7 +537,7 @@
     const live = headerCells()[column];
     if (!table || !cell || !live) return;
     table.style.width = "max-content";
-    choose(live, clampTo(cell, cell.getBoundingClientRect().width));
+    choose(live, clampTo(cell, cell.getBoundingClientRect().width / cssZoom(table)));
   }
 
   // Where a drag or key press started: the shown width it adds to, the
@@ -655,23 +670,55 @@
     if (pendingReveal !== null) schedulePendingReveal();
   }
 
+  function browserAnchorsScroll(el: HTMLElement): boolean {
+    if (typeof CSS === "undefined" || !CSS.supports("overflow-anchor", "auto")) return false;
+    if (getComputedStyle(el).overflowAnchor === "none") return false;
+    if (el === document.scrollingElement && document.body) {
+      if (getComputedStyle(document.body).overflowAnchor === "none") return false;
+    }
+    return true;
+  }
+
+  let syncScrollerFn: (() => boolean) | undefined;
+
   // Read rendered row heights, from the gap between consecutive row tops so
-  // collapsed borders are counted once. Returns whether any height changed.
-  function measureRows(): boolean {
-    if (!body || items.length === 0 || fixedHeight !== undefined) return false;
+  // collapsed borders are counted once. Returns whether any height changed and
+  // the height delta of rows starting above the scroller's visible top edge
+  // (used to keep the viewport steady when scroll anchoring is unavailable).
+  function measureRows(): { changed: boolean; scrollDelta: number } {
+    if (!body || items.length === 0 || fixedHeight !== undefined) {
+      return { changed: false, scrollDelta: 0 };
+    }
     const rows = dataRows();
-    if (rows.length === 0) return false;
+    if (rows.length === 0) return { changed: false, scrollDelta: 0 };
     const start = slice.start;
-    const tops = rows.map((tr) => tr.getBoundingClientRect().top);
+    const bodyZoom = cssZoom(body);
+    const tops = rows.map((tr) => tr.getBoundingClientRect().top / bodyZoom);
+    const estimate = estimateRowHeight > 0 ? estimateRowHeight : 1;
+    let visibleTop = 0;
+    if (scroller && scroller !== document.scrollingElement) {
+      const scrollerZoom = cssZoom(scroller);
+      visibleTop =
+        (scroller.getBoundingClientRect().top + scroller.clientTop * scrollerZoom) / bodyZoom;
+    }
     let changed = false;
+    let scrollDelta = 0;
     rows.forEach((tr, i) => {
       const index = start + i;
       measuredAt.set(tr, measured.keyOf(index));
       const next = tops[i + 1];
-      const h = next === undefined ? tr.getBoundingClientRect().height : next - tops[i]!;
-      if (h > 0 && measured.set(index, h)) changed = true;
+      const h = next === undefined ? tr.getBoundingClientRect().height / bodyZoom : next - tops[i]!;
+      if (h > 0) {
+        const prev = measured.get(index) ?? estimate;
+        if (measured.set(index, h)) {
+          changed = true;
+          if (scroller && scroller.scrollTop > 0 && tops[i]! - scrollDelta < visibleTop - 0.5) {
+            scrollDelta += h - prev;
+          }
+        }
+      }
     });
-    return changed;
+    return { changed, scrollDelta };
   }
 
   $effect(() => {
@@ -683,8 +730,9 @@
    * layout change that neither scrolls nor resizes the scroller, such as
    * content above the table collapsing. */
   export function refresh(): void {
+    syncScrollerFn?.();
     syncRows();
-    if (measureRows()) applyHeights();
+    if (measureRows().changed) applyHeights();
     updateWindow();
   }
 
@@ -693,11 +741,16 @@
   export function scrollToIndex(index: number, offset = 0): void {
     if (!body || !scroller || items.length === 0) return;
     const i = Math.min(Math.max(0, index), items.length - 1);
+    const bodyZoom = cssZoom(body);
+    const scrollerZoom = cssZoom(scroller);
     const boxTop =
-      scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+      scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top / bodyZoom;
     const row = dataRows()[i - slice.start];
-    const top = row?.getBoundingClientRect().top ?? body.getBoundingClientRect().top + offsetOf(i);
-    scroller.scrollTop += top - boxTop - offset;
+    const top =
+      row !== undefined
+        ? row.getBoundingClientRect().top / bodyZoom
+        : body.getBoundingClientRect().top / bodyZoom + offsetOf(i);
+    scroller.scrollTop += ((top - boxTop - offset) * bodyZoom) / scrollerZoom;
     updateWindow();
   }
 
@@ -791,28 +844,33 @@
     untrack(() => onrangechange?.(start, end));
   });
 
-  // The part of the scroller's view that shows rows, in viewport coordinates:
-  // below the sticky header. While the header is stuck in view, use its actual
-  // bottom edge; otherwise account for where it will stick (view top plus any
-  // positive sticky offset).
+  // The part of the scroller's view that shows rows, in body's unzoomed CSS
+  // coordinates: below the sticky header. While the header is stuck in view,
+  // use its actual bottom edge; otherwise account for where it will stick
+  // (view top plus any positive sticky offset).
   function rowArea(): { top: number; bottom: number } | undefined {
     if (!body || !scroller) return undefined;
+    const bodyZoom = cssZoom(body);
     let top = 0;
-    let bottom = window.innerHeight;
+    let bottom = window.innerHeight / bodyZoom;
     if (scroller !== document.scrollingElement) {
-      top = scroller.getBoundingClientRect().top + scroller.clientTop;
-      bottom = top + scroller.clientHeight;
+      const scrollerZoom = cssZoom(scroller);
+      top = (scroller.getBoundingClientRect().top + scroller.clientTop * scrollerZoom) / bodyZoom;
+      bottom = top + (scroller.clientHeight * scrollerZoom) / bodyZoom;
     }
     const table = body.parentElement as HTMLTableElement;
     const head = table.tHead;
     if (stickyHeader && head) {
       const headBox = head.getBoundingClientRect();
-      const tableTop = table.getBoundingClientRect().top;
-      if (headBox.top > tableTop + 0.5 && headBox.bottom > top && headBox.top < bottom) {
-        top = Math.max(top, headBox.bottom);
+      const headTop = headBox.top / bodyZoom;
+      const headBottom = headBox.bottom / bodyZoom;
+      const headHeight = headBox.height / bodyZoom;
+      const tableTop = table.getBoundingClientRect().top / bodyZoom;
+      if (headTop > tableTop + 0.5 && headBottom > top && headTop < bottom) {
+        top = Math.max(top, headBottom);
       } else {
         const stickyTop = parseFloat(getComputedStyle(head).top) || 0;
-        top += Math.max(0, stickyTop) + headBox.height;
+        top += Math.max(0, stickyTop) + headHeight;
       }
     }
     return { top, bottom };
@@ -823,15 +881,20 @@
   function reveal(index: number): number {
     const area = rowArea();
     if (!area || !body || !scroller) return 0;
+    const bodyZoom = cssZoom(body);
+    const scrollerZoom = cssZoom(scroller);
     const tr = dataRows()[index - slice.start];
     const box = tr?.getBoundingClientRect();
-    const top = box?.top ?? body.getBoundingClientRect().top + offsetOf(index);
-    const bottom = box?.bottom ?? top + offsetOf(index + 1) - offsetOf(index);
+    const top = box
+      ? box.top / bodyZoom
+      : body.getBoundingClientRect().top / bodyZoom + offsetOf(index);
+    const bottom = box ? box.bottom / bodyZoom : top + offsetOf(index + 1) - offsetOf(index);
     let delta = 0;
     if (top < area.top) delta = top - area.top;
     else if (bottom > area.bottom) delta = Math.min(bottom - area.bottom, top - area.top);
     const before = scroller.scrollTop;
-    if (delta !== 0) scroller.scrollTop += delta;
+    if (delta !== 0) scroller.scrollTop += (delta * bodyZoom) / scrollerZoom;
+    if (tr) scrollRowIntoAncestors(tr, scroller);
     updateWindow();
     return scroller.scrollTop - before;
   }
@@ -1076,36 +1139,21 @@
     body = spacer.parentElement as HTMLTableSectionElement;
     const viewportEl = body.parentElement!.parentElement as HTMLElement;
     const frame = viewportEl.parentElement;
-    const element =
+    const resolveScroller = (): HTMLElement =>
       scroll === "self" ? viewportEl : (scrollElement?.() ?? untrack(() => scrollerOf(viewportEl)));
-    scroller = element;
-    const target: HTMLElement | Window = element === document.scrollingElement ? window : element;
-    const resized = () => {
-      if (sized) followWidth();
-      refresh();
-    };
-    const fontsLoaded = () => {
-      // New font metrics can leave the wrapper's width unchanged. Invalidate
-      // automatic widths so they refit now, or when a hidden table appears.
-      sizedFor = 0;
-      resized();
-    };
-    untrack(updateWindow);
-    // The window updates in the scroll event itself, before the next paint,
-    // so overscan only has to cover what the compositor scrolls ahead.
-    // Everything is read first: once the window moves, the next read would lay
-    // out the new rows early.
+    let currentScroller: HTMLElement | undefined;
+    let target: HTMLElement | Window | undefined;
+    let customObservedScroller: HTMLElement | undefined;
     const scrolled = () => {
       followEnd();
       updateWindow();
     };
-    target.addEventListener("scroll", scrolled, { passive: true });
-    window.addEventListener("resize", resized);
-    document.fonts?.addEventListener("loadingdone", fontsLoaded);
-    // Re-laying out inside an observer's callback would resize what it
-    // observes in the same frame (a "ResizeObserver loop" error), so the work
-    // waits for the next frame.
     let frameId = 0;
+    const resized = () => {
+      syncScroller();
+      if (sized) followWidth();
+      refresh();
+    };
     const schedule = () => {
       if (frameId === 0)
         frameId = requestAnimationFrame(() => {
@@ -1114,13 +1162,84 @@
         });
     };
     // The scroller's size decides how many rows show; the viewport/frame width
-    // decides the pinned columns, and it appearing lays out a hidden table.
+    // decides the pinned columns, and ancestors resizing can change which
+    // element scrolls a page-scrolled table.
     const sizes = new ResizeObserver(schedule);
-    if (element !== document.scrollingElement) sizes.observe(element);
-    sizes.observe(viewportEl);
-    if (frame) sizes.observe(frame);
+    const observedBase = new Set<Element>();
+    const observeBase = (el: Element | null | undefined) => {
+      if (!el || observedBase.has(el)) return;
+      observedBase.add(el);
+      sizes.observe(el);
+    };
+    observeBase(viewportEl);
+    observeBase(frame);
+    if (scroll === "page") {
+      for (
+        let parent = parentInComposedTree(viewportEl);
+        parent && parent !== document.documentElement;
+        parent = parentInComposedTree(parent)
+      ) {
+        observeBase(parent);
+      }
+    }
+    const syncScroller = (): boolean => {
+      const next = resolveScroller();
+      if (next === currentScroller) return false;
+      target?.removeEventListener("scroll", scrolled);
+      if (customObservedScroller) {
+        sizes.unobserve(customObservedScroller);
+        customObservedScroller = undefined;
+      }
+      currentScroller = next;
+      scroller = next;
+      target = next === document.scrollingElement ? window : next;
+      target.addEventListener("scroll", scrolled, { passive: true });
+      if (next !== document.scrollingElement && !observedBase.has(next)) {
+        sizes.observe(next);
+        customObservedScroller = next;
+      }
+      return true;
+    };
+    syncScrollerFn = syncScroller;
+    syncScroller();
+    const fontsLoaded = () => {
+      // New font metrics can leave the wrapper's width unchanged. Invalidate
+      // automatic widths so they refit now, or when a hidden table appears.
+      sizedFor = 0;
+      resized();
+    };
+    untrack(updateWindow);
+    // Catch an ancestor that becomes the scroller without resizing (for
+    // example toggling overflow-y on a fixed-height box) as soon as it scrolls.
+    const onCapturedScroll = (event: Event) => {
+      if (scroll === "self") return;
+      if (event.target === currentScroller) return;
+      if (event.target instanceof Node && isComposedAncestor(event.target, viewportEl)) {
+        if (syncScroller()) scrolled();
+      }
+    };
+    const rootNode = viewportEl.getRootNode();
+    document.addEventListener("scroll", onCapturedScroll, { capture: true, passive: true });
+    if (rootNode instanceof ShadowRoot) {
+      rootNode.addEventListener("scroll", onCapturedScroll, { capture: true, passive: true });
+    }
+    window.addEventListener("resize", resized);
+    document.fonts?.addEventListener("loadingdone", fontsLoaded);
     rowObserver = new ResizeObserver(() => {
-      const changed = measureRows();
+      const { changed, scrollDelta } = measureRows();
+      if (
+        scrollDelta !== 0 &&
+        body &&
+        scroller &&
+        !heldAtEnd &&
+        pendingReveal === null &&
+        !browserAnchorsScroll(scroller)
+      ) {
+        const bodyZoom = cssZoom(body);
+        const scrollerZoom = cssZoom(scroller);
+        scroller.scrollTop += (scrollDelta * bodyZoom) / scrollerZoom;
+        updateWindow();
+      }
       if (pendingReveal !== null) schedulePendingReveal();
       if (changed && heldAtEnd) holdEnd();
       if (scroller) measuredHeight = scroller.scrollHeight;
@@ -1168,7 +1287,12 @@
       heldTop = -1;
       measuredHeight = Infinity;
       clearPendingReveal();
-      target.removeEventListener("scroll", scrolled);
+      if (syncScrollerFn === syncScroller) syncScrollerFn = undefined;
+      target?.removeEventListener("scroll", scrolled);
+      document.removeEventListener("scroll", onCapturedScroll, true);
+      if (rootNode instanceof ShadowRoot) {
+        rootNode.removeEventListener("scroll", onCapturedScroll, true);
+      }
       window.removeEventListener("resize", resized);
       document.fonts?.removeEventListener("loadingdone", fontsLoaded);
       sizes.disconnect();

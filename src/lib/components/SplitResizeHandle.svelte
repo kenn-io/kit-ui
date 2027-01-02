@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { cssZoom } from "../utils/css-zoom.js";
 
   interface Props {
     ariaLabel: string;
@@ -64,11 +65,12 @@
     event: PointerEvent,
     start: number,
     resizeOrientation: SplitResizeOrientation,
+    zoom: number,
   ): SplitResizeEvent {
     const current = position(event, resizeOrientation);
     return {
       orientation: resizeOrientation,
-      delta: current - start,
+      delta: (current - start) / zoom,
       start,
       current,
       event,
@@ -85,10 +87,11 @@
     if (disabled || cleanup || event.button !== 0) return;
     event.preventDefault();
     const handle = event.currentTarget as HTMLButtonElement;
+    const zoom = cssZoom(handle);
     const resizeOrientation = orientation;
     const start = position(event, resizeOrientation);
     const pointerId = event.pointerId;
-    let lastResizeEvent = resizeEventFromPointer(event, start, resizeOrientation);
+    let lastResizeEvent = resizeEventFromPointer(event, start, resizeOrientation, zoom);
     handle.setPointerCapture?.(pointerId);
     dragging = true;
 
@@ -96,7 +99,7 @@
 
     function onMove(moveEvent: PointerEvent): void {
       if (moveEvent.pointerId !== pointerId) return;
-      lastResizeEvent = resizeEventFromPointer(moveEvent, start, resizeOrientation);
+      lastResizeEvent = resizeEventFromPointer(moveEvent, start, resizeOrientation, zoom);
       onResize?.(lastResizeEvent);
     }
 
@@ -104,7 +107,7 @@
       if (endEvent.pointerId !== pointerId) return;
       const finalResizeEvent = cancelled
         ? lastResizeEvent
-        : resizeEventFromPointer(endEvent, start, resizeOrientation);
+        : resizeEventFromPointer(endEvent, start, resizeOrientation, zoom);
       onResizeEnd?.(finalResizeEvent);
       stopResize();
     }

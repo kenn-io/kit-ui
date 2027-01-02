@@ -462,3 +462,192 @@ test.describe("on a touch screen", () => {
     await expect(host).toHaveAttribute("data-opened", "Row 5;");
   });
 });
+
+test("controlled activeIndex inside overscan scrolls into view", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const [{ mountReactive }, { default: VirtualList }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/VirtualList.svelte"),
+    ]);
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:160px";
+    document.body.append(host);
+    // 5 rows visible (160 / 32), overscan 6 puts rows 5..10 in the DOM but out of view.
+    const api = mountReactive(VirtualList<number>, host, {
+      items: Array.from({ length: 100 }, (_, i) => i),
+      itemHeight: 32,
+      overscan: 6,
+      activeIndex: 0,
+      ariaLabel: "Overscan active",
+      row: createRawSnippet((item: () => number) => ({
+        render: () => `<div style="height:32px">Item ${item()}</div>`,
+      })),
+    });
+    Object.assign(window, { setOverscanActive: (idx: number) => api.update({ activeIndex: idx }) });
+  });
+
+  const list = page.getByRole("listbox", { name: "Overscan active" });
+  await expect(list.getByRole("option", { name: "Item 8" })).toBeAttached();
+  await page.evaluate(() =>
+    (window as unknown as { setOverscanActive: (idx: number) => void }).setOverscanActive(8),
+  );
+  await expect
+    .poll(() =>
+      list.evaluate((el) => {
+        const active = el.querySelector("[aria-selected='true']")?.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return !!active && active.top >= box.top - 1 && active.bottom <= box.bottom + 1;
+      }),
+    )
+    .toBe(true);
+});
+
+test("scrollToIndex called immediately after mount places the row inside the viewport", async ({
+  page,
+}) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:200px";
+    document.body.append(host);
+    const list = mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 200 }, (_, i) => i),
+        itemHeight: 32,
+        ariaLabel: "Mount scroll",
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<div data-idx="${item()}" style="height:32px">Row ${item()}</div>`,
+        })),
+      },
+    });
+    await list.scrollToIndex(50);
+  });
+
+  const list = page.getByRole("listbox", { name: "Mount scroll" });
+  await expect(list.locator('[data-idx="50"]')).toBeVisible();
+  const aligned = await list.evaluate((el) => {
+    const row = el.querySelector('[data-idx="50"]')!.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    // Nearest-edge alignment puts row 50 at the bottom of the 200px box, not at the top.
+    return {
+      inView: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+      nearBottom: Math.abs(row.bottom - box.bottom) < 2,
+    };
+  });
+  expect(aligned).toEqual({ inView: true, nearBottom: true });
+});
+
+test("fractional row heights avoid accumulated scroll drift", async ({ page }) => {
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;inset:16px auto auto 16px;width:320px;height:195px";
+    document.body.append(host);
+    const list = mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 200 }, (_, i) => i),
+        estimateHeight: 24,
+        ariaLabel: "Fractional list",
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<div data-idx="${item()}" style="height:24.375px">Row ${item()}</div>`,
+        })),
+      },
+    });
+    Object.assign(window, { jumpFractional: (idx: number) => list.scrollToIndex(idx) });
+  });
+
+  const list = page.getByRole("listbox", { name: "Fractional list" });
+  await frames(page);
+  // Walk through chunks so every row up to 150 is measured at 24.375px.
+  for (const idx of [20, 40, 60, 80, 100, 120, 140, 150]) {
+    await page.evaluate(
+      (i) =>
+        (window as unknown as { jumpFractional: (n: number) => Promise<void> }).jumpFractional(i),
+      idx,
+    );
+    await frames(page);
+  }
+  const inView = await list.evaluate((el) => {
+    const row = el.querySelector('[data-idx="150"]')?.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return !!row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+  });
+  expect(inView).toBe(true);
+});
+
+test("keyboard navigation scrolls the page when the active row lies below the fold", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 400 });
+  await gotoPage(page, "virtual-list");
+  await page.evaluate(async () => {
+    const { mount, createRawSnippet } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: VirtualList } = await import("/src/lib/components/VirtualList.svelte");
+    document.body.replaceChildren();
+    const spacer = document.createElement("div");
+    spacer.style.height = "260px";
+    document.body.append(spacer);
+    const host = document.createElement("div");
+    host.style.cssText = "width:320px;height:500px";
+    document.body.append(host);
+    mount(VirtualList<number>, {
+      target: host,
+      props: {
+        items: Array.from({ length: 80 }, (_, i) => i),
+        itemHeight: 36,
+        ariaLabel: "Below fold list",
+        row: createRawSnippet((item: () => number) => ({
+          render: () => `<div style="height:36px">Row ${item()}</div>`,
+        })),
+      },
+    });
+  });
+
+  const list = page.getByRole("listbox", { name: "Below fold list" });
+  await list.focus();
+  for (let i = 0; i < 8; i += 1) await page.keyboard.press("ArrowDown");
+  await expect
+    .poll(() =>
+      list.evaluate((el) => {
+        const active = el.querySelector("[aria-selected='true']")?.getBoundingClientRect();
+        return !!active && active.top >= 0 && active.bottom <= window.innerHeight + 1;
+      }),
+    )
+    .toBe(true);
+});
+
+test("scrolling up into unmeasured taller rows does not jump the visible rows", async ({
+  page,
+}) => {
+  const list = await mountUnderestimated(page);
+  await frames(page);
+  await list.focus();
+  await page.keyboard.press("End");
+  await frames(page);
+  await expect(list.locator('[data-n="299"]')).toBeVisible();
+
+  const drift = await list.evaluate(async (el) => {
+    const box = el.getBoundingClientRect();
+    const visible = [...el.querySelectorAll<HTMLElement>("[data-n]")].find((row) => {
+      const r = row.getBoundingClientRect();
+      return r.top >= box.top && r.top < box.bottom - 20;
+    })!;
+    const n = visible.dataset["n"]!;
+    const beforeTop = visible.getBoundingClientRect().top;
+    const step = 180;
+    el.scrollTop -= step;
+    for (let i = 0; i < 6; i += 1) await new Promise(requestAnimationFrame);
+    const after = el.querySelector<HTMLElement>(`[data-n="${n}"]`);
+    if (!after) return Infinity;
+    return Math.abs(after.getBoundingClientRect().top - (beforeTop + step));
+  });
+  expect(drift).toBeLessThan(8);
+});

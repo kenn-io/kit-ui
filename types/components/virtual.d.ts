@@ -81,10 +81,25 @@ export declare function visibleWindow(bodyTop: number, view: VerticalBounds): {
     scrollTop: number;
     viewport: number;
 };
-/** The element that scrolls `el` vertically: its nearest ancestor with
- * `overflow-y` auto, scroll, or overlay, or the document's scrolling element
- * when none is. When requiring overflow, check `el` itself first. */
+/** Next element above `node` in the flat (composed) DOM tree, crossing slot
+ * assignments and shadow roots. */
+export declare function parentInComposedTree(node: Element): HTMLElement | null;
+/** Whether `ancestor` is `descendant` or an ancestor of it in the composed
+ * DOM tree (or the document / scrolling element that owns it). */
+export declare function isComposedAncestor(ancestor: Node, descendant: Element): boolean;
+/** The element that scrolls `el` vertically: its nearest ancestor in the
+ * composed tree with `overflow-y` auto, scroll, or overlay that actually
+ * overflows vertically, or the document's scrolling element when the page
+ * scrolls instead of an unoverflowing wrapper (such as an `overflow-x: auto`
+ * horizontal scroll container). Falls back to the nearest scrollable ancestor
+ * when nothing overflows yet (unless `onlyOverflowing` is set). When
+ * requiring overflow, check `el` itself first. */
 export declare function scrollerOf(el: Element, onlyOverflowing?: boolean): HTMLElement;
+/** Scroll vertically-overflowing ancestors strictly above `ownScroller` (up to
+ * and including the document scroller) by the minimum vertical amount needed
+ * so `rowEl` is visible on screen. Never scrolls horizontally or touches
+ * `ownScroller`. */
+export declare function scrollRowIntoAncestors(rowEl: Element, ownScroller: Element): void;
 /** How many rows a long option list renders at first, and adds each time the
  * end of those comes near. Rows keep their natural heights, and a list this
  * short renders whole. */

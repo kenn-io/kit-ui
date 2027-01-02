@@ -217,3 +217,96 @@ test("a Menu scrolled sideways brings the focused item's start back into view", 
   const [box, view] = await Promise.all([focused.boundingBox(), list.boundingBox()]);
   expect(box!.x).toBeGreaterThanOrEqual(view!.x - 1);
 });
+
+for (const kind of ["DatePicker", "DateRangePicker"] as const) {
+  test(`${kind} stays inside a 360px window at CSS zoom 1.25`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await gotoPage(page, "typeahead");
+    await page.evaluate(async (kind) => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      document.body.replaceChildren();
+      document.documentElement.style.zoom = "1.25";
+      const target = document.createElement("div");
+      target.style.cssText = "padding:16px";
+      document.body.append(target);
+      if (kind === "DatePicker") {
+        const { default: DatePicker } = await import("/src/lib/components/DatePicker.svelte");
+        mount(DatePicker, {
+          target,
+          props: { value: "2026-06-15", onchange: () => {} },
+        });
+      } else {
+        const { default: DateRangePicker } =
+          await import("/src/lib/components/DateRangePicker.svelte");
+        mount(DateRangePicker, {
+          target,
+          props: {
+            selection: { mode: "relative", days: 7 },
+            onSelect: () => {},
+          },
+        });
+      }
+    }, kind);
+
+    const button = page.locator("button").first();
+    await button.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    if (!bounds) throw new Error(`${kind} dialog did not render`);
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(360.5);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(640.5);
+  });
+}
+
+test("BottomDock resizes by exact steps and pointer drags at CSS zoom 1.25", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 700 });
+  await gotoPage(page, "typeahead");
+  await page.evaluate(async () => {
+    const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+    const { default: BottomDock } = await import("/src/lib/components/BottomDock.svelte");
+    document.body.replaceChildren();
+    const host = document.createElement("div");
+    host.style.cssText =
+      "position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;zoom:1.25";
+    document.body.append(host);
+    mount(BottomDock, {
+      target: host,
+      props: {
+        open: true,
+        onclose: () => {},
+        ariaLabel: "Zoomed dock",
+        initialHeight: "240px",
+        minHeight: "120px",
+        maxHeight: "480px",
+        keyboardStep: 24,
+      },
+    });
+  });
+
+  const dock = page.locator(".kit-bottom-dock");
+  const separator = page.getByRole("separator", { name: "Zoomed dock" });
+  await expect(separator).toHaveAttribute("aria-valuenow", "240");
+
+  await separator.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect
+    .poll(() => dock.evaluate((el) => parseFloat((el as HTMLElement).style.height)))
+    .toBe(264);
+  await expect(separator).toHaveAttribute("aria-valuenow", "264");
+
+  // Dragging upward by 50 visual px at 1.25 zoom adds 40 CSS px.
+  const handleBox = await separator.boundingBox();
+  if (!handleBox) throw new Error("Handle did not render");
+  const cx = handleBox.x + handleBox.width / 2;
+  const cy = handleBox.y + handleBox.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx, cy - 50);
+  await page.mouse.up();
+  await expect
+    .poll(() => dock.evaluate((el) => parseFloat((el as HTMLElement).style.height)))
+    .toBeCloseTo(304, 0);
+});
