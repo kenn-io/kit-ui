@@ -275,19 +275,25 @@ export function validateFileContextForPatch(
     if (hunk.new_count > 0 && hunk.new_start + hunk.new_count - 1 > newLines.length) {
       return `Loaded new file has ${newLines.length} lines, but the diff references line ${hunk.new_start + hunk.new_count - 1}.`;
     }
+    let nextOldLine = hunk.old_start;
+    let nextNewLine = hunk.new_start;
     for (const line of hunk.lines ?? []) {
       const expected = stripTrailingCarriageReturn(line.content);
-      if ((line.type === "context" || line.type === "delete") && line.old_num != null) {
-        const actual = oldLines[line.old_num - 1];
+      if (line.type === "context" || line.type === "delete") {
+        const oldNum = line.old_num ?? nextOldLine;
+        const actual = oldLines[oldNum - 1];
         if (actual === undefined || actual !== expected) {
-          return `Loaded old file does not match the diff at line ${line.old_num}.`;
+          return `Loaded old file does not match the diff at line ${oldNum}.`;
         }
+        nextOldLine = oldNum + 1;
       }
-      if ((line.type === "context" || line.type === "add") && line.new_num != null) {
-        const actual = newLines[line.new_num - 1];
+      if (line.type === "context" || line.type === "add") {
+        const newNum = line.new_num ?? nextNewLine;
+        const actual = newLines[newNum - 1];
         if (actual === undefined || actual !== expected) {
-          return `Loaded new file does not match the diff at line ${line.new_num}.`;
+          return `Loaded new file does not match the diff at line ${newNum}.`;
         }
+        nextNewLine = newNum + 1;
       }
     }
   }

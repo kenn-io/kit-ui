@@ -107,8 +107,9 @@ It loads the file, opens the lines around that one, then scrolls, and returns
 `true` at once. A later jump, or a press on a bar, replaces one that still
 waits. If the file cannot be loaded, the message and its Retry button appear as
 they do after a press. A line past the end of the file returns `false` only
-once the file is loaded. With a `virtualizer`, `scrollToLine` reaches only
-lines that are drawn, and returns `false` for others.
+once the file is loaded. With a `virtualizer`, `scrollToLine` also reaches
+unrendered rows by scrolling to Pierre's line offset, and opens folded lines
+when `loadFileContext` is supplied.
 
 ## Subpath exports
 

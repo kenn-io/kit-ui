@@ -52,6 +52,7 @@ const SHIKI_DARK_THEME = "github-dark-default";
 const SHIKI_THEMES = { light: SHIKI_LIGHT_THEME, dark: SHIKI_DARK_THEME } as const;
 const SHIKI_PLAINTEXT_LANG = "text";
 const SHIKI_GENERATED_ATTR = "data-kit-shiki";
+const SHIKI_STYLE_ATTR = "data-shiki-style";
 const MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS = 8 * 1024 * 1024;
 // Highlighted HTML is many times longer than its source.
 const FENCE_CACHE_MAX_SOURCE_CHARACTERS = 1024 * 1024;
@@ -165,16 +166,16 @@ export function allowedShikiStyle(value: string): string {
  * markup; `Markdown` and `CodeBlock` do. */
 export function applyShikiStyles(root: ParentNode): void {
   for (const block of root.querySelectorAll<HTMLElement>(
-    "pre.shiki[style], pre.shiki[data-shiki-style]",
+    `pre.shiki[style], pre.shiki[${SHIKI_STYLE_ATTR}]`,
   )) {
     // The policy allows the attributes, or an earlier call did this block.
     if (block.style.length > 0) continue;
     for (const element of [
       block,
-      ...block.querySelectorAll<HTMLElement>("[data-shiki-style], [style]"),
+      ...block.querySelectorAll<HTMLElement>(`[${SHIKI_STYLE_ATTR}], [style]`),
     ]) {
       const value = allowedShikiStyle(
-        element.getAttribute("data-shiki-style") || element.getAttribute("style") || "",
+        element.getAttribute(SHIKI_STYLE_ATTR) || element.getAttribute("style") || "",
       );
       if (value) applyStyleDeclarations(element.style, value);
     }
@@ -626,7 +627,7 @@ function mirrorShikiStyleAttribute(node: Element): void {
   const style = node.getAttribute("style");
   if (!style) return;
   const allowed = allowedShikiStyle(style);
-  if (allowed) node.setAttribute("data-shiki-style", allowed);
+  if (allowed) node.setAttribute(SHIKI_STYLE_ATTR, allowed);
 }
 
 // Only task numbers written during this render carry its nonce. This reads
@@ -676,22 +677,26 @@ export const allowKennLinkAttribute: UponSanitizeAttributeHook = (node, data) =>
 /** Filter an app-supplied `allowedAttributes` list to inert `data-*` names.
  * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
  * never diverge. */
+const RESERVED_INTERNAL_DATA_ATTRS = new Set([SHIKI_GENERATED_ATTR, SHIKI_STYLE_ATTR]);
+
 export function filterAllowedDataAttributes(
   names: readonly string[] | undefined,
   logPrefix = "[kit-ui markdown]",
 ): string[] {
   return (names ?? []).filter((name) => {
-    if (/^data-[\w-]+$/.test(name)) return true;
+    const normalized = name.toLowerCase();
+    if (/^data-[\w-]+$/.test(name) && !RESERVED_INTERNAL_DATA_ATTRS.has(normalized)) return true;
     console.warn(
-      `${logPrefix} ignoring allowedAttributes entry "${name}" — only data-* attributes may be allowlisted`,
+      `${logPrefix} ignoring allowedAttributes entry "${name}" — only non-reserved data-* attributes may be allowlisted`,
     );
     return false;
   });
 }
 
 // <style> elements pass DOMPurify defaults but would let untrusted markdown
-// inject document-wide CSS, and so would style attributes for their own element.
-const markdownPolicy = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
+// inject document-wide CSS, and so would style attributes (or forged
+// data-shiki-style mirrors) for their own element.
+const markdownPolicy = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style", SHIKI_STYLE_ATTR] };
 
 // Scan whole HTML blocks. Consume unfinished declarations and comments to
 // the end so each nested opener doesn't rescan the rest of the block.

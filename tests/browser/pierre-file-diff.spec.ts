@@ -327,24 +327,112 @@ test.describe("PierreFileDiff component", () => {
     await container.locator("[data-expand-button]").first().click();
 
     // Patch stays visible instead of going blank, and Retry recovers once matching contents return.
-    await expect(container).toContainText("const b = 3;");
     const alert = page.getByRole("alert");
     await expect(alert).toBeVisible();
+    await expect(
+      container.locator("[data-line]").filter({ hasText: "const b = 3;" }).first(),
+    ).toBeVisible();
     await alert.getByRole("button", { name: "Retry" }).click();
     await expect(alert).toHaveCount(0);
     await expect(container).toContainText("// line 1");
   });
 
-  test("Markdown code-fence diff renders immediately while loadFileContext is pending", async ({
+  test("patch stays visible while syntax prefetch is pending, and Markdown fences never prefetch", async ({
     page,
   }) => {
+    const patch = [
+      "diff --git a/src/template.ts b/src/template.ts",
+      "--- a/src/template.ts",
+      "+++ b/src/template.ts",
+      "@@ -10,3 +10,4 @@",
+      " const html = `",
+      "+  <span>new</span>",
+      "   <div>",
+      "@@ -20,2 +21,2 @@",
+      "-const oldTail = 1;",
+      "+const newTail = 2;",
+      " export default html;",
+      "",
+    ].join("\n");
+
+    const oldLines = Array.from({ length: 22 }, (_, i) => `// line ${i + 1}`);
+    oldLines[9] = "const html = `";
+    oldLines[10] = "  <div>";
+    oldLines[11] = "  </div>`;";
+    oldLines[19] = "const oldTail = 1;";
+    oldLines[20] = "export default html;";
+    const newLines = [...oldLines];
+    newLines.splice(10, 0, "  <span>new</span>");
+    newLines[20] = "const newTail = 2;";
+
+    await page.evaluate(
+      async ({ patch, oldText, newText }) => {
+        const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+        const { default: PierreFileDiff } =
+          await import("/src/lib/components/PierreFileDiff.svelte");
+        let resolveLoad!: (value: { oldText: string; newText: string }) => void;
+        let loadStarts = 0;
+        const win = window as unknown as {
+          __pendingSyntaxPrefetch?: {
+            getStarts: () => number;
+            finish: () => void;
+          };
+        };
+        win.__pendingSyntaxPrefetch = {
+          getStarts: () => loadStarts,
+          finish: () => resolveLoad({ oldText, newText }),
+        };
+        document.body.replaceChildren();
+        mount(PierreFileDiff, {
+          target: document.body,
+          props: {
+            file: { path: "src/template.ts", patch },
+            disableSyntaxHighlighting: false,
+            workerPool: null,
+            loadFileContext: () => {
+              loadStarts += 1;
+              return new Promise((resolve) => {
+                resolveLoad = resolve;
+              });
+            },
+          },
+        });
+      },
+      { patch, oldText: `${oldLines.join("\n")}\n`, newText: `${newLines.join("\n")}\n` },
+    );
+
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          (
+            window as unknown as { __pendingSyntaxPrefetch?: { getStarts: () => number } }
+          ).__pendingSyntaxPrefetch?.getStarts(),
+        ),
+      )
+      .toBe(1);
+
+    const container = page.locator("diffs-container");
+    await expect(
+      container.locator("[data-line]").filter({ hasText: "<span>new</span>" }).first(),
+    ).toBeVisible();
+    await expect(page.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+
+    await page.evaluate(() =>
+      (
+        window as unknown as { __pendingSyntaxPrefetch?: { finish: () => void } }
+      ).__pendingSyntaxPrefetch?.finish(),
+    );
+    await container.locator("[data-expand-button]").first().click();
+    await expect(container).toContainText("// line 1");
+
+    // Markdown fences with triple backticks must not start syntax prefetch at all.
     await page.evaluate(async () => {
       const { mount } = await import("/node_modules/.vite/deps/svelte.js");
       const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
-      const patch = [
+      const mdPatch = [
         "diff --git a/README.md b/README.md",
         "--- a/README.md",
-        "+++ b/README.md",
+        "+++ a/README.md",
         "@@ -2,3 +2,4 @@",
         " ```ts",
         "-const a = 1;",
@@ -356,20 +444,37 @@ test.describe("PierreFileDiff component", () => {
         "+new note",
         "",
       ].join("\n");
+      const win = window as unknown as { __markdownPrefetchCalls?: number };
+      win.__markdownPrefetchCalls = 0;
       document.body.replaceChildren();
       mount(PierreFileDiff, {
         target: document.body,
         props: {
-          file: { path: "README.md", patch },
-          disableSyntaxHighlighting: true,
-          loadFileContext: () => new Promise(() => {}),
+          file: { path: "README.md", patch: mdPatch },
+          disableSyntaxHighlighting: false,
+          workerPool: null,
+          loadFileContext: async () => {
+            win.__markdownPrefetchCalls = (win.__markdownPrefetchCalls ?? 0) + 1;
+            return { oldText: "", newText: "" };
+          },
         },
       });
     });
-
-    const container = page.locator("diffs-container");
     await expect(container).toContainText("const a = 2;");
-    await expect(page.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+    const markdownLoads = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              resolve(
+                (window as unknown as { __markdownPrefetchCalls?: number })
+                  .__markdownPrefetchCalls ?? -1,
+              ),
+            ),
+          ),
+        ),
+    );
+    expect(markdownLoads).toBe(0);
   });
 
   test("failed context load keeps the alert and Retry visible in a long diff", async ({ page }) => {
@@ -439,21 +544,31 @@ test.describe("PierreFileDiff component", () => {
     await expect(area.locator("[data-line]").first()).toBeVisible();
     await expect(area.locator('[data-diff-new-line="221"]')).toHaveCount(0);
 
+    const lineInScroller = (newLine: number) =>
+      area.evaluate((scroller, line) => {
+        const host = scroller.querySelector("diffs-container");
+        const row = host?.shadowRoot?.querySelector(`[data-diff-new-line="${line}"]`);
+        if (!row) return false;
+        const box = scroller.getBoundingClientRect();
+        const rect = row.getBoundingClientRect();
+        return rect.bottom > box.top && rect.top < box.bottom;
+      }, newLine);
+
     const jumpLine = await handle.evaluate((diff) => ({
       missing: diff.scrollToLine(99999, "additions", "instant"),
       found: diff.scrollToLine(221, "additions", "instant"),
     }));
     expect(jumpLine.missing).toBe(false);
     expect(jumpLine.found).toBe(true);
-    await expect(area.locator('[data-diff-new-line="221"]').first()).toBeVisible();
+    await expect.poll(() => lineInScroller(221)).toBe(true);
 
     const jumpHunk0 = await handle.evaluate((diff) => diff.scrollToHunk(0, "instant"));
     expect(jumpHunk0).toBe(true);
-    await expect(area.locator('[data-diff-new-line="1"]').first()).toBeVisible();
+    await expect.poll(() => lineInScroller(1)).toBe(true);
 
     const jumpHunk1 = await handle.evaluate((diff) => diff.scrollToHunk(1, "instant"));
     expect(jumpHunk1).toBe(true);
-    await expect(area.locator('[data-diff-new-line="141"]').first()).toBeVisible();
+    await expect.poll(() => lineInScroller(141)).toBe(true);
   });
 
   test("explicit themeType overrides keep readable contrast against an opposite app theme", async ({
@@ -716,6 +831,60 @@ test.describe("PierreFileDiff component", () => {
     await page.getByRole("button", { name: "Activate viewer" }).click();
     await expect(loadCalls).toHaveText("2");
     await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+  });
+
+  test("inactive virtualized full-context render error stops background loop and retries on activation", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { failNextFullContextRenderOnce } =
+        await import("/tests/browser/fixtures/fail-pierre-full-context-render.ts");
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: Fixture } =
+        await import("/tests/browser/fixtures/PierreFileDiffContextFixture.svelte");
+      failNextFullContextRenderOnce(
+        "virtualized",
+        "simulated virtualized full-context render failure",
+      );
+      document.body.replaceChildren();
+      mount(Fixture, {
+        target: document.body,
+        props: {
+          initialActive: false,
+          initialDisableSyntaxHighlighting: false,
+          useVirtualizer: true,
+          withSyntaxGap: true,
+        },
+      });
+    });
+
+    const fixture = page.getByTestId("context-fixture");
+    const container = fixture.locator("diffs-container");
+    const loadCalls = page.getByTestId("load-calls");
+
+    // Background render error falls back to the patch without looping or raising a foreground alert.
+    await expect(loadCalls).toHaveText("1");
+    await expect(container.locator('pre[data-diff][data-diff-type="single"]')).toBeVisible();
+    await expect(fixture.locator(".kit-pierre-diff__loading")).toHaveCount(0);
+    await expect(fixture.getByRole("alert")).toHaveCount(0);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(loadCalls).toHaveText("1");
+
+    // Activating the viewer retries once in the foreground and succeeds.
+    await page.getByRole("button", { name: "Activate viewer" }).click();
+    await expect(loadCalls).toHaveText("2");
+    await container.locator("[data-expand-button]").first().click();
+    await expect(container).toContainText("// commit-a-line-1");
+    await expect(loadCalls).toHaveText("2");
+
+    // Switching files resets recovery state and prefetches the new identity.
+    await page.getByRole("button", { name: "Switch to commit-b" }).click();
+    await expect(loadCalls).toHaveText("3");
   });
 
   for (const viewMode of ["unified", "split"] as const) {

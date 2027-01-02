@@ -49,6 +49,34 @@ test("a bold token keeps its color under a strict policy", async ({ page }) => {
   expect(await color(hunk)).not.toBe(await color(line));
 });
 
+test("forged data-shiki-style attributes in Markdown cannot spoof colors under a strict policy", async ({
+  page,
+}) => {
+  const forged = await page.evaluate(async () => {
+    const { applyShikiStyles, createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+    const renderer = createMarkdownRenderer({
+      allowedAttributes: ["data-shiki-style", "data-kit-shiki"],
+    });
+    const html = await renderer.render(
+      '<pre class="shiki" data-shiki-style="--shiki-light:#ff0000"><span data-shiki-style="--shiki-light:#ff0000">forged</span></pre>',
+    );
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.querySelector("main")!.append(host);
+    applyShikiStyles(host);
+    const pre = host.querySelector("pre");
+    const span = host.querySelector("span");
+    const result = {
+      preAttr: pre?.getAttribute("data-shiki-style") ?? null,
+      spanAttr: span?.getAttribute("data-shiki-style") ?? null,
+      spanVar: span ? span.style.getPropertyValue("--shiki-light") : "",
+    };
+    host.remove();
+    return result;
+  });
+  expect(forged).toEqual({ preAttr: null, spanAttr: null, spanVar: "" });
+});
+
 test("Mermaid diagrams keep their theme under a strict policy", async ({ page }) => {
   const node = page.locator(".kit-mermaid-viewer svg .node rect").first();
   await expect(node).toBeVisible({ timeout: 15_000 });

@@ -373,6 +373,38 @@ describe("Pierre diff parsing", () => {
         newText: "export const x = 1;\nexport const y = 2;\n",
       }),
     ).toBeNull();
+
+    // Structured hunks omitting optional old_num/new_num still validate line contents
+    const unnumbered: DiffFileInput = {
+      path: "src/unnumbered.ts",
+      status: "modified",
+      hunks: [
+        {
+          old_start: 1,
+          old_count: 3,
+          new_start: 1,
+          new_count: 3,
+          lines: [
+            { type: "context", content: "const a = 1;" },
+            { type: "delete", content: "const b = 2;" },
+            { type: "add", content: "const b = 3;" },
+            { type: "context", content: "const c = 4;" },
+          ],
+        },
+      ],
+    };
+    expect(
+      validateFileContextForPatch(unnumbered, {
+        oldText: "const a = 1;\nconst b = 2;\nconst c = 4;\n",
+        newText: "const a = 1;\nconst b = 3;\nconst c = 4;\n",
+      }),
+    ).toBeNull();
+    expect(
+      validateFileContextForPatch(unnumbered, {
+        oldText: "const a = 1;\nconst wrong = 9;\nconst c = 4;\n",
+        newText: "const a = 1;\nconst b = 3;\nconst c = 4;\n",
+      }),
+    ).toContain("does not match the diff at line 2");
   });
 
   test("applyStyleDeclarations sets individual properties including custom properties, !important, and quoted semicolons", () => {

@@ -315,6 +315,7 @@
   let annotationFocusTarget: HTMLElement | undefined;
   let fullContext = $state<{ oldFile: FileContents; newFile: FileContents } | undefined>();
   let fullContextFileKey = "";
+  let fullContextLoadPriority: DiffContextLoadPriority = "foreground";
   let fullContextFileDiff: FileDiffMetadata | undefined;
   let fullContextRendered = false;
   let contextRequestVersion = 0;
@@ -547,7 +548,7 @@
     behavior: ScrollBehavior = "smooth",
   ): boolean {
     dropPendingJump();
-    const gap = !loadFileContext ? undefined : gapAt(lineNumber, side);
+    const gap = gapAt(lineNumber, side);
     const drawn = !gap || showsWholeFile();
     if (drawn && scrollToDrawnLine(lineNumber, side, behavior)) return true;
     if (!gap || !pierreDiff) {
@@ -556,6 +557,7 @@
         scrollToVirtualizedLine(lineNumber, side, behavior)
       );
     }
+    if (!loadFileContext) return false;
     if (fullContext && fullContextFileKey === fileKey) {
       const file = side === "deletions" ? fullContext.oldFile : fullContext.newFile;
       if (lineNumber > file.contents.replace(/\n$/, "").split("\n").length) return false;
@@ -811,6 +813,7 @@
     syntaxContextLoadFailedFileKey = "";
     fullContext = undefined;
     fullContextFileKey = "";
+    fullContextLoadPriority = "foreground";
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
@@ -1520,19 +1523,29 @@
     expansion?: PendingContextExpansion,
   ): void {
     const message = error instanceof Error ? error.message : String(error);
+    const backgroundPrefetch =
+      fullContextLoadPriority === "background" &&
+      !expansion &&
+      !pendingContextExpansion &&
+      !pendingJump;
     fullContext = undefined;
     fullContextFileKey = "";
+    fullContextLoadPriority = "foreground";
     fullContextFileDiff = undefined;
     fullContextRendered = false;
-    syntaxContextLoadFailedFileKey = fileKey;
-    contextError = message;
-    failedContextExpansion = expansion ?? pendingContextExpansion;
+    if (backgroundPrefetch) {
+      syntaxContextPrefetchFailedFileKey = fileKey;
+    } else {
+      syntaxContextLoadFailedFileKey = fileKey;
+      contextError = message;
+      failedContextExpansion = expansion ?? pendingContextExpansion;
+    }
     pendingContextExpansion = undefined;
-    pendingJump = undefined;
     markLoadingGap(undefined);
     debugPierreDiff("full context render failed", {
       path: renderFile.path,
       error: message,
+      backgroundPrefetch,
     });
     if (pierreDiff && host && pierreFile) {
       const didRender = pierreDiff.render({
@@ -1821,6 +1834,7 @@
       };
       fullContext = context;
       fullContextFileKey = requestFileKey;
+      fullContextLoadPriority = getPriority();
       contextReadyVersion += 1;
       markLoadingGap(undefined);
       debugPierreDiff("fetch full context complete", {
@@ -1881,6 +1895,7 @@
   }
 
   function retryFullContextLoad(): void {
+    syntaxContextPrefetchFailedFileKey = "";
     syntaxContextLoadFailedFileKey = "";
     pendingContextExpansion =
       failedContextExpansion?.fileKey === fileKey ? failedContextExpansion : undefined;

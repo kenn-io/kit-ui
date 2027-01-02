@@ -318,6 +318,23 @@ async function renderDiagrams(root: ParentNode, options: MarkdownMermaidOptions)
 
 let mermaidRenderCounter = 0;
 
+function isMermaidDiagramError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "hash" in error && "str" in error) {
+    return true;
+  }
+  if (!(error instanceof Error)) return false;
+  if (
+    error.name === "UnknownDiagramError" ||
+    error.name === "ParseError" ||
+    error.name === "SyntaxError"
+  ) {
+    return true;
+  }
+  return /\b(?:syntax error|parse error|lexical error|no diagram type detected|maximum text size|maximum number of edges)\b/i.test(
+    error.message,
+  );
+}
+
 // Render via `mermaid.render` and parse the returned SVG inside an inert
 // `<template>` so inline `style` attributes survive before live-DOM insertion
 // (Firefox clears `style` attributes to "" under strict style-src CSP when
@@ -346,8 +363,11 @@ async function renderMermaidNodesPreservingStyles(
       node.replaceChildren(svg);
       preservedInlineStyles.set(svg, styles);
       bindFunctions?.(node);
-    } catch {
+    } catch (error: unknown) {
       document.getElementById(`d${id}`)?.remove();
+      if (!isMermaidDiagramError(error)) {
+        throw error;
+      }
     }
   }
 }
