@@ -1062,6 +1062,30 @@
     --kit-day-lane-accent: var(--text-muted);
   }
 
+  @media (forced-colors: active) {
+    .kit-day-lane__item[aria-pressed="true"],
+    .kit-day-lane__item[aria-pressed="true"]:hover,
+    .kit-day-lane__more[aria-pressed="true"],
+    .kit-day-lane__more[aria-pressed="true"]:hover {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+      border-color: SelectedItem;
+      outline: 2px solid SelectedItem;
+      outline-offset: 1px;
+      box-shadow: none;
+    }
+
+    .kit-day-lane__item[aria-pressed="true"] :global(*) {
+      color: SelectedItemText;
+    }
+
+    .kit-day-lane__now::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .kit-day-lane__item {
       transition: none;

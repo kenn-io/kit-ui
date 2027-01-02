@@ -26,7 +26,7 @@ test("status motion is static by default and compositor-friendly when enabled", 
   expect(optInAnimationNames[1]).toMatch(/kit-icon-breathe$/);
 });
 
-test("an unclean ending is orange, apart from the amber stale dot and red errors", async ({
+test("an unclean ending is orange, apart from the amber stale ring and red errors", async ({
   page,
 }) => {
   await gotoPage(page, "status-dot");
@@ -39,14 +39,48 @@ test("an unclean ending is orange, apart from the amber stale dot and red errors
     await page.evaluate(() => {
       for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
     });
-    const background = await unclean.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const uncleanColor = await unclean.evaluate((el) => getComputedStyle(el).backgroundColor);
     const red = await resolvedStyle(page, "background-color", "var(--accent-red)");
-    const staleBackground = await stale.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(background).not.toBe(red);
-    expect(background).not.toBe(staleBackground);
+    const staleColor = await stale.evaluate((el) => getComputedStyle(el).borderTopColor);
+    expect(uncleanColor).not.toBe(red);
+    expect(uncleanColor).not.toBe(staleColor);
 
     // A status mark needs 3:1 against the surface it sits on.
     const surface = await resolvedStyle(page, "background-color", "var(--bg-surface)");
-    expect(colorContrast(background, surface)).toBeGreaterThanOrEqual(3);
+    expect(colorContrast(uncleanColor, surface)).toBeGreaterThanOrEqual(3);
+    expect(colorContrast(staleColor, surface)).toBeGreaterThanOrEqual(3);
   }
+});
+
+test("working, stale, and unclean have distinct shapes without color", async ({ page }) => {
+  await gotoPage(page, "status-dot");
+  const working = page.locator(".kit-status-dot--working").first();
+  const stale = page.locator(".kit-status-dot--stale").first();
+  const unclean = page.locator(".kit-status-dot--unclean").first();
+
+  const shapes = await Promise.all(
+    [working, stale, unclean].map((dot) =>
+      dot.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          backgroundColor: style.backgroundColor,
+          borderTopWidth: parseFloat(style.borderTopWidth),
+          borderRadius: style.borderRadius,
+          transform: style.transform,
+        };
+      }),
+    ),
+  );
+
+  // Working is a solid circle, stale is a hollow ring, unclean is a rotated diamond.
+  expect(shapes[0]!.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(shapes[0]!.borderTopWidth).toBe(0);
+  expect(shapes[0]!.transform).toBe("none");
+
+  expect(shapes[1]!.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(shapes[1]!.borderTopWidth).toBeGreaterThanOrEqual(1);
+
+  expect(shapes[2]!.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(shapes[2]!.transform).not.toBe("none");
+  expect(shapes[2]!.borderRadius).not.toBe(shapes[0]!.borderRadius);
 });

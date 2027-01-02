@@ -302,4 +302,28 @@
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }
+
+  @media (forced-colors: active) {
+    :where(.kit-tabs--underline > .kit-tabs__list) > .kit-tabs__tab--selected,
+    :where(.kit-tabs--underline > .kit-tabs__list) > .kit-tabs__tab--selected:hover:not(:disabled) {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+
+    :where(.kit-tabs--underline > .kit-tabs__list) > .kit-tabs__tab--selected .kit-tabs__count {
+      background: transparent;
+      color: SelectedItemText;
+    }
+
+    :where(.kit-tabs--underline > .kit-tabs__list) > .kit-tabs__tab--selected::after {
+      forced-color-adjust: none;
+      background: SelectedItem;
+    }
+
+    .kit-tabs__tab:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+  }
 </style>

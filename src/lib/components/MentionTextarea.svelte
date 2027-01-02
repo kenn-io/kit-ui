@@ -547,4 +547,17 @@
     flex-shrink: 0;
     color: var(--text-muted);
   }
+
+  @media (forced-colors: active) {
+    .kit-mention__option.active {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+
+    .kit-mention__option.active .kit-mention__insert,
+    .kit-mention__option.active .kit-mention__meta {
+      color: SelectedItemText;
+    }
+  }
 </style>

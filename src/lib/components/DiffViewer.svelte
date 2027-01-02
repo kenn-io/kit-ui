@@ -1092,4 +1092,22 @@
     align-items: center;
     color: var(--accent-green);
   }
+
+  @media (forced-colors: active) {
+    .kit-diff-tree__group-toggle--contains-active,
+    .kit-diff-tree__group-toggle--contains-active:hover,
+    .kit-diff-tree__row--active,
+    .kit-diff-tree__row--active:hover {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+
+    .kit-diff-tree__row--active .kit-diff-tree__status,
+    .kit-diff-tree__row--active .kit-diff-tree__viewed,
+    .kit-diff-tree__row--active :global(.kit-diff-stats),
+    .kit-diff-tree__row--active :global(.kit-diff-stats *) {
+      color: SelectedItemText;
+    }
+  }
 </style>

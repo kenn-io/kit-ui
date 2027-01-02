@@ -493,4 +493,35 @@
     gap: 2px;
     padding: 2px;
   }
+
+  @media (forced-colors: active) {
+    .kit-top-bar__tabs {
+      border: 1px solid ButtonBorder;
+    }
+
+    .kit-top-bar__tab.active,
+    .kit-top-bar__tab.active:hover:not(:disabled),
+    .kit-top-bar--compact .kit-top-bar__tab.active {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+      box-shadow: none;
+    }
+
+    .kit-top-bar__tab:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+
+    .kit-top-bar__tab-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+      border: 1px solid CanvasText;
+    }
+
+    .kit-top-bar__tab.active .kit-top-bar__tab-dot {
+      background: SelectedItemText;
+      border-color: SelectedItemText;
+    }
+  }
 </style>

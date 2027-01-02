@@ -6,8 +6,8 @@ agentsview and decoupled from its session store — you pass the computed status
 - `working` — solid green dot
 - `waiting` — Waiting Gold speech bubble ("your turn")
 - `idle` — smaller muted-green dot (recently active)
-- `stale` — amber
-- `unclean` — orange (`--accent-orange`): a warning, not a failure
+- `stale` — hollow amber ring
+- `unclean` — orange diamond (`--accent-orange`): a warning, not a failure
 - `quiet` — invisible placeholder (keeps row alignment)
 
 ```svelte

@@ -309,4 +309,20 @@
       0 0 0 2px var(--bg-surface),
       0 0 0 4px var(--text-primary);
   }
+
+  /* Color is the content of the well and swatches, so keep their real fills
+   * in forced-colors mode and draw the selected ring with an outline. */
+  @media (forced-colors: active) {
+    .kit-color-input__well,
+    .kit-color-input__swatch {
+      forced-color-adjust: none;
+      border-color: ButtonBorder;
+    }
+
+    .kit-color-input__swatch[aria-pressed="true"] {
+      box-shadow: none;
+      outline: 2px solid SelectedItem;
+      outline-offset: 2px;
+    }
+  }
 </style>

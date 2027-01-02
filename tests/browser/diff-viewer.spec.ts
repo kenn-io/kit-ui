@@ -432,4 +432,64 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(page.getByTestId("tall-file")).toBeVisible();
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
   });
+
+  test("Next change respects prefers-reduced-motion for markdown and code diffs", async ({
+    page,
+  }) => {
+    await gotoPage(page, "diff-viewer");
+    const demo = page.getByTestId("diff-viewer-demo");
+    await page.evaluate(() => {
+      const behaviors: (ScrollBehavior | undefined)[] = [];
+      (window as unknown as { __scrollBehaviors: typeof behaviors }).__scrollBehaviors = behaviors;
+      const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView")!
+        .value as (this: Element, arg?: boolean | ScrollIntoViewOptions) => void;
+      Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
+        if (typeof arg === "object" && arg !== null) behaviors.push(arg.behavior);
+        return original.call(this, arg);
+      };
+    });
+
+    async function recordNextChangeBehavior(
+      reducedMotion: "reduce" | "no-preference",
+    ): Promise<{ markdown: ScrollBehavior | undefined; code: ScrollBehavior | undefined }> {
+      await page.emulateMedia({ reducedMotion });
+      await demo.locator('[data-kit-diff-file="docs/release-notes.md"]').click();
+      await expect(demo.locator(".kit-markdown-diff__surface--unified")).toBeVisible();
+
+      // Step from frontmatter into the first MarkdownDiff block change.
+      const nextMarkdown = demo.getByRole("button", {
+        name: "Next change in docs/release-notes.md",
+      });
+      await nextMarkdown.click();
+      await nextMarkdown.click();
+      const markdown = await page.evaluate(() =>
+        (
+          window as unknown as { __scrollBehaviors: (ScrollBehavior | undefined)[] }
+        ).__scrollBehaviors.pop(),
+      );
+
+      // Switch to a multi-hunk code diff and step to its first hunk via PierreDiffViewer.
+      await demo.locator('[data-kit-diff-file="src/scheduler.ts"]').click();
+      await expect(
+        demo.locator('diffs-container pre[data-diff][data-diff-type="single"]'),
+      ).toBeVisible();
+      await demo.getByRole("button", { name: "Next hunk in src/scheduler.ts" }).click();
+      const code = await page.evaluate(() =>
+        (
+          window as unknown as { __scrollBehaviors: (ScrollBehavior | undefined)[] }
+        ).__scrollBehaviors.pop(),
+      );
+
+      return { markdown, code };
+    }
+
+    expect(await recordNextChangeBehavior("reduce")).toEqual({
+      markdown: "instant",
+      code: "instant",
+    });
+    expect(await recordNextChangeBehavior("no-preference")).toEqual({
+      markdown: "smooth",
+      code: "smooth",
+    });
+  });
 });

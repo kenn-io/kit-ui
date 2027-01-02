@@ -14,7 +14,7 @@
 
 <DemoSection
   title="Session states"
-  description="Tiny presence indicator: solid green while working, a speech bubble when the agent is waiting on the user, amber for stale, orange for an unclean ending."
+  description="Tiny presence indicator: solid green dot while working, a speech bubble when waiting on the user, a hollow amber ring for stale, and an orange diamond for an unclean ending."
   code={`<StatusDot status="working" label="Working" />
 <StatusDot status="waiting" label="Your turn" />
 <StatusDot status="stale" />`}

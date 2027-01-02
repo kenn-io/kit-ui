@@ -320,4 +320,25 @@
     cursor: default;
     opacity: var(--opacity-disabled);
   }
+
+  @media (forced-colors: active) {
+    .kit-split-resize-handle::before {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    .kit-split-resize-handle:where(:hover:not(:disabled))::before,
+    .kit-split-resize-handle:focus-visible::before,
+    .kit-split-resize-handle.kit-split-resize-handle--dragging::before {
+      background: SelectedItem;
+    }
+
+    .kit-split-resize-handle:disabled {
+      opacity: 1;
+    }
+
+    .kit-split-resize-handle:disabled::before {
+      background: GrayText;
+    }
+  }
 </style>

@@ -53,6 +53,7 @@
 {:else}
   <span
     class={["kit-status-dot", `kit-status-dot--${status}`, animated && "kit-status-dot--animated"]}
+    style:--kit-status-dot-size="{size}px"
     style:width="{size}px"
     style:height="{size}px"
     title={effectiveLabel}
@@ -98,18 +99,44 @@
     transform: scale(0.7);
   }
 
+  /* Stale needs attention without relying on color alone: a hollow ring
+     reads differently from the solid working dot and the unclean diamond. */
   .kit-status-dot--stale {
-    background: var(--accent-amber, #f59e0b);
+    background: transparent;
+    border: max(1.5px, calc(var(--kit-status-dot-size, 6px) * 0.22)) solid
+      var(--accent-amber, #f59e0b);
   }
 
   /* An unclean ending is a warning, not a failure: orange keeps it apart
-     from the amber stale dot and from red errors. */
+     from the amber stale ring and from red errors, and a diamond shape
+     keeps it distinct without color. */
   .kit-status-dot--unclean {
     background: var(--accent-orange);
+    border-radius: 1px;
+    transform: rotate(45deg) scale(0.85);
   }
 
   .kit-status-dot--quiet {
     background: transparent;
+  }
+
+  @media (forced-colors: active) {
+    .kit-status-dot--working,
+    .kit-status-dot--unclean {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+
+    .kit-status-dot--idle {
+      forced-color-adjust: none;
+      background: GrayText;
+    }
+
+    .kit-status-dot--stale {
+      forced-color-adjust: none;
+      background: transparent;
+      border-color: CanvasText;
+    }
   }
 
   /* Waiting on user input — a small speech bubble whose shape and
