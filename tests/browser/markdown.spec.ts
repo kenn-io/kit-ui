@@ -1266,3 +1266,128 @@ test.describe("section links the browser should follow", () => {
     expect(followed).toBe("H2");
   });
 });
+
+test.describe("highlighting lifecycle and budgets", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown"));
+
+  test("Markdown shows renderSync immediately and switches items without waiting on async render", async ({
+    page,
+  }) => {
+    const observed = await page.evaluate(async () => {
+      const { tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
+      const { default: Markdown } = await import("/src/lib/components/Markdown.svelte");
+      const { renderMarkdownSync } = await import("/src/lib/utils/markdown.ts");
+
+      const pending: Array<{ source: string; resolve: (html: string) => void }> = [];
+      const renderer = {
+        renderSync: (raw: string) => renderMarkdownSync(raw),
+        render: (raw: string) =>
+          new Promise<string>((resolve) => {
+            pending.push({ source: raw, resolve });
+          }),
+      };
+
+      const target = document.body.appendChild(document.createElement("div"));
+      const mounted = mountReactive(Markdown, target, {
+        source: "# First\n\n```py\nx = 1\n```",
+        renderer,
+      });
+      await tick();
+
+      const initialText = target.textContent?.trim();
+      const initialPending = pending.length;
+
+      // Resolve first async render with highlighted marker.
+      pending[0]!.resolve('<h1>First</h1><pre class="shiki"><code>x = 1</code></pre>');
+      await new Promise((r) => setTimeout(r, 0));
+      await tick();
+      const afterFirstAsync = Boolean(target.querySelector("pre.shiki"));
+
+      // Switch source on the same mounted component while the second async render stays pending.
+      mounted.update({ source: "# Second\n\nBody text." });
+      await tick();
+      const secondImmediateText = target.textContent?.trim();
+
+      await unmount(mounted.component);
+      target.remove();
+      return { initialText, initialPending, afterFirstAsync, secondImmediateText };
+    });
+
+    expect(observed.initialText).toContain("First");
+    expect(observed.initialText).toContain("x = 1");
+    expect(observed.initialPending).toBe(1);
+    expect(observed.afterFirstAsync).toBe(true);
+    expect(observed.secondImmediateText).toContain("Second");
+    expect(observed.secondImmediateText).toContain("Body text.");
+    expect(observed.secondImmediateText).not.toContain("First");
+  });
+
+  test("20 plaintext code blocks do not deprive a later language block of colors", async ({
+    page,
+  }) => {
+    const highlighted = await page.evaluate(async () => {
+      const { createMarkdownRenderer, SHIKI_MAX_HIGHLIGHTED_FENCES } =
+        await import("/src/lib/utils/markdown.ts");
+      const renderer = createMarkdownRenderer();
+      const plain = Array.from(
+        { length: SHIKI_MAX_HIGHLIGHTED_FENCES },
+        (_, i) => `\`\`\`\noutput ${i}\n\`\`\``,
+      );
+      const html = await renderer.render(
+        [...plain, "```ts\nconst answer: number = 42;\n```"].join("\n\n"),
+      );
+      const root = document.createElement("div");
+      root.innerHTML = html;
+      return {
+        plainBlocks: root.querySelectorAll("pre:not(.shiki)").length,
+        highlightedBlocks: root.querySelectorAll("pre.shiki").length,
+        highlightedSpans: root.querySelectorAll("pre.shiki span[style]").length,
+      };
+    });
+
+    expect(highlighted.plainBlocks).toBe(20);
+    expect(highlighted.highlightedBlocks).toBe(1);
+    expect(highlighted.highlightedSpans).toBeGreaterThan(0);
+  });
+
+  test("a failed grammar download is not cached plain and highlights on retry", async ({
+    page,
+  }) => {
+    let blocked = true;
+    let blockedRequests = 0;
+    await page.route("**/*ruby*", (route) => {
+      if (blocked) {
+        blockedRequests++;
+        return route.abort("failed");
+      }
+      return route.continue();
+    });
+
+    const first = await page.evaluate(async () => {
+      const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+      const win = window as unknown as {
+        __retryRenderer?: ReturnType<typeof createMarkdownRenderer>;
+      };
+      const renderer = createMarkdownRenderer();
+      win.__retryRenderer = renderer;
+      return renderer.render("```ruby\ndef greet(name)\n  puts name\nend\n```");
+    });
+
+    expect(blockedRequests).toBeGreaterThan(0);
+    expect(first).not.toContain('pre class="shiki"');
+    expect(first).toContain("def greet(name)");
+
+    blocked = false;
+    const second = await page.evaluate(async () => {
+      const win = window as unknown as {
+        __retryRenderer: { render: (raw: string) => Promise<string> };
+      };
+      return win.__retryRenderer.render("```ruby\ndef greet(name)\n  puts name\nend\n```");
+    });
+
+    expect(second).toContain("shiki");
+    expect(second).toContain("--shiki-light:");
+    await page.unroute("**/*ruby*");
+  });
+});

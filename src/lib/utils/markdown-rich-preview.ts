@@ -31,6 +31,7 @@ interface MarkdownSideDocument {
   lines: string[];
   lineMap: Array<number | undefined>;
   syntheticLines: boolean[];
+  hasSyntheticTableHeader?: boolean;
 }
 
 interface MarkdownSideBlock extends RenderedMarkdownBlock {
@@ -127,15 +128,65 @@ export function buildMarkdownRichPreview(
     rewriteImageSrc: options.rewriteImageSrc,
     transformFragment: options.transformFragment,
   };
-  const oldDoc = isDocumentPair(source)
-    ? buildFullSideDocument(source.before)
-    : buildHunkSideDocument(resolveHunks(source), "old");
-  const newDoc = isDocumentPair(source)
-    ? buildFullSideDocument(source.after)
-    : buildHunkSideDocument(resolveHunks(source), "new");
-  const oldBlocks = buildSideBlocks(oldDoc, renderer, new Set(options.splitOldLines ?? []));
-  const newBlocks = buildSideBlocks(newDoc, renderer, new Set(options.splitNewLines ?? []));
-  return { blocks: alignBlocks(oldBlocks, newBlocks, diffOptions) };
+  const splitOldLines = new Set(options.splitOldLines ?? []);
+  const splitNewLines = new Set(options.splitNewLines ?? []);
+
+  if (isDocumentPair(source)) {
+    const oldDoc = buildFullSideDocument(source.before);
+    const newDoc = buildFullSideDocument(source.after);
+    const oldBlocks = buildSideBlocks(oldDoc, renderer, splitOldLines);
+    const newBlocks = buildSideBlocks(newDoc, renderer, splitNewLines);
+    return { blocks: alignBlocks(oldBlocks, newBlocks, diffOptions) };
+  }
+
+  // Render and align each patch hunk independently so an unclosed code fence
+  // in one hunk never swallows later hunks and a block moved between distant
+  // hunks is shown as deleted and inserted rather than aligned as unchanged.
+  const hunks = resolveHunks(source);
+  if (hunks.length === 0) return { blocks: [] };
+
+  const oldDefinitions: string[] = [];
+  const newDefinitions: string[] = [];
+  const hunkDocs = hunks.map((hunk) => {
+    const oldDoc = buildSingleHunkSideDocument(hunk, "old");
+    const newDoc = buildSingleHunkSideDocument(hunk, "new");
+    if (oldDoc.text) {
+      for (const def of renderer.extractDefinitionLines(oldDoc.text)) {
+        oldDefinitions.push(def);
+      }
+    }
+    if (newDoc.text) {
+      for (const def of renderer.extractDefinitionLines(newDoc.text)) {
+        newDefinitions.push(def);
+      }
+    }
+    return { oldDoc, newDoc };
+  });
+
+  const blocks: MarkdownRichPreviewBlock[] = [];
+  for (let hunkIndex = 0; hunkIndex < hunkDocs.length; hunkIndex++) {
+    const { oldDoc, newDoc } = hunkDocs[hunkIndex]!;
+    const oldBlocks = buildHunkSideBlocks(
+      oldDoc,
+      newDoc,
+      renderer,
+      splitOldLines,
+      oldDefinitions,
+      hunkIndex,
+    );
+    const newBlocks = buildHunkSideBlocks(
+      newDoc,
+      oldDoc,
+      renderer,
+      splitNewLines,
+      newDefinitions,
+      hunkIndex,
+    );
+    for (const block of alignBlocks(oldBlocks, newBlocks, diffOptions, blocks.length)) {
+      blocks.push(block);
+    }
+  }
+  return { blocks };
 }
 
 function buildFullSideDocument(markdown: string): MarkdownSideDocument {
@@ -150,35 +201,23 @@ function buildFullSideDocument(markdown: string): MarkdownSideDocument {
   };
 }
 
-function buildHunkSideDocument(
-  hunks: readonly DiffHunk[],
-  side: "old" | "new",
-): MarkdownSideDocument {
+function buildSingleHunkSideDocument(hunk: DiffHunk, side: "old" | "new"): MarkdownSideDocument {
   const lines: Array<{ content: string; sourceLine?: number | undefined; synthetic: boolean }> = [];
-  for (const hunk of hunks) {
-    if (lines.length > 0) {
-      lines.push(
-        { content: "", synthetic: true },
-        { content: "---", synthetic: true },
-        { content: "", synthetic: true },
-      );
-    }
-    let oldLine = hunk.old_start;
-    let newLine = hunk.new_start;
-    for (const line of hunk.lines ?? []) {
-      if (line.type !== "add") {
-        const resolvedOld = line.old_num ?? (oldLine > 0 ? oldLine : undefined);
-        if (resolvedOld != null) oldLine = resolvedOld + 1;
-        if (side === "old") {
-          lines.push({ content: line.content, sourceLine: resolvedOld, synthetic: false });
-        }
+  let oldLine = hunk.old_start;
+  let newLine = hunk.new_start;
+  for (const line of hunk.lines ?? []) {
+    if (line.type !== "add") {
+      const resolvedOld = line.old_num ?? (oldLine > 0 ? oldLine : undefined);
+      if (resolvedOld != null) oldLine = resolvedOld + 1;
+      if (side === "old") {
+        lines.push({ content: line.content, sourceLine: resolvedOld, synthetic: false });
       }
-      if (line.type !== "delete") {
-        const resolvedNew = line.new_num ?? (newLine > 0 ? newLine : undefined);
-        if (resolvedNew != null) newLine = resolvedNew + 1;
-        if (side === "new") {
-          lines.push({ content: line.content, sourceLine: resolvedNew, synthetic: false });
-        }
+    }
+    if (line.type !== "delete") {
+      const resolvedNew = line.new_num ?? (newLine > 0 ? newLine : undefined);
+      if (resolvedNew != null) newLine = resolvedNew + 1;
+      if (side === "new") {
+        lines.push({ content: line.content, sourceLine: resolvedNew, synthetic: false });
       }
     }
   }
@@ -190,6 +229,170 @@ function buildHunkSideDocument(
   };
 }
 
+function splitUnescapedPipes(line: string): string[] | null {
+  const trimmed = line.trim();
+  if (!trimmed || !trimmed.includes("|")) return null;
+  const cells: string[] = [];
+  let current = "";
+  let pipeCount = 0;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i]!;
+    if (ch === "\\" && i + 1 < trimmed.length) {
+      current += ch + trimmed[i + 1]!;
+      i++;
+      continue;
+    }
+    if (ch === "|") {
+      cells.push(current);
+      current = "";
+      pipeCount++;
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current);
+  if (pipeCount === 0) return null;
+  if (trimmed.startsWith("|")) cells.shift();
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) cells.pop();
+  return cells;
+}
+
+function isTableDelimiterRow(line: string): boolean {
+  const cells = splitUnescapedPipes(line);
+  if (!cells || cells.length === 0) return false;
+  const trimmed = line.trim();
+  if (cells.length === 1 && !(trimmed.startsWith("|") || trimmed.endsWith("|"))) return false;
+  return cells.every((cell) => /^\s*:?-{1,}:?\s*$/.test(cell));
+}
+
+function tableRowColumnCount(line: string): number | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+  if (/^(?:#|```|~~~|>|<|(?:[-+*]|\d+[.)])\s)/.test(trimmed)) return null;
+  const cells = splitUnescapedPipes(trimmed);
+  if (!cells || cells.length === 0) return null;
+  const hasOuterPipe = trimmed.startsWith("|") || trimmed.endsWith("|");
+  if (!hasOuterPipe && cells.length < 2) return null;
+  return cells.length;
+}
+
+function leadingMidTableInfo(
+  lines: readonly string[],
+): { kind: "delimiter" | "body"; columns: number } | null {
+  const first = lines[0];
+  if (!first) return null;
+  if (isTableDelimiterRow(first)) {
+    const cells = splitUnescapedPipes(first);
+    return cells && cells.length > 0 ? { kind: "delimiter", columns: cells.length } : null;
+  }
+  const firstCols = tableRowColumnCount(first);
+  if (firstCols == null) return null;
+  // Already has a real header + delimiter row.
+  if (lines[1] !== undefined && isTableDelimiterRow(lines[1])) return null;
+
+  const trimmedFirst = first.trim();
+  const hasBothOuterPipes = trimmedFirst.startsWith("|") && trimmedFirst.endsWith("|");
+  let maxCols = firstCols;
+  let rowCount = 1;
+  for (let i = 1; i < lines.length; i++) {
+    const cols = tableRowColumnCount(lines[i]!);
+    if (cols == null) break;
+    rowCount++;
+    if (cols > maxCols) maxCols = cols;
+  }
+  // Require either explicit `| ... |` borders or at least two consecutive
+  // pipe-delimited rows so ordinary prose mentioning a pipe is left alone.
+  if (!hasBothOuterPipes && rowCount < 2) return null;
+  return { kind: "body", columns: maxCols };
+}
+
+function withSyntheticTableHeader(
+  doc: MarkdownSideDocument,
+  peerDoc: MarkdownSideDocument,
+): MarkdownSideDocument | null {
+  const info = leadingMidTableInfo(doc.lines);
+  if (!info) return null;
+  const peerInfo = leadingMidTableInfo(peerDoc.lines);
+  // GFM requires the header and delimiter rows to have matching cell counts.
+  // When a hunk starts at a delimiter row, size the synthetic header to that
+  // side's own delimiter row; share the wider peer count only for body-only hunks.
+  const columns =
+    info.kind === "delimiter" ? info.columns : Math.max(info.columns, peerInfo?.columns ?? 0);
+  const headerRow = `| ${Array.from({ length: columns }, () => "").join(" | ")} |`;
+  const prepended =
+    info.kind === "delimiter"
+      ? [headerRow]
+      : [headerRow, `| ${Array.from({ length: columns }, () => "---").join(" | ")} |`];
+  const lines = [...prepended, ...doc.lines];
+  return {
+    text: `${lines.join("\n")}\n`,
+    lines,
+    lineMap: [...prepended.map(() => undefined), ...doc.lineMap],
+    syntheticLines: [...prepended.map(() => false), ...doc.syntheticLines],
+    hasSyntheticTableHeader: true,
+  };
+}
+
+function withExtraDefinitions(
+  doc: MarkdownSideDocument,
+  allDefinitions: readonly string[],
+  renderer: MarkdownBlockRenderer,
+): MarkdownSideDocument {
+  if (!doc.text || allDefinitions.length === 0) return doc;
+  const ownDefinitions = new Set(renderer.extractDefinitionLines(doc.text));
+  const extra = allDefinitions.filter((line) => !ownDefinitions.has(line));
+  if (extra.length === 0) return doc;
+  const appended = ["", ...extra];
+  const lines = [...doc.lines, ...appended];
+  return {
+    text: `${lines.join("\n")}\n`,
+    lines,
+    lineMap: [...doc.lineMap, ...appended.map(() => undefined)],
+    syntheticLines: [...doc.syntheticLines, ...appended.map(() => true)],
+    hasSyntheticTableHeader: doc.hasSyntheticTableHeader,
+  };
+}
+
+function stripSyntheticTableHeader(html: string): string | null {
+  if (typeof globalThis.document === "undefined") {
+    if (!/^\s*<table\b/i.test(html)) return null;
+    return html.replace(/<thead>[\s\S]*?<\/thead>/i, "");
+  }
+  const template = globalThis.document.createElement("template");
+  template.innerHTML = html;
+  const table = template.content.firstElementChild;
+  if (table?.tagName !== "TABLE") return null;
+  table.querySelector(":scope > thead")?.remove();
+  return template.innerHTML;
+}
+
+function buildHunkSideBlocks(
+  doc: MarkdownSideDocument,
+  peerDoc: MarkdownSideDocument,
+  renderer: MarkdownBlockRenderer,
+  splitLines: ReadonlySet<number>,
+  allDefinitions: readonly string[],
+  hunkIndex: number,
+): MarkdownSideBlock[] {
+  if (!doc.text) return [];
+  const docWithDefs = withExtraDefinitions(doc, allDefinitions, renderer);
+  const tableCandidate = withSyntheticTableHeader(docWithDefs, peerDoc);
+  let blocks: MarkdownSideBlock[] | null = null;
+  if (tableCandidate) {
+    const rendered = buildSideBlocks(tableCandidate, renderer, splitLines);
+    const first = rendered[0];
+    if (first && first.startLine === 1) {
+      const stripped = stripSyntheticTableHeader(first.html);
+      if (stripped !== null) {
+        rendered[0] = { ...first, html: stripped };
+        blocks = rendered.filter((block) => block.html.trim() !== "");
+      }
+    }
+  }
+  blocks ??= buildSideBlocks(docWithDefs, renderer, splitLines);
+  return blocks.map((block) => ({ ...block, key: `h${hunkIndex}:${block.key}` }));
+}
+
 function buildSideBlocks(
   document: MarkdownSideDocument,
   renderer: MarkdownBlockRenderer,
@@ -199,6 +402,7 @@ function buildSideBlocks(
   const definitionLines = renderer.extractDefinitionLines(document.text);
   return renderer
     .renderBlocks(document.text)
+    .filter((block) => block.html.trim() !== "")
     .flatMap((block) => renderedSideBlocks(block, document, renderer, definitionLines, splitLines));
 }
 
@@ -228,6 +432,7 @@ function renderedSideBlocks(
   const visibleDocument = buildVisibleDocument(lines, definitionLines);
   return renderer
     .renderBlocks(visibleDocument.text)
+    .filter((visibleBlock) => visibleBlock.html.trim() !== "")
     .flatMap((visibleBlock) =>
       sideBlocksForRenderedBlock(
         { ...visibleBlock, key: `${block.key}:${visibleBlock.key}` },
@@ -411,6 +616,7 @@ function alignBlocks(
   oldBlocks: MarkdownSideBlock[],
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
+  indexOffset = 0,
 ): MarkdownRichPreviewBlock[] {
   let prefixLength = 0;
   const minLength = Math.min(oldBlocks.length, newBlocks.length);
@@ -434,21 +640,23 @@ function alignBlocks(
 
   const blocks: MarkdownRichPreviewBlock[] = [];
   for (let index = 0; index < prefixLength; index++) {
-    blocks.push(renderBlock(blocks.length, oldBlocks[index], newBlocks[index], diffOptions));
+    blocks.push(
+      renderBlock(indexOffset + blocks.length, oldBlocks[index], newBlocks[index], diffOptions),
+    );
   }
 
   const middleOld = oldBlocks.slice(prefixLength, oldBlocks.length - suffixLength);
   const middleNew = newBlocks.slice(prefixLength, newBlocks.length - suffixLength);
   if (middleOld.length * middleNew.length > MAX_BLOCK_COMPARISON_SIZE) {
-    appendCoarseBlocks(blocks, middleOld, middleNew, diffOptions);
+    appendCoarseBlocks(blocks, middleOld, middleNew, diffOptions, indexOffset);
   } else {
-    appendAlignedBlocks(blocks, middleOld, middleNew, diffOptions);
+    appendAlignedBlocks(blocks, middleOld, middleNew, diffOptions, indexOffset);
   }
 
   for (let offset = suffixLength - 1; offset >= 0; offset--) {
     blocks.push(
       renderBlock(
-        blocks.length,
+        indexOffset + blocks.length,
         oldBlocks[oldBlocks.length - 1 - offset],
         newBlocks[newBlocks.length - 1 - offset],
         diffOptions,
@@ -463,6 +671,7 @@ function appendAlignedBlocks(
   oldBlocks: MarkdownSideBlock[],
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
+  indexOffset: number,
 ): void {
   const ops = diffSequence(
     oldBlocks,
@@ -473,11 +682,11 @@ function appendAlignedBlocks(
   for (let i = 0; i < ops.length; i++) {
     const op = ops[i]!;
     if (op.kind === "equal") {
-      blocks.push(renderBlock(blocks.length, op.oldItem, op.newItem, diffOptions));
+      blocks.push(renderBlock(indexOffset + blocks.length, op.oldItem, op.newItem, diffOptions));
       continue;
     }
     if (op.kind === "insert") {
-      blocks.push(renderBlock(blocks.length, undefined, op.newItem, diffOptions));
+      blocks.push(renderBlock(indexOffset + blocks.length, undefined, op.newItem, diffOptions));
       continue;
     }
 
@@ -496,13 +705,19 @@ function appendAlignedBlocks(
 
     const pairs = Math.min(deleteRun.length, insertRun.length);
     for (let pair = 0; pair < pairs; pair++) {
-      blocks.push(renderBlock(blocks.length, deleteRun[pair], insertRun[pair], diffOptions));
+      blocks.push(
+        renderBlock(indexOffset + blocks.length, deleteRun[pair], insertRun[pair], diffOptions),
+      );
     }
     for (let index = pairs; index < deleteRun.length; index++) {
-      blocks.push(renderBlock(blocks.length, deleteRun[index], undefined, diffOptions));
+      blocks.push(
+        renderBlock(indexOffset + blocks.length, deleteRun[index], undefined, diffOptions),
+      );
     }
     for (let index = pairs; index < insertRun.length; index++) {
-      blocks.push(renderBlock(blocks.length, undefined, insertRun[index], diffOptions));
+      blocks.push(
+        renderBlock(indexOffset + blocks.length, undefined, insertRun[index], diffOptions),
+      );
     }
   }
 }
@@ -523,12 +738,13 @@ function appendCoarseBlocks(
   oldBlocks: MarkdownSideBlock[],
   newBlocks: MarkdownSideBlock[],
   diffOptions: MarkdownDiffOptions,
+  indexOffset: number,
 ): void {
   for (const oldBlock of oldBlocks) {
-    blocks.push(renderBlock(blocks.length, oldBlock, undefined, diffOptions));
+    blocks.push(renderBlock(indexOffset + blocks.length, oldBlock, undefined, diffOptions));
   }
   for (const newBlock of newBlocks) {
-    blocks.push(renderBlock(blocks.length, undefined, newBlock, diffOptions));
+    blocks.push(renderBlock(indexOffset + blocks.length, undefined, newBlock, diffOptions));
   }
 }
 
@@ -540,7 +756,9 @@ function renderBlock(
 ): MarkdownRichPreviewBlock {
   const oldHtml = oldBlock?.html ?? "";
   const newHtml = newBlock?.html ?? "";
-  const aligned = Boolean(oldBlock && newBlock && blocksAlign(oldBlock, newBlock));
+  const aligned =
+    (oldHtml.trim() === "" && newHtml.trim() === "") ||
+    Boolean(oldBlock && newBlock && blocksAlign(oldBlock, newBlock));
   const view = (side: MarkdownDiffSide): string =>
     aligned
       ? finalizeMarkdownDiffHtml(side === "before" ? oldHtml : newHtml, side, diffOptions)

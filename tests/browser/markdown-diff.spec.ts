@@ -801,3 +801,632 @@ test.describe("markdown-diff section links", () => {
     expect(followed).toEqual(Array(9).fill("H2"));
   });
 });
+
+test.describe("markdown-diff edge cases", () => {
+  test.beforeEach(async ({ page }) => gotoPage(page, "markdown-diff"));
+
+  test("renders and aligns patch hunks independently so moved blocks and unclosed fences stay accurate", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+
+      // 1. Warning deleted in hunk 1 and added in hunk 2 with blank context lines
+      const movedPatch = [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -4,3 +4,2 @@",
+        " ",
+        "-Warning: back up your data before upgrading.",
+        " ",
+        "@@ -48,2 +47,3 @@",
+        " ",
+        "+Warning: back up your data before upgrading.",
+        " ",
+        "",
+      ].join("\n");
+      const moved = buildMarkdownRichPreview({ path: "README.md", patch: movedPatch });
+
+      // 2. Unclosed code fence in hunk 1 must not swallow hunk 2's heading
+      const unclosedFencePatch = [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -1,3 +1,3 @@",
+        " ```ts",
+        "-const oldVal = 1;",
+        "+const newVal = 2;",
+        " const keep = true;",
+        "@@ -22,3 +22,3 @@",
+        " ## Deployment",
+        "-Run old deploy.",
+        "+Run new deploy.",
+        "",
+      ].join("\n");
+      const unclosed = buildMarkdownRichPreview({ path: "README.md", patch: unclosedFencePatch });
+
+      // 3. Unclosed code fence in hunk 1 must not hide a reference definition in hunk 3
+      const refAcrossHunksPatch = [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -1,2 +1,2 @@",
+        " ```ts",
+        "-const a = 1;",
+        "+const a = 2;",
+        "@@ -20,2 +20,2 @@",
+        "-See [old guide][doc-link].",
+        "+See [new guide][doc-link].",
+        "@@ -60,1 +60,1 @@",
+        " [doc-link]: https://example.com/guide",
+        "",
+      ].join("\n");
+      const refAcrossHunks = buildMarkdownRichPreview({
+        path: "README.md",
+        patch: refAcrossHunksPatch,
+      });
+
+      return {
+        movedChanges: moved.blocks.filter((b) => b.hasChanges).length,
+        movedHtml: moved.blocks.map((b) => b.unifiedHtml),
+        unclosedHtml: unclosed.blocks.map((b) => b.unifiedHtml).join(""),
+        refAcrossHunksHtml: refAcrossHunks.blocks.map((b) => b.unifiedHtml).join(""),
+      };
+    });
+
+    expect(result.movedChanges).toBe(2);
+    expect(result.movedHtml[0]).toContain("<del");
+    expect(result.movedHtml[0]).toContain("Warning: back up your data before upgrading.");
+    expect(result.movedHtml[1]).toContain("<ins");
+    expect(result.movedHtml[1]).toContain("Warning: back up your data before upgrading.");
+    expect(result.unclosedHtml).toContain("<h2>Deployment</h2>");
+    expect(result.unclosedHtml).toContain('<del class="kit-markdown-diff__mark">old</del>');
+    expect(result.unclosedHtml).toContain('<ins class="kit-markdown-diff__mark">new</ins>');
+    expect(result.refAcrossHunksHtml).toContain('href="https://example.com/guide"');
+  });
+
+  test("replaces changed Mermaid blocks whole so diagrams render cleanly in unified and split views", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { createMarkdownRenderer } = await import("/src/lib/utils/markdown.ts");
+      const { mermaidCodeFence, initMarkdownMermaidRendering } =
+        await import("/src/lib/utils/markdown-mermaid.ts");
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+
+      const renderer = createMarkdownRenderer({ codeFence: mermaidCodeFence });
+      const preview = buildMarkdownRichPreview(
+        {
+          before: "```mermaid\ngraph TD\n  A[Old] --> B[End]\n```\n",
+          after: "```mermaid\ngraph TD\n  A[New] --> B[End]\n```\n",
+        },
+        { renderer },
+      );
+
+      const block = preview.blocks[0]!;
+      const parse = (html: string) => {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        return template.content;
+      };
+      const unified = parse(block.unifiedHtml);
+      const before = parse(block.beforeHtml);
+      const after = parse(block.afterHtml);
+
+      // Added-only diagram must strip `.mermaid` from the hidden split placeholder.
+      const addedOnly = buildMarkdownRichPreview(
+        {
+          before: "Intro.\n",
+          after: "Intro.\n\n```mermaid\ngraph TD\n  X --> Y\n```\n",
+        },
+        { renderer },
+      );
+      const addedPlaceholderMermaid = parse(addedOnly.blocks[1]!.beforeHtml).querySelectorAll(
+        "pre.mermaid",
+      ).length;
+
+      // Verify Mermaid actually renders SVGs into split panes without parse errors.
+      const host = document.body.appendChild(document.createElement("div"));
+      host.innerHTML = `<div class="before">${block.beforeHtml}</div><div class="after">${block.afterHtml}</div>`;
+      const rendered = new Promise<void>((resolve) => {
+        const check = () => {
+          if (host.querySelectorAll('[data-mermaid-rendered="true"]').length >= 2) {
+            observer.disconnect();
+            resolve();
+          }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(host, { subtree: true, attributes: true, childList: true });
+        check();
+      });
+      const controller = initMarkdownMermaidRendering(host);
+      await rendered;
+      const beforeSvg = host.querySelector(".before svg") !== null;
+      const afterSvg = host.querySelector(".after svg") !== null;
+      controller.disconnect();
+      host.remove();
+
+      return {
+        unifiedMermaidCount: unified.querySelectorAll("pre.mermaid").length,
+        unifiedMarksInsideMermaid: unified.querySelectorAll("pre.mermaid del, pre.mermaid ins")
+          .length,
+        beforeMermaidCount: before.querySelectorAll("pre.mermaid").length,
+        beforePlaceholders: before.querySelectorAll(".kit-markdown-diff__placeholder").length,
+        afterMermaidCount: after.querySelectorAll("pre.mermaid").length,
+        afterPlaceholders: after.querySelectorAll(".kit-markdown-diff__placeholder").length,
+        addedPlaceholderMermaid,
+        beforeSvg,
+        afterSvg,
+      };
+    });
+
+    expect(result.unifiedMermaidCount).toBe(2);
+    expect(result.unifiedMarksInsideMermaid).toBe(0);
+    expect(result.beforeMermaidCount).toBe(1);
+    expect(result.beforePlaceholders).toBe(0);
+    expect(result.afterMermaidCount).toBe(1);
+    expect(result.afterPlaceholders).toBe(0);
+    expect(result.addedPlaceholderMermaid).toBe(0);
+    expect(result.beforeSvg).toBe(true);
+    expect(result.afterSvg).toBe(true);
+  });
+
+  test("opens closed details blocks that hold body changes or are wholly added or removed", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const preview = buildMarkdownRichPreview({
+        before: [
+          "<details><summary>Logs</summary>\n\nOld line inside logs.\n\n</details>",
+          "<details><summary>Unchanged</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>Old title</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>Removed block</summary>\n\nRemoved body.\n\n</details>",
+        ].join("\n\n"),
+        after: [
+          "<details><summary>Logs</summary>\n\nNew line inside logs.\n\n</details>",
+          "<details><summary>Unchanged</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>New title</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>Added block</summary>\n\nAdded body.\n\n</details>",
+        ].join("\n\n"),
+      });
+
+      const whollyAdded = buildMarkdownRichPreview({
+        before: "Intro.\n",
+        after:
+          "Intro.\n\n<details><summary>New notes</summary>\n\nHidden added text.\n\n</details>\n",
+      });
+      const whollyRemoved = buildMarkdownRichPreview({
+        before:
+          "Intro.\n\n<details><summary>Old notes</summary>\n\nHidden removed text.\n\n</details>\n",
+        after: "Intro.\n",
+      });
+
+      const isOpen = (html: string) => {
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return t.content.querySelector("details")?.hasAttribute("open") ?? false;
+      };
+
+      return {
+        bodyChangedUnifiedOpen: isOpen(preview.blocks[0]!.unifiedHtml),
+        bodyChangedBeforeOpen: isOpen(preview.blocks[0]!.beforeHtml),
+        bodyChangedAfterOpen: isOpen(preview.blocks[0]!.afterHtml),
+        unchangedOpen: isOpen(preview.blocks[1]!.unifiedHtml),
+        summaryOnlyChangedOpen: isOpen(preview.blocks[2]!.unifiedHtml),
+        whollyAddedUnifiedOpen: isOpen(whollyAdded.blocks[1]!.unifiedHtml),
+        whollyAddedAfterOpen: isOpen(whollyAdded.blocks[1]!.afterHtml),
+        whollyRemovedUnifiedOpen: isOpen(whollyRemoved.blocks[1]!.unifiedHtml),
+        whollyRemovedBeforeOpen: isOpen(whollyRemoved.blocks[1]!.beforeHtml),
+      };
+    });
+
+    expect(result).toEqual({
+      bodyChangedUnifiedOpen: true,
+      bodyChangedBeforeOpen: true,
+      bodyChangedAfterOpen: true,
+      unchangedOpen: false,
+      summaryOnlyChangedOpen: false,
+      whollyAddedUnifiedOpen: true,
+      whollyAddedAfterOpen: true,
+      whollyRemovedUnifiedOpen: true,
+      whollyRemovedBeforeOpen: true,
+    });
+  });
+
+  test("renders a patch hunk starting deep inside a Markdown table as a table", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const deepTablePatch = [
+        "diff --git a/DATA.md b/DATA.md",
+        "--- a/DATA.md",
+        "+++ b/DATA.md",
+        "@@ -12,5 +12,5 @@",
+        " | Row 10 | Alpha |",
+        " | Row 11 | Beta |",
+        "-| Row 12 | Old |",
+        "+| Row 12 | New |",
+        " | Row 13 | Gamma |",
+        " | Row 14 | Delta |",
+        "",
+      ].join("\n");
+      const preview = buildMarkdownRichPreview({ path: "DATA.md", patch: deepTablePatch });
+      const html = preview.blocks.map((b) => b.unifiedHtml).join("");
+      const t = document.createElement("template");
+      t.innerHTML = html;
+
+      const delimiterStartPatch = [
+        "diff --git a/DATA.md b/DATA.md",
+        "--- a/DATA.md",
+        "+++ b/DATA.md",
+        "@@ -2,3 +2,3 @@",
+        " | --- | ---: |",
+        "-| Item | 10 |",
+        "+| Item | 20 |",
+        "",
+      ].join("\n");
+      const delimiterPreview = buildMarkdownRichPreview({
+        path: "DATA.md",
+        patch: delimiterStartPatch,
+      });
+      const dt = document.createElement("template");
+      dt.innerHTML = delimiterPreview.blocks.map((b) => b.unifiedHtml).join("");
+
+      const delimiterColChangePatch = [
+        "diff --git a/DATA.md b/DATA.md",
+        "--- a/DATA.md",
+        "+++ b/DATA.md",
+        "@@ -2,2 +2,2 @@",
+        "-| --- | --- |",
+        "-| Item | 10 |",
+        "+| --- | --- | ---: |",
+        "+| Item | 10 | USD |",
+        "",
+      ].join("\n");
+      const delimiterColChange = buildMarkdownRichPreview({
+        path: "DATA.md",
+        patch: delimiterColChangePatch,
+      });
+      const colBefore = document.createElement("template");
+      colBefore.innerHTML = delimiterColChange.blocks.map((b) => b.beforeHtml).join("");
+      const colAfter = document.createElement("template");
+      colAfter.innerHTML = delimiterColChange.blocks.map((b) => b.afterHtml).join("");
+
+      return {
+        hasTable: t.content.querySelector("table") !== null,
+        hasThead: t.content.querySelector("thead") !== null,
+        rowCount: t.content.querySelectorAll("tbody tr").length,
+        deletedText: t.content.querySelector("tbody td del")?.textContent,
+        insertedText: t.content.querySelector("tbody td ins")?.textContent,
+        oldLines: preview.blocks.flatMap((b) => b.oldLines ?? []),
+        delimiterHasThead: dt.content.querySelector("thead") !== null,
+        delimiterAlign: dt.content.querySelector("tbody td:nth-child(2)")?.getAttribute("align"),
+        colBeforeIsTable: colBefore.content.querySelector("table") !== null,
+        colBeforeCells: colBefore.content.querySelectorAll(
+          "tbody tr:first-child td:not(.kit-markdown-diff__placeholder)",
+        ).length,
+        colBeforeHasPipeText: (colBefore.content.textContent ?? "").includes("| --- |"),
+        colAfterIsTable: colAfter.content.querySelector("table") !== null,
+        colAfterCells: colAfter.content.querySelectorAll(
+          "tbody tr:first-child td:not(.kit-markdown-diff__placeholder)",
+        ).length,
+      };
+    });
+
+    expect(result.hasTable).toBe(true);
+    expect(result.hasThead).toBe(false);
+    expect(result.rowCount).toBe(5);
+    expect(result.deletedText).toBe("Old");
+    expect(result.insertedText).toBe("New");
+    expect(result.oldLines).toEqual([12, 13, 14, 15, 16]);
+    expect(result.delimiterHasThead).toBe(false);
+    expect(result.delimiterAlign).toBe("right");
+    expect(result.colBeforeIsTable).toBe(true);
+    expect(result.colBeforeCells).toBe(2);
+    expect(result.colBeforeHasPipeText).toBe(false);
+    expect(result.colAfterIsTable).toBe(true);
+    expect(result.colAfterCells).toBe(3);
+  });
+
+  test("honors explicit table cell alignment visually in MarkdownDiff split and unified views", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const source = {
+        before: "| Item | Price | Note |\n| --- | --- | --- |\n| Pen | $2 | ok |\n",
+        after: "| Item | Price | Note |\n| --- | ---: | :---: |\n| Pen | $2 | ok |\n",
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      const split = mount(MarkdownDiff, { target: host, props: { source, viewMode: "split" } });
+      await tick();
+      const alignOf = (selector: string) => {
+        const el = host.querySelector(selector);
+        return el ? getComputedStyle(el).textAlign : null;
+      };
+      const splitAlign = {
+        beforePriceTh: alignOf('[data-markdown-rich-side="before"] thead th:nth-child(2)'),
+        beforePriceTd: alignOf('[data-markdown-rich-side="before"] tbody td:nth-child(2)'),
+        afterPriceTh: alignOf('[data-markdown-rich-side="after"] thead th:nth-child(2)'),
+        afterPriceTd: alignOf('[data-markdown-rich-side="after"] tbody td:nth-child(2)'),
+        afterNoteTh: alignOf('[data-markdown-rich-side="after"] thead th:nth-child(3)'),
+        afterNoteTd: alignOf('[data-markdown-rich-side="after"] tbody td:nth-child(3)'),
+      };
+      await unmount(split);
+
+      const unified = mount(MarkdownDiff, {
+        target: host,
+        props: { source, viewMode: "unified" },
+      });
+      await tick();
+      const unifiedAlign = {
+        thCount: host.querySelectorAll("thead th").length,
+        tdCount: host.querySelectorAll("tbody td").length,
+        priceTd: alignOf("tbody td:nth-child(2)"),
+        noteTd: alignOf("tbody td:nth-child(3)"),
+      };
+      await unmount(unified);
+      host.remove();
+      return { splitAlign, unifiedAlign };
+    });
+
+    expect(result.splitAlign).toEqual({
+      beforePriceTh: "left",
+      beforePriceTd: "left",
+      afterPriceTh: "right",
+      afterPriceTd: "right",
+      afterNoteTh: "center",
+      afterNoteTd: "center",
+    });
+    expect(result.unifiedAlign).toEqual({
+      thCount: 3,
+      tdCount: 3,
+      priceTd: "right",
+      noteTd: "center",
+    });
+  });
+
+  test("keeps two columns when only a table column's alignment changes", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const preview = buildMarkdownRichPreview({
+        before: "| Item | Price |\n| --- | --- |\n| Pen | $2 |\n",
+        after: "| Item | Price |\n| --- | ---: |\n| Pen | $2 |\n",
+      });
+      const block = preview.blocks[0]!;
+      const inspect = (html: string) => {
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return {
+          thCount: t.content.querySelectorAll("thead th").length,
+          tdCount: t.content.querySelectorAll("tbody td").length,
+          thAlign: t.content.querySelector("thead th:nth-child(2)")?.getAttribute("align"),
+          tdAlign: t.content.querySelector("tbody td:nth-child(2)")?.getAttribute("align"),
+        };
+      };
+      return {
+        unified: inspect(block.unifiedHtml),
+        before: inspect(block.beforeHtml),
+        after: inspect(block.afterHtml),
+      };
+    });
+
+    expect(result.unified).toEqual({
+      thCount: 2,
+      tdCount: 2,
+      thAlign: "right",
+      tdAlign: "right",
+    });
+    expect(result.before).toEqual({
+      thCount: 2,
+      tdCount: 2,
+      thAlign: null,
+      tdAlign: null,
+    });
+    expect(result.after).toEqual({
+      thCount: 2,
+      tdCount: 2,
+      thAlign: "right",
+      tdAlign: "right",
+    });
+  });
+
+  test("rewrites srcset on picture sources and images via rewriteImageSrc", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const { renderMarkdownDiff, renderMarkdownSplitDiff } =
+        await import("/src/lib/utils/markdown-diff.ts");
+
+      const picture =
+        '<picture><source media="(prefers-color-scheme: dark)" srcset="./logo-dark.png 1x, ./logo-dark@2x.png 2x"><img src="./logo-light.png" srcset="./logo-light.png 1x, ./logo-light@2x.png 2x" alt="Logo"></picture>';
+
+      const split = renderMarkdownSplitDiff(picture, picture, {
+        rewriteImageSrc: (src, side) => `/assets/${side}/${src.replace(/^\.\//, "")}`,
+      });
+      const hostile = renderMarkdownDiff(picture, `${picture}<p>Added</p>`, {
+        rewriteImageSrc: () => "javascript:alert(1)",
+      });
+
+      const dropSome = renderMarkdownDiff(picture, picture, {
+        rewriteImageSrc: (src) => (src.includes("@2x") ? "" : undefined),
+      });
+      const dropAll = renderMarkdownDiff(picture, picture, {
+        rewriteImageSrc: () => "",
+      });
+
+      const extract = (html: string) => {
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return {
+          sourceSrcset: t.content.querySelector("source")?.getAttribute("srcset"),
+          imgSrc: t.content.querySelector("img")?.getAttribute("src"),
+          imgSrcset: t.content.querySelector("img")?.getAttribute("srcset"),
+        };
+      };
+
+      return {
+        before: extract(split.beforeHtml),
+        after: extract(split.afterHtml),
+        dropSome: extract(dropSome),
+        dropAll: extract(dropAll),
+        hostile,
+      };
+    });
+
+    expect(result.before).toEqual({
+      sourceSrcset: "/assets/before/logo-dark.png 1x, /assets/before/logo-dark@2x.png 2x",
+      imgSrc: "/assets/before/logo-light.png",
+      imgSrcset: "/assets/before/logo-light.png 1x, /assets/before/logo-light@2x.png 2x",
+    });
+    expect(result.after).toEqual({
+      sourceSrcset: "/assets/after/logo-dark.png 1x, /assets/after/logo-dark@2x.png 2x",
+      imgSrc: "/assets/after/logo-light.png",
+      imgSrcset: "/assets/after/logo-light.png 1x, /assets/after/logo-light@2x.png 2x",
+    });
+    expect(result.dropSome).toEqual({
+      sourceSrcset: "./logo-dark.png 1x",
+      imgSrc: "./logo-light.png",
+      imgSrcset: "./logo-light.png 1x",
+    });
+    expect(result.dropAll).toEqual({
+      sourceSrcset: null,
+      imgSrc: "",
+      imgSrcset: null,
+    });
+    expect(result.hostile).not.toContain("javascript:");
+  });
+
+  test("replaces div-rooted custom codeFence viewers and inline SVG elements atomically", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { createMarkdownRenderer, escapeHtml } = await import("/src/lib/utils/markdown.ts");
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const { renderMarkdownDiff } = await import("/src/lib/utils/markdown-diff.ts");
+
+      const renderer = createMarkdownRenderer({
+        codeFence: (code, lang) =>
+          lang === "chart"
+            ? `<div class="chart-viewer"><p>${escapeHtml(code)}</p></div>`
+            : undefined,
+      });
+
+      const preview = buildMarkdownRichPreview(
+        {
+          before: "```chart\nseries: 1, 2\n```\n\n```ts\nconst oldVal = 1;\n```\n",
+          after: "```chart\nseries: 1, 3\n```\n\n```ts\nconst newVal = 2;\n```\n",
+        },
+        { renderer },
+      );
+
+      const parse = (html: string) => {
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return t.content;
+      };
+
+      const chartUnified = parse(preview.blocks[0]!.unifiedHtml);
+      const chartBefore = parse(preview.blocks[0]!.beforeHtml);
+      const chartAfter = parse(preview.blocks[0]!.afterHtml);
+      const codeUnified = parse(preview.blocks[1]!.unifiedHtml);
+
+      const svgDiff = parse(
+        renderMarkdownDiff(
+          '<svg viewBox="0 0 100 20"><text x="0" y="15">Old label</text></svg>',
+          '<svg viewBox="0 0 100 20"><text x="0" y="15">New label</text></svg>',
+        ),
+      );
+
+      return {
+        chartUnifiedCount: chartUnified.querySelectorAll(".chart-viewer").length,
+        chartUnifiedMarksInside: chartUnified.querySelectorAll(
+          ".chart-viewer del, .chart-viewer ins",
+        ).length,
+        chartHasInternalAttr: chartUnified.querySelector("[data-kit-code-fence]") !== null,
+        chartBeforeCount: chartBefore.querySelectorAll(".chart-viewer").length,
+        chartBeforePlaceholders: chartBefore.querySelectorAll(".kit-markdown-diff__placeholder")
+          .length,
+        chartAfterCount: chartAfter.querySelectorAll(".chart-viewer").length,
+        codeWordDiffDel: codeUnified.querySelector("pre code del")?.textContent,
+        codeWordDiffIns: codeUnified.querySelector("pre code ins")?.textContent,
+        svgCount: svgDiff.querySelectorAll("svg").length,
+        svgMarksInside: svgDiff.querySelectorAll("svg del, svg ins").length,
+      };
+    });
+
+    expect(result).toEqual({
+      chartUnifiedCount: 2,
+      chartUnifiedMarksInside: 0,
+      chartHasInternalAttr: false,
+      chartBeforeCount: 1,
+      chartBeforePlaceholders: 0,
+      chartAfterCount: 1,
+      codeWordDiffDel: "oldVal",
+      codeWordDiffIns: "newVal",
+      svgCount: 2,
+      svgMarksInside: 0,
+    });
+  });
+
+  test("adding or removing an HTML comment does not count as a change", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const added = buildMarkdownRichPreview({
+        before: "# Intro\n\nBody text.\n",
+        after: "# Intro\n\n<!-- Review next week -->\n\nBody text.\n",
+      });
+      const removed = buildMarkdownRichPreview({
+        before: "# Intro\n\n<!-- Old note -->\n\nBody text.\n",
+        after: "# Intro\n\nBody text.\n",
+      });
+      return {
+        addedChanges: added.blocks.filter((b) => b.hasChanges).length,
+        addedBlocks: added.blocks.length,
+        removedChanges: removed.blocks.filter((b) => b.hasChanges).length,
+        removedBlocks: removed.blocks.length,
+      };
+    });
+
+    expect(result).toEqual({
+      addedChanges: 0,
+      addedBlocks: 2,
+      removedChanges: 0,
+      removedBlocks: 2,
+    });
+  });
+
+  test("marks unified whole-block deletions and insertions with minus and plus edge signs", async ({
+    page,
+  }) => {
+    const signs = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const host = document.body.appendChild(document.createElement("div"));
+      const diff = mount(MarkdownDiff, {
+        target: host,
+        props: {
+          source: {
+            before: "- Item one\n- Item two\n",
+            after: "> Replaced with a quote.\n",
+          },
+        },
+      });
+      await tick();
+      const delBlock = host.querySelector("del.kit-markdown-diff__block")!;
+      const insBlock = host.querySelector("ins.kit-markdown-diff__block")!;
+      const out = {
+        delContent: getComputedStyle(delBlock, "::before").content,
+        insContent: getComputedStyle(insBlock, "::before").content,
+      };
+      await unmount(diff);
+      host.remove();
+      return out;
+    });
+
+    expect(signs.delContent).toContain("\u2212");
+    expect(signs.insContent).toContain("+");
+  });
+});
