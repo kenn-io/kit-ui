@@ -39,6 +39,7 @@
   import Button from "./Button.svelte";
   import Spinner from "./Spinner.svelte";
   import { beginCapturePending } from "../utils/capture.js";
+  import { MEDIA } from "../breakpoints.js";
   import type { DiffFileInput, DiffViewMode } from "../utils/diff.js";
   import {
     appThemeType,
@@ -634,6 +635,17 @@
     );
   }
 
+  function effectiveScrollBehavior(behavior: ScrollBehavior): ScrollBehavior {
+    if (
+      behavior === "smooth" &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.(MEDIA.reducedMotion).matches
+    ) {
+      return "instant";
+    }
+    return behavior;
+  }
+
   function scrollToDrawnLine(
     lineNumber: number,
     side: RenderedCodeSide,
@@ -643,7 +655,7 @@
     const line = host?.shadowRoot?.querySelector<HTMLElement>(
       `[data-line][${attr}="${lineNumber}"]`,
     );
-    line?.scrollIntoView({ block: "center", behavior });
+    line?.scrollIntoView({ block: "center", behavior: effectiveScrollBehavior(behavior) });
     return line != null;
   }
 
@@ -662,7 +674,7 @@
     if (!Number.isFinite(targetIndex)) return false;
     const pair = renderedLinePair(pre, targetIndex, split, side);
     if (!pair) return false;
-    pair.content.scrollIntoView({ block: "center", behavior });
+    pair.content.scrollIntoView({ block: "center", behavior: effectiveScrollBehavior(behavior) });
     return true;
   }
 
@@ -678,7 +690,7 @@
       `[data-separator][data-expand-index="${hunkIndex}"]`,
     );
     if (!separator) return false;
-    separator.scrollIntoView({ block: "center", behavior });
+    separator.scrollIntoView({ block: "center", behavior: effectiveScrollBehavior(behavior) });
     return true;
   }
 

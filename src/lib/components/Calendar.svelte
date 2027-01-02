@@ -893,4 +893,121 @@
     opacity: 0.35;
     cursor: default;
   }
+
+  /* Forced colors strip translucent background fills and box-shadows, so
+   * activity shading becomes a stepped bar in system ink and selection/today
+   * markers switch to system colors and borders. */
+  @media (forced-colors: active) {
+    .kit-calendar__day[data-activity="1"] {
+      --kit-calendar-activity-width: 25%;
+    }
+
+    .kit-calendar__day[data-activity="2"] {
+      --kit-calendar-activity-width: 50%;
+    }
+
+    .kit-calendar__day[data-activity="3"] {
+      --kit-calendar-activity-width: 75%;
+    }
+
+    .kit-calendar__day[data-activity="4"] {
+      --kit-calendar-activity-width: 100%;
+    }
+
+    .kit-calendar__day[data-activity],
+    .kit-calendar__day[data-activity]:not(.strip):hover:not([aria-disabled="true"]),
+    .kit-calendar__day.strip[data-activity]:hover:not(:disabled) {
+      forced-color-adjust: none;
+      background-color: Canvas;
+      background-image: linear-gradient(CanvasText, CanvasText);
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: var(--kit-calendar-activity-width) 2px;
+      color: CanvasText;
+    }
+
+    .kit-calendar__day[data-activity]:not(.strip):hover:not([aria-disabled="true"]),
+    .kit-calendar__day.strip[data-activity]:hover:not(:disabled) {
+      box-shadow: inset 0 0 0 1px Highlight;
+    }
+
+    .kit-calendar__day.today,
+    .kit-calendar__unit.current {
+      border: 1px solid CanvasText;
+      box-shadow: none;
+    }
+
+    .kit-calendar__day.selected,
+    .kit-calendar__day.selected:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-start,
+    .kit-calendar__day.range-end,
+    .kit-calendar__day.range-start:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-end:hover:not([aria-disabled="true"]) {
+      forced-color-adjust: none;
+      background-color: SelectedItem;
+      color: SelectedItemText;
+    }
+
+    .kit-calendar__day.selected[data-activity],
+    .kit-calendar__day.selected[data-activity]:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-start[data-activity]:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-end[data-activity]:hover:not([aria-disabled="true"]) {
+      background-color: SelectedItem;
+      background-image: linear-gradient(SelectedItemText, SelectedItemText);
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: var(--kit-calendar-activity-width) 2px;
+      color: SelectedItemText;
+      box-shadow: none;
+    }
+
+    .kit-calendar__day.range-start,
+    .kit-calendar__day.range-end {
+      font-weight: var(--font-weight-semibold, 600);
+    }
+
+    .kit-calendar__day.selected:not(.range-start):not(:first-child)::before,
+    .kit-calendar__day.fill-above::after {
+      forced-color-adjust: none;
+      background: SelectedItem;
+    }
+
+    .kit-calendar__day.outlined,
+    .kit-calendar__day.outlined:hover:not(:disabled) {
+      forced-color-adjust: none;
+      background-color: Canvas;
+      color: CanvasText;
+      border: 2px solid SelectedItem;
+      box-shadow: none;
+    }
+
+    .kit-calendar__match {
+      forced-color-adjust: none;
+      bottom: 4px;
+      background: CanvasText;
+    }
+
+    .kit-calendar__day.selected .kit-calendar__match,
+    .kit-calendar__day.range-start .kit-calendar__match,
+    .kit-calendar__day.range-end .kit-calendar__match {
+      background: SelectedItemText;
+    }
+
+    .kit-calendar__day:disabled,
+    .kit-calendar__day[aria-disabled="true"],
+    .kit-calendar__unit:disabled {
+      opacity: 1;
+      color: GrayText;
+    }
+
+    .kit-calendar__day:disabled[data-activity],
+    .kit-calendar__day[aria-disabled="true"][data-activity] {
+      background-image: linear-gradient(GrayText, GrayText);
+    }
+
+    .kit-calendar__day:disabled .kit-calendar__match,
+    .kit-calendar__day[aria-disabled="true"] .kit-calendar__match {
+      background: GrayText;
+    }
+  }
 </style>

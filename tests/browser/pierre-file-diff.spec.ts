@@ -409,4 +409,52 @@ test.describe("PierreFileDiff component", () => {
       );
     });
   }
+
+  test("scrollToLine and scrollToHunk use instant scrolling when reduced motion is enabled", async ({
+    page,
+  }) => {
+    const handle = await page.evaluateHandle(async () => {
+      const { mount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: PierreFileDiff } = await import("/src/lib/components/PierreFileDiff.svelte");
+      document.body.replaceChildren();
+      return mount(PierreFileDiff, {
+        target: document.body,
+        props: {
+          file: {
+            path: "demo.ts",
+            patch: "@@ -1,2 +1,2 @@\n-const a = 1;\n+const a = 2;\n export { a };\n",
+          },
+          disableSyntaxHighlighting: true,
+        },
+      });
+    });
+    await expect(page.locator("diffs-container pre[data-diff]")).toBeVisible();
+
+    for (const [reducedMotion, expected] of [
+      ["reduce", "instant"],
+      ["no-preference", "smooth"],
+    ] as const) {
+      await page.emulateMedia({ reducedMotion });
+      const recorded = await handle.evaluate((diff) => {
+        const behaviors: (ScrollBehavior | undefined)[] = [];
+        const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView")!
+          .value as (this: Element, arg?: boolean | ScrollIntoViewOptions) => void;
+        Element.prototype.scrollIntoView = function (arg?: boolean | ScrollIntoViewOptions) {
+          if (typeof arg === "object" && arg !== null) behaviors.push(arg.behavior);
+          return original.call(this, arg);
+        };
+        try {
+          const okLine = diff.scrollToLine(1, "additions");
+          const okHunk = diff.scrollToHunk(0);
+          return { okLine, okHunk, behaviors };
+        } finally {
+          Element.prototype.scrollIntoView = original;
+        }
+      });
+
+      expect(recorded.okLine, reducedMotion).toBe(true);
+      expect(recorded.okHunk, reducedMotion).toBe(true);
+      expect(recorded.behaviors, reducedMotion).toEqual([expected, expected]);
+    }
+  });
 });

@@ -297,6 +297,60 @@
     outline-offset: 2px;
   }
 
+  @media (forced-colors: active) {
+    .kit-radio-group__mark {
+      forced-color-adjust: none;
+      background: Canvas;
+      border-color: ButtonText;
+    }
+
+    .kit-radio-group__option:hover
+      .kit-radio-group__input:not(:disabled, [aria-disabled="true"])
+      + .kit-radio-group__mark {
+      border-color: Highlight;
+    }
+
+    .kit-radio-group__input:checked + .kit-radio-group__mark,
+    .kit-radio-group__option:hover
+      .kit-radio-group__input:checked:not(:disabled, [aria-disabled="true"])
+      + .kit-radio-group__mark {
+      background: SelectedItem;
+      border-color: SelectedItem;
+    }
+
+    .kit-radio-group__input:checked + .kit-radio-group__mark::after {
+      background: SelectedItemText;
+    }
+
+    .kit-radio-group:disabled,
+    .kit-radio-group__option--disabled {
+      opacity: 1;
+    }
+
+    .kit-radio-group:disabled .kit-radio-group__label,
+    .kit-radio-group__option--disabled .kit-radio-group__label {
+      color: GrayText;
+    }
+
+    .kit-radio-group:disabled .kit-radio-group__mark,
+    .kit-radio-group__option--disabled .kit-radio-group__mark {
+      border-color: GrayText;
+    }
+
+    .kit-radio-group:disabled .kit-radio-group__input:checked + .kit-radio-group__mark,
+    .kit-radio-group__option--disabled .kit-radio-group__input:checked + .kit-radio-group__mark {
+      background: GrayText;
+      border-color: GrayText;
+    }
+
+    .kit-radio-group:disabled .kit-radio-group__input:checked + .kit-radio-group__mark::after,
+    .kit-radio-group__option--disabled
+      .kit-radio-group__input:checked
+      + .kit-radio-group__mark::after {
+      background: Canvas;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .kit-radio-group__mark,
     .kit-radio-group__mark::after {

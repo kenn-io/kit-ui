@@ -156,6 +156,15 @@
     background: var(--accent-blue);
     transition: width 0.2s;
   }
+  @media (forced-colors: active) {
+    .kit-search-by-meaning__progress {
+      border-color: CanvasText;
+    }
+    .kit-search-by-meaning__fill {
+      forced-color-adjust: none;
+      background: SelectedItem;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .kit-search-by-meaning__fill {
       transition: none;

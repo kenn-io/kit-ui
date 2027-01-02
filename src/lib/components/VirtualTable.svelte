@@ -1254,6 +1254,15 @@
     background: color-mix(in srgb, var(--accent-blue) 10%, transparent);
   }
 
+  @media (forced-colors: active) {
+    :global(.kit-table tbody tr[data-kit-active]),
+    :global(.kit-table tbody tr[data-kit-active] > td) {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+    }
+  }
+
   :global(.kit-table th:focus-visible) {
     outline: var(--focus-ring);
     outline-offset: -2px;

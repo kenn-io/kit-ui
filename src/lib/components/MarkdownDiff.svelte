@@ -10,6 +10,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { MEDIA } from "../breakpoints.js";
   import { applyShikiStyles } from "../utils/markdown.js";
   import { sectionLinks, type SectionDocument } from "../utils/markdown-section-links.js";
   import {
@@ -108,6 +109,17 @@
     return changeCount;
   }
 
+  function effectiveScrollBehavior(behavior: ScrollBehavior): ScrollBehavior {
+    if (
+      behavior === "smooth" &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.(MEDIA.reducedMotion).matches
+    ) {
+      return "instant";
+    }
+    return behavior;
+  }
+
   export function scrollToChange(
     changeIndex: number,
     behavior: ScrollBehavior = "smooth",
@@ -115,7 +127,7 @@
     if (!root || changeIndex < 0 || changeIndex >= changeCount) return false;
     const target = root.querySelector<HTMLElement>(`[data-kit-diff-change-index="${changeIndex}"]`);
     if (!target) return false;
-    target.scrollIntoView({ block: "center", behavior });
+    target.scrollIntoView({ block: "center", behavior: effectiveScrollBehavior(behavior) });
     return true;
   }
 

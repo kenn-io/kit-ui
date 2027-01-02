@@ -204,6 +204,66 @@
     transform: translateX(16px);
   }
 
+  @media (forced-colors: active) {
+    .kit-toggle__track {
+      forced-color-adjust: none;
+      background: Canvas;
+      border: 1px solid ButtonText;
+    }
+
+    .kit-toggle__knob {
+      forced-color-adjust: none;
+      top: 1px;
+      left: 1px;
+      background: ButtonText;
+      box-shadow: none;
+    }
+
+    .kit-toggle:hover
+      .kit-toggle__input:not(:disabled, [aria-disabled="true"])
+      + .kit-toggle__track {
+      background: Canvas;
+      border-color: Highlight;
+    }
+
+    .kit-toggle__input:checked + .kit-toggle__track,
+    .kit-toggle:hover
+      .kit-toggle__input:checked:not(:disabled, [aria-disabled="true"])
+      + .kit-toggle__track {
+      background: SelectedItem;
+      border-color: SelectedItem;
+    }
+
+    .kit-toggle__input:checked + .kit-toggle__track .kit-toggle__knob {
+      background: SelectedItemText;
+    }
+
+    .kit-toggle--disabled {
+      opacity: 1;
+    }
+
+    .kit-toggle--disabled .kit-toggle__label {
+      color: GrayText;
+    }
+
+    .kit-toggle--disabled .kit-toggle__track {
+      border-color: GrayText;
+    }
+
+    .kit-toggle--disabled .kit-toggle__knob {
+      background: GrayText;
+    }
+
+    .kit-toggle--disabled .kit-toggle__input:checked + .kit-toggle__track {
+      background: GrayText;
+      border-color: GrayText;
+    }
+
+    .kit-toggle--disabled .kit-toggle__input:checked + .kit-toggle__track .kit-toggle__knob {
+      background: Canvas;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .kit-toggle__track,
     .kit-toggle__knob {

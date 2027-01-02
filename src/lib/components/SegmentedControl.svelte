@@ -346,4 +346,32 @@
     .kit-segmented__btn[data-kit-tone]:hover:not(.active):not(:disabled, [aria-disabled="true"]) {
     color: color-mix(in srgb, var(--kit-tone) 82%, var(--text-primary));
   }
+
+  @media (forced-colors: active) {
+    .kit-segmented:not(.kit-segmented--borderless) {
+      border: var(--border-width, 1px) solid ButtonBorder;
+    }
+
+    .kit-segmented__btn.active,
+    .kit-segmented__btn[data-kit-tone].active,
+    .kit-segmented--borderless .kit-segmented__btn.active {
+      forced-color-adjust: none;
+      background: SelectedItem;
+      color: SelectedItemText;
+      border-color: SelectedItem;
+      box-shadow: none;
+    }
+
+    .kit-segmented__btn:disabled:not(.active) {
+      opacity: 1;
+      color: GrayText;
+    }
+
+    .kit-segmented__btn.active:disabled,
+    .kit-segmented--borderless .kit-segmented__btn.active:disabled {
+      background: GrayText;
+      color: Canvas;
+      border-color: GrayText;
+    }
+  }
 </style>

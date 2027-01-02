@@ -199,4 +199,24 @@
   .kit-icon-button--workflow[aria-pressed="true"] {
     color: var(--accent-purple);
   }
+
+  @media (forced-colors: active) {
+    .kit-icon-button.kit-icon-button[aria-pressed="true"],
+    .kit-icon-button.kit-icon-button[aria-pressed="true"]:hover:not(:disabled):not(
+        [aria-disabled="true"]
+      ) {
+      forced-color-adjust: none;
+      box-sizing: border-box;
+      background: SelectedItem;
+      color: SelectedItemText;
+      border: var(--border-width, 1px) solid SelectedItem;
+    }
+
+    .kit-icon-button.kit-icon-button:disabled,
+    .kit-icon-button.kit-icon-button[aria-disabled="true"] {
+      opacity: 1;
+      color: GrayText;
+      border-color: GrayText;
+    }
+  }
 </style>
