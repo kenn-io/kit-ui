@@ -2,6 +2,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
   import type { Attachment } from "svelte/attachments";
+  import { restoreFocusOnClose } from "../utils/focus-trap.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import IconButton from "./IconButton.svelte";
   import SplitResizeHandle from "./SplitResizeHandle.svelte";
@@ -308,6 +309,7 @@
     style:min-height={minHeight}
     style:max-height={maxHeight}
     {@attach observeHeight(minHeight, maxHeight)}
+    {@attach restoreFocusOnClose}
   >
     <SplitResizeHandle
       {ariaLabel}

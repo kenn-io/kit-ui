@@ -8,7 +8,7 @@
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-  import { tick, type Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { MEDIA } from "../breakpoints.js";
   import { surroundingShortcutScope } from "../utils/dialog-shortcuts.svelte.js";
@@ -230,13 +230,41 @@
 
   let wasNarrowSidebar = false;
   let wasCustomPane = false;
-  $effect(() => {
+  $effect.pre(() => {
     const isNarrow = wideQuery.current;
     if ((isNarrow && !wasNarrowSidebar) || (showCustomPane && !wasCustomPane && isNarrow)) {
       sidebarCollapsed = true;
     }
     wasNarrowSidebar = isNarrow;
     wasCustomPane = showCustomPane;
+  });
+
+  // When the file tree collapses while keyboard focus is inside it (e.g.
+  // narrowing the window or pressing Escape in narrow overlay mode), move
+  // focus to the toolbar toggle unless the app already moved focus elsewhere.
+  let wasSidebarCollapsed = untrack(() => sidebarCollapsed);
+  $effect.pre(() => {
+    const collapsed = sidebarCollapsed;
+    if (!wasSidebarCollapsed && collapsed) {
+      const tree = rootEl?.querySelector<HTMLElement>(".kit-diff-tree");
+      const hadFocus = Boolean(tree?.contains(document.activeElement));
+      if (hadFocus) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (
+            active === null ||
+            active === document.body ||
+            !active.isConnected ||
+            tree?.contains(active)
+          ) {
+            rootEl
+              ?.querySelector<HTMLButtonElement>(".kit-diff-toolbar .kit-sidebar-toggle")
+              ?.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
+    wasSidebarCollapsed = collapsed;
   });
 
   $effect(() => {

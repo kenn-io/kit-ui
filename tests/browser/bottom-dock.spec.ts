@@ -495,3 +495,67 @@ test("coalesces dock-owned resizes and refreshes after a concurrent context chan
   expect(measurement.heightAfter).toBeGreaterThan(measurement.heightBefore);
   expect(measurement.constraintReads).toBe(1);
 });
+
+test("restores focus to the opening trigger on close, unless onclose moves it", async ({
+  page,
+}) => {
+  await gotoPage(page, "bottom-dock");
+
+  const dock = page.getByRole("region", { name: "Review details" });
+  const closeBtn = dock.getByRole("button", { name: "Close panel" });
+  const openBtn = page.getByRole("button", { name: "Open dock" });
+
+  // Close the initially-open dock first, then reopen it from the keyboard.
+  await closeBtn.click();
+  await expect(dock).not.toBeAttached();
+
+  await openBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(dock).toBeVisible();
+
+  await closeBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(dock).not.toBeAttached();
+  await expect(openBtn).toBeFocused();
+
+  // If the app moves focus during onclose, BottomDock leaves it there.
+  await page.evaluate(async () => {
+    const { mountReactive } = await import("/tests/browser/fixtures/mount-reactive.svelte.ts");
+    const { default: BottomDock } = await import("/src/lib/components/BottomDock.svelte");
+
+    document.body.replaceChildren();
+    const opener = document.createElement("button");
+    opener.id = "dock-opener";
+    opener.type = "button";
+    opener.textContent = "Open custom dock";
+
+    const other = document.createElement("button");
+    other.id = "dock-other";
+    other.type = "button";
+    other.textContent = "Other control";
+
+    const host = document.createElement("div");
+    document.body.append(opener, other, host);
+
+    const mounted = mountReactive(BottomDock, host, {
+      open: false,
+      ariaLabel: "Custom dock",
+      onclose: () => {
+        other.focus();
+        mounted.update({ open: false });
+      },
+    });
+    opener.addEventListener("click", () => mounted.update({ open: true }));
+  });
+
+  const opener = page.locator("#dock-opener");
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("region", { name: "Custom dock" })
+    .getByRole("button", {
+      name: "Close panel",
+    })
+    .click();
+  await expect(page.locator("#dock-other")).toBeFocused();
+});

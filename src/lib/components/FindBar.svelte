@@ -3,6 +3,7 @@
   import ChevronUpIcon from "@lucide/svelte/icons/chevron-up";
   import SearchIcon from "@lucide/svelte/icons/search";
   import XIcon from "@lucide/svelte/icons/x";
+  import { restoreFocusOnClose } from "../utils/focus-trap.js";
   import { isComposingKey } from "../utils/ime.js";
 
   interface Props {
@@ -111,6 +112,7 @@
   role="search"
   aria-label={ariaLabel}
   onkeydown={handleEscape}
+  {@attach restoreFocusOnClose}
 >
   <span class="kit-find-bar__icon" aria-hidden="true">
     <SearchIcon size="13" strokeWidth="2" />

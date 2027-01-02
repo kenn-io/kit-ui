@@ -75,9 +75,19 @@ drivers:
 
 While overlaying, the resize handle is hidden: the overlay forces the sidebar
 to `min(100%, 390px)`, so dragging could change only the persisted width,
-invisibly. The overlay also only engages when there is a main area to float
-over — with `sidebarOnly` or `hasMain={false}` the sidebar fills the layout
-and both drivers are ignored.
+invisibly. Focus stays inside the open overlay sidebar (and the main area behind
+it is marked `inert`) so Tab does not move to hidden controls behind it. The
+overlay also only engages when there is a main area to float over — with
+`sidebarOnly` or `hasMain={false}` the sidebar fills the layout and both drivers
+are ignored.
+
+Collapsing hides the sidebar panel in place (`hidden` + `inert`) rather than
+unmounting it, preserving uncontrolled inputs and scroll positions across
+collapse/reopen cycles. When focus is inside the sidebar as it collapses, focus
+moves to the collapsed strip's expand button (unless the app already moved focus
+elsewhere). In narrower split layouts, the rendered width yields space so the
+main area and resize handle stay visible while keeping the saved `sidebarWidth`
+for wider windows.
 
 ## SidebarToggle props
 

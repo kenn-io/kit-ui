@@ -63,7 +63,9 @@ content-sized.
 
 `open` is controlled. The built-in close `IconButton` calls `onclose`; the
 parent changes `open`. Closing and reopening the same component instance keeps
-its most recently requested height.
+its most recently requested height. When the dock closes while focus is inside
+it, focus returns to the control that opened it (unless `onclose` already moved
+focus elsewhere).
 
 ## Uncontrolled vs. controlled height
 

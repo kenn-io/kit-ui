@@ -168,21 +168,21 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await expect(demo.locator(".kit-diff-toolbar__layout-toggle")).toBeHidden();
     await expect(viewer).toHaveAttribute("data-kit-diff-effective-view", "unified");
     await expect(demo.locator(".kit-markdown-diff__surface--unified")).toBeVisible();
-    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeHidden();
 
     await demo.getByRole("button", { name: "Expand file tree" }).click();
     await demo.getByRole("button", { name: "Overview & PR" }).click();
     await expect(demo.getByTestId("diff-viewer-overview")).toBeVisible();
-    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeHidden();
 
     await demo.getByRole("button", { name: "Expand file tree" }).click();
     await page.keyboard.press("Escape");
-    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeHidden();
 
     await demo.getByRole("button", { name: "Expand file tree" }).click();
     await demo.locator('[data-kit-diff-file="src/worker.ts"]').click();
     await expect(demo.locator('[data-kit-diff-active-file="src/worker.ts"]')).toBeVisible();
-    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toHaveCount(0);
+    await expect(demo.locator(".kit-sidebar-layout__sidebar")).toBeHidden();
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(demo.locator(".kit-diff-toolbar__layout-toggle")).toBeVisible();
@@ -431,5 +431,20 @@ test.describe("DiffViewer & PierreDiffViewer", () => {
     await fixture.evaluate((c) => c.update({ showCustomPane: false }));
     await expect(page.getByTestId("tall-file")).toBeVisible();
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test("narrowing the window while a file in the tree has focus moves focus to the toggle", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await gotoPage(page, "diff-viewer");
+    const demo = page.getByTestId("diff-viewer-demo");
+    const fileBtn = demo.locator('[data-kit-diff-file="src/worker.ts"]');
+
+    await fileBtn.focus();
+    await expect(fileBtn).toBeFocused();
+
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect(demo.getByRole("button", { name: "Expand file tree" })).toBeFocused();
   });
 });

@@ -62,3 +62,76 @@ test("demo passes results completeness to FindBar", async ({ page }) => {
   await complete.check();
   await expect(counter).toHaveText("1 of 3");
 });
+
+test("restores focus to the opening trigger on close, unless onclose moves it", async ({
+  page,
+}) => {
+  await gotoPage(page, "find-bar");
+  await page.evaluate(async () => {
+    const [{ mount, unmount }, { default: FindBar }] = await Promise.all([
+      import("/node_modules/.vite/deps/svelte.js"),
+      import("/src/lib/components/FindBar.svelte"),
+    ]);
+
+    document.body.replaceChildren();
+    const openBtn = document.createElement("button");
+    openBtn.id = "open-find";
+    openBtn.type = "button";
+    openBtn.textContent = "Open find";
+
+    const openCustomBtn = document.createElement("button");
+    openCustomBtn.id = "open-find-custom";
+    openCustomBtn.type = "button";
+    openCustomBtn.textContent = "Open find (custom close)";
+
+    const jumpTarget = document.createElement("button");
+    jumpTarget.id = "jump-target";
+    jumpTarget.type = "button";
+    jumpTarget.textContent = "Jump target";
+
+    const slot = document.createElement("div");
+    document.body.append(openBtn, openCustomBtn, jumpTarget, slot);
+
+    const mountBar = (moveToJump: boolean) => {
+      let instance: Record<string, unknown> | undefined;
+      instance = mount(FindBar, {
+        target: slot,
+        props: {
+          query: "",
+          matchCount: 0,
+          currentIndex: 0,
+          onclose: () => {
+            if (moveToJump) jumpTarget.focus();
+            if (instance) void unmount(instance);
+          },
+        },
+      });
+    };
+
+    openBtn.addEventListener("click", () => mountBar(false));
+    openCustomBtn.addEventListener("click", () => mountBar(true));
+  });
+
+  const openBtn = page.locator("#open-find");
+  const openCustomBtn = page.locator("#open-find-custom");
+  const jumpTarget = page.locator("#jump-target");
+
+  // Escape restores focus to the trigger that opened FindBar.
+  await openBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Search query" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(openBtn).toBeFocused();
+
+  // Clicking the close button also restores focus to the trigger.
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(openBtn).toBeFocused();
+
+  // If onclose already moved focus elsewhere, FindBar leaves it there.
+  await openCustomBtn.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Search query" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(jumpTarget).toBeFocused();
+});
