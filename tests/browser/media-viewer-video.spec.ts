@@ -891,3 +891,94 @@ for (const clip of [
     await expect(clocks).toHaveText(clip.clocks);
   });
 }
+
+test("Space plays and pauses when the seek bar or volume slider has focus", async ({ page }) => {
+  await page.evaluate(async () => {
+    const { mountVideoPlayer, clip } =
+      await import("/tests/browser/fixtures/mount-video-player.svelte.ts");
+    const { host } = mountVideoPlayer({
+      label: "Wide keyboard video",
+      src: clip,
+      preload: "metadata",
+    });
+    host.style.width = "640px";
+  });
+  const player = page
+    .locator(".kit-video-player")
+    .filter({ has: page.getByLabel("Wide keyboard video") });
+  const video = player.locator("video");
+  await seekTo(video, 0, false);
+
+  const seek = player.getByRole("slider", { name: "Seek" });
+  await seek.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await playback(video)).playing).toBe(true);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await playback(video)).playing).toBe(false);
+
+  const volume = player.getByRole("slider", { name: "Volume" });
+  await volume.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await playback(video)).playing).toBe(true);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await playback(video)).playing).toBe(false);
+});
+
+test("shows errorLabel and hides controls when src or sources fail to load", async ({ page }) => {
+  await page.route("**/__broken_video_*.mp4", (route) =>
+    route.fulfill({ status: 404, body: "missing" }),
+  );
+
+  await page.evaluate(async () => {
+    const { mountVideoPlayer } =
+      await import("/tests/browser/fixtures/mount-video-player.svelte.ts");
+    mountVideoPlayer({
+      label: "Broken src video",
+      src: "/__broken_video_single.mp4",
+    });
+    mountVideoPlayer({
+      label: "Broken sources video",
+      sources: [
+        { src: "/__broken_video_a.mp4", type: "video/mp4" },
+        { src: "/__broken_video_b.mp4", type: "video/mp4" },
+      ],
+    });
+  });
+
+  for (const label of ["Broken src video", "Broken sources video"]) {
+    const player = page.locator(".kit-video-player").filter({ has: page.getByLabel(label) });
+    await expect(player.getByRole("alert")).toHaveText("Unable to load video");
+    await expect(player.locator(".kit-video-player__bar")).toBeHidden();
+  }
+});
+
+test("renders a buffering indicator overlay for waiting playback", async ({ page }) => {
+  const indicator = inlinePlayer(page).locator("media-buffering-indicator");
+  await expect(indicator).toHaveCount(1);
+  await expect(indicator).toHaveCSS("opacity", "0");
+  await indicator.evaluate((el) => el.setAttribute("data-visible", ""));
+  await expect(indicator).toHaveCSS("opacity", "1");
+});
+
+test("width and height reserve the video's aspect ratio before metadata loads", async ({
+  page,
+}) => {
+  await page.route("**/__stalled_sized_video.webm", () => {});
+  await page.evaluate(async () => {
+    const { mountVideoPlayer } =
+      await import("/tests/browser/fixtures/mount-video-player.svelte.ts");
+    mountVideoPlayer({
+      label: "Sized stalled video",
+      src: "/__stalled_sized_video.webm",
+      width: 640,
+      height: 360,
+    });
+  });
+
+  const player = page
+    .locator(".kit-video-player")
+    .filter({ has: page.getByLabel("Sized stalled video") });
+  const box = (await player.boundingBox())!;
+  expect(box.width).toBeCloseTo(480, 0);
+  expect(box.height).toBeCloseTo(270, 0);
+});

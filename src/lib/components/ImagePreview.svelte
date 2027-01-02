@@ -35,10 +35,12 @@
     viewerLabels = {},
   }: Props = $props();
 
-  // Tracking the failed URL (rather than a boolean) means a src change
-  // automatically clears the error without an effect.
+  // Tracking URLs (rather than booleans) means a src change automatically
+  // resets error, loaded, and fill state without an effect.
   let failedSrc = $state<string | null>(null);
   const failed = $derived(failedSrc === src);
+  let loadedSrc = $state<string | null>(null);
+  const loaded = $derived(loadedSrc === src);
   // An SVG that declares only a viewBox has an aspect ratio but no natural
   // size, so it lays out at zero width inside the shrink-to-fit trigger.
   // Such an image fills the panel instead; tracked per URL like failedSrc.
@@ -57,6 +59,20 @@
       Number.parseFloat(style.paddingLeft) -
       Number.parseFloat(style.paddingRight);
     if (room > 0) fillSrc = src;
+  }
+
+  function watchImage(url: string) {
+    return (img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) {
+        loadedSrc = url;
+        measureNaturalSize(img);
+      }
+    };
+  }
+
+  function handleLoad(url: string, img: HTMLImageElement): void {
+    loadedSrc = url;
+    measureNaturalSize(img);
   }
 
   // An image that loads while hidden cannot be measured on load, and showing
@@ -83,6 +99,7 @@
     const close: () => void = await openMediaViewerGallery(trigger, {
       ...viewerLabels,
       closeLabel,
+      trigger,
       onClose: () => {
         if (closeOwnViewer === close) closeOwnViewer = null;
       },
@@ -113,27 +130,33 @@
       onclick={(event) => void openViewer(event.currentTarget)}
       {@attach galleryEntry}
     >
-      <img
-        class="kit-image-preview__img"
-        {src}
-        {alt}
-        style:max-height={maxHeight}
-        onload={(event) => measureNaturalSize(event.currentTarget as HTMLImageElement)}
-        onerror={() => (failedSrc = src)}
-      />
+      {#key src}
+        <img
+          class={["kit-image-preview__img", !loaded && "kit-image-preview__img--loading"]}
+          {src}
+          {alt}
+          style:max-height={maxHeight}
+          {@attach watchImage(src)}
+          onload={(event) => handleLoad(src, event.currentTarget as HTMLImageElement)}
+          onerror={() => (failedSrc = src)}
+        />
+      {/key}
       <span class="kit-image-preview__hint" aria-hidden="true">
         <Maximize2Icon size="14" strokeWidth="2" />
       </span>
     </button>
   {:else}
-    <img
-      class="kit-image-preview__img"
-      {src}
-      {alt}
-      style:max-height={maxHeight}
-      onload={(event) => measureNaturalSize(event.currentTarget as HTMLImageElement)}
-      onerror={() => (failedSrc = src)}
-    />
+    {#key src}
+      <img
+        class={["kit-image-preview__img", !loaded && "kit-image-preview__img--loading"]}
+        {src}
+        {alt}
+        style:max-height={maxHeight}
+        {@attach watchImage(src)}
+        onload={(event) => handleLoad(src, event.currentTarget as HTMLImageElement)}
+        onerror={() => (failedSrc = src)}
+      />
+    {/key}
   {/if}
 </div>
 
@@ -171,6 +194,10 @@
     cursor: zoom-in;
   }
 
+  .kit-image-preview__trigger:global([data-kit-media-loading="true"]) {
+    cursor: progress;
+  }
+
   .kit-image-preview__trigger:focus-visible {
     outline: var(--focus-ring);
     outline-offset: 2px;
@@ -181,6 +208,10 @@
     object-fit: contain;
     border: var(--border-width) solid var(--border-muted);
     background: var(--bg-surface);
+  }
+
+  .kit-image-preview__img--loading {
+    opacity: 0;
   }
 
   .kit-image-preview--fill .kit-image-preview__trigger {
@@ -210,8 +241,34 @@
   }
 
   .kit-image-preview__trigger:hover .kit-image-preview__hint,
-  .kit-image-preview__trigger:focus-visible .kit-image-preview__hint {
+  .kit-image-preview__trigger:focus-visible .kit-image-preview__hint,
+  .kit-image-preview__trigger:global([data-kit-media-loading="true"]) .kit-image-preview__hint {
     opacity: 1;
+  }
+
+  .kit-image-preview__trigger:global([data-kit-media-loading="true"])
+    .kit-image-preview__hint
+    :global(svg) {
+    opacity: 0;
+  }
+
+  .kit-image-preview__trigger:global([data-kit-media-loading="true"])
+    .kit-image-preview__hint::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border-default);
+    border-top-color: var(--text-primary);
+    border-radius: 50%;
+    animation: kit-spin 0.7s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kit-image-preview__trigger:global([data-kit-media-loading="true"])
+      .kit-image-preview__hint::after {
+      animation: none;
+    }
   }
 
   .kit-image-preview__error {

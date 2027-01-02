@@ -56,6 +56,8 @@
   let dimensions = $state<Record<string, ImageDimensions>>({});
   let beforeFailedSrc = $state<string | null>(null);
   let afterFailedSrc = $state<string | null>(null);
+  let beforeLoadedSrc = $state<string | null>(null);
+  let afterLoadedSrc = $state<string | null>(null);
   // Resets whenever mode or either image URL changes so a white-pass error
   // only affects Difference mode and retries cleanly when returning.
   let lightPassFailed = $derived.by(() => {
@@ -80,6 +82,8 @@
   const afterDim = $derived(dimensions[after.src] ?? null);
   const beforeFailed = $derived(beforeFailedSrc === before.src);
   const afterFailed = $derived(afterFailedSrc === after.src);
+  const beforeLoaded = $derived(beforeLoadedSrc === before.src);
+  const afterLoaded = $derived(afterLoadedSrc === after.src);
   const stageDims = $derived(alignedStageDimensions(beforeDim, afterDim));
   const dimensionsDiffer = $derived(
     !!beforeDim &&
@@ -110,6 +114,8 @@
     return (img: HTMLImageElement) => {
       const recordSize = () => {
         if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          if (side === "before") beforeLoadedSrc = url;
+          else afterLoadedSrc = url;
           const prev = dimensions[url];
           if (!prev || prev.width !== img.naturalWidth || prev.height !== img.naturalHeight) {
             dimensions = {
@@ -123,7 +129,7 @@
         if (side === "before") beforeFailedSrc = url;
         else afterFailedSrc = url;
       };
-      if (img.complete) recordSize();
+      if (img.complete && img.naturalWidth > 0) recordSize();
       img.addEventListener("load", recordSize);
       img.addEventListener("error", recordError);
       return () => {
@@ -191,12 +197,14 @@
           {#if beforeFailed}
             <p class="kit-image-diff__error">{errorLabel}</p>
           {:else}
-            <img
-              class="kit-image-diff__img"
-              src={before.src}
-              alt={before.alt}
-              {@attach trackImage(before.src, "before")}
-            />
+            {#key before.src}
+              <img
+                class={["kit-image-diff__img", !beforeLoaded && "kit-image-diff__img--loading"]}
+                src={before.src}
+                alt={before.alt}
+                {@attach trackImage(before.src, "before")}
+              />
+            {/key}
           {/if}
         </div>
       </figure>
@@ -216,12 +224,14 @@
           {#if afterFailed}
             <p class="kit-image-diff__error">{errorLabel}</p>
           {:else}
-            <img
-              class="kit-image-diff__img"
-              src={after.src}
-              alt={after.alt}
-              {@attach trackImage(after.src, "after")}
-            />
+            {#key after.src}
+              <img
+                class={["kit-image-diff__img", !afterLoaded && "kit-image-diff__img--loading"]}
+                src={after.src}
+                alt={after.alt}
+                {@attach trackImage(after.src, "after")}
+              />
+            {/key}
           {/if}
         </div>
       </figure>
@@ -246,50 +256,74 @@
           class="kit-image-diff__plane kit-image-diff__plane--before"
           style:clip-path={mode === "swipe" ? `inset(0 ${100 - swipe}% 0 0)` : undefined}
         >
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--before"
-            src={before.src}
-            alt={before.alt}
-            draggable="false"
-            style={layerBoxStyle(beforeDim)}
-            {@attach trackImage(before.src, "before")}
-          />
+          {#key before.src}
+            <img
+              class={[
+                "kit-image-diff__layer",
+                "kit-image-diff__layer--before",
+                !beforeLoaded && "kit-image-diff__layer--loading",
+              ]}
+              src={before.src}
+              alt={before.alt}
+              draggable="false"
+              style={layerBoxStyle(beforeDim)}
+              {@attach trackImage(before.src, "before")}
+            />
+          {/key}
         </div>
         <div
           class="kit-image-diff__plane kit-image-diff__plane--after"
           style:clip-path={mode === "swipe" ? `inset(0 0 0 ${swipe}%)` : undefined}
           style:opacity={mode === "onion-skin" ? opacity / 100 : undefined}
         >
-          <img
-            class="kit-image-diff__layer kit-image-diff__layer--after"
-            src={after.src}
-            alt={after.alt}
-            draggable="false"
-            style={layerBoxStyle(afterDim)}
-            {@attach trackImage(after.src, "after")}
-          />
+          {#key after.src}
+            <img
+              class={[
+                "kit-image-diff__layer",
+                "kit-image-diff__layer--after",
+                !afterLoaded && "kit-image-diff__layer--loading",
+              ]}
+              src={after.src}
+              alt={after.alt}
+              draggable="false"
+              style={layerBoxStyle(afterDim)}
+              {@attach trackImage(after.src, "after")}
+            />
+          {/key}
         </div>
         {#if mode === "difference"}
           <div class="kit-image-diff__light-pass" aria-hidden="true">
             <div class="kit-image-diff__light-plane">
-              <img
-                class="kit-image-diff__layer kit-image-diff__layer--before"
-                src={before.src}
-                alt=""
-                draggable="false"
-                style={layerBoxStyle(beforeDim)}
-                onerror={failLightPass}
-              />
+              {#key before.src}
+                <img
+                  class={[
+                    "kit-image-diff__layer",
+                    "kit-image-diff__layer--before",
+                    !beforeLoaded && "kit-image-diff__layer--loading",
+                  ]}
+                  src={before.src}
+                  alt=""
+                  draggable="false"
+                  style={layerBoxStyle(beforeDim)}
+                  onerror={failLightPass}
+                />
+              {/key}
             </div>
             <div class="kit-image-diff__light-plane kit-image-diff__light-plane--after">
-              <img
-                class="kit-image-diff__layer kit-image-diff__layer--after"
-                src={after.src}
-                alt=""
-                draggable="false"
-                style={layerBoxStyle(afterDim)}
-                onerror={failLightPass}
-              />
+              {#key after.src}
+                <img
+                  class={[
+                    "kit-image-diff__layer",
+                    "kit-image-diff__layer--after",
+                    !afterLoaded && "kit-image-diff__layer--loading",
+                  ]}
+                  src={after.src}
+                  alt=""
+                  draggable="false"
+                  style={layerBoxStyle(afterDim)}
+                  onerror={failLightPass}
+                />
+              {/key}
             </div>
           </div>
         {:else if mode === "swipe"}
@@ -458,6 +492,11 @@
     height: auto;
     user-select: none;
     -webkit-user-drag: none;
+  }
+
+  .kit-image-diff__img--loading,
+  .kit-image-diff__layer--loading {
+    opacity: 0;
   }
 
   .kit-image-diff__error {

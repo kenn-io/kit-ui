@@ -3,6 +3,8 @@
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
   import XIcon from "@lucide/svelte/icons/x";
+  import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
+  import ZoomOutIcon from "@lucide/svelte/icons/zoom-out";
   import { untrack } from "svelte";
   import type { MediaViewerItem, MediaViewerVideoItem } from "../utils/media-gallery.js";
   import { SCROLL_KEYS, trapFocus } from "../utils/focus-trap.js";
@@ -12,8 +14,13 @@
   import { appShortcuts } from "../utils/shortcuts.js";
   import { IMAGE_DIFF_MODES, type ImageDiffMode } from "./image-diff.js";
   import ImageDiff from "./ImageDiff.svelte";
+  import Spinner from "./Spinner.svelte";
   import VideoPlayer from "./VideoPlayer.svelte";
   import IconButton from "./IconButton.svelte";
+
+  const ZOOM_STEP = 1.5;
+  const PAN_STEP = 80;
+  const DEFAULT_MAX_SCALE = 8;
 
   interface Props {
     /** What to show; with more than one item the viewer pages between
@@ -28,8 +35,16 @@
     onViewerOpen?: () => () => void;
     closeLabel?: string;
     resetLabel?: string;
+    zoomInLabel?: string;
+    zoomOutLabel?: string;
     previousLabel?: string;
     nextLabel?: string;
+    /** Shown in place of an image when it fails to load. */
+    errorLabel?: string;
+    /** Announced while an image is loading. */
+    loadingLabel?: string;
+    /** Shown in place of a video when it fails to load. */
+    videoErrorLabel?: string;
     /** Accessible name when the item has none (an image with empty alt). */
     fallbackLabel?: string;
     /** Visible position counter when paging (1-based). */
@@ -45,8 +60,13 @@
     onViewerOpen = () => appShortcuts.pushScope("kit-media-viewer"),
     closeLabel = "Close expanded view",
     resetLabel = "Reset view",
+    zoomInLabel = "Zoom in",
+    zoomOutLabel = "Zoom out",
     previousLabel = "Previous item",
     nextLabel = "Next item",
+    errorLabel = "Unable to load image",
+    loadingLabel = "Loading image",
+    videoErrorLabel = "Unable to load video",
     fallbackLabel = "Expanded view",
     formatCounter = (position, total) => `${position} / ${total}`,
     formatLabel = (label, position, total) => `${label} (${position} of ${total})`,
@@ -79,12 +99,19 @@
     paged ? formatLabel(itemLabel, position + 1, items.length) : itemLabel,
   );
 
-  // The scrolling area of an image diff. Reactive only for `bind:this`.
+  // The dialog panel and the scrolling area of an image diff.
+  let panelEl = $state<HTMLElement>();
   let viewportEl = $state<HTMLElement>();
+  let imageStatus = $derived.by<"loading" | "loaded" | "error">(() => {
+    void position;
+    void current;
+    return "loading";
+  });
+  let hadFocusInPanel = false;
 
-  // Set by the viewport attachment; not reactive, only called from the
-  // reset button.
+  // Set by the viewport attachment; called by zoom/pan/reset controls and keys.
   let panZoom: PanZoom | null = null;
+  let updateImageLimits: (() => void) | null = null;
 
   // The hook itself runs untracked: an app's hook typically reads and
   // writes its own state (a modal stack), which tracked inside the
@@ -130,6 +157,21 @@
     }
   });
   $effect.pre(() => {
+    void position;
+    void current;
+    hadFocusInPanel = !!panelEl?.contains(document.activeElement);
+  });
+  // Paging to a video or image diff removes the zoom/reset controls (and
+  // vice versa). Return focus to the dialog right away so Escape and arrow
+  // keys keep working without waiting on a fallback timer.
+  $effect(() => {
+    void position;
+    void current;
+    if (hadFocusInPanel && panelEl && !panelEl.contains(document.activeElement)) {
+      panelEl.focus({ preventScroll: true });
+    }
+  });
+  $effect.pre(() => {
     if (open && diffMode === null && current?.kind === "image-diff") {
       diffMode = current.initialMode ?? "two-up";
     }
@@ -149,27 +191,55 @@
     event.stopPropagation();
     if (event.defaultPrevented) return;
     const target = event.target instanceof Element ? event.target : null;
+    const unmodified = !event.metaKey && !event.ctrlKey && !event.altKey;
+    const inEditable = !!target?.closest("input, textarea, select, [contenteditable]");
     // Video players, range sliders, and mode radio groups own arrow keys.
     const ownsArrows = !!target?.closest(
       '.kit-video-player, .kit-image-diff input, .kit-image-diff [role="radiogroup"]',
     );
-    const pages = paged && !ownsArrows;
+    const zoomedIn = !interactive && (panZoom?.getView().scale ?? 1) > 1.001;
+    const pages = paged && unmodified && !ownsArrows && !zoomedIn;
     if (event.key === "Escape") {
       event.preventDefault();
       close();
+    } else if (
+      !interactive &&
+      unmodified &&
+      !inEditable &&
+      (event.key === "+" || event.key === "=")
+    ) {
+      event.preventDefault();
+      panZoom?.zoomBy(ZOOM_STEP);
+    } else if (
+      !interactive &&
+      unmodified &&
+      !inEditable &&
+      (event.key === "-" || event.key === "_")
+    ) {
+      event.preventDefault();
+      panZoom?.zoomBy(1 / ZOOM_STEP);
+    } else if (!interactive && unmodified && !inEditable && event.key === "0") {
+      event.preventDefault();
+      panZoom?.reset();
+    } else if (zoomedIn && unmodified && !inEditable && event.key === "ArrowLeft") {
+      event.preventDefault();
+      panZoom?.panBy(PAN_STEP, 0);
+    } else if (zoomedIn && unmodified && !inEditable && event.key === "ArrowRight") {
+      event.preventDefault();
+      panZoom?.panBy(-PAN_STEP, 0);
+    } else if (zoomedIn && unmodified && !inEditable && event.key === "ArrowUp") {
+      event.preventDefault();
+      panZoom?.panBy(0, PAN_STEP);
+    } else if (zoomedIn && unmodified && !inEditable && event.key === "ArrowDown") {
+      event.preventDefault();
+      panZoom?.panBy(0, -PAN_STEP);
     } else if (pages && event.key === "ArrowLeft") {
       event.preventDefault();
       step(-1);
     } else if (pages && event.key === "ArrowRight") {
       event.preventDefault();
       step(1);
-    } else if (
-      current?.kind === "image-diff" &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !target?.closest("input, textarea, select")
-    ) {
+    } else if (current?.kind === "image-diff" && unmodified && !inEditable) {
       // Focus is on the dialog, around the scrolling area. The browser scrolls
       // whatever has focus once this handler is done.
       // The app may have moved the focus for this key.
@@ -188,6 +258,45 @@
     }
   }
 
+  function observeImage(img: HTMLImageElement) {
+    const updateLimits = () => {
+      if (!panZoom || img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+      const width = img.offsetWidth;
+      const height = img.offsetHeight;
+      if (width <= 0 || height <= 0) return;
+      // Raise maxScale above the default 8x when a very tall or wide image
+      // was shrunk far below its natural size so the user can always zoom
+      // past 1:1 CSS pixels to read small text.
+      const naturalRatio = Math.max(img.naturalWidth / width, img.naturalHeight / height);
+      panZoom.setLimits({ maxScale: Math.max(DEFAULT_MAX_SCALE, Math.ceil(naturalRatio * 1.5)) });
+    };
+    const onLoad = () => {
+      imageStatus = "loaded";
+      updateLimits();
+    };
+    const onError = () => {
+      imageStatus = "error";
+    };
+    updateImageLimits = updateLimits;
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateLimits);
+    observer?.observe(img);
+    img.addEventListener("load", onLoad);
+    img.addEventListener("error", onError);
+    if (!img.getAttribute("src")) {
+      imageStatus = "error";
+    } else if (img.complete) {
+      if (img.naturalWidth > 0) onLoad();
+      else onError();
+    }
+    return () => {
+      if (updateImageLimits === updateLimits) updateImageLimits = null;
+      observer?.disconnect();
+      img.removeEventListener("load", onLoad);
+      img.removeEventListener("error", onError);
+    };
+  }
+
   function panZoomViewport(viewport: HTMLElement) {
     const pan = viewport.firstElementChild as HTMLElement;
     const handle = attachPanZoom(viewport, pan, {
@@ -196,6 +305,7 @@
       },
     });
     panZoom = handle;
+    updateImageLimits?.();
     return () => {
       handle.destroy();
       if (panZoom === handle) panZoom = null;
@@ -276,6 +386,7 @@
     {@attach suspendShortcuts}
   >
     <div
+      bind:this={panelEl}
       class="kit-media-viewer__panel"
       role="dialog"
       aria-modal="true"
@@ -315,7 +426,24 @@
               ]}
             >
               {#if current?.kind === "image"}
-                <img class="kit-media-viewer__img" src={current.src} alt={current.alt} />
+                {#if imageStatus === "error"}
+                  <p class="kit-media-viewer__error" role="status">{errorLabel}</p>
+                {:else}
+                  {#if imageStatus === "loading"}
+                    <div class="kit-media-viewer__loading" role="status">
+                      <Spinner size={24} label={loadingLabel} />
+                    </div>
+                  {/if}
+                  <img
+                    class={[
+                      "kit-media-viewer__img",
+                      imageStatus === "loading" && "kit-media-viewer__img--loading",
+                    ]}
+                    src={current.src}
+                    alt={current.alt}
+                    {@attach observeImage}
+                  />
+                {/if}
               {:else if current?.kind === "image-diff"}
                 <ImageDiff
                   before={current.before}
@@ -336,6 +464,7 @@
                   src={current.src || undefined}
                   sources={current.src ? [] : (current.sources ?? [])}
                   label={current.label}
+                  errorLabel={videoErrorLabel}
                   expandable={false}
                   videoAttachment={playVideo(current)}
                 />
@@ -385,13 +514,29 @@
       {/if}
 
       {#if !interactive}
-        <IconButton
-          class="kit-media-viewer__reset"
-          ariaLabel={resetLabel}
-          onclick={() => panZoom?.reset()}
-        >
-          <RotateCcwIcon size="16" strokeWidth="2" aria-hidden="true" />
-        </IconButton>
+        <div class="kit-media-viewer__zoom">
+          <IconButton
+            class="kit-media-viewer__zoom-out"
+            ariaLabel={zoomOutLabel}
+            onclick={() => panZoom?.zoomBy(1 / ZOOM_STEP)}
+          >
+            <ZoomOutIcon size="16" strokeWidth="2" aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            class="kit-media-viewer__zoom-in"
+            ariaLabel={zoomInLabel}
+            onclick={() => panZoom?.zoomBy(ZOOM_STEP)}
+          >
+            <ZoomInIcon size="16" strokeWidth="2" aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            class="kit-media-viewer__reset"
+            ariaLabel={resetLabel}
+            onclick={() => panZoom?.reset()}
+          >
+            <RotateCcwIcon size="16" strokeWidth="2" aria-hidden="true" />
+          </IconButton>
+        </div>
       {/if}
     </div>
   </div>
@@ -464,6 +609,7 @@
 
   /* Inset keeps content clear of the corner and edge controls. */
   .kit-media-viewer__pan {
+    position: relative;
     width: calc(100% - 128px);
     height: calc(100% - var(--kit-media-viewer-inset-y));
     display: flex;
@@ -481,6 +627,26 @@
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+  }
+
+  .kit-media-viewer__img--loading {
+    opacity: 0;
+  }
+
+  .kit-media-viewer__loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .kit-media-viewer__error {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    text-align: center;
   }
 
   .kit-media-viewer__pan--video {
@@ -542,20 +708,24 @@
   }
 
   .kit-media-viewer__panel :global(.kit-media-viewer__close),
-  .kit-media-viewer__panel :global(.kit-media-viewer__reset),
-  .kit-media-viewer__panel :global(.kit-media-viewer__step) {
-    position: absolute;
-    z-index: 1;
+  .kit-media-viewer__panel :global(.kit-media-viewer__step),
+  .kit-media-viewer__zoom :global(.kit-icon-button) {
     color: var(--text-secondary);
     background: var(--bg-surface);
     border: var(--border-width) solid var(--border-muted);
     box-shadow: var(--shadow-sm);
   }
 
+  .kit-media-viewer__panel :global(.kit-media-viewer__close),
+  .kit-media-viewer__panel :global(.kit-media-viewer__step) {
+    position: absolute;
+    z-index: 1;
+  }
+
   /* Sized here rather than from an inherited --kit-control-height, so
    * the caption's inset always matches the close button. */
   .kit-media-viewer__panel :global(.kit-media-viewer__close),
-  .kit-media-viewer__panel :global(.kit-media-viewer__reset) {
+  .kit-media-viewer__zoom :global(.kit-icon-button) {
     width: var(--kit-media-viewer-control);
     height: var(--kit-media-viewer-control);
   }
@@ -565,9 +735,14 @@
     right: var(--space-5);
   }
 
-  .kit-media-viewer__panel :global(.kit-media-viewer__reset) {
+  .kit-media-viewer__zoom {
+    position: absolute;
     right: var(--space-5);
     bottom: var(--space-5);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   /* Centered with top, not transform: .kit-control-states owns the
@@ -666,6 +841,12 @@
     .kit-media-viewer__panel :global(.kit-media-viewer__step--next) {
       right: auto;
       left: calc(var(--space-5) + var(--kit-media-viewer-step) + var(--space-4));
+    }
+
+    /* Stack zoom buttons vertically so they stay clear of the centered
+     * counter on narrow phone screens. */
+    .kit-media-viewer__zoom {
+      flex-direction: column;
     }
   }
 </style>

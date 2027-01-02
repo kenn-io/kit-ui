@@ -473,7 +473,7 @@ function attachMermaidViewer(
     background: "var(--mermaid-bg)",
   }));
   const expandButton = createMermaidButton("Open diagram in expanded view", "expand", () =>
-    openMermaidViewer(node, options),
+    openMermaidViewer(node, expandButton, options),
   );
   const copyButton = createMermaidButton("Copy Mermaid source", "copy", () =>
     copyMermaidSource(source, copyButton),
@@ -641,10 +641,12 @@ function createPannableDiagramView(svg: SVGSVGElement): {
 
 async function openMermaidViewer(
   node: HTMLElement,
+  trigger: HTMLButtonElement,
   options: InternalMarkdownMermaidOptions,
 ): Promise<void> {
   const close: () => void = await openMediaViewerGallery(node, {
     ...options.viewerLabels,
+    trigger,
     onViewerOpen: options.onViewerOpen,
     onClose: () => options.onViewerClosed?.(close),
   });

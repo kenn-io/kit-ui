@@ -1,4 +1,5 @@
 import "@videojs/html/video/player";
+import "@videojs/html/ui/buffering-indicator";
 import "@videojs/html/ui/container";
 import "@videojs/html/ui/controls";
 import "@videojs/html/ui/controls-backdrop";
@@ -34,6 +35,11 @@ interface Props {
     label: string;
     poster?: string;
     preload?: "none" | "metadata" | "auto";
+    /** Intrinsic width in pixels, paired with `height` to reserve the
+     * video's aspect ratio before metadata loads and prevent layout shift. */
+    width?: number | undefined;
+    /** Intrinsic height in pixels, paired with `width`. */
+    height?: number | undefined;
     /** The video's length in seconds, if the host already knows it. The
      * bar shows it until the video reports its own, so an idle player with
      * `preload="none"` can show its length without fetching anything. */
@@ -43,6 +49,10 @@ interface Props {
      * diagrams, and videos. */
     expandable?: boolean;
     expandLabel?: string;
+    /** Shown in place of the controls when the video cannot be loaded. */
+    errorLabel?: string;
+    /** Accessible name of the buffering spinner shown while loading. */
+    bufferingLabel?: string;
     /** Suspend app-level keyboard handling while the expanded view is
      * open (see MediaViewer's `onViewerOpen`). */
     onViewerOpen?: () => () => void;

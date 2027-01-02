@@ -37,6 +37,10 @@ export interface PanZoom {
     setView: (view: PanZoomView) => void;
     /** Replace limits silently, clamping the current view while retaining active gestures. */
     setLimits: (limits: PanZoomLimits) => void;
+    /** Multiply the current scale around the viewport center (clamped to limits). */
+    zoomBy: (factor: number) => void;
+    /** Pan by CSS pixels (dx, dy). */
+    panBy: (dx: number, dy: number) => void;
     /** Back to scale 1, no offset. */
     reset: () => void;
     /** Remove the listeners (the transform is left as is). */

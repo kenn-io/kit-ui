@@ -16,7 +16,10 @@ player.
 ```
 
 The player fills the width of its container and takes the video's
-height. Set a width on the container to size it.
+height. Set a width on the container to size it. Pass `width` and
+`height` when you know the video's dimensions ahead of time so the
+player reserves its aspect ratio before metadata loads and avoids
+layout shift.
 
 ## Requirements
 
@@ -68,10 +71,13 @@ gallery. MediaViewer's own player is one.
 - The controls fade out during playback when the pointer is idle, and
   stay while one of them has keyboard focus.
 - While focus is in the player:
-  - Space or K plays and pauses.
+  - Space or K plays and pauses, including when the seek bar or volume slider has focus.
   - M mutes.
   - F toggles full screen.
   - The Left and Right arrow keys seek five seconds.
+- A spinner overlays the picture while the video buffers. If the video
+  (or every entry in `sources`) fails to load, the controls hide and
+  `errorLabel` shows in their place.
 - A player narrower than 32rem (512px) uses the narrow layout of
   Video.js's own skin, so every control fits even a small 16:9 player:
   - Play, mute, the seek bar, and the time share one row at the bottom.
@@ -98,11 +104,15 @@ every theme. To change them, set `--video-control-color`,
 | `sources`         | `{ src: string; type?: string }[]` | `[]`                            | Sources in preference order; the browser plays the first it supports |
 | `label`           | `string`                           | —                               | Accessible name of the video, and of the expanded view               |
 | `poster`          | `string`                           | —                               | Image shown before playback                                          |
+| `width`           | `number`                           | —                               | Intrinsic video width; pair with `height` to reserve aspect ratio    |
+| `height`          | `number`                           | —                               | Intrinsic video height; pair with `width` to reserve aspect ratio    |
 | `preload`         | `"none" \| "metadata" \| "auto"`   | `"metadata"`                    | The `<video>` preload hint                                           |
 | `duration`        | `number`                           | —                               | Length in seconds to show until the video reports its own            |
 | `expandable`      | `boolean`                          | `true`                          | Show the expand control and join the page gallery                    |
 | `expandLabel`     | `string`                           | `"Open video in expanded view"` | Accessible name of the expand control                                |
 | `controlsLabel`   | `string`                           | `"Video controls"`              | Accessible name of the control bar                                   |
+| `errorLabel`      | `string`                           | `"Unable to load video"`        | Shown when the video fails to load                                   |
+| `bufferingLabel`  | `string`                           | `"Loading video"`               | Announced while the video buffers                                    |
 | `onViewerOpen`    | `() => () => void`                 | —                               | Suspend app keyboard handling while the viewer is open               |
 | `viewerLabels`    | `MediaViewerLabels`                | —                               | Expanded-view strings ([MediaViewer](media-viewer.md))               |
 | `video`           | `HTMLVideoElement` (bindable)      | —                               | The `<video>` element, for hosts that drive playback                 |

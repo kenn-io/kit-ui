@@ -25,7 +25,7 @@ image across four modes: **2-up**, **Swipe**, **Onion skin**, and
 - **Onion skin**: Both images overlaid with a `0%`–`100%` range slider controlling the after image's opacity.
 - **Difference**: Both images compare independently on black and white backdrops with `mix-blend-mode: difference` and combine via `mix-blend-mode: lighten`, so identical pixels (opaque or transparent) cancel to black while color and transparency changes—including black, white, and gray pixels over transparent regions—stand out.
 
-When both images report natural dimensions, Swipe, Onion skin, and Difference align both images 1:1 from the top-left corner inside a canvas sized to `max(width) × max(height)`, avoiding stretching when dimensions differ.
+When both images report natural dimensions, Swipe, Onion skin, and Difference align both images 1:1 from the top-left corner inside a canvas sized to `max(width) × max(height)`, avoiding stretching when dimensions differ. Changing `before` or `after` clears the previous image while the new one loads so old and new images never mix.
 
 ## Props
 

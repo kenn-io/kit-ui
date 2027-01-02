@@ -42,12 +42,22 @@
     class: className = "",
   }: Props = $props();
 
-  // The URL that failed, not a flag, so a new src gets a fresh attempt.
+  // Tracked by URL (not a boolean) so a new src starts fresh without an effect.
   let failedSrc = $state<string | null>(null);
+  let loadedSrc = $state<string | null>(null);
 
-  const showImage = $derived(src != null && src !== "" && src !== failedSrc);
+  const hasImage = $derived(src != null && src !== "" && src !== failedSrc);
+  const imageReady = $derived(hasImage && loadedSrc === src);
   const glyph = $derived(initials ?? formatInitials(name));
   const color = $derived(tone === "hashed" ? hashColor(colorKey ?? name) : undefined);
+
+  function watchImage(url: string) {
+    return (img: HTMLImageElement) => {
+      if (img.complete && img.naturalWidth > 0) {
+        loadedSrc = url;
+      }
+    };
+  }
 </script>
 
 <span
@@ -58,22 +68,28 @@
   aria-label={decorative ? undefined : name}
   aria-hidden={decorative ? "true" : undefined}
 >
-  {#if showImage}
-    <img
-      class="kit-avatar__image"
-      src={src!}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onerror={() => (failedSrc = src ?? null)}
-    />
-  {:else}
+  {#if !imageReady}
     <span class="kit-avatar__initials" aria-hidden="true">{glyph}</span>
+  {/if}
+  {#if hasImage}
+    {#key src}
+      <img
+        class={["kit-avatar__image", !imageReady && "kit-avatar__image--loading"]}
+        src={src!}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        {@attach watchImage(src!)}
+        onload={() => (loadedSrc = src ?? null)}
+        onerror={() => (failedSrc = src ?? null)}
+      />
+    {/key}
   {/if}
 </span>
 
 <style>
   .kit-avatar {
+    position: relative;
     box-sizing: border-box;
     display: inline-flex;
     flex: none;
@@ -116,6 +132,13 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .kit-avatar__image--loading {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .kit-avatar__initials {

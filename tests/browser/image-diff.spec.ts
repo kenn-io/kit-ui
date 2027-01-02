@@ -351,3 +351,52 @@ test("Difference mode shows error state when the white-pass image fails to load 
   await expect(host.getByText("Unable to load image")).toHaveCount(0);
   await expect(host.locator(".kit-image-diff__stage--difference")).toBeVisible();
 });
+
+test("clears the previous image while a replacement before URL loads", async ({ page }) => {
+  let releaseNext!: () => void;
+  const nextHeld = new Promise<void>((resolve) => {
+    releaseNext = resolve;
+  });
+  await page.route("**/__diff_initial.svg", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#3b82f6"/></svg>',
+    }),
+  );
+  await page.route("**/__diff_next.svg", async (route) => {
+    await nextHeld;
+    await route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#10b981"/></svg>',
+    });
+  });
+
+  await page.evaluate(async () => {
+    const { mountImageDiff } = await import("/tests/browser/fixtures/image-diff-host.svelte.ts");
+    const host = document.createElement("div");
+    host.dataset["testid"] = "swap-diff-host";
+    document.body.prepend(host);
+    const mounted = mountImageDiff(
+      host,
+      { src: "/__diff_initial.svg", alt: "Swap before" },
+      { src: "/__diff_initial.svg", alt: "Swap after" },
+      "two-up",
+    );
+    Object.assign(window, { __swapDiffBefore: mounted.setBeforeSrc });
+  });
+
+  const host = page.getByTestId("swap-diff-host");
+  const beforeImg = host.getByRole("img", { name: "Swap before" });
+  await expect(beforeImg).toHaveCSS("opacity", "1");
+
+  await page.evaluate(() =>
+    (window as unknown as { __swapDiffBefore: (src: string) => void }).__swapDiffBefore(
+      "/__diff_next.svg",
+    ),
+  );
+  await expect(beforeImg).toHaveAttribute("src", "/__diff_next.svg");
+  await expect(beforeImg).toHaveCSS("opacity", "0");
+
+  releaseNext();
+  await expect(beforeImg).toHaveCSS("opacity", "1");
+});
