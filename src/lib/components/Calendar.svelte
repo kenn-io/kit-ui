@@ -898,29 +898,37 @@
    * activity shading becomes a stepped bar in system ink and selection/today
    * markers switch to system colors and borders. */
   @media (forced-colors: active) {
-    .kit-calendar__day[data-activity] {
+    .kit-calendar__day[data-activity="1"] {
+      --kit-calendar-activity-width: 25%;
+    }
+
+    .kit-calendar__day[data-activity="2"] {
+      --kit-calendar-activity-width: 50%;
+    }
+
+    .kit-calendar__day[data-activity="3"] {
+      --kit-calendar-activity-width: 75%;
+    }
+
+    .kit-calendar__day[data-activity="4"] {
+      --kit-calendar-activity-width: 100%;
+    }
+
+    .kit-calendar__day[data-activity],
+    .kit-calendar__day[data-activity]:not(.strip):hover:not([aria-disabled="true"]),
+    .kit-calendar__day.strip[data-activity]:hover:not(:disabled) {
       forced-color-adjust: none;
       background-color: Canvas;
       background-image: linear-gradient(CanvasText, CanvasText);
       background-repeat: no-repeat;
       background-position: left bottom;
+      background-size: var(--kit-calendar-activity-width) 2px;
       color: CanvasText;
     }
 
-    .kit-calendar__day[data-activity="1"] {
-      background-size: 25% 2px;
-    }
-
-    .kit-calendar__day[data-activity="2"] {
-      background-size: 50% 2px;
-    }
-
-    .kit-calendar__day[data-activity="3"] {
-      background-size: 75% 2px;
-    }
-
-    .kit-calendar__day[data-activity="4"] {
-      background-size: 100% 2px;
+    .kit-calendar__day[data-activity]:not(.strip):hover:not([aria-disabled="true"]),
+    .kit-calendar__day.strip[data-activity]:hover:not(:disabled) {
+      box-shadow: inset 0 0 0 1px Highlight;
     }
 
     .kit-calendar__day.today,
@@ -940,8 +948,17 @@
       color: SelectedItemText;
     }
 
-    .kit-calendar__day.selected[data-activity] {
+    .kit-calendar__day.selected[data-activity],
+    .kit-calendar__day.selected[data-activity]:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-start[data-activity]:hover:not([aria-disabled="true"]),
+    .kit-calendar__day.range-end[data-activity]:hover:not([aria-disabled="true"]) {
+      background-color: SelectedItem;
       background-image: linear-gradient(SelectedItemText, SelectedItemText);
+      background-repeat: no-repeat;
+      background-position: left bottom;
+      background-size: var(--kit-calendar-activity-width) 2px;
+      color: SelectedItemText;
+      box-shadow: none;
     }
 
     .kit-calendar__day.range-start,
@@ -958,6 +975,8 @@
     .kit-calendar__day.outlined,
     .kit-calendar__day.outlined:hover:not(:disabled) {
       forced-color-adjust: none;
+      background-color: Canvas;
+      color: CanvasText;
       border: 2px solid SelectedItem;
       box-shadow: none;
     }

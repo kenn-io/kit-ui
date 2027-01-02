@@ -311,7 +311,8 @@
   }
 
   /* Color is the content of the well and swatches, so keep their real fills
-   * in forced-colors mode and draw the selected ring with an outline. */
+   * in forced-colors mode. Draw the selected ring with box-shadow (preserved
+   * under forced-color-adjust: none) so outline stays free for focus-visible. */
   @media (forced-colors: active) {
     .kit-color-input__well,
     .kit-color-input__swatch {
@@ -320,9 +321,19 @@
     }
 
     .kit-color-input__swatch[aria-pressed="true"] {
-      box-shadow: none;
-      outline: 2px solid SelectedItem;
+      box-shadow:
+        0 0 0 2px Canvas,
+        0 0 0 4px SelectedItem;
+    }
+
+    .kit-color-input__swatch:focus-visible {
+      outline: 2px solid Highlight;
       outline-offset: 2px;
+    }
+
+    .kit-color-input__swatch[aria-pressed="true"]:focus-visible {
+      outline: 2px solid CanvasText;
+      outline-offset: 5px;
     }
   }
 </style>

@@ -1071,9 +1071,13 @@
       background: SelectedItem;
       color: SelectedItemText;
       border-color: SelectedItem;
-      outline: 2px solid SelectedItem;
-      outline-offset: 1px;
       box-shadow: none;
+    }
+
+    .kit-day-lane__item[aria-pressed="true"]:focus-visible,
+    .kit-day-lane__more[aria-pressed="true"]:focus-visible {
+      outline: 2px solid CanvasText;
+      outline-offset: 2px;
     }
 
     .kit-day-lane__item[aria-pressed="true"] :global(*) {

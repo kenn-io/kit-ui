@@ -201,7 +201,10 @@
   }
 
   @media (forced-colors: active) {
-    .kit-icon-button.kit-icon-button[aria-pressed="true"] {
+    .kit-icon-button.kit-icon-button[aria-pressed="true"],
+    .kit-icon-button.kit-icon-button[aria-pressed="true"]:hover:not(:disabled):not(
+        [aria-disabled="true"]
+      ) {
       forced-color-adjust: none;
       box-sizing: border-box;
       background: SelectedItem;
