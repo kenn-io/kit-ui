@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { gotoPage } from "./helpers";
+import { contrastOf, gotoPage, setTheme } from "./helpers";
 
 test("a submenu row opens a flyout beside the panel and peels one layer per Escape", async ({
   page,
@@ -289,13 +289,15 @@ for (const { height, cap } of [
   });
 }
 
-test("an excluded row shows a cross, is named as excluded, and is not dimmed", async ({ page }) => {
+test("an excluded row shows a cross, is named as excluded, and unchecked rows keep full opacity", async ({
+  page,
+}) => {
   await gotoPage(page, "filter-dropdown");
   await page.getByRole("button", { name: "Conditions" }).click();
 
   const row = page.getByRole("button", { name: /^Approved/ });
   await expect(row).toHaveAttribute("aria-pressed", "false");
-  await expect(row).toHaveCSS("opacity", "0.5");
+  await expect(row).toHaveCSS("opacity", "1");
   await expect(row.locator("svg")).toHaveCount(0);
   // A row without a category color shows no dot in any state; the tick or cross marks it.
   const dot = row.locator(".kit-filter-dropdown__dot");
@@ -493,4 +495,26 @@ test("a closing choice returns focus to the trigger, unless onSelect moved it", 
 test("the closed trigger describes its current value and count", async ({ page }) => {
   const { trigger } = await mountInForm(page);
   await expect(trigger).toHaveAccessibleDescription("Cost 2");
+});
+
+test("unchecked options clear 4.5:1 contrast in light, dark, and high contrast", async ({
+  page,
+}) => {
+  await gotoPage(page, "filter-dropdown");
+  for (const mode of [
+    { name: "light", dark: false, highContrast: false },
+    { name: "dark", dark: true, highContrast: false },
+    { name: "light-hc", dark: false, highContrast: true },
+    { name: "dark-hc", dark: true, highContrast: true },
+  ]) {
+    await setTheme(page, mode);
+    await page.getByRole("button", { name: "State", exact: true }).click();
+    const draft = page
+      .locator(".kit-filter-dropdown__panel")
+      .getByRole("button", { name: "Draft" });
+    await expect(draft).toHaveAttribute("aria-pressed", "false");
+    await expect(draft).toHaveCSS("opacity", "1");
+    expect(await contrastOf(draft), `unchecked option in ${mode.name}`).toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+  }
 });

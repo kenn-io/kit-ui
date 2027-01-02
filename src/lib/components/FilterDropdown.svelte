@@ -729,12 +729,9 @@
     background: var(--bg-surface-hover);
   }
 
-  .kit-filter-dropdown__item:not(.active, .excluded) {
-    opacity: 0.5;
-  }
-
   .kit-filter-dropdown__item:disabled {
     cursor: default;
+    opacity: var(--opacity-disabled);
   }
 
   .kit-filter-dropdown__dot {
@@ -748,20 +745,13 @@
   /* A colored item that is off shows a grey dot, so it reads as off rather
      than missing. The muted border nearly matched a dark popover's fill, so
      there the dot takes the control edge, above 3:1 on the popover and on a
-     hovered row. A row that is off also dims to half, dot included, so its
-     dot starts from the primary ink and lands near that same strength. */
+     hovered row. */
   .kit-filter-dropdown__dot[data-filled] {
     background: var(--border-muted);
   }
 
   :global(:root.dark) .kit-filter-dropdown__dot[data-filled] {
     background: var(--border-control);
-  }
-
-  :global(:root.dark)
-    .kit-filter-dropdown__item:not(.active, .excluded, .submenu)
-    .kit-filter-dropdown__dot[data-filled] {
-    background: var(--text-primary);
   }
 
   /* As in a menu's icon column: when any row has a dot, every row keeps the
@@ -779,12 +769,6 @@
     color: var(--text-muted);
     font-size: var(--font-size-2xs);
     flex-shrink: 0;
-  }
-
-  /* A submenu row navigates rather than toggles, so it never dims like an
-     unselected option; its detail text carries the value. */
-  .kit-filter-dropdown__item.submenu {
-    opacity: 1;
   }
 
   /* The open row stays lit, like a focused kit menu item, so it reads as
