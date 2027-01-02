@@ -381,6 +381,81 @@ function restoreFocus(previous: HTMLElement | null, path: Step[], surface: HTMLE
   nearestStop(path, surface)?.focus();
 }
 
+/** First (or last) visible, enabled tab stop inside `surface`. */
+export function firstTabStop(surface: HTMLElement): HTMLElement | null {
+  return edgeStop(surface, false);
+}
+
+/**
+ * Restore focus when a non-modal closable surface (FindBar, BottomDock)
+ * unmounts. Captures the control that opened the surface on mount and returns
+ * focus to it (or the nearest remaining tab stop) on teardown, unless the app
+ * already moved focus somewhere else. Does not trap focus or lock body scroll.
+ */
+export function restoreFocusOnClose(surface: HTMLElement): () => void {
+  const previous = focusTrigger(surface);
+  const path = pathTo(previous);
+  let surfacePath = pathTo(surface);
+  let interactedInside = surface.contains(document.activeElement);
+
+  const onEnter = () => {
+    interactedInside = true;
+    surfacePath = pathTo(surface);
+  };
+  surface.addEventListener("focusin", onEnter);
+  surface.addEventListener("pointerdown", onEnter);
+
+  const restore = () => {
+    if (!focusIsLost(surface)) return;
+    if (previous) {
+      restoreFocus(previous, path, surface);
+    } else if (interactedInside) {
+      nearestStop(surfacePath, surface)?.focus({ preventScroll: true });
+    }
+  };
+
+  return () => {
+    surface.removeEventListener("focusin", onEnter);
+    surface.removeEventListener("pointerdown", onEnter);
+    restore();
+    queueMicrotask(restore);
+  };
+}
+
+/**
+ * Keep Tab / Shift+Tab cycling inside an overlaying surface (such as
+ * CollapsibleSidebar in overlay mode) without locking body scroll or stealing
+ * focus from controls outside the surface. Guards at both edges wrap focus
+ * back into the surface when leaving from inside, and enter at the expected
+ * end when tabbing in from outside.
+ */
+export function containOverlayFocus(surface: HTMLElement): () => void {
+  const hadTabindex = surface.hasAttribute("tabindex");
+  if (!hadTabindex) surface.tabIndex = -1;
+  const wrapTo = (last: boolean) => {
+    const stop = edgeStop(surface, last);
+    stop?.focus({ preventScroll: true });
+    if (!stop || !surface.contains(document.activeElement)) {
+      surface.focus({ preventScroll: true });
+    }
+  };
+  const startGuard = focusGuard((event) => {
+    const fromInside = event.relatedTarget instanceof Node && surface.contains(event.relatedTarget);
+    wrapTo(fromInside);
+  });
+  const endGuard = focusGuard((event) => {
+    const fromInside = event.relatedTarget instanceof Node && surface.contains(event.relatedTarget);
+    wrapTo(!fromInside);
+  });
+  surface.before(startGuard);
+  surface.after(endGuard);
+  return () => {
+    startGuard.remove();
+    endGuard.remove();
+    if (!hadTabindex) surface.removeAttribute("tabindex");
+  };
+}
+
 export function trapFocus(surface: HTMLElement): () => void {
   const previous = focusTrigger(surface);
   const path = pathTo(previous);

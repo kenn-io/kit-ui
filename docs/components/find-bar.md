@@ -13,7 +13,7 @@ closes at once while a search field clears first. When the query has no matches 
 complete, the counter shows "No matches" and the focused card border turns red.
 For a nonempty query with `resultsComplete={false}`, the total is a floor (`2 of 3+`,
 or `0 of 0+` before any match) and the border stays neutral. A `matchCountLabel`
-without `{total}` gets the floor appended (`Match 2 (3+)`). Mount it conditionally; it autofocuses on mount by default.
+without `{total}` gets the floor appended (`Match 2 (3+)`). Mount it conditionally; it autofocuses on mount by default and returns focus to the element that opened it when unmounted (unless `onclose` already moved focus elsewhere).
 
 ```svelte
 <script lang="ts">

@@ -1,5 +1,8 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import { MEDIA } from "../breakpoints.js";
+  import { containOverlayFocus, firstTabStop } from "../utils/focus-trap.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import SidebarToggle from "./SidebarToggle.svelte";
   import SplitResizeHandle from "./SplitResizeHandle.svelte";
@@ -56,6 +59,9 @@
     onExpand = undefined,
   }: Props = $props();
 
+  const HANDLE_WIDTH = 1;
+  const MIN_MAIN_WIDTH = 200;
+
   // Overlaying only means something when a main area exists to float over;
   // with sidebarOnly / hasMain={false} the sidebar already fills the layout.
   const canOverlay = $derived(hasMain && !sidebarOnly);
@@ -65,6 +71,55 @@
   // under a 900px media query) so it applies before hydration / without JS;
   // a defined `overlay` takes the driver's seat and suppresses it.
   const overlayNarrow = $derived(overlayOnNarrow && overlay === undefined && canOverlay);
+  const narrowMedia = new MediaQuery(MEDIA.wide);
+  const overlayActive = $derived(overlayForced || (overlayNarrow && narrowMedia.current));
+  const overlayOpen = $derived(overlayActive && !isCollapsed && !hideSidebar);
+
+  let layoutEl = $state<HTMLDivElement>();
+  const mainScrollbars = $derived(
+    mainOverflow === "auto" ? overlayScrollbars({ axis: "both", host: layoutEl }) : undefined,
+  );
+  let sidebarEl = $state<HTMLElement>();
+  let collapsedAsideEl = $state<HTMLElement>();
+  let mainEl = $state<HTMLElement>();
+
+  // Measure the layout container (and any trailing rail) so a wide saved
+  // sidebar width yields space to keep the main area and resize handle on
+  // screen in narrower windows, while keeping `committedWidth` intact for
+  // wider windows.
+  let layoutWidth = $state<number | null>(null);
+  let trailingWidth = $state(0);
+
+  function measureTrailingWidth(): number {
+    if (!layoutEl || !mainEl) return 0;
+    let total = 0;
+    for (let el = mainEl.nextElementSibling; el; el = el.nextElementSibling) {
+      if (el instanceof HTMLElement && !el.hasAttribute("data-kit-focus-guard")) {
+        total += el.getBoundingClientRect().width;
+      }
+    }
+    return total;
+  }
+
+  $effect(() => {
+    const root = layoutEl;
+    if (!root) return;
+    const update = () => {
+      layoutWidth = root.getBoundingClientRect().width;
+      trailingWidth = measureTrailingWidth();
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(root);
+    if (mainEl) {
+      for (let el = mainEl.nextElementSibling; el; el = el.nextElementSibling) {
+        if (el instanceof HTMLElement && !el.hasAttribute("data-kit-focus-guard")) {
+          observer.observe(el);
+        }
+      }
+    }
+    return () => observer.disconnect();
+  });
 
   // Writable derived: tracks the prop until a drag commits a new width.
   let committedWidth = $derived(sidebarWidth);
@@ -72,12 +127,27 @@
   let currentWidth = $derived(dragWidth ?? committedWidth);
   let resizeStartWidth = 0;
 
+  const maxAvailableWidth = $derived.by(() => {
+    if (sidebarOnly || !hasMain || overlayActive || layoutWidth === null) return null;
+    const available = Math.max(0, Math.floor(layoutWidth - trailingWidth - HANDLE_WIDTH));
+    const reservedMain = Math.min(MIN_MAIN_WIDTH, Math.floor(available / 2));
+    return Math.max(0, available - reservedMain);
+  });
+
+  const effectiveMaxWidth = $derived(
+    maxAvailableWidth === null ? maxSidebarWidth : Math.min(maxSidebarWidth, maxAvailableWidth),
+  );
+  const effectiveMinWidth = $derived(Math.min(minSidebarWidth, effectiveMaxWidth));
+  const renderedWidth = $derived(
+    maxAvailableWidth === null ? currentWidth : Math.min(currentWidth, effectiveMaxWidth),
+  );
+
   function handleResizeStart(): void {
-    resizeStartWidth = currentWidth;
+    resizeStartWidth = renderedWidth;
   }
 
   function widthFromResize(event: SplitResizeEvent): number {
-    return Math.max(minSidebarWidth, Math.min(maxSidebarWidth, resizeStartWidth + event.delta));
+    return Math.max(effectiveMinWidth, Math.min(effectiveMaxWidth, resizeStartWidth + event.delta));
   }
 
   function handleResize(event: SplitResizeEvent): void {
@@ -91,7 +161,115 @@
     dragWidth = null;
   }
 
-  let layoutEl = $state<HTMLDivElement>();
+  // Remember scroll positions inside the sidebar before hiding it (display: none
+  // resets scrollTop in browsers) so reopening restores where the user left off.
+  interface ScrollPosition {
+    element: HTMLElement;
+    top: number;
+    left: number;
+  }
+
+  let savedScrollPositions: ScrollPosition[] = [];
+  let restoreScrollPending = false;
+
+  function captureSidebarScroll(root: HTMLElement): ScrollPosition[] {
+    const positions: ScrollPosition[] = [];
+    const record = (el: HTMLElement) => {
+      if (el.scrollTop !== 0 || el.scrollLeft !== 0) {
+        positions.push({ element: el, top: el.scrollTop, left: el.scrollLeft });
+      }
+    };
+    record(root);
+    for (const child of root.querySelectorAll<HTMLElement>("*")) record(child);
+    return positions;
+  }
+
+  let wasCollapsed = untrack(() => isCollapsed);
+  let wasHidden = untrack(() => hideSidebar);
+  let wasOverlayOpen = untrack(() => overlayOpen);
+
+  $effect.pre(() => {
+    const collapsed = isCollapsed;
+    const hidden = hideSidebar;
+    const overlaying = overlayOpen;
+
+    if (!wasCollapsed && collapsed && sidebarEl) {
+      savedScrollPositions = captureSidebarScroll(sidebarEl);
+    }
+    if (wasCollapsed && !collapsed && !hidden) {
+      restoreScrollPending = true;
+    }
+
+    // Move focus to the collapsed strip toggle when collapsing from inside
+    // the sidebar, unless the app already moved focus elsewhere.
+    if ((!wasCollapsed && collapsed) || (!wasHidden && hidden)) {
+      const hadFocus = Boolean(sidebarEl?.contains(document.activeElement));
+      if (hadFocus && collapsed && !hidden && showCollapsedStrip) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (
+            active === null ||
+            active === document.body ||
+            !active.isConnected ||
+            sidebarEl?.contains(active)
+          ) {
+            collapsedAsideEl
+              ?.querySelector<HTMLButtonElement>("button")
+              ?.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
+
+    // Move focus into the expanded sidebar when expanding from the strip or
+    // when an overlay opens over a focused main area.
+    if (wasCollapsed && !collapsed && !hidden) {
+      const fromStrip = Boolean(collapsedAsideEl?.contains(document.activeElement));
+      if (fromStrip) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body || !active.isConnected) {
+            const target = sidebarEl ? (firstTabStop(sidebarEl) ?? sidebarEl) : null;
+            target?.focus({ preventScroll: true });
+          }
+        });
+      }
+    } else if (!wasOverlayOpen && overlaying) {
+      const fromMain = Boolean(mainEl?.contains(document.activeElement));
+      if (fromMain) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (
+            active === null ||
+            active === document.body ||
+            !active.isConnected ||
+            mainEl?.contains(active)
+          ) {
+            const target = sidebarEl ? (firstTabStop(sidebarEl) ?? sidebarEl) : null;
+            target?.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
+
+    wasCollapsed = collapsed;
+    wasHidden = hidden;
+    wasOverlayOpen = overlaying;
+  });
+
+  $effect(() => {
+    void isCollapsed;
+    void hideSidebar;
+    if (!restoreScrollPending || isCollapsed || hideSidebar) return;
+    restoreScrollPending = false;
+    const positions = savedScrollPositions;
+    savedScrollPositions = [];
+    for (const pos of positions) {
+      if (!pos.element.isConnected) continue;
+      pos.element.scrollTop = pos.top;
+      pos.element.scrollLeft = pos.left;
+    }
+  });
 </script>
 
 <div
@@ -100,49 +278,56 @@
   class:kit-sidebar-layout--overlay={overlayForced}
   class:kit-sidebar-layout--overlay-narrow={overlayNarrow}
 >
-  {#if !isCollapsed && !hideSidebar}
+  {#if !hideSidebar}
     <aside
+      bind:this={sidebarEl}
       class="kit-sidebar-layout__sidebar"
       class:kit-sidebar-layout__sidebar--split={!sidebarOnly && hasMain}
+      class:kit-sidebar-layout__sidebar--hidden={isCollapsed}
       data-collapsed="false"
-      style={`width: ${sidebarOnly || !hasMain ? "100%" : `${currentWidth}px`}`}
+      hidden={isCollapsed}
+      inert={isCollapsed}
+      style={`width: ${sidebarOnly || !hasMain ? "100%" : `${renderedWidth}px`}`}
+      {@attach overlayOpen ? containOverlayFocus : undefined}
     >
       {@render sidebar()}
     </aside>
-    {#if !sidebarOnly && hasMain}
+    {#if !isCollapsed && !sidebarOnly && hasMain}
       <SplitResizeHandle
         ariaLabel="Resize sidebar"
         orientation="horizontal"
-        ariaValueMin={minSidebarWidth}
-        ariaValueMax={maxSidebarWidth}
-        ariaValueNow={currentWidth}
+        ariaValueMin={effectiveMinWidth}
+        ariaValueMax={effectiveMaxWidth}
+        ariaValueNow={renderedWidth}
         onResizeStart={handleResizeStart}
         onResize={handleResize}
         onResizeEnd={handleResizeEnd}
       />
     {/if}
-  {:else if !hideSidebar && showCollapsedStrip}
-    <aside
-      class="kit-sidebar-layout__sidebar kit-sidebar-layout__sidebar--collapsed"
-      data-collapsed="true"
-    >
-      <SidebarToggle
-        state="collapsed"
-        label="sidebar"
-        onclick={onExpand}
-        class="kit-sidebar-toggle--compact"
-      />
-    </aside>
+    {#if isCollapsed && showCollapsedStrip}
+      <aside
+        bind:this={collapsedAsideEl}
+        class="kit-sidebar-layout__sidebar kit-sidebar-layout__sidebar--collapsed"
+        data-collapsed="true"
+      >
+        <SidebarToggle
+          state="collapsed"
+          label="sidebar"
+          onclick={onExpand}
+          class="kit-sidebar-toggle--compact"
+        />
+      </aside>
+    {/if}
   {/if}
 
   {#if hasMain}
     <section
+      bind:this={mainEl}
       class="kit-sidebar-layout__main"
       class:kit-sidebar-layout__main--empty={mainEmpty}
       class:kit-sidebar-layout__main--hidden={mainOverflow === "hidden"}
-      {@attach 
-        mainOverflow === "auto" ? overlayScrollbars({ axis: "both", host: layoutEl }) : undefined
-      }
+      inert={overlayOpen}
+      {@attach mainScrollbars}
     >
       {#if children}
         {@render children()}
@@ -173,9 +358,16 @@
     flex-direction: column;
   }
 
-  /* The resize handle is the divider; a border beside it would thicken it. */
+  /* The resize handle is the divider; a border beside it would thicken it.
+   * Cap width before ResizeObserver runs so a wide saved width leaves room
+   * for the main area and handle on first paint too. */
   .kit-sidebar-layout__sidebar--split {
     border-right: 0;
+    max-width: calc(100% - min(200px, 50%) - 1px);
+  }
+
+  .kit-sidebar-layout__sidebar--hidden {
+    display: none;
   }
 
   .kit-sidebar-layout__sidebar--collapsed {
@@ -216,7 +408,9 @@
   }
 
   .kit-sidebar-layout--overlay
-    > .kit-sidebar-layout__sidebar:not(.kit-sidebar-layout__sidebar--collapsed) {
+    > .kit-sidebar-layout__sidebar:not(.kit-sidebar-layout__sidebar--collapsed):not(
+      .kit-sidebar-layout__sidebar--hidden
+    ) {
     position: absolute;
     inset: 0 auto 0 0;
     z-index: 20;
@@ -241,7 +435,9 @@
     }
 
     .kit-sidebar-layout--overlay-narrow
-      > .kit-sidebar-layout__sidebar:not(.kit-sidebar-layout__sidebar--collapsed) {
+      > .kit-sidebar-layout__sidebar:not(.kit-sidebar-layout__sidebar--collapsed):not(
+        .kit-sidebar-layout__sidebar--hidden
+      ) {
       position: absolute;
       inset: 0 auto 0 0;
       z-index: 20;

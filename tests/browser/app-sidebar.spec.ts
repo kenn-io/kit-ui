@@ -1644,3 +1644,52 @@ test("sidebar footer aligns with navigation in full and rail layouts", async ({ 
     0,
   );
 });
+
+test("mod+b toggles the sidebar from checkboxes, radios, and sliders, but not text fields", async ({
+  page,
+}) => {
+  await open(page, "home", 1440);
+  await page.evaluate(() => {
+    const main = document.querySelector(".frame__main");
+    if (!main) throw new Error("frame main missing");
+    main.insertAdjacentHTML(
+      "afterbegin",
+      `<div>
+        <input id="cb" type="checkbox" />
+        <input id="rd" type="radio" name="g" />
+        <input id="rg" type="range" min="0" max="10" />
+        <input id="tx" type="text" />
+      </div>`,
+    );
+  });
+
+  await expect.poll(() => sidebarWidth(page)).toBe(240);
+
+  await page.locator("#cb").focus();
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+
+  await page.locator("#rd").focus();
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(() => sidebarWidth(page)).toBe(240);
+
+  await page.locator("#rg").focus();
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+
+  // Text input still blocks the shortcut.
+  await page.locator("#tx").focus();
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect.poll(() => sidebarWidth(page)).toBe(56);
+});
+
+test("narrowing the window while a sidebar link has focus moves focus to the menu button", async ({
+  page,
+}) => {
+  await open(page, "home", 1200);
+  await sectionLink(page, "Reports").focus();
+  await expect(sectionLink(page, "Reports")).toBeFocused();
+
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(page.getByRole("button", { name: "Open navigation" })).toBeFocused();
+});

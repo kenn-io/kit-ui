@@ -354,11 +354,26 @@
     if (width !== startWidth) chooseWidth(width);
   }
 
+  const NON_TEXT_INPUT_TYPES = new Set([
+    "button",
+    "checkbox",
+    "color",
+    "file",
+    "image",
+    "radio",
+    "range",
+    "reset",
+    "submit",
+  ]);
+
   function isEditable(target: EventTarget | null): boolean {
-    return (
-      target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"))
-    );
+    if (!(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable) return true;
+    if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+    if (target instanceof HTMLInputElement) {
+      return !NON_TEXT_INPUT_TYPES.has(target.type);
+    }
+    return false;
   }
 
   function keyPressed(event: KeyboardEvent): void {
@@ -382,6 +397,42 @@
   let drawerOpen = $derived.by(() => {
     void narrow; // a width change unmounts or remounts the dialog
     return false;
+  });
+
+  // When switching between the inline sidebar and the narrow bar/drawer,
+  // carry keyboard focus to the corresponding navigation entry point instead
+  // of dropping it to the page.
+  let wasNarrow = untrack(() => narrow);
+  $effect.pre(() => {
+    const isNarrow = narrow;
+    if (!wasNarrow && isNarrow) {
+      const hadFocus = Boolean(inline?.contains(document.activeElement));
+      if (hadFocus) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body || !active.isConnected) {
+            bar
+              ?.querySelector<HTMLButtonElement>(".kit-app-sidebar__menu")
+              ?.focus({ preventScroll: true });
+          }
+        });
+      }
+    } else if (wasNarrow && !isNarrow) {
+      const hadFocus = Boolean(
+        bar?.contains(document.activeElement) || drawer?.contains(document.activeElement),
+      );
+      if (hadFocus) {
+        void tick().then(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body || !active.isConnected) {
+            inline
+              ?.querySelector<HTMLElement>(".kit-app-sidebar__section")
+              ?.focus({ preventScroll: true });
+          }
+        });
+      }
+    }
+    wasNarrow = isNarrow;
   });
 
   function openDrawer(): void {
