@@ -135,8 +135,8 @@ what it closes, and how typed text is kept.
 and fails CI until they're replaced or explicitly ignored:
 
 ```bash
-bunx kit-ui-check              # scans ./src, exits 1 on findings
-bunx kit-ui-check --warn       # adoption mode
+bun run kit-ui-check              # scans ./src, exits 1 on findings
+bun run kit-ui-check --warn       # adoption mode
 ```
 
 See [docs/checking.md](docs/checking.md) for rules, suppression, and the
@@ -159,7 +159,9 @@ Deploy the current worktree to [kit-ui.vercel.app](https://kit-ui.vercel.app):
 bun run deploy:demo
 ```
 
-The command requires a Vercel login with deployment access.
+The command requires [mise](https://mise.jdx.dev/getting-started.html) and a
+Vercel login with deployment access. Run `mise trust` once in a new clone.
+`mise.lock` sets the Vercel CLI version.
 
 ## Development
 

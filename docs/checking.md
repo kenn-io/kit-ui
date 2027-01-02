@@ -6,13 +6,13 @@ drift gets caught at review time.
 
 ```bash
 # in a consuming project (kit-ui installed as a dependency)
-bunx kit-ui-check              # scans ./src, exits 1 on findings
-bunx kit-ui-check frontend/src packages/ui/src
-bunx kit-ui-check --warn       # report but exit 0 (adoption mode)
-bunx kit-ui-check --json       # machine-readable
-bunx kit-ui-check --list-rules
-bunx kit-ui-check --disable legacy-svelte,raw-color
-bunx kit-ui-check --rules nonstandard-breakpoint
+bun run kit-ui-check              # scans ./src, exits 1 on findings
+bun run kit-ui-check frontend/src packages/ui/src
+bun run kit-ui-check --warn       # report but exit 0 (adoption mode)
+bun run kit-ui-check --json       # machine-readable
+bun run kit-ui-check --list-rules
+bun run kit-ui-check --disable legacy-svelte,raw-color
+bun run kit-ui-check --rules nonstandard-breakpoint
 ```
 
 Scans `.svelte`, `.css`, `.ts`, and `.js`/`.mjs` files (declarations and

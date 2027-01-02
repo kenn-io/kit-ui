@@ -14,7 +14,7 @@ anything not covered here.
   [checking.md](checking.md#adoption-path) — follow that; this document
   supplies the mappings each stage needs.
 - After every stage: run the app's own check/build/test suite **and**
-  `bunx kit-ui-check --warn` and confirm the finding count went down, never
+  `bun run kit-ui-check --warn` and confirm the finding count went down, never
   up.
 - Do not keep a local copy of a component "just in case" — delete the old
   file in the same PR that swaps its call sites.
@@ -163,7 +163,7 @@ PR sequence; this guide only adds what to verify at each stage:
 | 3. Stateful primitives       | Button call sites map old kinds onto tone×surface; Tooltip flips at viewport edges where the old popover clipped                                                                                                                                                                                                                                                                                                                                                                                 |
 | 4. Overlays and layout       | Dropdown menus escape `overflow: hidden` ancestors (and no transformed ancestor breaks them); Modal scroll-lock hacks removed; per-flash dismiss buttons still dismiss one flash, not all; FindBar call sites picked a variant (pinned flow vs self-positioned floating), old positioning wrappers removed, any placement overrides moved to the `--kit-find-bar-*` custom properties, and no app doc/style guide still describes FindBar as app-positioned; DetailDrawer layering decision made |
 | 5. Utilities and theme store | `hashColor` color shifts reviewed on real data; theme persists across reload; relative times match old formatting closely enough                                                                                                                                                                                                                                                                                                                                                                 |
-| 6. Enforce                   | `bunx kit-ui-check` (no `--warn`) green in CI; every `kit-ui-check-ignore` has a reason; the manual component inventory (Ground rules) fully ticked                                                                                                                                                                                                                                                                                                                                              |
+| 6. Enforce                   | `bun run kit-ui-check` (no `--warn`) green in CI; every `kit-ui-check-ignore` has a reason; the manual component inventory (Ground rules) fully ticked                                                                                                                                                                                                                                                                                                                                           |
 
 Each stage also gets a manual pass of its affected screens in light, dark,
 and high-contrast modes.

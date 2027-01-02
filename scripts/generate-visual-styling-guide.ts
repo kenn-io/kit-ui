@@ -205,7 +205,7 @@ try {
   await access(chromium.executablePath());
 } catch {
   throw new Error(
-    "Playwright Chromium is not installed. Run `bunx playwright install chromium`, then run this command again.",
+    "Playwright Chromium is not installed. Run `bun run playwright install chromium`, then run this command again.",
   );
 }
 

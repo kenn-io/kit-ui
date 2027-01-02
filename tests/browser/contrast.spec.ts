@@ -43,7 +43,7 @@ function keyOf(className: string): string {
 
 // Worst measured ratio per failing tone combination per mode.
 // Lifecycle: entries are ADDED only from capture output
-// (CAPTURE_CONTRAST=1 bunx playwright test contrast — review the printed
+// (CAPTURE_CONTRAST=1 bun run playwright test contrast — review the printed
 // JSON before committing) and must be REMOVED when a tone reaches AA —
 // the suite fails on stale entries so a fixed tone can't silently
 // regress behind an old baseline.
@@ -126,7 +126,7 @@ for (const mode of MODES) {
     for (const k of buttons.seen) seen.add(k);
 
     if (process.env["CAPTURE_CONTRAST"]) {
-      // Baseline regeneration: CAPTURE_CONTRAST=1 bunx playwright test contrast
+      // Baseline regeneration: CAPTURE_CONTRAST=1 bun run playwright test contrast
       console.log(
         `CONTRAST-BASELINE ${mode.name} ${JSON.stringify(
           Object.fromEntries([...all.entries()].map(([k, r]) => [k, Number(r.toFixed(2))])),
