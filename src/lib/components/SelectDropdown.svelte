@@ -11,12 +11,14 @@
 <script lang="ts">
   import CheckIcon from "@lucide/svelte/icons/check";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
-  import { tick, untrack } from "svelte";
+  import { flushSync, tick, untrack } from "svelte";
   import { endKeyPress } from "../utils/held-key.js";
+  import { isComposingKey, isTypingKey } from "../utils/ime.js";
   import { floatingPopoverStyle } from "../utils/floating-position.js";
   import { autoReposition, dismissable } from "../utils/popover.js";
   import { overlayScrollbars } from "../utils/overlay-scrollbars.js";
   import { scrollFade } from "../utils/scroll-fade.js";
+  import { foldText } from "../utils/text-match.js";
 
   interface Props {
     value: string;
@@ -40,6 +42,11 @@
     class: className = "",
   }: Props = $props();
 
+  const LIST_MAX_HEIGHT = 320;
+  const LIST_MAX_WIDTH = 280;
+  const EDGE_GAP = 8;
+  const TRIGGER_GAP = 2;
+
   let open = $state(false);
   // The highlight names its option by value, so a list that changes while open
   // cannot slide another choice under it. While that value is missing from the
@@ -49,6 +56,10 @@
   let buttonEl = $state<HTMLButtonElement>();
   let listEl = $state<HTMLDivElement>();
   let listStyle = $state("");
+  let listMaxHeight = $state<string>();
+  let listMaxWidth = $state<string>();
+  let typeahead = "";
+  let typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
   const dropdownID = $props.id();
   const listboxID = `${dropdownID}-listbox`;
@@ -84,8 +95,19 @@
     return note ? `${base} (${note})` : base;
   });
 
+  function resetTypeahead(): void {
+    typeahead = "";
+    if (typeaheadTimer !== undefined) {
+      clearTimeout(typeaheadTimer);
+      typeaheadTimer = undefined;
+    }
+  }
+
   $effect(() => {
-    if (!open) return;
+    if (!open) {
+      resetTypeahead();
+      return;
+    }
     const cleanups = [
       dismissable({
         owners: () => [containerEl],
@@ -95,7 +117,10 @@
       // Follow async list changes and container-driven trigger reflow.
       autoReposition(() => [listEl, buttonEl, containerEl], positionList),
     ];
-    return () => cleanups.forEach((cleanup) => cleanup());
+    return () => {
+      resetTypeahead();
+      cleanups.forEach((cleanup) => cleanup());
+    };
   });
 
   // Options arriving while the menu is open can push the highlighted row out of
@@ -115,7 +140,8 @@
 
   // Fixed positioning so the menu is never clipped by an overflow-hidden
   // ancestor: aligned to the trigger's start edge, clamped to the viewport,
-  // flipped above when there is no room below.
+  // flipped above when there is no room below, and capped to the chosen side's
+  // room so the list never overlaps its own trigger.
   function positionList(): void {
     if (!buttonEl || !listEl) return;
     // Fixed offsets and offsetWidth/Height use the menu's unzoomed CSS units.
@@ -130,15 +156,45 @@
       rect.width / zoom,
       rect.height / zoom,
     );
+    const viewportWidth = window.innerWidth / zoom;
+    const viewportHeight = window.innerHeight / zoom;
+    const spaceBelow = Math.max(
+      0,
+      Math.floor(viewportHeight - trigger.bottom - TRIGGER_GAP - EDGE_GAP),
+    );
+    const spaceAbove = Math.max(0, Math.floor(trigger.top - TRIGGER_GAP - EDGE_GAP));
+    const desiredHeight = Math.min(
+      LIST_MAX_HEIGHT,
+      listEl.scrollHeight + (listEl.offsetHeight - listEl.clientHeight),
+    );
+    let placement: "below" | "above";
+    if (desiredHeight <= spaceBelow) placement = "below";
+    else if (desiredHeight <= spaceAbove) placement = "above";
+    else placement = spaceBelow >= spaceAbove ? "below" : "above";
+    const sideRoom = placement === "below" ? spaceBelow : spaceAbove;
+    const nextMaxHeight = `${Math.min(LIST_MAX_HEIGHT, sideRoom)}px`;
+    const nextMaxWidth = `${Math.max(
+      0,
+      Math.min(LIST_MAX_WIDTH, Math.floor(viewportWidth - EDGE_GAP * 2)),
+    )}px`;
+    if (listMaxHeight !== nextMaxHeight || listMaxWidth !== nextMaxWidth) {
+      listMaxHeight = nextMaxHeight;
+      listMaxWidth = nextMaxWidth;
+      flushSync();
+      // The same update can close the list.
+      if (!buttonEl || !listEl) return;
+    }
     const width = Math.max(listEl.offsetWidth, trigger.width);
     listStyle = `${floatingPopoverStyle({
       trigger,
-      viewportWidth: window.innerWidth / zoom,
-      viewportHeight: window.innerHeight / zoom,
+      viewportWidth,
+      viewportHeight,
       popoverWidth: width,
       popoverHeight: listEl.offsetHeight,
       align,
-      triggerGap: 2,
+      edgeGap: EDGE_GAP,
+      triggerGap: TRIGGER_GAP,
+      placement,
     })}; min-width: ${Math.round(trigger.width)}px`;
   }
 
@@ -147,6 +203,9 @@
     open = !open;
     highlightedValue = selectedOption?.value ?? value;
     if (open) {
+      // Safari does not focus buttons on click; focus the trigger so keyboard
+      // navigation works immediately after opening with a pointer.
+      buttonEl?.focus({ preventScroll: true });
       await tick();
       positionList();
       // Long lists scroll internally — bring the selected option into view.
@@ -158,8 +217,19 @@
     if (disabled || option.disabled) return;
     open = false;
     // Before onchange, so focus that it moves elsewhere stays there.
-    buttonEl?.focus();
-    onchange(option.value);
+    buttonEl?.focus({ preventScroll: true });
+    if (option.value !== value) {
+      onchange(option.value);
+    }
+  }
+
+  function highlightOption(index: number): void {
+    const option = options[index];
+    if (!option) return;
+    highlightedValue = option.value;
+    // The list scrolls internally when it caps out; keep the
+    // highlighted option in view during keyboard navigation.
+    document.getElementById(optionID(index))?.scrollIntoView({ block: "nearest" });
   }
 
   function moveHighlight(delta: number): void {
@@ -169,10 +239,40 @@
     for (let i = 0; i < options.length; i += 1) {
       next = (next + delta + options.length) % options.length;
       if (!options[next]?.disabled) {
-        highlightedValue = options[next]!.value;
-        // The list scrolls internally when it caps out; keep the
-        // highlighted option in view during keyboard navigation.
-        document.getElementById(optionID(next))?.scrollIntoView({ block: "nearest" });
+        highlightOption(next);
+        return;
+      }
+    }
+  }
+
+  function moveHighlightToEdge(edge: "first" | "last"): void {
+    if (edge === "first") {
+      for (let i = 0; i < options.length; i += 1) {
+        if (!options[i]?.disabled) {
+          highlightOption(i);
+          return;
+        }
+      }
+      return;
+    }
+    for (let i = options.length - 1; i >= 0; i -= 1) {
+      if (!options[i]?.disabled) {
+        highlightOption(i);
+        return;
+      }
+    }
+  }
+
+  function highlightByPrefix(prefix: string, includeCurrent: boolean): void {
+    if (options.length === 0) return;
+    const needle = foldText(prefix);
+    const start =
+      highlightedIndex < 0 ? 0 : includeCurrent ? highlightedIndex : highlightedIndex + 1;
+    for (let offset = 0; offset < options.length; offset += 1) {
+      const index = (start + offset) % options.length;
+      const option = options[index];
+      if (option && !option.disabled && foldText(option.label.trim()).startsWith(needle)) {
+        highlightOption(index);
         return;
       }
     }
@@ -189,8 +289,10 @@
   }
 
   function onButtonKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || isComposingKey(event)) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      resetTypeahead();
       if (!open) {
         openDropdown();
       } else {
@@ -198,12 +300,17 @@
       }
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      resetTypeahead();
       if (!open) {
         openDropdown();
       } else {
         moveHighlight(-1);
       }
-    } else if (event.key === "Enter" || event.key === " ") {
+    } else if (open && (event.key === "Home" || event.key === "End")) {
+      event.preventDefault();
+      resetTypeahead();
+      moveHighlightToEdge(event.key === "Home" ? "first" : "last");
+    } else if (event.key === "Enter" || (event.key === " " && (!open || typeahead === ""))) {
       // With Ctrl or Cmd it is a shortcut of the app, such as "send".
       if (!open && (event.ctrlKey || event.metaKey)) return;
       event.preventDefault();
@@ -214,6 +321,18 @@
       }
       const option = options[highlightedIndex];
       if (option) selectOption(option);
+    } else if (open && isTypingKey(event)) {
+      event.preventDefault();
+      // Compare unfolded keys: ß folds to two letters, İ lowercases to two code points.
+      const key = event.key.toLowerCase();
+      const repeatedKey = typeahead !== "" && typeahead.replaceAll(key, "") === "";
+      typeahead = repeatedKey ? key : typeahead + key;
+      highlightByPrefix(typeahead, !repeatedKey && typeahead.length > 1);
+      if (typeaheadTimer !== undefined) clearTimeout(typeaheadTimer);
+      typeaheadTimer = setTimeout(() => {
+        typeahead = "";
+        typeaheadTimer = undefined;
+      }, 500);
     }
   }
 </script>
@@ -269,6 +388,8 @@
       class="kit-select-dropdown__list kit-popover-card"
       role="listbox"
       style={listStyle}
+      style:--kit-select-dropdown-list-max-width={listMaxWidth}
+      style:--kit-select-dropdown-list-max-height={listMaxHeight}
       bind:this={listEl}
       {@attach scrollFade}
       {@attach overlayScrollbars({ axis: "both" })}
@@ -284,6 +405,7 @@
           role="option"
           aria-selected={option.value === value}
           disabled={disabled || option.disabled}
+          onmousedown={(event) => event.preventDefault()}
           onclick={() => selectOption(option)}
           onpointermove={() => {
             highlightedValue = option.value;
@@ -422,10 +544,13 @@
     position: fixed;
     z-index: var(--z-popover);
     width: max-content;
-    max-width: min(280px, calc(100vw - 16px));
-    max-height: min(320px, calc(100vh - 16px));
     overflow-y: auto;
     padding: 2px;
+  }
+
+  :where(.kit-select-dropdown__list) {
+    max-width: var(--kit-select-dropdown-list-max-width, min(280px, calc(100vw - 16px)));
+    max-height: var(--kit-select-dropdown-list-max-height, min(320px, calc(100vh - 16px)));
   }
 
   .kit-select-dropdown__option {
