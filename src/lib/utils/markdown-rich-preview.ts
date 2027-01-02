@@ -145,20 +145,23 @@ export function buildMarkdownRichPreview(
   const hunks = resolveHunks(source);
   if (hunks.length === 0) return { blocks: [] };
 
-  const allOldLines: string[] = [];
-  const allNewLines: string[] = [];
+  const oldDefinitions: string[] = [];
+  const newDefinitions: string[] = [];
   const hunkDocs = hunks.map((hunk) => {
     const oldDoc = buildSingleHunkSideDocument(hunk, "old");
     const newDoc = buildSingleHunkSideDocument(hunk, "new");
-    if (oldDoc.lines.length > 0) allOldLines.push(...oldDoc.lines, "");
-    if (newDoc.lines.length > 0) allNewLines.push(...newDoc.lines, "");
+    if (oldDoc.text) {
+      for (const def of renderer.extractDefinitionLines(oldDoc.text)) {
+        oldDefinitions.push(def);
+      }
+    }
+    if (newDoc.text) {
+      for (const def of renderer.extractDefinitionLines(newDoc.text)) {
+        newDefinitions.push(def);
+      }
+    }
     return { oldDoc, newDoc };
   });
-
-  const oldDefinitions =
-    allOldLines.length > 0 ? renderer.extractDefinitionLines(allOldLines.join("\n")) : [];
-  const newDefinitions =
-    allNewLines.length > 0 ? renderer.extractDefinitionLines(allNewLines.join("\n")) : [];
 
   const blocks: MarkdownRichPreviewBlock[] = [];
   for (let hunkIndex = 0; hunkIndex < hunkDocs.length; hunkIndex++) {
@@ -179,7 +182,9 @@ export function buildMarkdownRichPreview(
       newDefinitions,
       hunkIndex,
     );
-    blocks.push(...alignBlocks(oldBlocks, newBlocks, diffOptions, blocks.length));
+    for (const block of alignBlocks(oldBlocks, newBlocks, diffOptions, blocks.length)) {
+      blocks.push(block);
+    }
   }
   return { blocks };
 }
@@ -308,7 +313,11 @@ function withSyntheticTableHeader(
   const info = leadingMidTableInfo(doc.lines);
   if (!info) return null;
   const peerInfo = leadingMidTableInfo(peerDoc.lines);
-  const columns = Math.max(info.columns, peerInfo?.columns ?? 0);
+  // GFM requires the header and delimiter rows to have matching cell counts.
+  // When a hunk starts at a delimiter row, size the synthetic header to that
+  // side's own delimiter row; share the wider peer count only for body-only hunks.
+  const columns =
+    info.kind === "delimiter" ? info.columns : Math.max(info.columns, peerInfo?.columns ?? 0);
   const headerRow = `| ${Array.from({ length: columns }, () => "").join(" | ")} |`;
   const prepended =
     info.kind === "delimiter"

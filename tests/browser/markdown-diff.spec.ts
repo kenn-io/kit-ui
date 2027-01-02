@@ -846,10 +846,32 @@ test.describe("markdown-diff edge cases", () => {
       ].join("\n");
       const unclosed = buildMarkdownRichPreview({ path: "README.md", patch: unclosedFencePatch });
 
+      // 3. Unclosed code fence in hunk 1 must not hide a reference definition in hunk 3
+      const refAcrossHunksPatch = [
+        "diff --git a/README.md b/README.md",
+        "--- a/README.md",
+        "+++ b/README.md",
+        "@@ -1,2 +1,2 @@",
+        " ```ts",
+        "-const a = 1;",
+        "+const a = 2;",
+        "@@ -20,2 +20,2 @@",
+        "-See [old guide][doc-link].",
+        "+See [new guide][doc-link].",
+        "@@ -60,1 +60,1 @@",
+        " [doc-link]: https://example.com/guide",
+        "",
+      ].join("\n");
+      const refAcrossHunks = buildMarkdownRichPreview({
+        path: "README.md",
+        patch: refAcrossHunksPatch,
+      });
+
       return {
         movedChanges: moved.blocks.filter((b) => b.hasChanges).length,
         movedHtml: moved.blocks.map((b) => b.unifiedHtml),
         unclosedHtml: unclosed.blocks.map((b) => b.unifiedHtml).join(""),
+        refAcrossHunksHtml: refAcrossHunks.blocks.map((b) => b.unifiedHtml).join(""),
       };
     });
 
@@ -861,6 +883,7 @@ test.describe("markdown-diff edge cases", () => {
     expect(result.unclosedHtml).toContain("<h2>Deployment</h2>");
     expect(result.unclosedHtml).toContain('<del class="kit-markdown-diff__mark">old</del>');
     expect(result.unclosedHtml).toContain('<ins class="kit-markdown-diff__mark">new</ins>');
+    expect(result.refAcrossHunksHtml).toContain('href="https://example.com/guide"');
   });
 
   test("replaces changed Mermaid blocks whole so diagrams render cleanly in unified and split views", async ({
@@ -949,7 +972,7 @@ test.describe("markdown-diff edge cases", () => {
     expect(result.afterSvg).toBe(true);
   });
 
-  test("opens closed details blocks that hold body changes while keeping unchanged ones closed", async ({
+  test("opens closed details blocks that hold body changes or are wholly added or removed", async ({
     page,
   }) => {
     const result = await page.evaluate(async () => {
@@ -959,12 +982,25 @@ test.describe("markdown-diff edge cases", () => {
           "<details><summary>Logs</summary>\n\nOld line inside logs.\n\n</details>",
           "<details><summary>Unchanged</summary>\n\nSame body.\n\n</details>",
           "<details><summary>Old title</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>Removed block</summary>\n\nRemoved body.\n\n</details>",
         ].join("\n\n"),
         after: [
           "<details><summary>Logs</summary>\n\nNew line inside logs.\n\n</details>",
           "<details><summary>Unchanged</summary>\n\nSame body.\n\n</details>",
           "<details><summary>New title</summary>\n\nSame body.\n\n</details>",
+          "<details><summary>Added block</summary>\n\nAdded body.\n\n</details>",
         ].join("\n\n"),
+      });
+
+      const whollyAdded = buildMarkdownRichPreview({
+        before: "Intro.\n",
+        after:
+          "Intro.\n\n<details><summary>New notes</summary>\n\nHidden added text.\n\n</details>\n",
+      });
+      const whollyRemoved = buildMarkdownRichPreview({
+        before:
+          "Intro.\n\n<details><summary>Old notes</summary>\n\nHidden removed text.\n\n</details>\n",
+        after: "Intro.\n",
       });
 
       const isOpen = (html: string) => {
@@ -979,6 +1015,10 @@ test.describe("markdown-diff edge cases", () => {
         bodyChangedAfterOpen: isOpen(preview.blocks[0]!.afterHtml),
         unchangedOpen: isOpen(preview.blocks[1]!.unifiedHtml),
         summaryOnlyChangedOpen: isOpen(preview.blocks[2]!.unifiedHtml),
+        whollyAddedUnifiedOpen: isOpen(whollyAdded.blocks[1]!.unifiedHtml),
+        whollyAddedAfterOpen: isOpen(whollyAdded.blocks[1]!.afterHtml),
+        whollyRemovedUnifiedOpen: isOpen(whollyRemoved.blocks[1]!.unifiedHtml),
+        whollyRemovedBeforeOpen: isOpen(whollyRemoved.blocks[1]!.beforeHtml),
       };
     });
 
@@ -988,6 +1028,10 @@ test.describe("markdown-diff edge cases", () => {
       bodyChangedAfterOpen: true,
       unchangedOpen: false,
       summaryOnlyChangedOpen: false,
+      whollyAddedUnifiedOpen: true,
+      whollyAddedAfterOpen: true,
+      whollyRemovedUnifiedOpen: true,
+      whollyRemovedBeforeOpen: true,
     });
   });
 
@@ -1031,6 +1075,26 @@ test.describe("markdown-diff edge cases", () => {
       const dt = document.createElement("template");
       dt.innerHTML = delimiterPreview.blocks.map((b) => b.unifiedHtml).join("");
 
+      const delimiterColChangePatch = [
+        "diff --git a/DATA.md b/DATA.md",
+        "--- a/DATA.md",
+        "+++ b/DATA.md",
+        "@@ -2,2 +2,2 @@",
+        "-| --- | --- |",
+        "-| Item | 10 |",
+        "+| --- | --- | ---: |",
+        "+| Item | 10 | USD |",
+        "",
+      ].join("\n");
+      const delimiterColChange = buildMarkdownRichPreview({
+        path: "DATA.md",
+        patch: delimiterColChangePatch,
+      });
+      const colBefore = document.createElement("template");
+      colBefore.innerHTML = delimiterColChange.blocks.map((b) => b.beforeHtml).join("");
+      const colAfter = document.createElement("template");
+      colAfter.innerHTML = delimiterColChange.blocks.map((b) => b.afterHtml).join("");
+
       return {
         hasTable: t.content.querySelector("table") !== null,
         hasThead: t.content.querySelector("thead") !== null,
@@ -1040,6 +1104,15 @@ test.describe("markdown-diff edge cases", () => {
         oldLines: preview.blocks.flatMap((b) => b.oldLines ?? []),
         delimiterHasThead: dt.content.querySelector("thead") !== null,
         delimiterAlign: dt.content.querySelector("tbody td:nth-child(2)")?.getAttribute("align"),
+        colBeforeIsTable: colBefore.content.querySelector("table") !== null,
+        colBeforeCells: colBefore.content.querySelectorAll(
+          "tbody tr:first-child td:not(.kit-markdown-diff__placeholder)",
+        ).length,
+        colBeforeHasPipeText: (colBefore.content.textContent ?? "").includes("| --- |"),
+        colAfterIsTable: colAfter.content.querySelector("table") !== null,
+        colAfterCells: colAfter.content.querySelectorAll(
+          "tbody tr:first-child td:not(.kit-markdown-diff__placeholder)",
+        ).length,
       };
     });
 
@@ -1051,6 +1124,70 @@ test.describe("markdown-diff edge cases", () => {
     expect(result.oldLines).toEqual([12, 13, 14, 15, 16]);
     expect(result.delimiterHasThead).toBe(false);
     expect(result.delimiterAlign).toBe("right");
+    expect(result.colBeforeIsTable).toBe(true);
+    expect(result.colBeforeCells).toBe(2);
+    expect(result.colBeforeHasPipeText).toBe(false);
+    expect(result.colAfterIsTable).toBe(true);
+    expect(result.colAfterCells).toBe(3);
+  });
+
+  test("honors explicit table cell alignment visually in MarkdownDiff split and unified views", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { mount, tick, unmount } = await import("/node_modules/.vite/deps/svelte.js");
+      const { default: MarkdownDiff } = await import("/src/lib/components/MarkdownDiff.svelte");
+      const source = {
+        before: "| Item | Price | Note |\n| --- | --- | --- |\n| Pen | $2 | ok |\n",
+        after: "| Item | Price | Note |\n| --- | ---: | :---: |\n| Pen | $2 | ok |\n",
+      };
+      const host = document.body.appendChild(document.createElement("div"));
+      const split = mount(MarkdownDiff, { target: host, props: { source, viewMode: "split" } });
+      await tick();
+      const alignOf = (selector: string) => {
+        const el = host.querySelector(selector);
+        return el ? getComputedStyle(el).textAlign : null;
+      };
+      const splitAlign = {
+        beforePriceTh: alignOf('[data-markdown-rich-side="before"] thead th:nth-child(2)'),
+        beforePriceTd: alignOf('[data-markdown-rich-side="before"] tbody td:nth-child(2)'),
+        afterPriceTh: alignOf('[data-markdown-rich-side="after"] thead th:nth-child(2)'),
+        afterPriceTd: alignOf('[data-markdown-rich-side="after"] tbody td:nth-child(2)'),
+        afterNoteTh: alignOf('[data-markdown-rich-side="after"] thead th:nth-child(3)'),
+        afterNoteTd: alignOf('[data-markdown-rich-side="after"] tbody td:nth-child(3)'),
+      };
+      await unmount(split);
+
+      const unified = mount(MarkdownDiff, {
+        target: host,
+        props: { source, viewMode: "unified" },
+      });
+      await tick();
+      const unifiedAlign = {
+        thCount: host.querySelectorAll("thead th").length,
+        tdCount: host.querySelectorAll("tbody td").length,
+        priceTd: alignOf("tbody td:nth-child(2)"),
+        noteTd: alignOf("tbody td:nth-child(3)"),
+      };
+      await unmount(unified);
+      host.remove();
+      return { splitAlign, unifiedAlign };
+    });
+
+    expect(result.splitAlign).toEqual({
+      beforePriceTh: "left",
+      beforePriceTd: "left",
+      afterPriceTh: "right",
+      afterPriceTd: "right",
+      afterNoteTh: "center",
+      afterNoteTd: "center",
+    });
+    expect(result.unifiedAlign).toEqual({
+      thCount: 3,
+      tdCount: 3,
+      priceTd: "right",
+      noteTd: "center",
+    });
   });
 
   test("keeps two columns when only a table column's alignment changes", async ({ page }) => {
@@ -1113,6 +1250,13 @@ test.describe("markdown-diff edge cases", () => {
         rewriteImageSrc: () => "javascript:alert(1)",
       });
 
+      const dropSome = renderMarkdownDiff(picture, picture, {
+        rewriteImageSrc: (src) => (src.includes("@2x") ? "" : undefined),
+      });
+      const dropAll = renderMarkdownDiff(picture, picture, {
+        rewriteImageSrc: () => "",
+      });
+
       const extract = (html: string) => {
         const t = document.createElement("template");
         t.innerHTML = html;
@@ -1126,6 +1270,8 @@ test.describe("markdown-diff edge cases", () => {
       return {
         before: extract(split.beforeHtml),
         after: extract(split.afterHtml),
+        dropSome: extract(dropSome),
+        dropAll: extract(dropAll),
         hostile,
       };
     });
@@ -1140,7 +1286,89 @@ test.describe("markdown-diff edge cases", () => {
       imgSrc: "/assets/after/logo-light.png",
       imgSrcset: "/assets/after/logo-light.png 1x, /assets/after/logo-light@2x.png 2x",
     });
+    expect(result.dropSome).toEqual({
+      sourceSrcset: "./logo-dark.png 1x",
+      imgSrc: "./logo-light.png",
+      imgSrcset: "./logo-light.png 1x",
+    });
+    expect(result.dropAll).toEqual({
+      sourceSrcset: null,
+      imgSrc: "",
+      imgSrcset: null,
+    });
     expect(result.hostile).not.toContain("javascript:");
+  });
+
+  test("replaces div-rooted custom codeFence viewers and inline SVG elements atomically", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { createMarkdownRenderer, escapeHtml } = await import("/src/lib/utils/markdown.ts");
+      const { buildMarkdownRichPreview } = await import("/src/lib/utils/markdown-rich-preview.ts");
+      const { renderMarkdownDiff } = await import("/src/lib/utils/markdown-diff.ts");
+
+      const renderer = createMarkdownRenderer({
+        codeFence: (code, lang) =>
+          lang === "chart"
+            ? `<div class="chart-viewer"><p>${escapeHtml(code)}</p></div>`
+            : undefined,
+      });
+
+      const preview = buildMarkdownRichPreview(
+        {
+          before: "```chart\nseries: 1, 2\n```\n\n```ts\nconst oldVal = 1;\n```\n",
+          after: "```chart\nseries: 1, 3\n```\n\n```ts\nconst newVal = 2;\n```\n",
+        },
+        { renderer },
+      );
+
+      const parse = (html: string) => {
+        const t = document.createElement("template");
+        t.innerHTML = html;
+        return t.content;
+      };
+
+      const chartUnified = parse(preview.blocks[0]!.unifiedHtml);
+      const chartBefore = parse(preview.blocks[0]!.beforeHtml);
+      const chartAfter = parse(preview.blocks[0]!.afterHtml);
+      const codeUnified = parse(preview.blocks[1]!.unifiedHtml);
+
+      const svgDiff = parse(
+        renderMarkdownDiff(
+          '<svg viewBox="0 0 100 20"><text x="0" y="15">Old label</text></svg>',
+          '<svg viewBox="0 0 100 20"><text x="0" y="15">New label</text></svg>',
+        ),
+      );
+
+      return {
+        chartUnifiedCount: chartUnified.querySelectorAll(".chart-viewer").length,
+        chartUnifiedMarksInside: chartUnified.querySelectorAll(
+          ".chart-viewer del, .chart-viewer ins",
+        ).length,
+        chartHasInternalAttr: chartUnified.querySelector("[data-kit-code-fence]") !== null,
+        chartBeforeCount: chartBefore.querySelectorAll(".chart-viewer").length,
+        chartBeforePlaceholders: chartBefore.querySelectorAll(".kit-markdown-diff__placeholder")
+          .length,
+        chartAfterCount: chartAfter.querySelectorAll(".chart-viewer").length,
+        codeWordDiffDel: codeUnified.querySelector("pre code del")?.textContent,
+        codeWordDiffIns: codeUnified.querySelector("pre code ins")?.textContent,
+        svgCount: svgDiff.querySelectorAll("svg").length,
+        svgMarksInside: svgDiff.querySelectorAll("svg del, svg ins").length,
+      };
+    });
+
+    expect(result).toEqual({
+      chartUnifiedCount: 2,
+      chartUnifiedMarksInside: 0,
+      chartHasInternalAttr: false,
+      chartBeforeCount: 1,
+      chartBeforePlaceholders: 0,
+      chartAfterCount: 1,
+      codeWordDiffDel: "oldVal",
+      codeWordDiffIns: "newVal",
+      svgCount: 2,
+      svgMarksInside: 0,
+    });
   });
 
   test("adding or removing an HTML comment does not count as a change", async ({ page }) => {

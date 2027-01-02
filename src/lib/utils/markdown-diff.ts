@@ -14,6 +14,7 @@ import { diffSequence, type DiffOp } from "./diff-sequence.js";
 import {
   allowedShikiStyle,
   allowKennLinkAttribute,
+  CUSTOM_CODE_FENCE_ATTR,
   filterAllowedDataAttributes,
   hardenMarkdownLinkRel,
 } from "./markdown.js";
@@ -99,8 +100,10 @@ function nodeKey(node: Node): string {
  * or `<ins>` marks injected inside) and be replaced as a single unit when edited. */
 function isAtomicElement(node: Element): boolean {
   if (node.classList.contains("kit-checkbox")) return true;
-  if (node.tagName === "SVG" || node.tagName === "MATH") return true;
-  if (node.tagName === "PRE") {
+  if (node.hasAttribute(CUSTOM_CODE_FENCE_ATTR)) return true;
+  const localName = node.localName.toLowerCase();
+  if (localName === "svg" || localName === "math") return true;
+  if (localName === "pre") {
     if (node.classList.contains("mermaid")) return true;
     // Plain `<pre><code>` and Shiki `<pre class="shiki"><code>` support
     // word-level diffing; custom code-fence output (e.g. diagram viewers or
@@ -438,13 +441,30 @@ function tokenizeText(text: string): string[] {
   return text.match(/\s+|[^\s]+/g) ?? [];
 }
 
+function hasChangedAncestor(element: Element, generatedChanges: WeakSet<Element>): boolean {
+  for (let current = element.parentElement; current; current = current.parentElement) {
+    if (generatedChanges.has(current)) return true;
+  }
+  return false;
+}
+
+function hasDetailsBodyContent(details: Element, summary: Element | undefined): boolean {
+  return Array.from(details.childNodes).some(
+    (child) => child !== summary && (isElement(child) || /\S/.test(child.textContent ?? "")),
+  );
+}
+
 function openDetailsWithHiddenChanges(root: ParentNode, generatedChanges: WeakSet<Element>): void {
   for (const details of Array.from(root.querySelectorAll("details"))) {
     if (details.hasAttribute("open")) continue;
     const summary = Array.from(details.children).find((child) => child.tagName === "SUMMARY");
-    const hasHiddenChange = Array.from(details.querySelectorAll("*")).some(
-      (el) => generatedChanges.has(el) && !(summary && (el === summary || summary.contains(el))),
-    );
+    const wholeBlockChanged =
+      hasChangedAncestor(details, generatedChanges) && hasDetailsBodyContent(details, summary);
+    const hasHiddenChange =
+      wholeBlockChanged ||
+      Array.from(details.querySelectorAll("*")).some(
+        (el) => generatedChanges.has(el) && !(summary && (el === summary || summary.contains(el))),
+      );
     if (hasHiddenChange) {
       details.setAttribute("open", "");
     }
@@ -509,7 +529,8 @@ function rewriteSrcset(
 
     if (!url) continue;
     const next = rewrite(url);
-    const resolvedUrl = typeof next === "string" && next !== "" ? next : url;
+    if (next === "") continue;
+    const resolvedUrl = typeof next === "string" ? next : url;
     candidates.push(descriptor ? `${resolvedUrl} ${descriptor}` : resolvedUrl);
   }
 
@@ -545,7 +566,9 @@ function applyFragmentTransforms(
       const srcset = element.getAttribute("srcset");
       if (srcset === null) continue;
       const next = rewriteSrcset(srcset, rewriteImage);
-      if (next !== srcset) {
+      if (next === "") {
+        element.removeAttribute("srcset");
+      } else if (next !== srcset) {
         element.setAttribute("srcset", next);
       }
     }
@@ -564,14 +587,27 @@ const shikiOnlyStyleSanitizer: UponSanitizeAttributeHook = (node, data) => {
   else data.keepAttr = false;
 };
 
-function sanitizeMarkdownDiff(html: string, allowedAttributes: readonly string[]): string {
+function sanitizeMarkdownDiff(
+  html: string,
+  allowedAttributes: readonly string[],
+  keepInternalDiffAttrs = false,
+): string {
   DOMPurify.addHook("uponSanitizeAttribute", allowKennLinkAttribute);
   DOMPurify.addHook("uponSanitizeAttribute", shikiOnlyStyleSanitizer);
   DOMPurify.addHook("afterSanitizeAttributes", hardenMarkdownLinkRel);
   try {
     return DOMPurify.sanitize(html, {
       FORBID_TAGS: ["style"],
-      ADD_ATTR: ["class", "aria-hidden", "data-diff-kind", "target", "rel", ...allowedAttributes],
+      FORBID_ATTR: keepInternalDiffAttrs ? [] : [CUSTOM_CODE_FENCE_ATTR],
+      ADD_ATTR: [
+        "class",
+        "aria-hidden",
+        "data-diff-kind",
+        "target",
+        "rel",
+        ...(keepInternalDiffAttrs ? [CUSTOM_CODE_FENCE_ATTR] : []),
+        ...allowedAttributes,
+      ],
     });
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", allowKennLinkAttribute);
@@ -747,8 +783,8 @@ export function renderMarkdownDiff(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
-  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs);
-  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
+  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs, true);
+  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs, true);
   if (safeBefore === safeAfter) {
     return finalizeMarkdownDiffHtml(safeBefore, "unified", options);
   }
@@ -786,8 +822,8 @@ function splitDiffSides(
     options.allowedAttributes,
     "[kit-ui markdown-diff]",
   );
-  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs);
-  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
+  const safeBefore = sanitizeMarkdownDiff(beforeHtml, safeAttrs, true);
+  const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs, true);
   if (safeBefore === safeAfter) return unchanged(safeBefore, safeAfter);
   const doc = createInertDocument();
   const { host, state } = diffHTMLFragment(doc, safeBefore, safeAfter);

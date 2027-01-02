@@ -160,11 +160,9 @@ export interface MarkdownBlockRenderer {
      * sliced subsets of a document can resolve references accurately. */
     extractDefinitionLines(raw: string): string[];
 }
+export declare const CUSTOM_CODE_FENCE_ATTR = "data-kit-code-fence";
 export declare function hardenMarkdownLinkRel(node: Element): void;
 export declare const allowKennLinkAttribute: UponSanitizeAttributeHook;
-/** Filter an app-supplied `allowedAttributes` list to inert `data-*` names.
- * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
- * never diverge. */
 export declare function filterAllowedDataAttributes(names: readonly string[] | undefined, logPrefix?: string): string[];
 /** Turn unsupported and unmatched HTML tags in `tokens`, lexed by `marked`,
  * into literal text, so `<ref>` shows as typed. Browser-only. */

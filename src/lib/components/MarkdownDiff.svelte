@@ -468,6 +468,16 @@
     text-align: left;
   }
 
+  .kit-markdown-diff__prose :global(th[align="center"]),
+  .kit-markdown-diff__prose :global(td[align="center"]) {
+    text-align: center;
+  }
+
+  .kit-markdown-diff__prose :global(th[align="right"]),
+  .kit-markdown-diff__prose :global(td[align="right"]) {
+    text-align: right;
+  }
+
   .kit-markdown-diff__prose :global(th) {
     font-weight: var(--font-weight-semibold, 600);
     background: var(--bg-inset);
