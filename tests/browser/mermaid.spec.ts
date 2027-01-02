@@ -508,6 +508,81 @@ test("run-level failures leave diagrams retryable", async ({ page }) => {
   expect(result.viewer).toBe(true);
 });
 
+test("render-level infrastructure failures stay retryable while syntax errors settle as failed", async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () => {
+    const { renderMarkdownMermaidDiagrams } = await import("/src/lib/utils/markdown-mermaid.ts");
+    const root = document.createElement("div");
+    root.innerHTML = '<pre class="mermaid">graph LR\nA-->B</pre>';
+    const node = root.querySelector<HTMLElement>("pre.mermaid")!;
+    let renderCalls = 0;
+
+    try {
+      await renderMarkdownMermaidDiagrams(root, {
+        load: async () => ({
+          version: "12.3.0",
+          initialize() {},
+          async run() {},
+          async render() {
+            renderCalls += 1;
+            throw new Error("Failed to fetch dynamically imported module");
+          },
+        }),
+      });
+    } catch {
+      // Expected transient chunk-load failure.
+    }
+
+    const afterInfraFailure = node.dataset["mermaidRendered"] ?? null;
+    const recoveredCount = await renderMarkdownMermaidDiagrams(root, {
+      load: async () => ({
+        version: "12.3.0",
+        initialize() {},
+        async run() {},
+        async render() {
+          renderCalls += 1;
+          return { svg: '<svg viewBox="0 0 20 10"><rect width="20" height="10" /></svg>' };
+        },
+      }),
+    });
+
+    const invalidRoot = document.createElement("div");
+    invalidRoot.innerHTML = '<pre class="mermaid">not mermaid</pre>';
+    const invalidNode = invalidRoot.querySelector<HTMLElement>("pre.mermaid")!;
+    let syntaxCalls = 0;
+    const syntaxLoader = async () => ({
+      version: "12.3.0",
+      initialize() {},
+      async run() {},
+      async render() {
+        syntaxCalls += 1;
+        const err = new Error("No diagram type detected matching given configuration");
+        err.name = "UnknownDiagramError";
+        throw err;
+      },
+    });
+    await renderMarkdownMermaidDiagrams(invalidRoot, { load: syntaxLoader });
+    await renderMarkdownMermaidDiagrams(invalidRoot, { load: syntaxLoader });
+
+    return {
+      afterInfraFailure,
+      recoveredCount,
+      renderCalls,
+      invalidState: invalidNode.dataset["mermaidRendered"] ?? null,
+      syntaxCalls,
+    };
+  });
+
+  expect(result).toEqual({
+    afterInfraFailure: null,
+    recoveredCount: 1,
+    renderCalls: 2,
+    invalidState: "failed",
+    syntaxCalls: 1,
+  });
+});
+
 test("budget caps: excess diagrams and over-budget sources stay plain blocks", async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { renderMarkdownMermaidDiagrams } = await import("/src/lib/utils/markdown-mermaid.ts");

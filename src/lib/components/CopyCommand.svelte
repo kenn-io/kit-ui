@@ -198,6 +198,9 @@
     outline-offset: -2px;
   }
   .kit-copy-command__text {
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: isolate;
     font-family: inherit;
     font-size: inherit;
     color: var(--text-primary);

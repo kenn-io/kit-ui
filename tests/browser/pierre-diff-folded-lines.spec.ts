@@ -302,11 +302,46 @@ test("the loading text goes away when a second request answers first", async ({ 
   await expect(page.locator(".kit-pierre-diff > [role='status']")).toHaveText("");
 });
 
-test("scrollToLine leaves the folds of a virtualized diff closed", async ({ page }) => {
+test("scrollToLine opens folded lines in a virtualized diff when a loader is supplied", async ({
+  page,
+}) => {
   await mountDiff(page, { virtual: true, comments: [[50]] });
+  await expect(marks(page)).toHaveText(["1 comment"]);
+  expect(await scrollTo(page, 300)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__folded!.loads)).toBe(1);
+  await load(page);
+  await expect.poll(() => inView(page, "line299 =")).toBe(true);
+});
+
+test("scrollToLine cannot open folded lines in a virtualized diff without a loader", async ({
+  page,
+}) => {
+  await mountDiff(page, { virtual: true, loader: false, comments: [[50]] });
   await expect(marks(page)).toHaveText(["1 comment"]);
   expect(await scrollTo(page, 300)).toBe(false);
   expect(await page.evaluate(() => window.__folded!.loads)).toBe(0);
+});
+
+test("Retry after a full-context render error still completes a pending scrollToLine jump", async ({
+  page,
+}) => {
+  await mountDiff(page);
+  await page.evaluate(async () => {
+    const { failNextFullContextRenderOnce } =
+      await import("/tests/browser/fixtures/fail-pierre-full-context-render.ts");
+    failNextFullContextRenderOnce("file", "simulated full-context render failure");
+  });
+
+  expect(await scrollTo(page, 300)).toBe(true);
+  await load(page);
+  const alert = page.getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText("simulated full-context render failure");
+
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await load(page);
+  await expect(alert).toHaveCount(0);
+  await expect.poll(() => inView(page, "line299 =")).toBe(true);
 });
 
 test("a bar says that its lines are loading", async ({ page }) => {

@@ -168,6 +168,8 @@
   }
 
   .kit-code-block__body {
+    direction: ltr;
+    text-align: left;
     overflow: auto;
     --kit-scroll-fade-color: var(--bg-inset);
   }

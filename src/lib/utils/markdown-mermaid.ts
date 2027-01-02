@@ -44,6 +44,7 @@
 import { trackCapturePending } from "./capture.js";
 import { copyToClipboard } from "./clipboard.js";
 import { loadControlIcons, setControlIcon, type ControlIcon } from "./control-icons.js";
+import { applyStyleDeclarations } from "./inline-style.js";
 import { escapeHtml } from "./markdown.js";
 import {
   closeMediaViewerGallery,
@@ -58,6 +59,11 @@ export interface MarkdownMermaidAPI {
   version?: string;
   initialize: (config: MarkdownMermaidConfig) => void;
   run: (config: { nodes: ArrayLike<HTMLElement>; suppressErrors: true }) => Promise<unknown>;
+  render?: (
+    id: string,
+    text: string,
+    svgContainingElement?: Element,
+  ) => Promise<{ svg: string; bindFunctions?: (element: Element) => void }>;
 }
 
 export type MarkdownMermaidLoader = () => Promise<MarkdownMermaidAPI>;
@@ -281,8 +287,13 @@ async function renderDiagrams(root: ParentNode, options: MarkdownMermaidOptions)
     throw error;
   }
 
+  const preservedInlineStyles = new WeakMap<SVGSVGElement, Array<[Element, string]>>();
   try {
-    await mermaid.run({ nodes, suppressErrors: true });
+    if (typeof mermaid.render === "function") {
+      await renderMermaidNodesPreservingStyles(mermaid, nodes, preservedInlineStyles);
+    } else {
+      await mermaid.run({ nodes, suppressErrors: true });
+    }
   } catch (error: unknown) {
     restoreMermaidSourcesAndClearRenderState(nodes);
     throw error;
@@ -293,7 +304,8 @@ async function renderDiagrams(root: ParentNode, options: MarkdownMermaidOptions)
     if (attachMermaidViewer(node, diagramSources.get(node) ?? "", options)) {
       failedDiagramSources.delete(node);
       node.dataset["mermaidRendered"] = "true";
-      applyMermaidStyles(node.querySelector("svg"));
+      const svg = node.querySelector("svg");
+      applyMermaidStyles(svg, svg ? preservedInlineStyles.get(svg) : undefined);
       renderedCount += 1;
     } else {
       restoreMermaidSource(node);
@@ -304,6 +316,62 @@ async function renderDiagrams(root: ParentNode, options: MarkdownMermaidOptions)
   return renderedCount;
 }
 
+let mermaidRenderCounter = 0;
+
+function isMermaidDiagramError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "hash" in error && "str" in error) {
+    return true;
+  }
+  if (!(error instanceof Error)) return false;
+  if (
+    error.name === "UnknownDiagramError" ||
+    error.name === "ParseError" ||
+    error.name === "SyntaxError"
+  ) {
+    return true;
+  }
+  return /\b(?:syntax error|parse error|lexical error|no diagram type detected|maximum text size|maximum number of edges)\b/i.test(
+    error.message,
+  );
+}
+
+// Render via `mermaid.render` and parse the returned SVG inside an inert
+// `<template>` so inline `style` attributes survive before live-DOM insertion
+// (Firefox clears `style` attributes to "" under strict style-src CSP when
+// markup is parsed directly into a live document).
+async function renderMermaidNodesPreservingStyles(
+  mermaid: MarkdownMermaidAPI,
+  nodes: HTMLElement[],
+  preservedInlineStyles: WeakMap<SVGSVGElement, Array<[Element, string]>>,
+): Promise<void> {
+  for (const node of nodes) {
+    if (node.dataset["processed"] === "true") continue;
+    node.dataset["processed"] = "true";
+    const source = (diagramSources.get(node) ?? node.textContent ?? "").trim();
+    const id = `kit-mermaid-${++mermaidRenderCounter}`;
+    try {
+      const { svg: svgMarkup, bindFunctions } = await mermaid.render!(id, source, node);
+      const template = document.createElement("template");
+      template.innerHTML = svgMarkup;
+      const svg = template.content.querySelector("svg");
+      if (!svg) continue;
+      const styles: Array<[Element, string]> = [];
+      for (const element of [svg, ...svg.querySelectorAll("[style]")]) {
+        const declarations = element.getAttribute("style");
+        if (declarations) styles.push([element, declarations]);
+      }
+      node.replaceChildren(svg);
+      preservedInlineStyles.set(svg, styles);
+      bindFunctions?.(node);
+    } catch (error: unknown) {
+      document.getElementById(`d${id}`)?.remove();
+      if (!isMermaidDiagramError(error)) {
+        throw error;
+      }
+    }
+  }
+}
+
 // Constructed sheets for rendered diagrams, by diagram, with the document or
 // shadow root that adopted each one.
 const mermaidStyleSheets = new Map<SVGSVGElement, [CSSStyleSheet, Document | ShadowRoot]>();
@@ -312,7 +380,10 @@ const mermaidStyleSheets = new Map<SVGSVGElement, [CSSStyleSheet, Document | Sha
 // the author's classDef and style directives. They are trusted author
 // styling, as on a page without a strict policy: scoped to the diagram's
 // #mermaid-<id>, but free to name outside resources (see the module comment).
-function applyMermaidStyles(svg: SVGSVGElement | null): void {
+function applyMermaidStyles(
+  svg: SVGSVGElement | null,
+  preservedStyles?: Array<[Element, string]>,
+): void {
   if (!svg || mermaidStyleSheets.has(svg)) return;
   const root = svg.getRootNode();
   if (!(root instanceof Document || root instanceof ShadowRoot)) return;
@@ -322,9 +393,22 @@ function applyMermaidStyles(svg: SVGSVGElement | null): void {
   );
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
   mermaidStyleSheets.set(svg, [sheet, root]);
+  if (preservedStyles) {
+    for (const [element, declarations] of preservedStyles) {
+      if (
+        "style" in element &&
+        element.style instanceof CSSStyleDeclaration &&
+        element.style.length === 0
+      ) {
+        applyStyleDeclarations(element.style, declarations);
+      }
+    }
+    return;
+  }
   for (const element of [svg, ...svg.querySelectorAll<SVGElement>("[style]")]) {
+    if (element.style.length > 0) continue;
     const declarations = element.getAttribute("style");
-    if (declarations) element.style.cssText = declarations;
+    if (declarations) applyStyleDeclarations(element.style, declarations);
   }
 }
 

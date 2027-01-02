@@ -39,6 +39,13 @@ export declare function diffFileWithPatch(file: DiffFileInput): NormalizedDiffFi
 export { effectiveDiffHunks };
 /** Whether the diff omits unchanged lines before, between, or potentially after hunks. */
 export declare function hasCollapsedContext(file: DiffFileInput): boolean;
+/** Verify that full old/new file texts cover and match every hunk line in `file`.
+ * Returns an error description when mismatched so callers can keep the patch visible
+ * and surface an actionable error instead of letting `@pierre/diffs` throw mid-render. */
+export declare function validateFileContextForPatch(file: DiffFileInput, contents: {
+    oldText: string;
+    newText: string;
+}): string | null;
 /** Detect whether any collapsed gap between hunks follows an unclosed template
  * literal or block comment, which can distort syntax highlighting in sparse
  * context mode unless full file contents are loaded. */

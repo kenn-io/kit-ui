@@ -48,6 +48,10 @@ export interface MarkdownMermaidAPI {
         nodes: ArrayLike<HTMLElement>;
         suppressErrors: true;
     }) => Promise<unknown>;
+    render?: (id: string, text: string, svgContainingElement?: Element) => Promise<{
+        svg: string;
+        bindFunctions?: (element: Element) => void;
+    }>;
 }
 export type MarkdownMermaidLoader = () => Promise<MarkdownMermaidAPI>;
 type MermaidThemeVariables = Record<string, boolean | string>;

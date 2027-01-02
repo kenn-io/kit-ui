@@ -27,6 +27,7 @@
 
 import DOMPurify from "dompurify";
 import type { UponSanitizeAttributeHook } from "dompurify";
+import { applyStyleDeclarations } from "./inline-style.js";
 import {
   Marked,
   type RendererObject,
@@ -51,6 +52,7 @@ const SHIKI_DARK_THEME = "github-dark-default";
 const SHIKI_THEMES = { light: SHIKI_LIGHT_THEME, dark: SHIKI_DARK_THEME } as const;
 const SHIKI_PLAINTEXT_LANG = "text";
 const SHIKI_GENERATED_ATTR = "data-kit-shiki";
+const SHIKI_STYLE_ATTR = "data-shiki-style";
 const MARKDOWN_CACHE_MAX_SOURCE_CHARACTERS = 8 * 1024 * 1024;
 // Highlighted HTML is many times longer than its source.
 const FENCE_CACHE_MAX_SOURCE_CHARACTERS = 1024 * 1024;
@@ -163,12 +165,19 @@ export function allowedShikiStyle(value: string): string {
  * widen what sanitization let through. Call it after inserting highlighted
  * markup; `Markdown` and `CodeBlock` do. */
 export function applyShikiStyles(root: ParentNode): void {
-  for (const block of root.querySelectorAll<HTMLElement>("pre.shiki[style]")) {
+  for (const block of root.querySelectorAll<HTMLElement>(
+    `pre.shiki[style], pre.shiki[${SHIKI_STYLE_ATTR}]`,
+  )) {
     // The policy allows the attributes, or an earlier call did this block.
     if (block.style.length > 0) continue;
-    for (const element of [block, ...block.querySelectorAll<HTMLElement>("[style]")]) {
-      const value = allowedShikiStyle(element.getAttribute("style") ?? "");
-      if (value) element.style.cssText = value;
+    for (const element of [
+      block,
+      ...block.querySelectorAll<HTMLElement>(`[${SHIKI_STYLE_ATTR}], [style]`),
+    ]) {
+      const value = allowedShikiStyle(
+        element.getAttribute(SHIKI_STYLE_ATTR) || element.getAttribute("style") || "",
+      );
+      if (value) applyStyleDeclarations(element.style, value);
     }
   }
 }
@@ -610,6 +619,17 @@ const shikiStyleSanitizer: UponSanitizeAttributeHook = (_node, data) => {
   else data.keepAttr = false;
 };
 
+// Mirror sanitized Shiki declarations onto a data-* attribute because Firefox
+// clears inline `style` attributes to "" on insertion under a strict style-src
+// CSP before `applyShikiStyles` can read them back. Runs after attribute
+// sanitization so DOMPurify's attribute iteration is never mutated in place.
+function mirrorShikiStyleAttribute(node: Element): void {
+  const style = node.getAttribute("style");
+  if (!style) return;
+  const allowed = allowedShikiStyle(style);
+  if (allowed) node.setAttribute(SHIKI_STYLE_ATTR, allowed);
+}
+
 // Only task numbers written during this render carry its nonce. This reads
 // nothing from the element, whose methods a form's inputs can shadow.
 const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
@@ -621,10 +641,12 @@ const taskIndexSanitizer: UponSanitizeAttributeHook = (_node, data) => {
 
 function sanitizeFence(html: string): string {
   DOMPurify.addHook("uponSanitizeAttribute", shikiStyleSanitizer);
+  DOMPurify.addHook("afterSanitizeAttributes", mirrorShikiStyleAttribute);
   try {
     return DOMPurify.sanitize(html);
   } finally {
     DOMPurify.removeHook("uponSanitizeAttribute", shikiStyleSanitizer);
+    DOMPurify.removeHook("afterSanitizeAttributes", mirrorShikiStyleAttribute);
   }
 }
 
@@ -655,22 +677,26 @@ export const allowKennLinkAttribute: UponSanitizeAttributeHook = (node, data) =>
 /** Filter an app-supplied `allowedAttributes` list to inert `data-*` names.
  * Shared by `createMarkdownRenderer` and `markdown-diff` so sanitization rules
  * never diverge. */
+const RESERVED_INTERNAL_DATA_ATTRS = new Set([SHIKI_GENERATED_ATTR, SHIKI_STYLE_ATTR]);
+
 export function filterAllowedDataAttributes(
   names: readonly string[] | undefined,
   logPrefix = "[kit-ui markdown]",
 ): string[] {
   return (names ?? []).filter((name) => {
-    if (/^data-[\w-]+$/.test(name)) return true;
+    const normalized = name.toLowerCase();
+    if (/^data-[\w-]+$/.test(name) && !RESERVED_INTERNAL_DATA_ATTRS.has(normalized)) return true;
     console.warn(
-      `${logPrefix} ignoring allowedAttributes entry "${name}" — only data-* attributes may be allowlisted`,
+      `${logPrefix} ignoring allowedAttributes entry "${name}" — only non-reserved data-* attributes may be allowlisted`,
     );
     return false;
   });
 }
 
 // <style> elements pass DOMPurify defaults but would let untrusted markdown
-// inject document-wide CSS, and so would style attributes for their own element.
-const markdownPolicy = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style"] };
+// inject document-wide CSS, and so would style attributes (or forged
+// data-shiki-style mirrors) for their own element.
+const markdownPolicy = { FORBID_TAGS: ["style"], FORBID_ATTR: ["style", SHIKI_STYLE_ATTR] };
 
 // Scan whole HTML blocks. Consume unfinished declarations and comments to
 // the end so each nested opener doesn't rescan the rest of the block.

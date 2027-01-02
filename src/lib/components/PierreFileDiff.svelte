@@ -40,6 +40,7 @@
   import Spinner from "./Spinner.svelte";
   import { beginCapturePending } from "../utils/capture.js";
   import type { DiffFileInput, DiffViewMode } from "../utils/diff.js";
+  import { applyStyleDeclarations } from "../utils/inline-style.js";
   import {
     appThemeType,
     debugPierreDiff,
@@ -51,6 +52,7 @@
     pierreDiffDebugEnabled,
     pierreFileContents,
     sparseContextMayDistortSyntax,
+    validateFileContextForPatch,
   } from "../utils/pierre-diff.js";
   import {
     renderedCodeColumns,
@@ -307,9 +309,13 @@
   let pierreDiff: FileDiff<unknown> | VirtualizedFileDiff<unknown> | undefined;
   let pierreDiffVirtualizer: Virtualizer | undefined;
   let demandContextHandlerRoot: ShadowRoot | undefined;
+  let adoptedShadowStyleRoot: ShadowRoot | undefined;
+  let adoptedShadowStyleSheet: CSSStyleSheet | undefined;
+  let adoptedShadowCssText = "";
   let annotationFocusTarget: HTMLElement | undefined;
   let fullContext = $state<{ oldFile: FileContents; newFile: FileContents } | undefined>();
   let fullContextFileKey = "";
+  let fullContextLoadPriority: DiffContextLoadPriority = "foreground";
   let fullContextFileDiff: FileDiffMetadata | undefined;
   let fullContextRendered = false;
   let contextRequestVersion = 0;
@@ -378,6 +384,9 @@
   );
   const fileHunks = $derived(effectiveDiffHunks(renderFile));
   const resolvedThemeType = $derived<ThemeTypes>(explicitThemeType ?? observedThemeType);
+  const matchesAppTheme = $derived(
+    explicitThemeType === undefined || explicitThemeType === observedThemeType,
+  );
   const activeWorkerPool = $derived<WorkerPoolManager | undefined>(
     !mounted || !workerPoolReady || disableSyntaxHighlighting === true
       ? undefined
@@ -447,9 +456,14 @@
     unsafeCSS: `
       :host {
         display: block;
+        direction: ltr;
+        text-align: left;
         font-family: var(--font-mono);
         --diffs-font-family: var(--font-mono);
         --diffs-tab-size: ${tabWidth};
+        ${
+          matchesAppTheme
+            ? `
         --diffs-light: var(--text-primary);
         --diffs-light-bg: var(--bg-surface, #fff);
         --diffs-dark-bg: var(--bg-surface, #16161e);
@@ -482,7 +496,9 @@
             transparent 76%,
             color-mix(in srgb, var(--accent-red) 58%, #000)
           )
-        );
+        );`
+            : ""
+        }
       }
       pre {
         margin: 0;
@@ -492,8 +508,13 @@
       [data-placeholder] {
         contain: none;
       }
+      ${
+        matchesAppTheme
+          ? `
       [data-separator='line-info'] {
         color: var(--diff-text-muted, var(--text-muted));
+      }`
+          : ""
       }
       [data-expand-button] {
         cursor: pointer;
@@ -501,7 +522,7 @@
       [data-kit-gap-note] {
         flex: none;
         margin-right: 2ch;
-        color: var(--text-primary);
+        color: ${matchesAppTheme ? "var(--text-primary)" : "inherit"};
       }
       /* A swipe over the line numbers scrolls; a tap still selects a line. */
       [data-interactive-line-numbers] [data-column-number] {
@@ -527,14 +548,25 @@
     behavior: ScrollBehavior = "smooth",
   ): boolean {
     dropPendingJump();
-    // A virtualized line can also be missing because it is out of view.
-    const gap = virtualizer || !loadFileContext ? undefined : gapAt(lineNumber, side);
+    const gap = gapAt(lineNumber, side);
     const drawn = !gap || showsWholeFile();
     if (drawn && scrollToDrawnLine(lineNumber, side, behavior)) return true;
-    if (!gap || !pierreDiff) return scrollToLineIndex(lineNumber, side, behavior);
+    if (!gap || !pierreDiff) {
+      return (
+        scrollToLineIndex(lineNumber, side, behavior) ||
+        scrollToVirtualizedLine(lineNumber, side, behavior)
+      );
+    }
+    if (!loadFileContext) return false;
     if (fullContext && fullContextFileKey === fileKey) {
       const file = side === "deletions" ? fullContext.oldFile : fullContext.newFile;
       if (lineNumber > file.contents.replace(/\n$/, "").split("\n").length) return false;
+      if (showsWholeFile() && pierreDiff.isLineRenderable(gap.newLine)) {
+        return (
+          scrollToLineIndex(lineNumber, side, behavior) ||
+          scrollToVirtualizedLine(lineNumber, side, behavior)
+        );
+      }
     }
     pendingJump = { line: lineNumber, side, behavior };
     // Open the fold from the nearer end, up to a few lines past the target.
@@ -568,7 +600,12 @@
     // The diff can still be hidden for loading until Svelte updates the page.
     void tick().then(() => {
       if (pendingJump !== jump || !rendered || !showsWholeFile()) return;
-      if (scrollToDrawnLine(jump.line, jump.side, jump.behavior)) pendingJump = undefined;
+      if (
+        scrollToDrawnLine(jump.line, jump.side, jump.behavior) ||
+        scrollToVirtualizedLine(jump.line, jump.side, jump.behavior)
+      ) {
+        pendingJump = undefined;
+      }
     });
   }
 
@@ -666,6 +703,28 @@
     return true;
   }
 
+  function scrollToVirtualizedLine(
+    lineNumber: number,
+    side: RenderedCodeSide,
+    behavior: ScrollBehavior,
+  ): boolean {
+    if (!virtualizer || !(pierreDiff instanceof VirtualizedFileDiff) || !host) return false;
+    const position = pierreDiff.getLinePosition(lineNumber, side);
+    if (!position) return false;
+    const hostTop = virtualizer.getOffsetInScrollContainer(host);
+    const root = virtualizer.getRoot();
+    const viewportHeight =
+      root instanceof HTMLElement
+        ? root.clientHeight
+        : (host.closest(scrollViewportSelector)?.clientHeight ?? window.innerHeight);
+    const top = Math.max(
+      0,
+      hostTop + position.top - Math.max(0, (viewportHeight - position.height) / 2),
+    );
+    virtualizer.scrollTo({ top, behavior });
+    return true;
+  }
+
   export function scrollToHunk(hunkIndex: number, behavior: ScrollBehavior = "smooth"): boolean {
     if (hunkIndex < 0 || hunkIndex >= fileHunks.length) return false;
     const hunk = fileHunks[hunkIndex];
@@ -754,6 +813,7 @@
     syntaxContextLoadFailedFileKey = "";
     fullContext = undefined;
     fullContextFileKey = "";
+    fullContextLoadPriority = "foreground";
     fullContextFileDiff = undefined;
     fullContextRendered = false;
     pendingContextExpansion = undefined;
@@ -800,20 +860,13 @@
     if (pierreDiff instanceof VirtualizedFileDiff && isHostInScrollViewport()) {
       pierreDiff.setVisibility(true);
     }
-    const syntaxContextFailedForCurrentPriority =
-      syntaxContextLoadFailedFileKey === fileKey ||
-      (!active && syntaxContextPrefetchFailedFileKey === fileKey);
-    if (needsFullContextForSyntax && !fullContext && !syntaxContextFailedForCurrentPriority) {
-      rendered = false;
-      clearRenderedDomState();
-      return;
-    }
     const nextRenderAttemptKey = [
       fileKey,
       viewMode,
       wordWrap,
       tabWidth,
       diffIndicators,
+      matchesAppTheme,
       unsafeCSS,
       disableSyntaxHighlighting,
       fullContext ? "full" : "patch",
@@ -857,6 +910,7 @@
   $effect(() => {
     if (pierreDiff && pierreFile) {
       pierreDiff.setThemeType(resolvedThemeType);
+      syncShadowStyles();
     }
   });
 
@@ -1013,6 +1067,7 @@
 
   function cleanUpPierreDiff(): void {
     removeDemandContextHandler();
+    removeAdoptedShadowStyleSheet();
     annotationFocusScheduler.cancel();
     workerDrainScheduler.cancel();
     cancelSelectedRangesApplication();
@@ -1057,7 +1112,11 @@
     untrack(() => {
       if (!pierreDiff || !host) return;
       if (fullContext && fullContextFileDiff) {
-        renderFullContextRange(fullContext, fullContextFileDiff);
+        try {
+          renderFullContextRange(fullContext, fullContextFileDiff);
+        } catch (error) {
+          recoverFromFullContextRenderError(error);
+        }
       } else if (pierreFile) {
         pierreDiff.render({ fileContainer: host, fileDiff: pierreFile, lineAnnotations });
       }
@@ -1392,24 +1451,27 @@
     );
   }
 
-  function expandRenderedHunk({
-    hunkIndex,
-    direction,
-    expansionLineCount,
-  }: PendingContextExpansion): void {
+  function expandRenderedHunk(expansion: PendingContextExpansion): void {
+    const { hunkIndex, direction, expansionLineCount } = expansion;
     clearRenderedDomState();
-    pierreDiff?.expandHunk(hunkIndex, direction, expansionLineCount);
-    if (fullContext && fullContextFileDiff) {
-      const didRender = renderFullContextRange(fullContext, fullContextFileDiff);
-      debugPierreDiff("expand rerendered full context range", {
-        path: renderFile.path,
-        hunkIndex,
-        didRender,
-        fullCacheKey: fullContextFileDiff.cacheKey,
-        rows: pierreDiffDebugEnabled() ? expandedContextDebugRows() : [],
-      });
-      if (!didRender) scheduleRenderRetry();
+    try {
+      pierreDiff?.expandHunk(hunkIndex, direction, expansionLineCount);
+      if (fullContext && fullContextFileDiff) {
+        const didRender = renderFullContextRange(fullContext, fullContextFileDiff);
+        debugPierreDiff("expand rerendered full context range", {
+          path: renderFile.path,
+          hunkIndex,
+          didRender,
+          fullCacheKey: fullContextFileDiff.cacheKey,
+          rows: pierreDiffDebugEnabled() ? expandedContextDebugRows() : [],
+        });
+        if (!didRender) scheduleRenderRetry();
+      }
+    } catch (error) {
+      recoverFromFullContextRenderError(error, expansion);
+      return;
     }
+    syncShadowStyles();
     removeStalePlaceholderPres();
     applyLineTargetAttributes();
     applyHunkHeaderLabels();
@@ -1441,13 +1503,63 @@
       newLength: context.newFile.contents.length,
     });
     if (!fullContextFileDiff) return false;
-    const didRender = renderFullContextRange(context, fullContextFileDiff);
+    let didRender = false;
+    try {
+      didRender = renderFullContextRange(context, fullContextFileDiff);
+    } catch (error) {
+      recoverFromFullContextRenderError(error);
+      return true;
+    }
     applyActiveRange();
     if (didRender) {
       fullContextRendered = true;
       finalizeRenderedDom();
     }
     return didRender;
+  }
+
+  function recoverFromFullContextRenderError(
+    error: unknown,
+    expansion?: PendingContextExpansion,
+  ): void {
+    const message = error instanceof Error ? error.message : String(error);
+    const backgroundPrefetch =
+      fullContextLoadPriority === "background" &&
+      !expansion &&
+      !pendingContextExpansion &&
+      !pendingJump;
+    fullContext = undefined;
+    fullContextFileKey = "";
+    fullContextLoadPriority = "foreground";
+    fullContextFileDiff = undefined;
+    fullContextRendered = false;
+    if (backgroundPrefetch) {
+      syntaxContextPrefetchFailedFileKey = fileKey;
+    } else {
+      syntaxContextLoadFailedFileKey = fileKey;
+      contextError = message;
+      failedContextExpansion = expansion ?? pendingContextExpansion;
+    }
+    pendingContextExpansion = undefined;
+    markLoadingGap(undefined);
+    debugPierreDiff("full context render failed", {
+      path: renderFile.path,
+      error: message,
+      backgroundPrefetch,
+    });
+    if (pierreDiff && host && pierreFile) {
+      const didRender = pierreDiff.render({
+        fileContainer: host,
+        fileDiff: pierreFile,
+        forceRender: true,
+        lineAnnotations,
+      });
+      if (didRender) {
+        finalizeRenderedDom();
+      } else {
+        scheduleRenderRetry();
+      }
+    }
   }
 
   function replayPendingContextExpansion(): void {
@@ -1531,8 +1643,126 @@
     });
   }
 
+  function syncShadowStyles(): void {
+    const root = host?.shadowRoot;
+    if (!root) return;
+    if (typeof CSSStyleSheet !== "undefined" && "adoptedStyleSheets" in root) {
+      const styleCss = Array.from(
+        root.querySelectorAll<HTMLStyleElement>("style"),
+        (style) => style.textContent ?? "",
+      )
+        .filter((text) => text.length > 0)
+        .join("\n");
+      if (styleCss) {
+        if (adoptedShadowStyleRoot !== root) {
+          removeAdoptedShadowStyleSheet();
+          adoptedShadowStyleSheet = new CSSStyleSheet();
+          adoptedShadowStyleRoot = root;
+          adoptedShadowCssText = "";
+        }
+        if (adoptedShadowStyleSheet && adoptedShadowCssText !== styleCss) {
+          adoptedShadowStyleSheet.replaceSync(styleCss);
+          adoptedShadowCssText = styleCss;
+        }
+        if (adoptedShadowStyleSheet && !root.adoptedStyleSheets.includes(adoptedShadowStyleSheet)) {
+          root.adoptedStyleSheets = [...root.adoptedStyleSheets, adoptedShadowStyleSheet];
+        }
+      } else {
+        removeAdoptedShadowStyleSheet();
+      }
+    }
+    for (const element of root.querySelectorAll<HTMLElement | SVGElement>("[style]")) {
+      if (element.style.length > 0) continue;
+      const declarations = element.getAttribute("style");
+      if (declarations) applyStyleDeclarations(element.style, declarations);
+    }
+    if (root.querySelector('[style=""]') !== null) {
+      syncStrippedShadowStylesFromHast(root);
+    }
+  }
+
+  interface PierreHastNode {
+    type?: string;
+    properties?: Record<string, unknown>;
+    children?: PierreHastNode[];
+  }
+
+  interface PierreHunksRendererInternal {
+    renderCache?: {
+      diff?: FileDiffMetadata;
+      renderRange?: unknown;
+    };
+    renderDiff?: (diff: FileDiffMetadata, renderRange?: unknown) => unknown;
+    renderCodeAST?: (
+      type: "unified" | "deletions" | "additions",
+      result: unknown,
+    ) => PierreHastNode[] | undefined;
+  }
+
+  // Firefox clears inline `style` attributes to "" when Pierre assigns
+  // `innerHTML` under a strict style-src CSP. Walk Pierre's cached HAST in
+  // lockstep with the rendered columns and re-apply each element's style
+  // declarations through `CSSStyleDeclaration.setProperty`.
+  function syncStrippedShadowStylesFromHast(root: ShadowRoot): void {
+    const pre = renderedDiffPre(root);
+    if (!pre || !pierreDiff) return;
+    const renderer = (pierreDiff as unknown as { hunksRenderer?: PierreHunksRendererInternal })
+      .hunksRenderer;
+    const cache = renderer?.renderCache;
+    if (!renderer?.renderDiff || !renderer.renderCodeAST || !cache?.diff) return;
+    const hunksResult = renderer.renderDiff(cache.diff, cache.renderRange);
+    if (!hunksResult) return;
+    for (const code of renderedCodeColumns(pre)) {
+      const columnType = code.hasAttribute("data-deletions")
+        ? "deletions"
+        : code.hasAttribute("data-additions")
+          ? "additions"
+          : "unified";
+      const ast = renderer.renderCodeAST(columnType, hunksResult);
+      if (!ast) continue;
+      const count = Math.min(code.children.length, ast.length);
+      for (let index = 0; index < count; index += 1) {
+        applyHastInlineStyles(code.children[index]!, ast[index]!);
+      }
+    }
+  }
+
+  function applyHastInlineStyles(domElement: Element, hastNode: PierreHastNode): void {
+    const style = hastNode.properties?.["style"];
+    if (
+      typeof style === "string" &&
+      style.length > 0 &&
+      "style" in domElement &&
+      domElement.style instanceof CSSStyleDeclaration &&
+      domElement.style.length === 0
+    ) {
+      applyStyleDeclarations(domElement.style, style);
+    }
+    const hastElements = (hastNode.children ?? []).filter(
+      (child): child is PierreHastNode => child.type === "element",
+    );
+    if (hastElements.length === 0) return;
+    const domChildren = domElement.children;
+    const count = Math.min(domChildren.length, hastElements.length);
+    for (let index = 0; index < count; index += 1) {
+      applyHastInlineStyles(domChildren[index]!, hastElements[index]!);
+    }
+  }
+
+  function removeAdoptedShadowStyleSheet(): void {
+    if (adoptedShadowStyleRoot && adoptedShadowStyleSheet) {
+      adoptedShadowStyleRoot.adoptedStyleSheets = adoptedShadowStyleRoot.adoptedStyleSheets.filter(
+        (sheet) => sheet !== adoptedShadowStyleSheet,
+      );
+    }
+    adoptedShadowStyleRoot = undefined;
+    adoptedShadowStyleSheet = undefined;
+    adoptedShadowCssText = "";
+  }
+
   function finalizeRenderedDom(): boolean {
     debugVirtualizedRenderState();
+    syncShadowStyles();
     removeStalePlaceholderPres();
     applyLineTargetAttributes();
     applyHunkHeaderLabels();
@@ -1596,12 +1826,15 @@
     try {
       const { oldText, newText } = await loadFileContext(signal);
       if (signal.aborted || version !== contextRequestVersion || fileKey !== requestFileKey) return;
+      const mismatch = validateFileContextForPatch(renderFile, { oldText, newText });
+      if (mismatch) throw new Error(mismatch);
       const context = {
         oldFile: pierreFileContents(renderFile.old_path || renderFile.path, oldText, "full-old"),
         newFile: pierreFileContents(renderFile.path, newText, "full-new"),
       };
       fullContext = context;
       fullContextFileKey = requestFileKey;
+      fullContextLoadPriority = getPriority();
       contextReadyVersion += 1;
       markLoadingGap(undefined);
       debugPierreDiff("fetch full context complete", {
@@ -1662,6 +1895,7 @@
   }
 
   function retryFullContextLoad(): void {
+    syntaxContextPrefetchFailedFileKey = "";
     syntaxContextLoadFailedFileKey = "";
     pendingContextExpansion =
       failedContextExpansion?.fileKey === fileKey ? failedContextExpansion : undefined;
@@ -2456,7 +2690,7 @@
 
 <!-- A press means the user has turned to the mouse, or to another part of the page. -->
 <svelte:document onpointerdowncapture={() => (keyboardPlace = undefined)} />
-<div class={["kit-pierre-diff", className]}>
+<div class={["kit-pierre-diff", !matchesAppTheme && "kit-pierre-diff--explicit-theme", className]}>
   {#if header}
     <div class="kit-pierre-diff__header">
       {@render header()}
@@ -2518,11 +2752,18 @@
     background: var(--bg-surface);
   }
 
+  .kit-pierre-diff--explicit-theme,
+  .kit-pierre-diff--explicit-theme .kit-pierre-diff__shell {
+    background: transparent;
+  }
+
   .kit-pierre-diff__shell--loading {
     min-height: 96px;
   }
 
   .kit-pierre-diff__container {
+    direction: ltr;
+    text-align: left;
     min-width: 100%;
     width: 100%;
   }
@@ -2557,11 +2798,15 @@
   }
 
   .kit-pierre-diff__context-error {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-5);
     color: var(--accent-red);
+    background: var(--bg-surface);
     border-top: var(--border-width) solid var(--diff-border, var(--border-muted));
     font-size: var(--font-size-xs);
   }
