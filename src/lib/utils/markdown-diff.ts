@@ -52,6 +52,17 @@ type DeleteNodeOp = Extract<DiffOp<Node>, { kind: "delete" }>;
 type InsertNodeOp = Extract<DiffOp<Node>, { kind: "insert" }>;
 type TextOp = { kind: "equal"; text: string } | { kind: "del" | "ins"; tokens: string[] };
 
+interface DiffState {
+  generatedChanges: WeakSet<Element>;
+  /** `<del>` / `<ins>` block wrappers produced by a 1-to-1 atomic replacement
+   * (such as a changed Mermaid diagram), which render side-by-side in split
+   * view without opposite-side placeholders. */
+  pairedAtomicReplacements: WeakSet<Element>;
+  /** Original `align` attribute (`null` when absent) for `<td>`/`<th>` cells
+   * whose alignment changed, so the split `"before"` pane keeps the old alignment. */
+  oldCellAlign: WeakMap<Element, string | null>;
+}
+
 // Past this, a run of nodes or words is shown as replaced as a whole.
 const MAX_SEQUENCE_CELLS = 20_000;
 /** Tells the diff's own `<del>` / `<ins>` from the author's. */
@@ -84,13 +95,36 @@ function nodeKey(node: Node): string {
   return isElement(node) ? node.outerHTML : `text:${node.textContent}`;
 }
 
+/** True for elements whose internal markup must stay intact (no inline `<del>`
+ * or `<ins>` marks injected inside) and be replaced as a single unit when edited. */
+function isAtomicElement(node: Element): boolean {
+  if (node.classList.contains("kit-checkbox")) return true;
+  if (node.tagName === "SVG" || node.tagName === "MATH") return true;
+  if (node.tagName === "PRE") {
+    if (node.classList.contains("mermaid")) return true;
+    // Plain `<pre><code>` and Shiki `<pre class="shiki"><code>` support
+    // word-level diffing; custom code-fence output (e.g. diagram viewers or
+    // `<pre>` blocks without a direct `<code>` child) is replaced whole.
+    const hasCustomClass = Array.from(node.classList).some((cls) => cls !== "shiki");
+    if (hasCustomClass) return true;
+    const hasDirectCodeChild = Array.from(node.children).some((child) => child.tagName === "CODE");
+    if (!hasDirectCodeChild) return true;
+  }
+  return false;
+}
+
 /** Equal for nodes whose contents can be compared: texts, or elements with
  * the same tag and attributes. */
 function shapeKey(node: Node): string {
   if (!isElement(node)) return "text";
   // A task box draws its state from the input beside the mark, so it changes as a whole.
   if (node.classList.contains("kit-checkbox")) return nodeKey(node);
-  const attributes = Array.from(node.attributes, (attr) => `${attr.name}=${attr.value}`);
+  // Table cells pair across alignment-only changes so changing column alignment
+  // does not duplicate the column in unified view.
+  const ignoreAlign = node.tagName === "TD" || node.tagName === "TH";
+  const attributes = Array.from(node.attributes)
+    .filter((attr) => !(ignoreAlign && attr.name === "align"))
+    .map((attr) => `${attr.name}=${attr.value}`);
   return JSON.stringify([node.tagName, ...attributes.sort()]);
 }
 
@@ -126,7 +160,7 @@ function diffChildNodes(
   doc: Document,
   oldParent: ParentNode,
   newParent: ParentNode,
-  generatedChanges: WeakSet<Element>,
+  state: DiffState,
 ): Node[] {
   const ops = pairCompatibleNodes(
     diffSequence(
@@ -148,16 +182,16 @@ function diffChildNodes(
         output.push(op.newItem.cloneNode(true));
         continue;
       }
-      output.push(...diffNode(doc, op.oldItem, op.newItem, generatedChanges));
+      output.push(...diffNode(doc, op.oldItem, op.newItem, state));
     } else if (op.kind === "delete") {
       if (isInterBlockWhitespace(oldParent, op.oldItem)) continue;
-      output.push(wrapChangedNode(doc, "del", op.oldItem, generatedChanges));
+      output.push(wrapChangedNode(doc, "del", op.oldItem, state.generatedChanges));
     } else {
       if (isInterBlockWhitespace(newParent, op.newItem)) {
         output.push(op.newItem.cloneNode(true));
         continue;
       }
-      output.push(wrapChangedNode(doc, "ins", op.newItem, generatedChanges));
+      output.push(wrapChangedNode(doc, "ins", op.newItem, state.generatedChanges));
     }
   }
   return output;
@@ -205,27 +239,42 @@ function pairChangedNodeRun(deleteRun: DeleteNodeOp[], insertRun: InsertNodeOp[]
   return aligned.map((op) => (op.kind === "equal" ? { ...op, kind: "replace" } : op));
 }
 
-function diffNode(
-  doc: Document,
-  oldNode: Node,
-  newNode: Node,
-  generatedChanges: WeakSet<Element>,
-): Node[] {
+function diffNode(doc: Document, oldNode: Node, newNode: Node, state: DiffState): Node[] {
   if (nodeKey(oldNode) === nodeKey(newNode)) return [oldNode.cloneNode(true)];
   if (oldNode.nodeType === Node.TEXT_NODE && newNode.nodeType === Node.TEXT_NODE) {
-    return diffText(doc, oldNode.textContent ?? "", newNode.textContent ?? "", generatedChanges);
+    return diffText(
+      doc,
+      oldNode.textContent ?? "",
+      newNode.textContent ?? "",
+      state.generatedChanges,
+    );
   }
   if (isElement(oldNode) && isElement(newNode)) {
+    if (isAtomicElement(oldNode) || isAtomicElement(newNode)) {
+      const del = wrapChangedNode(doc, "del", oldNode, state.generatedChanges);
+      const ins = wrapChangedNode(doc, "ins", newNode, state.generatedChanges);
+      if (isBlockElement(oldNode) && isBlockElement(newNode)) {
+        state.pairedAtomicReplacements.add(del);
+        state.pairedAtomicReplacements.add(ins);
+      }
+      return [del, ins];
+    }
     if (shapeKey(oldNode) === shapeKey(newNode)) {
-      const clone = oldNode.cloneNode(false) as Element;
-      clone.append(...diffChildNodes(doc, oldNode, newNode, generatedChanges));
+      const clone = newNode.cloneNode(false) as Element;
+      if (
+        (oldNode.tagName === "TD" || oldNode.tagName === "TH") &&
+        oldNode.getAttribute("align") !== newNode.getAttribute("align")
+      ) {
+        state.oldCellAlign.set(clone, oldNode.getAttribute("align"));
+      }
+      clone.append(...diffChildNodes(doc, oldNode, newNode, state));
       markChangedContainer(clone);
       return [clone];
     }
   }
   return [
-    wrapChangedNode(doc, "del", oldNode, generatedChanges),
-    wrapChangedNode(doc, "ins", newNode, generatedChanges),
+    wrapChangedNode(doc, "del", oldNode, state.generatedChanges),
+    wrapChangedNode(doc, "ins", newNode, state.generatedChanges),
   ];
 }
 
@@ -337,7 +386,7 @@ function isStructuralChildElement(node: Element): boolean {
 }
 
 function isBlockElement(node: Element): boolean {
-  return /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DIV|DL|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|UL)$/.test(
+  return /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DETAILS|DIV|DL|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|UL)$/.test(
     node.tagName,
   );
 }
@@ -389,17 +438,82 @@ function tokenizeText(text: string): string[] {
   return text.match(/\s+|[^\s]+/g) ?? [];
 }
 
+function openDetailsWithHiddenChanges(root: ParentNode, generatedChanges: WeakSet<Element>): void {
+  for (const details of Array.from(root.querySelectorAll("details"))) {
+    if (details.hasAttribute("open")) continue;
+    const summary = Array.from(details.children).find((child) => child.tagName === "SUMMARY");
+    const hasHiddenChange = Array.from(details.querySelectorAll("*")).some(
+      (el) => generatedChanges.has(el) && !(summary && (el === summary || summary.contains(el))),
+    );
+    if (hasHiddenChange) {
+      details.setAttribute("open", "");
+    }
+  }
+}
+
 function diffHTMLFragment(
   doc: Document,
   beforeHtml: string,
   afterHtml: string,
-): { host: HTMLElement; generatedChanges: WeakSet<Element> } {
-  const generatedChanges = new WeakSet<Element>();
+): { host: HTMLElement; state: DiffState } {
+  const state: DiffState = {
+    generatedChanges: new WeakSet<Element>(),
+    pairedAtomicReplacements: new WeakSet<Element>(),
+    oldCellAlign: new WeakMap<Element, string | null>(),
+  };
   const before = parseHTMLFragment(doc, beforeHtml);
   const after = parseHTMLFragment(doc, afterHtml);
   const host = doc.createElement("div");
-  host.append(...diffChildNodes(doc, before.content, after.content, generatedChanges));
-  return { host, generatedChanges };
+  host.append(...diffChildNodes(doc, before.content, after.content, state));
+  openDetailsWithHiddenChanges(host, state.generatedChanges);
+  return { host, state };
+}
+
+/** Rewrite every image candidate URL in an HTML `srcset` attribute while
+ * preserving descriptors (`1x`, `2x`, `400w`) and commas inside URLs. */
+function rewriteSrcset(
+  srcset: string,
+  rewrite: (src: string) => string | null | undefined,
+): string {
+  const candidates: string[] = [];
+  let i = 0;
+  const len = srcset.length;
+
+  while (i < len) {
+    while (i < len && /[\t\n\f\r ,]/.test(srcset[i]!)) i++;
+    if (i >= len) break;
+
+    const urlStart = i;
+    while (i < len && !/[\t\n\f\r ]/.test(srcset[i]!)) i++;
+    let url = srcset.slice(urlStart, i);
+
+    let descriptor = "";
+    if (url.endsWith(",")) {
+      url = url.replace(/,+$/, "");
+    } else {
+      while (i < len && /[\t\n\f\r ]/.test(srcset[i]!)) i++;
+      const descStart = i;
+      let parens = 0;
+      while (i < len) {
+        const ch = srcset[i]!;
+        if (ch === "(") parens++;
+        else if (ch === ")" && parens > 0) parens--;
+        else if (ch === "," && parens === 0) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      descriptor = srcset.slice(descStart, i).replace(/,\s*$/, "").trim();
+    }
+
+    if (!url) continue;
+    const next = rewrite(url);
+    const resolvedUrl = typeof next === "string" && next !== "" ? next : url;
+    candidates.push(descriptor ? `${resolvedUrl} ${descriptor}` : resolvedUrl);
+  }
+
+  return candidates.join(", ");
 }
 
 function applyFragmentTransforms(
@@ -418,12 +532,21 @@ function applyFragmentTransforms(
     }
   }
   if (options.rewriteImageSrc) {
+    const rewriteImage = (src: string) => options.rewriteImageSrc!(src, side);
     for (const image of Array.from(root.querySelectorAll<HTMLImageElement>("img[src]"))) {
       const src = image.getAttribute("src");
       if (src === null) continue;
-      const next = options.rewriteImageSrc(src, side);
+      const next = rewriteImage(src);
       if (typeof next === "string" && next !== src) {
         image.setAttribute("src", next);
+      }
+    }
+    for (const element of Array.from(root.querySelectorAll("source[srcset], img[srcset]"))) {
+      const srcset = element.getAttribute("srcset");
+      if (srcset === null) continue;
+      const next = rewriteSrcset(srcset, rewriteImage);
+      if (next !== srcset) {
+        element.setAttribute("srcset", next);
       }
     }
   }
@@ -488,6 +611,11 @@ function placeholderFor(node: Element): Element {
   const placeholder = node.cloneNode(true) as Element;
   placeholder.classList.add("kit-markdown-diff__placeholder");
   placeholder.setAttribute("aria-hidden", "true");
+  // Hidden alignment placeholders must not be picked up by Mermaid renderers.
+  if (placeholder.matches("pre.mermaid")) placeholder.classList.remove("mermaid");
+  for (const mermaid of Array.from(placeholder.querySelectorAll("pre.mermaid"))) {
+    mermaid.classList.remove("mermaid");
+  }
   return placeholder;
 }
 
@@ -502,13 +630,9 @@ function changedStructuralKind(
   return kind === "delete" || kind === "insert" ? kind : null;
 }
 
-function projectDiffForSide(
-  node: Node,
-  side: "before" | "after",
-  generatedChanges: WeakSet<Element>,
-): Node | null {
+function projectDiffForSide(node: Node, side: "before" | "after", state: DiffState): Node | null {
   if (isElement(node)) {
-    const structuralKind = changedStructuralKind(node, generatedChanges);
+    const structuralKind = changedStructuralKind(node, state.generatedChanges);
     if (
       (structuralKind === "delete" && side === "after") ||
       (structuralKind === "insert" && side === "before")
@@ -516,18 +640,25 @@ function projectDiffForSide(
       return placeholderFor(node);
     }
 
-    if (generatedChanges.has(node)) {
+    if (state.generatedChanges.has(node)) {
       const tagName = node.tagName.toLowerCase();
       if (tagName === "del" && side === "after") {
+        if (state.pairedAtomicReplacements.has(node)) return null;
         return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
       }
       if (tagName === "ins" && side === "before") {
+        if (state.pairedAtomicReplacements.has(node)) return null;
         return node.classList.contains("kit-markdown-diff__block") ? placeholderFor(node) : null;
       }
     }
     const clone = node.cloneNode(false) as Element;
+    if (side === "before" && state.oldCellAlign.has(node)) {
+      const previousAlign = state.oldCellAlign.get(node);
+      if (previousAlign === null || previousAlign === undefined) clone.removeAttribute("align");
+      else clone.setAttribute("align", previousAlign);
+    }
     for (const child of Array.from(node.childNodes)) {
-      const projected = projectDiffForSide(child, side, generatedChanges);
+      const projected = projectDiffForSide(child, side, state);
       if (projected) clone.append(projected);
     }
     if (clone.tagName === "OL") {
@@ -579,11 +710,11 @@ function projectDiffHTML(
   side: "before" | "after",
   options: MarkdownDiffOptions,
   safeAttrs: readonly string[],
-  generatedChanges: WeakSet<Element>,
+  state: DiffState,
 ): string {
   const projection = doc.createElement("div");
   for (const child of Array.from(host.childNodes)) {
-    const projected = projectDiffForSide(child, side, generatedChanges);
+    const projected = projectDiffForSide(child, side, state);
     if (projected) projection.append(projected);
   }
   applyFragmentTransforms(projection, side, options);
@@ -659,8 +790,6 @@ function splitDiffSides(
   const safeAfter = sanitizeMarkdownDiff(afterHtml, safeAttrs);
   if (safeBefore === safeAfter) return unchanged(safeBefore, safeAfter);
   const doc = createInertDocument();
-  const { host, generatedChanges } = diffHTMLFragment(doc, safeBefore, safeAfter);
-  return sides.map((side) =>
-    projectDiffHTML(doc, host, side, options, safeAttrs, generatedChanges),
-  );
+  const { host, state } = diffHTMLFragment(doc, safeBefore, safeAfter);
+  return sides.map((side) => projectDiffHTML(doc, host, side, options, safeAttrs, state));
 }

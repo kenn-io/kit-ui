@@ -2,7 +2,12 @@
   import { beginCapturePending } from "../utils/capture.js";
   import { htmlPatcher } from "../utils/html-patcher.js";
   import { sectionLinks } from "../utils/markdown-section-links.js";
-  import { applyShikiStyles, renderMarkdown, type MarkdownRenderer } from "../utils/markdown.js";
+  import {
+    applyShikiStyles,
+    renderMarkdown,
+    renderMarkdownSync,
+    type MarkdownRenderer,
+  } from "../utils/markdown.js";
 
   interface Props {
     /** Markdown source. */
@@ -26,13 +31,21 @@
     });
   }
 
-  // Async render: fences highlight once their grammar chunk loads. The
-  // previous document stays visible during a re-render (no flash), and a
-  // stale resolution never overwrites a newer one.
+  // Render synchronously first so text appears immediately (with plain fences
+  // for grammars still loading), then upgrade in place when async highlighting
+  // resolves. A stale resolution never overwrites a newer one.
   $effect(() => {
     const effectSource = source;
     const render = renderer?.render ?? renderMarkdown;
+    const renderSync = renderer ? renderer.renderSync : renderMarkdownSync;
     let cancelled = false;
+    if (typeof renderSync === "function") {
+      try {
+        html = renderSync(effectSource);
+      } catch {
+        // Let the async render path log and handle failures once.
+      }
+    }
     const release = beginCapturePending();
     void render(effectSource)
       .then(

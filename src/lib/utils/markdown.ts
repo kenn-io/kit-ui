@@ -252,49 +252,58 @@ export function codeHighlightPlan(
   marked.walkTokens(tokens, (token) => {
     if (!isCodeToken(token)) return;
     const lang = codeFenceLanguage(token.lang);
+    // Plaintext fences carry no syntax colors, so skip them instead of
+    // spending the highlighted-fence or byte budgets on them.
+    if (lang === SHIKI_PLAINTEXT_LANG) return;
     if (skip?.(token.text, lang)) return;
     if (highlightedFences >= SHIKI_MAX_HIGHLIGHTED_FENCES) return;
 
     const textBytes = utf8ByteLength(token.text);
     if (highlightedBytes + textBytes > SHIKI_MAX_HIGHLIGHTED_BYTES) return;
 
-    if (
-      lang !== SHIKI_PLAINTEXT_LANG &&
-      !languages.has(lang) &&
-      languages.size >= SHIKI_MAX_DISTINCT_LANGUAGES
-    ) {
+    if (!languages.has(lang) && languages.size >= SHIKI_MAX_DISTINCT_LANGUAGES) {
       return;
     }
 
     highlightedTokens.add(token);
     highlightedFences++;
     highlightedBytes += textBytes;
-    if (lang !== SHIKI_PLAINTEXT_LANG) languages.add(lang);
+    languages.add(lang);
   });
 
   return { tokens: highlightedTokens, languages: [...languages] };
 }
 
-async function loadCodeFenceLanguages(languages: string[]): Promise<void> {
-  if (languages.length === 0) return;
+/** Returns `true` when every bundled language in `languages` loaded cleanly,
+ * or `false` when highlighter/grammar loading failed and a later render should
+ * retry instead of reusing a plain-text cached render. */
+async function loadCodeFenceLanguages(languages: string[]): Promise<boolean> {
+  if (languages.length === 0) return true;
   let highlighter: Highlighter;
   try {
     highlighter = shikiHighlighter ?? (await getShikiHighlighter());
   } catch {
     // Highlighter init failed (offline, failed theme chunk) — the render
     // proceeds with every fence as escaped plain text.
-    return;
+    return false;
   }
+  let complete = true;
   for (const lang of languages) {
     if (lang === SHIKI_PLAINTEXT_LANG) continue;
+    let resolved = lang;
     try {
-      const resolved = highlighter.resolveLangAlias(lang);
+      resolved = highlighter.resolveLangAlias(lang);
       if (highlighter.getLoadedLanguages().includes(resolved)) continue;
       await highlighter.loadLanguage(lang as BundledLanguage);
     } catch {
-      // Unknown fence info strings render as escaped plain text.
+      // Unknown fence info strings permanently render as plain text; a load
+      // error on a bundled language means its grammar chunk failed to load.
+      if (Object.hasOwn(bundledLanguages, lang) || Object.hasOwn(bundledLanguages, resolved)) {
+        complete = false;
+      }
     }
   }
+  return complete;
 }
 
 /**
@@ -965,13 +974,14 @@ export function createMarkdownRenderer(
       if (!raw) return "";
       const cached = cache.get(raw);
       if (cached !== undefined) return cached;
+      let complete = true;
       const html = (async () => {
         const doc = lexDocument(raw);
         const skip = options.codeFence
           ? (code: string, lang: string) => options.codeFence!(code, lang) !== undefined
           : undefined;
         const plan = codeHighlightPlan(doc.marked, doc.tokens, skip);
-        await loadCodeFenceLanguages(plan.languages);
+        complete = await loadCodeFenceLanguages(plan.languages);
         return renderTokens(doc, doc.tokens, plan.tokens);
       })();
       // A document that streams in replaces its previous state, which would
@@ -979,10 +989,23 @@ export function createMarkdownRenderer(
       if (latestSource && raw.startsWith(latestSource)) cache.delete(latestSource);
       cache.set(raw, html);
       latestSource = cache.has(raw) ? raw : "";
-      html.catch(() => {
-        // An evicted render may fail after the same source was cached again.
-        if (cache.get(raw) === html) cache.delete(raw);
-      });
+      void html.then(
+        () => {
+          // Don't retain a document whose highlighter or grammar download failed
+          // so a subsequent render retries coloring it.
+          if (!complete && cache.get(raw) === html) {
+            cache.delete(raw);
+            if (latestSource === raw) latestSource = "";
+          }
+        },
+        () => {
+          // An evicted render may fail after the same source was cached again.
+          if (cache.get(raw) === html) {
+            cache.delete(raw);
+            if (latestSource === raw) latestSource = "";
+          }
+        },
+      );
       return html;
     },
 
@@ -1016,24 +1039,30 @@ export function createMarkdownRenderer(
           const combinedRaw = tokenRaw(groupedTokens);
           const lineCount = visibleTokenLineCount(combinedRaw);
           if (lineCount > 0) {
-            blocks.push({
-              key: `${blocks.length}:details:${startLine}`,
-              startLine,
-              endLine: startLine + lineCount - 1,
-              html: renderTokens(doc, groupedTokens),
-            });
+            const html = renderTokens(doc, groupedTokens);
+            if (html.trim() !== "") {
+              blocks.push({
+                key: `${blocks.length}:details:${startLine}`,
+                startLine,
+                endLine: startLine + lineCount - 1,
+                html,
+              });
+            }
           }
           line += tokenLineBreakCount(combinedRaw);
           continue;
         }
         const lineCount = visibleTokenLineCount(token.raw);
         if (tokenRendersVisibleBlock(token) && lineCount > 0) {
-          blocks.push({
-            key: `${blocks.length}:${token.type}:${startLine}`,
-            startLine,
-            endLine: startLine + lineCount - 1,
-            html: renderTokens(doc, [token]),
-          });
+          const html = renderTokens(doc, [token]);
+          if (html.trim() !== "") {
+            blocks.push({
+              key: `${blocks.length}:${token.type}:${startLine}`,
+              startLine,
+              endLine: startLine + lineCount - 1,
+              html,
+            });
+          }
         }
         line += tokenLineBreakCount(token.raw);
       }

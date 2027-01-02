@@ -111,10 +111,19 @@ describe("codeHighlightPlan", () => {
     expect(plannedCount).toBe(1);
   });
 
-  test("plaintext fences highlight without consuming a language slot", () => {
-    const { languages, plannedCount } = plan([fence(""), fence("text")].join("\n\n"));
-    expect(languages).toEqual([]);
-    expect(plannedCount).toBe(2);
+  test("plaintext fences do not consume highlight budgets", () => {
+    expect(plan([fence(""), fence("text")].join("\n\n"))).toMatchObject({
+      languages: [],
+      plannedCount: 0,
+    });
+    const plainBlocks = Array.from({ length: SHIKI_MAX_HIGHLIGHTED_FENCES }, (_, i) =>
+      fence(i % 2 === 0 ? "" : "text", `plain ${i}`),
+    );
+    const { languages, plannedCount } = plan(
+      [...plainBlocks, fence("ts", "const x = 1;")].join("\n\n"),
+    );
+    expect(languages).toEqual(["ts"]);
+    expect(plannedCount).toBe(1);
   });
 });
 

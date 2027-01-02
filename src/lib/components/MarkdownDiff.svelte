@@ -578,12 +578,28 @@
   }
 
   .kit-markdown-diff__surface--unified :global(.kit-markdown-diff__block) {
+    position: relative;
     display: block;
     margin: var(--space-2) 0;
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-7);
     border-left: 3px solid transparent;
     border-radius: 0;
     text-decoration: none;
+  }
+
+  .kit-markdown-diff__surface--unified :global(ins.kit-markdown-diff__block::before),
+  .kit-markdown-diff__surface--unified :global(del.kit-markdown-diff__block::before) {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    width: var(--space-5);
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold, 600);
+    line-height: var(--line-height-prose, 1.6);
+    text-align: center;
+    user-select: none;
+    pointer-events: none;
   }
 
   .kit-markdown-diff__surface--unified :global(ins.kit-markdown-diff__block) {
@@ -591,9 +607,21 @@
     border-left-color: var(--_diff-add-text);
   }
 
+  .kit-markdown-diff__surface--unified :global(ins.kit-markdown-diff__block::before) {
+    content: "+";
+    content: "+" / "";
+    color: var(--_diff-add-text);
+  }
+
   .kit-markdown-diff__surface--unified :global(del.kit-markdown-diff__block) {
     background: var(--_diff-del-bg);
     border-left-color: var(--_diff-del-text);
+  }
+
+  .kit-markdown-diff__surface--unified :global(del.kit-markdown-diff__block::before) {
+    content: "\2212";
+    content: "\2212" / "";
+    color: var(--_diff-del-text);
   }
 
   .kit-markdown-diff__surface--unified
@@ -621,6 +649,11 @@
     :global(.kit-markdown-diff__block:has(.kit-markdown-diff__split-list)) {
     margin: 0;
     padding-block: 0;
+  }
+
+  .kit-markdown-diff__surface--unified
+    :global(.kit-markdown-diff__block:has(.kit-markdown-diff__split-list)::before) {
+    top: 0;
   }
 
   .kit-markdown-diff :global(.kit-markdown-diff__split-list > li) {
