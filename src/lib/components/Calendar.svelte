@@ -114,6 +114,15 @@
   });
 
   const year = $derived(Number.parseInt(month.slice(0, 4), 10));
+  // All 12 month headings for the visible year so the strip reserves the width
+  // of the widest month name in the active locale and arrows never shift.
+  const stripMonthSizers = $derived(
+    strip
+      ? Array.from({ length: 12 }, (_, i) =>
+          formatMonthLabel(`${monthKey(year, i)}-01`, locale),
+        ).join("\n")
+      : undefined,
+  );
   // Years page in fixed 12-slot blocks so paging is stable regardless of
   // which year inside the block is anchored.
   const yearBlockStart = $derived(zoomYear - (zoomYear % 12));
@@ -395,7 +404,7 @@
     </button>
     {#if nav.headerHint == null}
       <!-- Nothing to zoom out to — a plain label, not a button. -->
-      <span class="kit-calendar__month" aria-live="polite">
+      <span class="kit-calendar__month" aria-live="polite" data-months={stripMonthSizers}>
         {nav.headerLabel}
       </span>
     {:else}
@@ -520,7 +529,7 @@
     </div>
   {:else}
     <div class="kit-calendar__unit-grid">
-      {#each unitCells as cell (cell.label)}
+      {#each unitCells as cell (cell.value)}
         <button
           class="kit-calendar__unit kit-control-states"
           class:current={cell.current}
@@ -547,6 +556,7 @@
     display: inline-flex;
     flex-direction: column;
     gap: var(--space-2);
+    width: fit-content;
     user-select: none;
   }
 
@@ -707,7 +717,6 @@
 
   .kit-calendar__day.outside {
     color: var(--text-muted);
-    opacity: 0.55;
   }
 
   /* Today's ring is a position marker, so it takes the control edge: the
@@ -839,9 +848,22 @@
     white-space: nowrap;
   }
 
-  /* Wide enough for long month names, so paging doesn't move the arrows. */
+  /* Reserve the width of the widest month name in the active locale so paging
+   * never shifts the arrows, regardless of language. */
   .kit-calendar--strip .kit-calendar__month {
-    min-width: 8.5em;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kit-calendar--strip .kit-calendar__month::after {
+    content: attr(data-months);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    white-space: pre;
+    pointer-events: none;
   }
 
   .kit-calendar__strip {

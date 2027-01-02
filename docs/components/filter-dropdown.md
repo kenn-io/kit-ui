@@ -92,11 +92,11 @@ do for icons. A panel where no row has a color has no dot column.
 ## Excluded rows
 
 A row can filter its option out as well as in. Set `excluded` instead of
-`active` and the row shows a red cross where an active row shows a tick, stays
-undimmed, and appends `excludedLabel` to its accessible name. `aria-pressed` is
-`true` for both active and excluded rows. The component stores no state: cycle
-neutral, active, excluded in `onSelect`. Rows that never set `excluded` are
-plain on/off toggles.
+`active` and the row shows a red cross where an active row shows a tick and
+appends `excludedLabel` to its accessible name. `aria-pressed` is `true` for
+both active and excluded rows. The component stores no state: cycle neutral,
+active, excluded in `onSelect`. Rows that never set `excluded` are plain on/off
+toggles.
 
 ## Submenu rows
 

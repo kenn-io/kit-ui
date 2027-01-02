@@ -51,6 +51,27 @@ describe("date label locale", () => {
     expect(formatMonthLabel("2026-06-29", "zh-CN")).toBe("2026年6月");
   });
 
+  test("non-Gregorian default calendar locales stay Gregorian so labels match the grid", () => {
+    // Persian defaults to the Jalali calendar; headings and cells must still
+    // name Gregorian March 25, 2026 in Persian rather than Farvardin 1405.
+    expect(formatMonthLabel("2026-03-25", "fa-IR")).toBe(
+      formatMonthLabel("2026-03-25", "fa-IR-u-ca-gregory"),
+    );
+    expect(formatDayCellLabel("2026-03-25", "fa-IR")).toBe(
+      formatDayCellLabel("2026-03-25", "fa-IR-u-ca-gregory"),
+    );
+    expect(formatDayLabel("2026-03-25", "fa-IR")).toBe(
+      formatDayLabel("2026-03-25", "fa-IR-u-ca-gregory"),
+    );
+    expect(formatShortDate("2026-03-25", "fa-IR")).toBe(
+      formatShortDate("2026-03-25", "fa-IR-u-ca-gregory"),
+    );
+
+    // Explicit non-Gregorian calendar extensions in the locale tag are overridden too.
+    expect(formatMonthLabel("2026-03-25", "zh-CN-u-ca-chinese")).toBe("2026年3月");
+    expect(monthLabels("short", "zh-CN-u-ca-chinese")).toEqual(monthLabels("short", "zh-CN"));
+  });
+
   test("weekday labels follow the locale, week start, and width", () => {
     expect(weekdayLabels("en-US")[0]).toBe("Mon");
     expect(weekdayLabels("zh-CN")[0]).toBe("周一");

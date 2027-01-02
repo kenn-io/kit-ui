@@ -660,4 +660,158 @@ test.describe("month strip", () => {
       });
     }
   }
+
+  test("strip arrows stay fixed across all 12 months in long-name locales", async ({ page }) => {
+    for (const locale of ["es-ES", "pt-BR", "uk-UA", "vi-VN"]) {
+      await page.evaluate(async (loc) => {
+        const [{ mountReactive }, { default: Calendar }] = await Promise.all([
+          import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+          import("/src/lib/components/Calendar.svelte"),
+        ]);
+        const host = document.createElement("div");
+        host.style.width = "900px";
+        document.body.replaceChildren(host);
+        mountReactive(Calendar, host, {
+          layout: "strip",
+          month: "2026-01-01",
+          locale: loc,
+        });
+      }, locale);
+
+      const cal = page.locator(".kit-calendar");
+      const prev = cal.locator(".kit-calendar__nav").first();
+      const next = cal.locator(".kit-calendar__nav").last();
+      const prevX = (await prev.boundingBox())!.x;
+      const nextX = (await next.boundingBox())!.x;
+
+      for (let i = 0; i < 11; i++) {
+        await next.click();
+        expect(
+          Math.abs((await prev.boundingBox())!.x - prevX),
+          `${locale} prev step ${i}`,
+        ).toBeLessThanOrEqual(0.5);
+        expect(
+          Math.abs((await next.boundingBox())!.x - nextX),
+          `${locale} next step ${i}`,
+        ).toBeLessThanOrEqual(0.5);
+      }
+
+      // The hidden sizer never leaks into the month heading's textContent.
+      const monthText = await cal.locator(".kit-calendar__month").textContent();
+      expect(monthText?.trim().split("\n")).toHaveLength(1);
+    }
+  });
+});
+
+test("non-Gregorian default calendar locales show Gregorian labels and open the month chooser", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Calendar }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/Calendar.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.body.replaceChildren(host);
+    mountReactive(Calendar, host, {
+      month: "2026-03-01",
+      locale: "fa-IR",
+      onpick: (date: string) => {
+        host.dataset["picked"] = date;
+      },
+    });
+  });
+
+  const expected = await page.evaluate(() => ({
+    heading: new Intl.DateTimeFormat("fa-IR-u-ca-gregory", {
+      year: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(2026, 2, 1))),
+    day25: new Intl.DateTimeFormat("fa-IR-u-ca-gregory", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(2026, 2, 25))),
+  }));
+
+  await expect(page.locator(".kit-calendar__month")).toHaveText(expected.heading);
+  const cell25 = page.locator('[data-date="2026-03-25"]');
+  await expect(cell25).toHaveAccessibleName(expected.day25);
+  await cell25.click();
+  await expect(page.locator("[data-picked]")).toHaveAttribute("data-picked", "2026-03-25");
+
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Calendar }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/Calendar.svelte"),
+    ]);
+    const host = document.createElement("div");
+    document.body.replaceChildren(host);
+    mountReactive(Calendar, host, {
+      month: "2026-03-01",
+      locale: "zh-CN-u-ca-chinese",
+    });
+  });
+
+  await expect(page.locator(".kit-calendar__month")).toHaveText("2026年3月");
+  await page.locator(".kit-calendar__month--button").click();
+  await expect(page.locator(".kit-calendar__unit")).toHaveCount(12);
+  await page.locator(".kit-calendar__unit").nth(6).click();
+  await expect(page.locator(".kit-calendar__month")).toHaveText("2026年7月");
+  expect(errors).toEqual([]);
+});
+
+test("in a flex column or grid, the header keeps the day grid's width", async ({ page }) => {
+  await page.evaluate(async () => {
+    const [{ mountReactive }, { default: Calendar }] = await Promise.all([
+      import("/tests/browser/fixtures/mount-reactive.svelte.ts"),
+      import("/src/lib/components/Calendar.svelte"),
+    ]);
+    const flex = document.createElement("div");
+    flex.dataset["testid"] = "flex-col";
+    flex.style.cssText = "display:flex;flex-direction:column;width:600px";
+    const grid = document.createElement("div");
+    grid.dataset["testid"] = "grid-col";
+    grid.style.cssText = "display:grid;width:600px";
+    document.body.replaceChildren(flex, grid);
+    mountReactive(Calendar, flex, { month: "2026-03-01", locale: "en-US" });
+    mountReactive(Calendar, grid, { month: "2026-03-01", locale: "en-US" });
+  });
+
+  for (const id of ["flex-col", "grid-col"]) {
+    const cal = page.getByTestId(id).locator(".kit-calendar");
+    const headerBox = (await cal.locator(".kit-calendar__header").boundingBox())!;
+    const gridBox = (await cal.locator(".kit-calendar__grid").boundingBox())!;
+    expect(
+      Math.abs(headerBox.width - gridBox.width),
+      `${id} header matches days`,
+    ).toBeLessThanOrEqual(1);
+    expect(headerBox.width, `${id} does not stretch to 600px`).toBeLessThan(300);
+  }
+});
+
+test("days outside the shown month clear 4.5:1 contrast in light, dark, and high contrast", async ({
+  page,
+}) => {
+  const cal = page.locator(".kit-calendar").first();
+  for (const mode of [
+    { name: "light", dark: false, highContrast: false },
+    { name: "dark", dark: true, highContrast: false },
+    { name: "light-hc", dark: false, highContrast: true },
+    { name: "dark-hc", dark: true, highContrast: true },
+  ]) {
+    await setTheme(page, mode);
+    const outside = cal
+      .locator('.kit-calendar__day.outside:not([aria-disabled="true"]):not(.selected)')
+      .first();
+    await expect(outside).toBeVisible();
+    await expect(outside).toHaveCSS("opacity", "1");
+    expect(await contrastOf(outside), `outside day in ${mode.name}`).toBeGreaterThanOrEqual(4.5);
+  }
 });

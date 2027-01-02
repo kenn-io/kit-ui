@@ -276,8 +276,12 @@ export function capped<V>(cache: Map<string, V>, key: string, value: V): V {
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatter(options: Intl.DateTimeFormatOptions, locale?: string): Intl.DateTimeFormat {
-  const key = `${locale ?? ""}|${JSON.stringify(options)}`;
-  return formatters.get(key) ?? capped(formatters, key, new Intl.DateTimeFormat(locale, options));
+  // Force the Gregorian calendar so headings and day labels in locales whose
+  // default calendar is non-Gregorian (e.g. fa-IR, zh-CN-u-ca-chinese) match
+  // the Gregorian grid and picked ISO dates while keeping the user's language.
+  const opts: Intl.DateTimeFormatOptions = { calendar: "gregory", ...options };
+  const key = `${locale ?? ""}|${JSON.stringify(opts)}`;
+  return formatters.get(key) ?? capped(formatters, key, new Intl.DateTimeFormat(locale, opts));
 }
 
 const labelTables = new Map<string, string[]>();
@@ -295,9 +299,9 @@ export function weekdayLabels(
 ): string[] {
   // 2024-01-01 is a Monday. Sliced so callers can't mutate the shared cache.
   return labelTable(`weekdays-${style}|${locale ?? ""}|${weekStart}`, () => {
-    const fmt = formatter({ weekday: style }, locale);
+    const fmt = formatter({ weekday: style, timeZone: "UTC" }, locale);
     return Array.from({ length: 7 }, (_, i) =>
-      fmt.format(new Date(2024, 0, (weekStart === "sunday" ? 7 : 1) + i)),
+      fmt.format(new Date(Date.UTC(2024, 0, (weekStart === "sunday" ? 7 : 1) + i))),
     );
   }).slice();
 }
@@ -307,8 +311,8 @@ export function weekdayLabels(
 export function monthLabels(style: "short" | "long", locale?: string): string[] {
   // Sliced so callers can't mutate the shared cache.
   return labelTable(`months-${style}|${locale ?? ""}`, () => {
-    const fmt = formatter({ month: style }, locale);
-    return Array.from({ length: 12 }, (_, i) => fmt.format(new Date(2024, i, 1)));
+    const fmt = formatter({ month: style, timeZone: "UTC" }, locale);
+    return Array.from({ length: 12 }, (_, i) => fmt.format(new Date(Date.UTC(2024, i, 1))));
   }).slice();
 }
 
