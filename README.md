@@ -161,7 +161,11 @@ bun run deploy:demo
 
 The command requires [mise](https://mise.jdx.dev/getting-started.html) and a
 Vercel login with deployment access. Run `mise trust` once in a new clone.
-`mise.lock` sets the Vercel CLI version.
+`mise.toml` sets the Vercel CLI version. Run `mise lock` after you change it.
+
+With current mise releases, a personal mise tool that no lockfile covers stops
+every `mise run` here, even if it is installed. Run
+`mise settings set locked_scopes project` once to exempt your own tools.
 
 ## Development
 
